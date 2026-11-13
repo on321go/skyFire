@@ -20,7 +20,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 9. Touch and scaling | Passed on iPhone (2026-11-13: k 5, dpi 460, gen f5591b92, no lag digging); **iPad not yet checked** |
 | 10. HUD and recharge | Done (2026-11-13), device check pending |
 | Art pass 1: background | Done (2026-11-13), look check pending |
-| Art pass 2: ground variation | **Next** |
+| Ship design language (added 2026-11-13) | Concept sheet v1 out for review; nothing in the game yet |
+| Art pass 2: ground variation | After ship direction is settled |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -253,6 +254,22 @@ before autoloads exist, so they can only touch `core/`.
     transparent between their dots, so without it the sky would show through solid ground and
     caves. A pit dug below the original surface shows plain navy, not mountains.
 61. **`WorldGen.surface_rows()`** (new) feeds the backing; computed on the worker with the chunk.
+
+## Ship art direction (Joey, 2026-11-13)
+
+- The line-drawn wrecks in `docs/reference/planet-artstyle-1.jpg` were placeholders, not a style.
+  Ships must look functional and well drawn, in the style of `ship-artstyle-1.jpg`: thicker,
+  harder outlines.
+- The current crash pod is far too small to hold components and the astronaut. Replace it.
+- Wanted: 5 to 10 ships built from hull parts, small to large, with whole ships or parts and
+  components buried around the map. Exterior only for now: cockpit / bridge windows and doors.
+- Done so far: `art/hull_builder.gd` draws an exterior from a grid of 32 px cells (2 x 2 tiles;
+  cell characters documented in the file). `tools/ship_concepts.gd` renders eight first-pass
+  hulls with the astronaut for scale to `debug_out/ship_concepts.png`.
+- Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
+  tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
+  of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add
+  wreck tips or buried hulls as a scoped extra step, not inside the art pass).
 
 ## Backlog (asked for, deliberately later)
 
