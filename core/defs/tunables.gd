@@ -44,11 +44,6 @@ class_name Tunables extends Resource
 @export var joystick_mm: float = 18.0
 @export var jump_button_mm: float = 11.0
 
-@export_group("World generation")
-@export var freq_surface: float = 0.012
-@export var freq_cave: float = 0.045
-@export var freq_ore: float = 0.09
-
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")
 @export var color_line: Color = Color("6fb7e8")

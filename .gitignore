@@ -6,3 +6,7 @@ export_presets.cfg
 
 # macOS
 .DS_Store
+
+# Debug dumps
+debug_out/*
+!debug_out/.gdignore

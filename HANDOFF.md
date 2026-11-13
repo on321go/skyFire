@@ -10,23 +10,28 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | --- | --- |
 | 1. Skeleton | Done (2026-11-12) |
 | 2. Definitions and coordinates | Done (2026-11-12) |
-| 3. World generation | **Next** |
-| 4 to 12 | Not started |
+| 3. World generation | Done (2026-11-12) |
+| 4. Atlas and TileSet | **Next** |
+| 5 to 12 | Not started |
 
 ## What works
 
 - Project opens in Godot 4.7 with the section 2 settings; four autoloads registered as empty stubs.
 - `tools/check.sh` passes: headless import, compile of every script, test runner
-  (`test_coords.gd`, `test_defs.gd`).
+  (`test_coords.gd`, `test_defs.gd`, `test_world_gen.gd`, `test_seam.gd`).
+- `WorldGen` (`core/world/world_gen.gd`): `gen_chunk(planet, seed, chunk)` returns 34 x 34 ids
+  with apron; `WorldGen.Sampler` answers single-cell queries (`tile()`, `surface_y()`).
+- `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
+  `godot --headless --path . -s res://tools/dump_planet.gd -- --seed=1`.
 - `TileDef`, `PlanetDef`, `Tunables` in `core/defs/`; instances in `data/tiles/*.tres` (8 tiles),
   `data/planets/home.tres`, `data/tunables.tres`.
 - `WorldCoords` (`core/world/world_coords.gd`): all pixel / cell / chunk / wrap conversions.
 
 ## What is next
 
-Step 3: `core/world/world_gen.gd` (ring-wrapped noise, five-step cell rule, 34 x 34 apron),
-`test_world_gen.gd`, `test_seam.gd`, and a debug script that dumps a 1216 x 384 PNG of the planet.
-Settle open question 1 below first.
+Step 4: `art/tile_atlas_builder.gd`, `ArtProvider` (`tileset()`, `texture(id)`), and a test
+scene showing all 16 masks of every tile type. First step with something to F5. `Game` needs
+`t` (tunables) by then. Decide bedrock's dither pattern (open question 2).
 
 ## How to run the checks
 
@@ -67,18 +72,37 @@ before autoloads exist, so they can only touch `core/`.
    `damage_decay_s`, `aim_assist_deg`, `haptics`, `haptic_ms`, `min_view_height_px`,
    `desktop_scale`, `cam_*`, `joystick_mm`, `jump_button_mm`. All carry the spec's numbers.
 
+9. **Noise frequencies live in `PlanetDef`, not `Tunables`** (agreed 2026-11-12), with the other
+   generation dials (`cave_min_depth`, `cave_ease_depth`, `layer_wobble`, thresholds).
+10. **Cave tuning, step 3.** Spec starting values (`freq_cave` 0.045, `cave_threshold` 0.42) gave
+    small isolated pockets. Now `freq_cave` 0.024, `cave_threshold` 0.32, `cave_y_scale` 1.7
+    (flatter, walkable galleries).
+11. **Worm tunnels: a cave field the spec does not have.** `abs(tunnel_noise) < tunnel_width`
+    also carves air, linking caverns into a network. `tunnel_width = 0` in `home.tres` restores
+    the spec's single-field rule.
+12. **Cave easing and `cave_min_depth` use depth below the local surface**, not absolute y, so
+    valleys do not get caves breaching the surface. Layer boundaries and bedrock use absolute y.
+13. **Bedrock starts at y = 320 and is infinite below.** Spec has bedrock at `y >= 320` but the
+    world only 320 tiles deep, so no generated chunk would contain it. `gen_chunk` returns solid
+    bedrock for any chunk row >= 10; step 5's `ChunkManager` should not clamp at the bottom.
+14. **Crystal reuses the ore noise field** with its own threshold, below the third layer boundary.
+15. **`gen_chunk`'s seed parameter is `world_seed`**; `seed` shadows a global function.
+
 ## Open questions
 
-1. **Noise frequencies vs `gen_chunk` signature.** Spec section 4 says the frequencies are
-   tunables but `gen_chunk(planet, seed, chunk)` takes no `Tunables`. Proposal for step 3: move
-   `freq_surface / freq_cave / freq_ore` from `Tunables` to `PlanetDef` (they are per-planet
-   generation dials, and changing them invalidates saved edits).
+1. Resolved: see deviation 9.
 2. **Tile values the spec does not give** (chosen in step 2, change in the `.tres`):
    crystal `hardness_s` 1.5, `fill` 3, `sparkle` on; bedrock `min_laser_tier` 99, `fill` 2
    (same dither as rock; step 4 should probably give it its own pattern); ore `fill` 2.
 3. **Break speed in the tuning panel.** Spec section 10 lists break speed as the first fun
    lever "in the tuning panel", but hardness lives in `TileDef`, and the panel only lists
-   `Tunables` floats. Decide by step 8; smallest fix is one `laser_power` multiplier in `Tunables`.
+   `Tunables` floats. **Decided 2026-11-12:** add one `laser_power` multiplier to `Tunables` in step 8.
+4. **Step 8's check cannot pass as written.** "Dig a shaft to bedrock" needs 180 tiles of hard
+   rock, which is unbreakable in milestone 1 on purpose. With tunnels on, bedrock is reachable
+   through caves; otherwise change the check to "dig to the hard rock layer".
+5. **Golden hashes** in `test_world_gen.gd` were produced on Linux arm64. If `check.sh` fails
+   only on `test_golden_hash` on the Mac, noise is not bit-identical across platforms (spec
+   risk 2); record it here rather than editing the hash.
 
 ## Known issues / notes
 
