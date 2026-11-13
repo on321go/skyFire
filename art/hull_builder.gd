@@ -1,28 +1,38 @@
 class_name HullBuilder
-## Draws a ship exterior from a grid of cells, in the Ship Constructor style: a thick hard
-## outline, an inner frame line, panel grid, cockpit glass, doors, portholes and engine bells.
+## Draws a ship exterior in the Ship Constructor style: a thick hard outline, an inner frame
+## line, panel grid, cockpit glass, doors, portholes, engine bells, thrusters.
 ##
-## A hull is rows of characters, one per 32 px cell (2 x 2 tiles), so a hull can later be
-## buried on the tile grid and cut into sections along cell seams (design bible section 6).
+## A hull spec is a Dictionary:
+##   "rows":     the core, one character per 32 px cell (2 x 2 tiles), so a hull can be buried
+##               on the tile grid and cut into sections along cell seams (design bible section 6)
+##   "shapes":   extra hull sections as polygons, flat [x0, y0, x1, y1, ...] in cell units
+##               measured from the core's top-left. They join the core: same outline, frame
+##               and panelling. Noses, fins, towers, booms, belly pods.
+##   "features": attachments, each {"type": ...}:
+##       thruster  {x, y, len}  rear engine pointing left on a nacelle tube `len` cells long
+##       bell      {x, y}       engine bell hanging down from (x, y)
+##       leg       {x, y}       landing leg hanging down from (x, y)
+##       window    {poly}       glass of any shape (cockpits)
+##       port      {x, y}       porthole centred at (x, y)
+##       hoop      {x, y, r}    ring behind the hull (antenna loop, docking ring)
+##
+## Core cell characters:
 ##   .  empty            #  hull plate        S  dense panel (cargo, radiator)
 ##   C  cockpit glass (adjacent C cells merge into one canopy)
 ##   W  porthole         D  door / airlock    E  hull with an engine bell below
 ##   A  hull with an antenna on top           L  hull with a landing leg below
 ##   T  hull with a hazard stripe band
-## Wedges shape the silhouette. Each is a cell cut by one straight edge:
+## Wedges, each a cell cut by one straight edge:
 ##   top edges (hull below the line):    1 rises 45 deg to the right, 2 falls 45 deg;
 ##                                       q r  a shallow rise over two cells;  u v  a shallow fall
 ##   bottom edges (hull above the line): 3 belly rising 45 deg to the right, 4 belly falling;
 ##                                       j k  a shallow rising belly;  m n  a shallow falling belly
-## A needle nose is "uv" over "jk"; a tail fin is "2" on top of the rear cell.
 
 const CELL := 32
-const PAD_SIDE := 8
-const PAD_TOP := 22
-const PAD_BOTTOM := 30
+const PAD := 6
 const OUTLINE := 2           # px: the thick outer line
 const FRAME_AT := 5          # px in from the edge: the thin inner frame line
-const CHAMFER := 9           # px cut off every convex corner
+const CHAMFER := 9           # px cut off every convex corner of the core
 
 ## char -> [is_bottom_edge, y at the cell's left side, y at its right side], y measured down from the cell top.
 const WEDGES: Dictionary[String, Array] = {
@@ -31,43 +41,80 @@ const WEDGES: Dictionary[String, Array] = {
 }
 
 
-static func size_of(rows: PackedStringArray) -> Vector2i:
-	return Vector2i(rows[0].length() * CELL + PAD_SIDE * 2, rows.size() * CELL + PAD_TOP + PAD_BOTTOM)
-
-
-## The y of the hull's bottom edge inside the image (where it would rest on the ground).
-static func keel_y(rows: PackedStringArray) -> int:
-	return PAD_TOP + rows.size() * CELL
-
-
-static func build(rows: PackedStringArray, line: Color, dim: Color, bg: Color, bright: Color, rng_seed: int) -> Image:
+static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: Color, rng_seed: int) -> Image:
+	var rows := PackedStringArray(spec["rows"])
 	var cols := rows[0].length()
-	var size := size_of(rows)
-	var full := Rect2i(Vector2i.ZERO, size)
+	var shapes: Array[PackedVector2Array] = []
+	for flat: Array in spec.get("shapes", []):
+		shapes.append(_poly(flat))
+	var features: Array = spec.get("features", [])
+	var soft := line.darkened(0.2)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = rng_seed
 
-	# 1. silhouette
+	# 0. bounds in cell units, then the pixel offset of the core's top-left
+	var lo := Vector2.ZERO
+	var hi := Vector2(cols, rows.size())
+	for r in rows.size():
+		assert(rows[r].length() == cols, "hull rows must be the same width")
+		if "A" in rows[r]:
+			lo.y = minf(lo.y, r - 0.7)
+		if "E" in rows[r] or "L" in rows[r]:
+			hi.y = maxf(hi.y, r + 1.8)
+	for poly in shapes:
+		for p in poly:
+			lo = lo.min(p)
+			hi = hi.max(p)
+	for f: Dictionary in features:
+		var at := Vector2(f.get("x", 0.0), f.get("y", 0.0))
+		match f["type"]:
+			"thruster":
+				lo = lo.min(Vector2(at.x - float(f["len"]) - 0.5, at.y - 0.5))
+				hi = hi.max(at + Vector2(0.0, 0.5))
+			"bell", "leg":
+				hi = hi.max(at + Vector2(0.5, 0.8))
+			"hoop":
+				lo = lo.min(at - Vector2.ONE * (float(f["r"]) + 0.1))
+				hi = hi.max(at + Vector2.ONE * (float(f["r"]) + 0.1))
+	var off := Vector2i(PAD, PAD) - Vector2i((lo * CELL).floor())
+	var size := Vector2i(((hi - lo) * CELL).ceil()) + Vector2i(PAD, PAD) * 2
+	var full := Rect2i(Vector2i.ZERO, size)
+	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+
+	# 1. things that sit behind the hull
+	for f: Dictionary in features:
+		if f["type"] == "hoop":
+			_hoop(img, _at(f, off), float(f["r"]) * CELL, line)
+		elif f["type"] == "thruster":
+			_thruster(img, Vector2i(_at(f, off)), int(float(f["len"]) * CELL), line, dim, bg)
+
+	# 2. silhouette: core cells plus extra sections
 	var mask := BitMap.new()
 	mask.create(size)
 	for r in rows.size():
-		assert(rows[r].length() == cols, "hull rows must be the same width")
 		for c in cols:
 			var ch := rows[r][c]
 			if ch == ".":
 				continue
-			var o := _origin(c, r)
+			var o := off + Vector2i(c, r) * CELL
 			for py in CELL:
 				for px in CELL:
 					if _in_cell(ch, px, py) and not _chamfered(rows, c, r, ch, px, py):
 						mask.set_bit(o.x + px, o.y + py, true)
+	var core_inner := _eroded(mask, 1, full)                 # the core alone, for section seams
+	var core_mask := _eroded(mask, 0, full)
+	for poly in shapes:
+		var px_poly := _to_px(poly, off)
+		var box := _bounds(px_poly).intersection(full)
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				if Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), px_poly):
+					mask.set_bit(x, y, true)
 
-	# 2. shells: outline band, inner frame line, interior
+	# 3. shells: outline band, inner frame line, interior
 	var inside_outline := _eroded(mask, OUTLINE, full)
 	var frame_outer := _eroded(mask, FRAME_AT, full)
 	var interior := _eroded(mask, FRAME_AT + 1, full)
-
-	var img := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for y in size.y:
 		for x in size.x:
 			if not mask.get_bit(x, y):
@@ -75,37 +122,47 @@ static func build(rows: PackedStringArray, line: Color, dim: Color, bg: Color, b
 			if not inside_outline.get_bit(x, y):
 				img.set_pixel(x, y, line)
 			elif frame_outer.get_bit(x, y) and not interior.get_bit(x, y):
-				img.set_pixel(x, y, line.darkened(0.2))
+				img.set_pixel(x, y, soft)
 			else:
 				img.set_pixel(x, y, bg)
 
-	# 3. panel work inside the frame
-	for r in rows.size():
-		for c in cols:
-			var ch := rows[r][c]
-			if ch == "." or WEDGES.has(ch):
+	# 3b. section seams: where an extra section joins the core, the core's edge stays visible
+	if not shapes.is_empty():
+		for y in size.y:
+			for x in size.x:
+				if core_mask.get_bit(x, y) and not core_inner.get_bit(x, y) and interior.get_bit(x, y):
+					img.set_pixel(x, y, soft)
+
+	# 4. panel work inside the frame, on the 32 px lattice across core and extra sections alike
+	var c0 := floori(lo.x)
+	var r0 := floori(lo.y)
+	for r in range(r0, ceili(hi.y)):
+		for c in range(c0, ceili(hi.x)):
+			var ch := _cell(rows, c, r)
+			if WEDGES.has(ch):
 				continue
-			var o := _origin(c, r)
-			if _plate(rows, c + 1, r):                       # seam to the right
-				for py in CELL:
-					_dot(img, interior, o.x + CELL - 1, o.y + py, dim)
-			if _plate(rows, c, r + 1):                       # seam below
-				for px in CELL:
-					_dot(img, interior, o.x + px, o.y + CELL - 1, dim)
+			var o := off + Vector2i(c, r) * CELL
+			var core := ch != "."
+			if not core and not _dot_ok(interior, o.x + CELL / 2, o.y + CELL / 2):
+				# lattice cell mostly outside an extra section: seams only
+				_seams(img, interior, o, dim, true, true)
+				continue
+			_seams(img, interior, o, dim, not core or _plate(rows, c + 1, r) or _cell(rows, c + 1, r) == ".",
+					not core or _plate(rows, c, r + 1) or _cell(rows, c, r + 1) == ".")
 			if ch == "S":                                    # dense panel
 				for py in range(4, CELL - 5):
 					for px in range(4, CELL - 5):
 						if (px + py) % 2 == 0:
 							_dot(img, interior, o.x + px, o.y + py, dim)
-				_box(img, interior, Rect2i(o.x + 3, o.y + 3, CELL - 7, CELL - 7), line.darkened(0.2), 1)
+				_box(img, interior, Rect2i(o.x + 3, o.y + 3, CELL - 7, CELL - 7), soft, 1)
 			elif ch == "T":                                  # hazard stripes across the middle
 				for py in range(11, 21):
 					for px in CELL:
-						_dot(img, interior, o.x + px, o.y + py, line.darkened(0.2) if (px + py) % 8 < 4 else bg)
+						_dot(img, interior, o.x + px, o.y + py, soft if (px + py) % 8 < 4 else bg)
 				for px in CELL:
-					_dot(img, interior, o.x + px, o.y + 10, line.darkened(0.2))
-					_dot(img, interior, o.x + px, o.y + 21, line.darkened(0.2))
-			elif ch == "#":
+					_dot(img, interior, o.x + px, o.y + 10, soft)
+					_dot(img, interior, o.x + px, o.y + 21, soft)
+			elif ch == "#" or ch == ".":
 				var roll := rng.randf()
 				if roll < 0.3:                               # sparse dots
 					for py in range(6, CELL - 6, 4):
@@ -114,47 +171,83 @@ static func build(rows: PackedStringArray, line: Color, dim: Color, bg: Color, b
 				elif roll < 0.45:                            # vent
 					for i in 4:
 						for px in range(9, 23):
-							_dot(img, interior, o.x + px, o.y + 10 + i * 3, line.darkened(0.2))
+							_dot(img, interior, o.x + px, o.y + 10 + i * 3, soft)
 				elif roll < 0.55:                            # hatch plate
-					_box(img, interior, Rect2i(o.x + 8, o.y + 8, 15, 15), line.darkened(0.2), 1)
+					_box(img, interior, Rect2i(o.x + 8, o.y + 8, 15, 15), soft, 1)
 					_dot(img, interior, o.x + 15, o.y + 15, bright)
 			_dot(img, interior, o.x + 2, o.y + 2, line)      # rivets
 			_dot(img, interior, o.x + CELL - 4, o.y + 2, line)
 
-	# 4. features
+	# 5. core features
 	for r in rows.size():
 		var c := 0
 		while c < cols:
 			var ch := rows[r][c]
-			var o := _origin(c, r)
+			var o := off + Vector2i(c, r) * CELL
 			match ch:
 				"C":
 					var run := c
 					while run + 1 < cols and rows[r][run + 1] == "C":
 						run += 1
-					_glass(img, mask, Rect2i(o.x + 5, o.y + 6, (run - c + 1) * CELL - 10, CELL - 13), line, dim, bg, bright, 4)
+					_glass(img, inside_outline, Rect2i(o.x + 5, o.y + 6, (run - c + 1) * CELL - 10, CELL - 13), line, dim, bg, bright, 4)
 					c = run
 				"W":
-					_glass(img, mask, Rect2i(o.x + 9, o.y + 9, 14, 14), line, dim, bg, bright, 4)
+					_glass(img, inside_outline, Rect2i(o.x + 9, o.y + 9, 14, 14), line, dim, bg, bright, 4)
 				"D":
-					_door(img, mask, o, line, dim, bg, bright)
+					_door(img, inside_outline, o, line, dim, bg, bright)
 				"E":
 					if not _solid(rows, c, r + 1):
-						_engine(img, o, line, dim, bg)
+						_engine(img, Vector2i(o.x + CELL / 2, o.y + CELL), line, dim, bg)
 				"A":
 					if not _solid(rows, c, r - 1):
 						_antenna(img, o, line, bright)
 				"L":
 					if not _solid(rows, c, r + 1):
-						_leg(img, o, line)
+						_leg(img, Vector2i(o.x + CELL / 2, o.y + CELL), line)
 			c += 1
+
+	# 6. attachments in front
+	for f: Dictionary in features:
+		match f["type"]:
+			"bell":
+				_engine(img, Vector2i(_at(f, off)), line, dim, bg)
+			"leg":
+				_leg(img, Vector2i(_at(f, off)), line)
+			"port":
+				var p := Vector2i(_at(f, off))
+				_glass(img, inside_outline, Rect2i(p.x - 7, p.y - 7, 14, 14), line, dim, bg, bright, 4)
+			"window":
+				_window(img, inside_outline, _to_px(_poly(f["poly"]), off), line, dim, bg, bright)
 	return img
 
 
 # --- geometry ---
 
-static func _origin(c: int, r: int) -> Vector2i:
-	return Vector2i(PAD_SIDE + c * CELL, PAD_TOP + r * CELL)
+static func _poly(flat: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, flat.size() - 1, 2):
+		out.append(Vector2(flat[i], flat[i + 1]))
+	return out
+
+
+static func _to_px(poly: PackedVector2Array, off: Vector2i) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p in poly:
+		out.append(p * CELL + Vector2(off))
+	return out
+
+
+static func _bounds(poly: PackedVector2Array) -> Rect2i:
+	var lo := poly[0]
+	var hi := poly[0]
+	for p in poly:
+		lo = lo.min(p)
+		hi = hi.max(p)
+	return Rect2i(Vector2i(lo.floor()), Vector2i((hi - lo).ceil()) + Vector2i.ONE)
+
+
+static func _at(f: Dictionary, off: Vector2i) -> Vector2:
+	return Vector2(f["x"], f["y"]) * CELL + Vector2(off)
 
 
 static func _cell(rows: PackedStringArray, c: int, r: int) -> String:
@@ -180,7 +273,7 @@ static func _in_cell(ch: String, px: int, py: int) -> bool:
 	return py + 0.5 <= edge if w[0] else py + 0.5 >= edge
 
 
-## Convex corners of full cells are cut at 45 degrees.
+## Convex corners of full core cells are cut at 45 degrees.
 static func _chamfered(rows: PackedStringArray, c: int, r: int, ch: String, px: int, py: int) -> bool:
 	if WEDGES.has(ch):
 		return false
@@ -218,9 +311,22 @@ static func _put(img: Image, x: int, y: int, c: Color) -> void:
 		img.set_pixel(x, y, c)
 
 
+static func _dot_ok(clip: BitMap, x: int, y: int) -> bool:
+	var s := clip.get_size()
+	return x >= 0 and y >= 0 and x < s.x and y < s.y and clip.get_bit(x, y)
+
+
 static func _dot(img: Image, clip: BitMap, x: int, y: int, c: Color) -> void:
-	if x >= 0 and y >= 0 and x < img.get_width() and y < img.get_height() and clip.get_bit(x, y):
+	if _dot_ok(clip, x, y):
 		img.set_pixel(x, y, c)
+
+
+static func _seams(img: Image, clip: BitMap, o: Vector2i, c: Color, right: bool, below: bool) -> void:
+	for i in CELL:
+		if right:
+			_dot(img, clip, o.x + CELL - 1, o.y + i, c)
+		if below:
+			_dot(img, clip, o.x + i, o.y + CELL - 1, c)
 
 
 static func _box(img: Image, clip: BitMap, r: Rect2i, c: Color, th: int) -> void:
@@ -245,7 +351,7 @@ static func _line(img: Image, a: Vector2i, b: Vector2i, c: Color, th: int) -> vo
 				_put(img, int(p.x) + ox, int(p.y) + oy, c)
 
 
-## A window: thick frame with cut corners, hatched glass, two bright glints.
+## A rectangular window: thick frame with cut corners, hatched glass, bright glints.
 static func _glass(img: Image, clip: BitMap, r: Rect2i, line: Color, dim: Color, bg: Color, bright: Color, cut: int) -> void:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
@@ -269,6 +375,24 @@ static func _glass(img: Image, clip: BitMap, r: Rect2i, line: Color, dim: Color,
 			_dot(img, clip, r.position.x + 12 + i, r.position.y + 11 - i, bright)
 
 
+## Glass of any shape: thick frame, hatch, glints.
+static func _window(img: Image, clip: BitMap, poly: PackedVector2Array, line: Color, dim: Color, bg: Color, bright: Color) -> void:
+	var box := _bounds(poly)
+	for y in range(box.position.y, box.end.y):
+		for x in range(box.position.x, box.end.x):
+			var p := Vector2(x + 0.5, y + 0.5)
+			if not Geometry2D.is_point_in_polygon(p, poly):
+				continue
+			var framed := false
+			for d: Vector2 in [Vector2(2, 0), Vector2(-2, 0), Vector2(0, 2), Vector2(0, -2)]:
+				framed = framed or not Geometry2D.is_point_in_polygon(p + d, poly)
+			_dot(img, clip, x, y, line if framed else (dim if (x + y) % 4 == 0 else bg))
+	var g := Vector2i(box.position) + Vector2i(box.size.x / 3, box.size.y / 2 + 2)
+	for i in 4:
+		if Geometry2D.is_point_in_polygon(Vector2(g.x + i, g.y - i), poly):
+			_dot(img, clip, g.x + i, g.y - i, bright)
+
+
 static func _door(img: Image, clip: BitMap, o: Vector2i, line: Color, dim: Color, bg: Color, bright: Color) -> void:
 	var r := Rect2i(o.x + 8, o.y + 5, 16, CELL - 8)
 	for y in range(r.position.y, r.end.y):
@@ -290,10 +414,10 @@ static func _door(img: Image, clip: BitMap, o: Vector2i, line: Color, dim: Color
 	_dot(img, clip, o.x + 16, o.y + 2, bright)
 
 
-## Engine bell hanging below the cell: neck, flared nozzle, rim.
-static func _engine(img: Image, o: Vector2i, line: Color, dim: Color, bg: Color) -> void:
-	var cx := o.x + CELL / 2
-	var y0 := o.y + CELL
+## Engine bell hanging down from `top` (centre x, y of the surface it hangs from).
+static func _engine(img: Image, top: Vector2i, line: Color, dim: Color, bg: Color) -> void:
+	var cx := top.x
+	var y0 := top.y
 	_fill(img, Rect2i(cx - 7, y0, 14, 5), line)              # neck collar
 	_fill(img, Rect2i(cx - 5, y0 + 2, 10, 3), bg)
 	for i in 16:                                             # flare
@@ -305,6 +429,32 @@ static func _engine(img: Image, o: Vector2i, line: Color, dim: Color, bg: Color)
 	_fill(img, Rect2i(cx - 14, y0 + 21, 28, 3), line)        # rim
 
 
+## Rear thruster: a nacelle tube running left from `at` for `length` px, ending in a bell.
+static func _thruster(img: Image, at: Vector2i, length: int, line: Color, dim: Color, bg: Color) -> void:
+	var x0 := at.x - length                                  # where the tube ends and the bell starts
+	for x in range(x0, at.x + 4):                            # tube
+		for dy in range(-6, 7):
+			var edge := absi(dy) >= 5
+			_put(img, x, at.y + dy, line if edge else (dim if (x - x0) % 8 == 0 else bg))
+	_fill(img, Rect2i(x0 - 5, at.y - 7, 5, 14), line)        # collar
+	_fill(img, Rect2i(x0 - 3, at.y - 5, 3, 10), bg)
+	for i in 16:                                             # flare, opening to the left
+		var half := 5 + int(i * 0.5)
+		var x := x0 - 5 - i
+		for y in range(at.y - half, at.y + half):
+			var edge := mini(y - (at.y - half), (at.y + half - 1) - y)
+			_put(img, x, y, line if edge < 2 else (dim if (x + y) % 3 == 0 and i > 3 else bg))
+	_fill(img, Rect2i(x0 - 24, at.y - 14, 3, 28), line)      # rim
+
+
+static func _hoop(img: Image, at: Vector2, radius: float, line: Color) -> void:
+	var r := ceili(radius) + 2
+	for y in range(-r, r + 1):
+		for x in range(-r, r + 1):
+			if absf(Vector2(x, y).length() - radius) <= 1.2:
+				_put(img, int(at.x) + x, int(at.y) + y, line)
+
+
 static func _antenna(img: Image, o: Vector2i, line: Color, bright: Color) -> void:
 	var x := o.x + CELL / 2
 	_line(img, Vector2i(x, o.y - 1), Vector2i(x, o.y - 16), line, 2)
@@ -313,9 +463,7 @@ static func _antenna(img: Image, o: Vector2i, line: Color, bright: Color) -> voi
 	_fill(img, Rect2i(x, o.y - 19, 2, 2), bright)
 
 
-static func _leg(img: Image, o: Vector2i, line: Color) -> void:
-	var x := o.x + CELL / 2
-	var y := o.y + CELL
-	_line(img, Vector2i(x, y), Vector2i(x - 6, y + 20), line, 2)
-	_line(img, Vector2i(x + 6, y), Vector2i(x - 4, y + 12), line, 1)
-	_fill(img, Rect2i(x - 14, y + 21, 18, 3), line)
+static func _leg(img: Image, top: Vector2i, line: Color) -> void:
+	_line(img, top, Vector2i(top.x - 6, top.y + 20), line, 2)
+	_line(img, Vector2i(top.x + 6, top.y), Vector2i(top.x - 4, top.y + 12), line, 1)
+	_fill(img, Rect2i(top.x - 14, top.y + 21, 18, 3), line)

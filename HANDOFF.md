@@ -272,6 +272,14 @@ before autoloads exist, so they can only touch `core/`.
 - Sheet v2: `HullBuilder` gained shallow wedge cells (`q r u v j k m n`) and a hazard-stripe
   cell (`T`); all eight hulls redrawn with needle noses, tail fins, undercut bellies and one
   long wedge warship. Twin prongs were tried and dropped: in side view they read as jaws.
+- Sheet v2 was rejected ("not what I was going for"). Joey painted over the v1 sheet instead:
+  the v1 bodies stay as the baseline and his additions are the ship architecture: rear
+  thrusters on nacelle tubes, nose cones with trapezoid cockpit windows, delta side fins, tall
+  twin towers, a central spire, horns, hoops, forward twin booms, belly pods with engines.
+- Sheet v3: `HullBuilder.build()` now takes a spec (`rows` + free-form `shapes` polygons +
+  `features`: thruster, bell, leg, window, port, hoop; see the file header). Extra sections get
+  the same outline, frame and panelling, and the core's edge stays visible as a seam. His eight
+  paint-overs are redrawn as specs in `tools/ship_concepts.gd` (A Dart to H Longhaul).
 - Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add

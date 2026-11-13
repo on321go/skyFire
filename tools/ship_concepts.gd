@@ -1,32 +1,86 @@
 extends SceneTree
-## Concept sheet: draws every hull in HULLS with HullBuilder, with the astronaut for scale,
+## Concept sheet: draws every hull in hulls() with HullBuilder, with the astronaut for scale,
 ## to debug_out/ship_concepts.png (2x). Not part of the game yet.
 ##   godot --headless --path . -s res://tools/ship_concepts.gd
+##
+## Sheet v3 (2026-11-13): Joey's paint-overs of the v1 hulls, redrawn. The v1 bodies are the
+## cores; his additions are the "shapes" and "features".
 
-const HULLS: Array[Dictionary] = [
-	{"name": "1 DART - pod", "rows": ["2.....", "#ACCuv", "4ED#jk"]},
-	{"name": "2 HOPPER - scout", "rows": ["2.......", "##uv....", "#W#CCuv.", "4E#E#D3."]},
-	{"name": "3 MULE - light hauler", "rows": ["2.......", "#SSSSC2.", "#SSSS##2", "4E#E#LD3"]},
-	{"name": "4 KESTREL - explorer", "rows": ["..2.......", "1###AWCCuv", "#SS#T###jk", "4E#EE#D3.."]},
-	{"name": "5 ANVIL - tanker", "rows": [".1AA2.", "1#CC#2", "#S##W#", "#TTTT#", "4EEEE3"]},
-	{"name": "6 LONGHAUL - freighter", "rows": ["1CC2........", "###SSSSSS#uv", "#W#SSSSSS#jk", "4E#E.LE.E3.."]},
-	{"name": "7 BASTION - heavy", "rows": ["1AA2........", "#CCCuv......", "######uv....", "#W#SS###uv..", "#D#SS#T###uv", "4E#EE#EE##jk"]},
-	{"name": "8 ARK - habitat", "rows": ["...1WAAW2.....", "2.1#######uv..", "##W#W#W###CCuv", "#SSS##T#SSS#jk", "#SSS#D##SSS3..", "4E#EE#EE#E3..."]},
-]
-const GAP := 26
-const SHEET_W := 900
+const GAP := 22
+const SHEET_W := 1000
+
+
+func hulls() -> Array[Dictionary]:
+	return [
+		{"name": "A DART", "rows": ["1A##", "#ED#"],
+			"shapes": [[3.6, 0.02, 5.9, 0.5, 6.35, 0.8, 6.35, 1.2, 5.9, 1.5, 3.6, 1.98]],
+			"features": [
+				{"type": "hoop", "x": 4.7, "y": 0.14, "r": 0.28}, {"type": "hoop", "x": 4.7, "y": 1.88, "r": 0.28},
+				{"type": "thruster", "x": 0.5, "y": 0.6, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.4},
+				{"type": "window", "poly": [5.5, 0.7, 6.1, 0.86, 6.1, 1.14, 5.5, 1.3]},
+				{"type": "port", "x": 2.5, "y": 0.5}]},
+		{"name": "B MULE", "rows": ["1SSS#W2", "#SSS#W#", "LE#E#D3"],
+			"shapes": [
+				[1.1, 0.05, 1.3, -0.4, 2.7, -0.4, 2.9, 0.05],
+				[5.2, 0.1, 5.5, -0.4, 7.0, -0.4, 8.5, 0.45, 10.3, 0.5, 10.3, 0.9, 8.4, 0.9, 7.6, 1.05, 6.9, 1.0, 6.0, 0.1],
+				[5.2, 2.9, 5.5, 3.4, 7.0, 3.4, 8.5, 2.55, 10.3, 2.5, 10.3, 2.1, 8.4, 2.1, 7.6, 1.95, 6.9, 2.0, 6.0, 2.9]],
+			"features": [
+				{"type": "thruster", "x": 0.6, "y": 0.45, "len": 2.4}, {"type": "thruster", "x": 0.1, "y": 2.35, "len": 1.9},
+				{"type": "window", "poly": [6.25, 1.15, 6.8, 1.3, 6.8, 1.7, 6.25, 1.85]}]},
+		{"name": "C KESTREL", "rows": ["..1AWCC2", "1##S###C", "#SS#W#D3", "4E#EE#3."],
+			"features": [
+				{"type": "hoop", "x": 4.5, "y": -0.02, "r": 0.3}, {"type": "hoop", "x": 6.9, "y": 3.4, "r": 0.3},
+				{"type": "thruster", "x": 2.45, "y": 0.6, "len": 2.3}, {"type": "thruster", "x": 0.45, "y": 1.6, "len": 1.2},
+				{"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.9}]},
+		{"name": "D ANVIL", "rows": [".1AA2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"],
+			"shapes": [[0.1, 1.9, -1.35, 4.8, 0.1, 4.8], [5.9, 1.9, 7.35, 4.8, 5.9, 4.8]],
+			"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]},
+		{"name": "E BASTION", "rows": ["...1AA2...", "..1CCCC2..", "1########2", "#W#SS#W##C", "#D#SS####3", "4E#EE#EE3."],
+			"shapes": [
+				[2.5, 1.0, 4.0, -4.2, 4.8, -4.2, 4.8, -1.4, 4.45, -1.2, 4.45, 0.05, 3.2, 1.0],
+				[7.5, 1.0, 6.0, -4.2, 5.2, -4.2, 5.2, -1.4, 5.55, -1.2, 5.55, 0.05, 6.8, 1.0],
+				[0.15, 4.3, 0.15, 6.35, 1.15, 6.35, 1.15, 5.6, 0.6, 4.9],
+				[9.85, 4.3, 9.85, 6.35, 8.85, 6.35, 8.85, 5.6, 9.4, 4.9]],
+			"features": [
+				{"type": "hoop", "x": -0.05, "y": 3.3, "r": 0.3}, {"type": "hoop", "x": 10.05, "y": 3.3, "r": 0.3},
+				{"type": "bell", "x": 0.65, "y": 6.35}, {"type": "bell", "x": 9.35, "y": 6.35}]},
+		{"name": "F ARK", "rows": ["....1W#W2....", "..1#######2..", "1##W#W#W###C2", "#SSS####SSS#C", "#SSS#D##SSS##", "4###########3", ".4E#EE#EE#E3."],
+			"shapes": [
+				[4.3, 0.9, 5.55, -5.3, 6.0, -5.5, 7.0, -5.5, 7.45, -5.3, 8.7, 0.9],
+				[0.05, 2.4, 0.05, -0.3, 0.9, -0.3, 1.9, 2.1],
+				[12.95, 2.4, 12.95, -0.3, 12.1, -0.3, 11.1, 2.1]],
+			"features": [
+				{"type": "window", "poly": [6.05, -4.7, 6.95, -4.7, 7.25, -3.85, 5.75, -3.85]},
+				{"type": "window", "poly": [5.55, -2.9, 5.95, -2.9, 5.75, -1.5, 5.3, -1.5]},
+				{"type": "window", "poly": [7.05, -3.0, 7.45, -3.0, 7.65, -2.2, 7.25, -2.2]},
+				{"type": "window", "poly": [7.35, -1.9, 7.75, -1.9, 7.9, -1.35, 7.5, -1.35]}]},
+		{"name": "G CRUISER", "rows": ["#SSS###uv.", "#SSS#W#WWW", "######Djk."],
+			"shapes": [
+				[0.15, 0.1, 0.7, -0.6, 2.3, -0.6, 2.9, 0.1],
+				[0.4, 2.9, 0.9, 3.4, 4.2, 3.4, 4.7, 2.9],
+				[0.1, 1.0, -0.45, 0.85, -0.3, 1.27, -0.45, 1.7, 0.1, 1.55]],
+			"features": [
+				{"type": "thruster", "x": 0.1, "y": 0.5, "len": 0.4}, {"type": "thruster", "x": 0.1, "y": 2.1, "len": 0.4},
+				{"type": "leg", "x": 1.1, "y": 3.4}, {"type": "bell", "x": 2.3, "y": 3.4}, {"type": "bell", "x": 3.7, "y": 3.4}]},
+		{"name": "H LONGHAUL", "rows": ["1CC2.......", "###SSSSSS2.", "#W#SSSSSSW2", "D#########3"],
+			"shapes": [[0.4, 3.9, 1.4, 4.85, 5.3, 4.85, 6.8, 3.9]],
+			"features": [
+				{"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.5},
+				{"type": "bell", "x": 2.0, "y": 4.85}, {"type": "bell", "x": 3.3, "y": 4.85}, {"type": "bell", "x": 4.6, "y": 4.85},
+				{"type": "port", "x": 10.25, "y": 2.72}]},
+	]
 
 
 func _init() -> void:
 	var t := load("res://data/tunables.tres") as Tunables
+	var specs := hulls()
 	var sheet_rows: Array[Array] = [[]]
 	var x := GAP
 	var images: Array[Image] = []
-	for i in HULLS.size():
-		var rows := PackedStringArray(HULLS[i]["rows"])
-		var img := HullBuilder.build(rows, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 100 + i)
+	for i in specs.size():
+		var img := HullBuilder.build(specs[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 100 + i)
 		images.append(img)
-		if x + img.get_width() + GAP > SHEET_W and not sheet_rows[-1].is_empty():
+		if x + img.get_width() + GAP + 16 > SHEET_W and not sheet_rows[-1].is_empty():
 			sheet_rows.append([])
 			x = GAP
 		sheet_rows[-1].append(i)
@@ -45,7 +99,7 @@ func _init() -> void:
 	var y := GAP
 	for ri in sheet_rows.size():
 		x = GAP
-		var ground := y + row_h[ri] - 6                       # engine rims and legs rest here
+		var ground := y + row_h[ri] - HullBuilder.PAD       # the lowest bell rim or leg rests here
 		for gx in range(0, SHEET_W, 2):
 			sheet.set_pixel(gx, ground, t.color_dim)
 		for i: int in sheet_rows[ri]:
