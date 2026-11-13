@@ -1,6 +1,6 @@
 extends Node2D
 ## The on-foot world scene: chunk streaming, one astronaut, follow camera.
-## F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
+## ` (backtick) or F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
 
 const STATS_WINDOW_S := 2.0
 
@@ -35,7 +35,7 @@ func _exit_tree() -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_F4:
+	if key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_QUOTELEFT or key.physical_keycode == KEY_F4):
 		var fly := not _debug_camera.is_current()
 		if fly:
 			_debug_camera.position = _camera.get_screen_center_position()
@@ -69,4 +69,4 @@ func _process(delta: float) -> void:
 		cell.x, cell.y, WorldCoords.wrap_x(cell.x, Game.planet.ring_tiles()), Game.world_seed,
 		_astronaut.velocity.x, _astronaut.velocity.y,
 		"floor" if _astronaut.is_on_floor() else "air",
-		"  FLY CAM (F4)" if _debug_camera.is_current() else ""]
+		"  FLY CAM (` to exit)" if _debug_camera.is_current() else ""]

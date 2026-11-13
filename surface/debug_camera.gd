@@ -1,6 +1,6 @@
 extends Camera2D
 ## Free-fly camera. Debug only (reads the keyboard directly; gameplay never does).
-## F4 toggles it in the surface scene. WASD or arrows to fly, Shift for slow.
+## ` (backtick) or F4 toggles it in the surface scene. WASD or arrows to fly, Shift for slow.
 
 
 func _physics_process(delta: float) -> void:

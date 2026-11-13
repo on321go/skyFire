@@ -38,7 +38,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   auto-step, generated 5-frame sprite. Driven only by `PlayerInput`, filled by
   `LocalInputSource` from Input Map actions (keyboard A/D/Space/E, gamepad sticks/A/X).
 - `FollowCamera` (sibling of the astronaut): smoothing 8, 1-tile vertical dead zone.
-- F4 toggles the free-fly debug camera and pauses the astronaut's input.
+- Backtick (or F4; on a MacBook that needs Fn) toggles the free-fly debug camera and pauses the
+  astronaut's input.
 - `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
   `godot --headless --path . -s res://tools/dump_planet.gd -- --seed=1`.
 - `TileDef`, `PlanetDef`, `Tunables` in `core/defs/`; instances in `data/tiles/*.tres` (8 tiles),
@@ -158,6 +159,10 @@ before autoloads exist, so they can only touch `core/`.
    risk 2); record it here rather than editing the hash.
 
 ## Known issues / notes
+
+- MacBook function keys are system keys without Fn. The spec binds `debug_panel` to F3
+  (Mission Control); give it a second, non-function key when the tuning panel is built (step 12).
+- Step 5 frame-time check: Joey flew around at speed and saw no problems (no number recorded).
 
 - Headless scripts run with `-s` are compiled before autoloads exist. They cannot statically
   reference any class that uses `Game` / `ArtProvider` (`Chunk`, `ChunkManager`, ...); use
