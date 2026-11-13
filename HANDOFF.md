@@ -303,6 +303,15 @@ before autoloads exist, so they can only touch `core/`.
   nose of an arrowhead ship, from Joey's reference; J Rocket, K Anvil Wide, L Bastion Scout,
   M Bastion Raider, N Ark Cutter, O Ark Cathedral), `ship_parts.png` (21 parts and components,
   each on a 2 x 2 stub of hull).
+- Variants feedback (Joey): O Ark Cathedral rejected and removed; the others are OK.
+- **Every part must flip both ways** (Joey): players will want symmetrical ships. `ShipParts.place()`
+  takes `flip_x` and `flip_y` as well as scale and quarter turns. Carry this into the real
+  part-placement system.
+- **Fork part added** (`ShipParts.fork()`): E's twin towers as one part with the notch between,
+  "like the front of the Millennium Falcon" pointed forward. Joey expects it to be popular.
+  Shown on the parts sheet and on the new O Pincer.
+- Javelin now has the same wing above and below (the lower one is the upper one with `flip_y`)
+  and mirrored slit windows. It stands on a wing-tip leg and a long nose strut (`leg` has `len`).
 - Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add

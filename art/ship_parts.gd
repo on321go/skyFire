@@ -13,6 +13,23 @@ const SPIRE_SLITS: Array[Array] = [
 	[0.85, -2.4, 1.25, -2.4, 1.4, -1.85, 1.0, -1.85]]
 ## E Bastion's tower (the left one of the pair). Attach at its base.
 const TOWER: Array = [-1.0, 0.0, 0.5, -5.2, 1.3, -5.2, 1.3, -2.4, 0.95, -2.2, 0.95, -0.95, -0.3, 0.0]
+## The fork: E Bastion's two towers as one part, with the notch between them. Pointed
+## forward it is a pair of mandibles. Attach at the centre of the base.
+const FORK_SPREAD := 1.5       # each tower's attach point, left and right of centre
+
+
+## Two polygons (the fork is two prongs), placed like any other part.
+static func fork(at: Vector2, scale: float = 1.0, quarter_turns: int = 0) -> Array[Array]:
+	var left: Array = []
+	var right: Array = []
+	for i in range(0, TOWER.size() - 1, 2):
+		left.append(float(TOWER[i]) - FORK_SPREAD)
+		left.append(TOWER[i + 1])
+		right.append(-(float(TOWER[i]) - FORK_SPREAD))
+		right.append(TOWER[i + 1])
+	return [place(left, at, scale, quarter_turns), place(right, at, scale, quarter_turns)]
+
+
 ## D Anvil's delta fin (left side). Attach at its top, on the hull wall.
 const DELTA: Array = [0.1, 0.0, -1.35, 2.9, 0.1, 2.9]
 ## F Ark's horn (left shoulder). Attach at its outer bottom corner.
@@ -29,13 +46,18 @@ const CONE: Array = [-0.4, -0.98, 1.9, -0.5, 2.35, -0.2, 2.35, 0.2, 1.9, 0.5, -0
 const BLUNT: Array = [-0.5, -1.5, 0.4, -1.5, 1.85, -0.7, 2.0, -0.5, 2.0, 0.55, 1.85, 0.75, 0.4, 1.5, -0.5, 1.5]
 
 
-## `quarter_turns` are clockwise: 1 turns an up-pointing part to point right.
-static func place(part: Array, at: Vector2, scale: float = 1.0, quarter_turns: int = 0, flip: bool = false) -> Array:
+## Every part can be mirrored left-right (`flip_x`) and top-bottom (`flip_y`), so a player can
+## build symmetrical ships: the same wing above and below, the same fin on both sides.
+## `quarter_turns` are clockwise: 1 turns an up-pointing part to point right. Flips are
+## applied to the part as drawn (pointing up), before the turn.
+static func place(part: Array, at: Vector2, scale: float = 1.0, quarter_turns: int = 0, flip_x: bool = false, flip_y: bool = false) -> Array:
 	var out: Array = []
 	for i in range(0, part.size() - 1, 2):
 		var p := Vector2(part[i], part[i + 1])
-		if flip:
+		if flip_x:
 			p.x = -p.x
+		if flip_y:
+			p.y = -p.y
 		p *= scale
 		for k in quarter_turns:
 			p = Vector2(-p.y, p.x)

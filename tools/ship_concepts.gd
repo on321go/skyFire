@@ -81,17 +81,21 @@ func base_hulls() -> Array[Dictionary]:
 
 
 ## Variants of the three reference ships (D Anvil, E Bastion, F Ark) built from ShipParts,
-## plus the Javelin: F's spire laid forward as the nose of an arrowhead ship.
+## plus the Javelin (F's spire laid forward as the nose of an arrowhead ship) and the Pincer
+## (the fork pointed forward as mandibles).
 func variant_hulls() -> Array[Dictionary]:
 	var P := ShipParts
 	var out: Array[Dictionary] = []
 	var nose := Vector2(3.9, 2.0)
-	out.append({"name": "I JAVELIN", "rows": ["#S#T", "#S##", "#W##", "##E#"],
-		"shapes": [P.place(P.SPIRE, nose, 0.9, 1), P.WING, [-0.05, 3.6, -0.7, 4.7, 0.4, 4.7, 1.3, 3.98]],
+	out.append({"name": "I JAVELIN", "rows": ["#S#T", "#S##", "#W##", "#S#T"],
+		"shapes": [P.place(P.SPIRE, nose, 0.9, 1), P.WING, P.place(P.WING, Vector2(0.0, 4.0), 1.0, 0, false, true)],
 		"features": [
 			{"type": "thruster", "x": 0.1, "y": 0.6, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.0, "len": 0.6},
-			{"type": "thruster", "x": 0.1, "y": 3.4, "len": 0.5}, {"type": "leg", "x": 6.0, "y": 3.45},
-		] + P.spire_windows(nose, 0.9, 1)})
+			{"type": "thruster", "x": 0.1, "y": 3.4, "len": 0.5},
+			{"type": "leg", "x": 0.1, "y": 5.9}, {"type": "leg", "x": 6.2, "y": 3.42, "len": 3.13},
+			{"type": "window", "poly": P.place(P.SPIRE_COCKPIT, nose, 0.9, 1)},
+			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9, 1)},
+			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9, 1, true)}]})
 	var top := Vector2(3.0, 0.25)
 	out.append({"name": "J ROCKET", "rows": [".1##2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"],
 		"shapes": [P.place(P.DELTA, Vector2(0.0, 1.9)), P.place(P.DELTA, Vector2(6.0, 1.9), 1.0, 0, true), P.place(P.SPIRE, top, 0.62)],
@@ -114,11 +118,11 @@ func variant_hulls() -> Array[Dictionary]:
 	out.append({"name": "N ARK CUTTER", "rows": ["1#####2", "#SS#SS#", "#S#D#S#", "4E#E#E3"],
 		"shapes": [P.place(P.SPIRE, top, 0.65), P.place(P.HORN, Vector2(0.0, 1.3), 0.7), P.place(P.HORN, Vector2(7.0, 1.3), 0.7, 0, true)],
 		"features": P.spire_windows(top, 0.65)})
-	var a := Vector2(4.5, 1.3)
-	var b := Vector2(8.5, 1.3)
-	out.append({"name": "O ARK CATHEDRAL", "rows": ["....1WAW2....", "..1#######2..", "1##W#W#W###C2", "#SSS####SSS#C", "#SSS#D##SSS##", "4###########3", ".4E#EE#EE#E3."],
-		"shapes": [P.place(P.SPIRE, a, 0.55), P.place(P.SPIRE, b, 0.55), P.place(P.DELTA, Vector2(0.0, 3.0)), P.place(P.DELTA, Vector2(13.0, 3.0), 1.0, 0, true)],
-		"features": P.spire_windows(a, 0.55, 0, false) + P.spire_windows(b, 0.55, 0, false)})
+	out.append({"name": "O PINCER", "rows": ["1SS#W2", "#SS#D#", "4E#EE3"],
+		"shapes": P.fork(Vector2(5.6, 1.5), 0.55, 1),
+		"features": [
+			{"type": "thruster", "x": 0.45, "y": 0.6, "len": 0.6}, {"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5},
+			{"type": "window", "poly": [5.35, 1.1, 5.85, 1.25, 5.85, 1.75, 5.35, 1.9]}]})
 	return out
 
 
@@ -130,6 +134,7 @@ func part_hulls() -> Array[Dictionary]:
 	return [
 		{"name": "SPIRE", "rows": stub, "shapes": [P.place(P.SPIRE, top, 0.45)], "features": P.spire_windows(top, 0.45, 0, false)},
 		{"name": "TOWER", "rows": stub, "shapes": [P.place(P.TOWER, Vector2(0.9, 0.3), 0.5)]},
+		{"name": "FORK", "rows": ["###", "###"], "shapes": P.fork(Vector2(1.5, 0.3), 0.5)},
 		{"name": "DELTA FIN", "rows": stub, "shapes": [P.place(P.DELTA, Vector2(0.0, 0.2), 0.65)]},
 		{"name": "HORN", "rows": stub, "shapes": [P.place(P.HORN, Vector2(0.0, 1.2), 0.6)]},
 		{"name": "WING", "rows": stub, "shapes": [P.place(P.WING, Vector2(0.0, 0.0), 0.55)]},

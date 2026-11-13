@@ -11,7 +11,7 @@ class_name HullBuilder
 ##   "features": attachments, each {"type": ...}:
 ##       thruster  {x, y, len}  rear engine pointing left on a nacelle tube `len` cells long
 ##       bell      {x, y}       engine bell hanging down from (x, y)
-##       leg       {x, y}       landing leg hanging down from (x, y)
+##       leg       {x, y, len}  landing leg hanging down from (x, y), `len` cells long (default 0.65)
 ##       window    {poly}       glass of any shape (cockpits)
 ##       port      {x, y, s}    porthole centred at (x, y), s px across (default 14)
 ##       cannon    {x, y, r, deg}  weapon: a dome of radius r half-sunk in the hull edge at
@@ -74,8 +74,10 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 			"thruster":
 				lo = lo.min(Vector2(at.x - float(f["len"]) - 0.5, at.y - 0.5))
 				hi = hi.max(at + Vector2(0.0, 0.5))
-			"bell", "leg":
+			"bell":
 				hi = hi.max(at + Vector2(0.5, 0.8))
+			"leg":
+				hi = hi.max(at + Vector2(0.5, float(f.get("len", 0.65)) + 0.15))
 			"cannon":
 				lo = lo.min(at - Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
 				hi = hi.max(at + Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
@@ -215,7 +217,7 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 			"bell":
 				_engine(img, Vector2i(_at(f, off)), line, dim, bg)
 			"leg":
-				_leg(img, Vector2i(_at(f, off)), line)
+				_leg(img, Vector2i(_at(f, off)), line, int(float(f.get("len", 0.65)) * CELL))
 			"port":
 				var p := Vector2i(_at(f, off))
 				var d: int = f.get("s", 14)
@@ -477,7 +479,7 @@ static func _antenna(img: Image, o: Vector2i, line: Color, bright: Color) -> voi
 	_fill(img, Rect2i(x, o.y - 19, 2, 2), bright)
 
 
-static func _leg(img: Image, top: Vector2i, line: Color) -> void:
-	_line(img, top, Vector2i(top.x - 6, top.y + 20), line, 2)
-	_line(img, Vector2i(top.x + 6, top.y), Vector2i(top.x - 4, top.y + 12), line, 1)
-	_fill(img, Rect2i(top.x - 14, top.y + 21, 18, 3), line)
+static func _leg(img: Image, top: Vector2i, line: Color, length: int = 21) -> void:
+	_line(img, top, Vector2i(top.x - 6, top.y + length - 1), line, 2)
+	_line(img, Vector2i(top.x + 6, top.y), Vector2i(top.x - 3, top.y + mini(12, length / 2)), line, 1)
+	_fill(img, Rect2i(top.x - 14, top.y + length, 18, 3), line)
