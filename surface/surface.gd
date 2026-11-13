@@ -23,7 +23,7 @@ var _gen_print := ""
 
 
 func _ready() -> void:
-	# Determinism fingerprint: must read f5591b92 on every platform for seed 1 with stock dials.
+	# Determinism fingerprint: must read d10bfaf1 on every platform for seed 1 with stock dials.
 	_gen_print = WorldGen.chunk_md5(Game.planet, 1, Vector2i(5, 3)).left(8)
 	print("[gen] seed-1 chunk (5,3) md5 ", _gen_print)
 	var ship_x := Game.t.spawn_x

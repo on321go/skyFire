@@ -9,3 +9,4 @@ class_name TileDef extends Resource
 @export var fill: int = 0              # dither pattern index for the atlas builder
 @export var sparkle: bool = false      # ore glint
 @export var break_pitch: float = 1.0   # playback pitch of the break click
+@export var energy: float = 0.0        # suit energy gained by the player who breaks it

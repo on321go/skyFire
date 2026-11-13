@@ -4,8 +4,8 @@ extends "res://tests/suite.gd"
 # changed on purpose (run the test; the failure message prints the new value).
 # If these differ between the Mac and an iOS debug build, noise is not bit-portable:
 # see tech spec section 10, risk 2.
-const GOLDEN_SURFACE := "5b7a80ed7caed1416ae1809fc95d19fe"   # chunk (0, 0): surface, dirt, ice
-const GOLDEN_CAVES := "f5591b9291ab2114a180b92bef79fa13"     # chunk (5, 3): rock, caves, tunnels, ore
+const GOLDEN_SURFACE := "c7271bd5932741f63969e08e76ad9249"   # chunk (0, 0): surface, dirt, ice
+const GOLDEN_CAVES := "d10bfaf150cf6585b224b36150eb98a0"     # chunk (5, 3): rock, caves, tunnels, ore, glow
 
 var _planet: PlanetDef = load("res://data/planets/home.tres")
 
@@ -15,7 +15,7 @@ func test_shape_and_range() -> void:
 	eq(data.size(), 34 * 34, "34 x 34 with apron")
 	var bad := 0
 	for b in data:
-		if b > WorldGen.Tile.BEDROCK:
+		if b >= WorldGen.Tile.size():
 			bad += 1
 	eq(bad, 0, "all ids are valid tiles")
 

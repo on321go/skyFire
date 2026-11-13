@@ -27,6 +27,7 @@ var _wanted_vx: float = 0.0
 var _anim_t: float = 0.0
 var _sun_in: int = 0
 var _in_sun: bool = false
+var _near_glow: bool = false
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _laser: Laser = $Laser
@@ -38,6 +39,7 @@ func _ready() -> void:
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
 	set_energy(Game.t.energy_max)
+	Events.tile_changed.connect(_on_tile_changed)
 
 
 func set_energy(value: float) -> void:
@@ -97,25 +99,28 @@ func _physics_process(delta: float) -> void:
 	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
 	if firing:
 		_spend(t.laser_drain * delta)
-	# 7. recharge: fast beside a recharge point, slow in sunlight, nothing underground
-	var rate := 0.0
+	# 7. recharge: fast beside a recharge point, then sunlight or glow crystals, and a
+	#    trickle everywhere so nobody is ever stranded underground
+	_scan(t)
+	var rate := t.recharge_trickle
 	for point in Game.recharge_points:
 		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
-			rate = t.recharge_pod
-	if rate == 0.0 and is_on_floor() and _sunlit(t):       # sunlight charges you standing, not flying
-		rate = t.recharge_sun
-	if rate > 0.0:
-		set_energy(energy + rate * delta)
+			rate = maxf(rate, t.recharge_pod)
+	if _near_glow:
+		rate = maxf(rate, t.recharge_glow)
+	if _in_sun and is_on_floor():                              # sunlight charges you standing, not flying
+		rate = maxf(rate, t.recharge_sun)
+	set_energy(energy + rate * delta)
 	# 8. animation
 	_animate(delta, t)
 
 
-## On the surface under open sky: near the generated surface with only air overhead.
-## Checked every few ticks; it walks a column of tiles.
-func _sunlit(t: Tunables) -> bool:
+## Every few ticks: are we in sunlight (near the generated surface with only air overhead),
+## and is there a glow crystal within reach? Both walk tile data, so they are throttled.
+func _scan(t: Tunables) -> void:
 	_sun_in -= 1
 	if _sun_in > 0:
-		return _in_sun
+		return
 	_sun_in = t.sun_check_ticks
 	var cell := WorldCoords.px_to_cell(position)
 	_in_sun = cell.y <= Game.surface_y(cell.x) + t.sun_max_depth
@@ -124,7 +129,20 @@ func _sunlit(t: Tunables) -> bool:
 	while _in_sun and y >= top:
 		_in_sun = not Game.is_solid(Vector2i(cell.x, y))
 		y -= 1
-	return _in_sun
+	_near_glow = false
+	var r := t.glow_radius_tiles
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if Game.tile(cell + Vector2i(dx, dy)) == WorldGen.Tile.GLOW:
+				_near_glow = true
+
+
+## Breaking an energy tile (a glow crystal) pays its energy to the player who broke it.
+func _on_tile_changed(_cell: Vector2i, old_id: int, new_id: int, by: int) -> void:
+	if by == player_id and new_id == WorldGen.Tile.AIR:
+		var gain := Game.tile_def(old_id).energy
+		if gain > 0.0:
+			set_energy(energy + gain)
 
 
 ## Walks up single-tile ledges without a jump. Uses tile data, not raycasts.

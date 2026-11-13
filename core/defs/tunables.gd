@@ -19,9 +19,12 @@ class_name Tunables extends Resource
 @export var jet_accel: float = 1400.0        # px/s^2 upward
 @export var jet_max_rise: float = 140.0      # px/s
 @export var jet_drain: float = 12.0          # energy/s
-@export var energy_max: float = 100.0
-@export var recharge_pod: float = 25.0       # energy/s near the crashed ship
-@export var recharge_sun: float = 5.0        # energy/s on the surface under open sky
+@export var energy_max: float = 600.0
+@export var recharge_pod: float = 150.0      # energy/s near the crashed ship
+@export var recharge_sun: float = 25.0       # energy/s on the surface under open sky
+@export var recharge_glow: float = 30.0      # energy/s standing next to glow crystals
+@export var glow_radius_tiles: int = 2       # how close "next to" is
+@export var recharge_trickle: float = 2.0    # energy/s everywhere, always: you can never be stranded
 @export var recharge_radius_px: float = 150.0   # recharge range around the crashed ship's keel
 @export var crash_tilt_deg: float = -13.0    # how far the crashed ship leans
 @export var crash_sink_px: float = 20.0      # how deep its keel sits below the surface

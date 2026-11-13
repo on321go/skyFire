@@ -64,25 +64,35 @@ func _redraw(local: Vector2i) -> void:
 	_draw_cell(local, WorldGen.apron_index(local))
 
 
-## Draws one cell from `data[i]`: a tile with its edge mask and variant, or, in an air cell
-## standing on dirt or rock, sometimes a small decoration.
+## Draws one cell from `data[i]`: a tile with its edge mask and look, or, in an air cell,
+## sometimes a small decoration standing on the floor or hanging from the ceiling.
 func _draw_cell(local: Vector2i, i: int) -> void:
 	var id := data[i]
-	var h := TileAtlasBuilder.cell_hash(WorldCoords.chunk_local_to_cell(coord, local))
+	var cell := WorldCoords.chunk_local_to_cell(coord, local)
 	if id != WorldGen.Tile.AIR:
-		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), h % TileAtlasBuilder.VARIANTS))
+		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), TileAtlasBuilder.variant_for(id, cell)))
 		return
+	var h := TileAtlasBuilder.cell_hash(cell)
 	var below := data[i + STRIDE]
+	var above := data[i - STRIDE]
+	var roofed := above != WorldGen.Tile.AIR                 # something overhead: we are in a cave
 	var decor := -1
 	if below == WorldGen.Tile.DIRT:
-		if h % 5 == 0:
+		if roofed and h % 4 == 0:
+			decor = TileAtlasBuilder.Decor.MUSHROOM
+		elif h % 5 == 0:
 			decor = TileAtlasBuilder.Decor.TUFT if (h >> 5) % 2 == 0 else TileAtlasBuilder.Decor.TUFT_TALL
 		elif h % 19 == 1:
 			decor = TileAtlasBuilder.Decor.SPROUT
-	elif below == WorldGen.Tile.ROCK and h % 7 == 0:
-		decor = TileAtlasBuilder.Decor.PEBBLE
+	elif below == WorldGen.Tile.ROCK or below == WorldGen.Tile.HARD_ROCK:
+		if h % 6 == 0:
+			decor = TileAtlasBuilder.Decor.STALAGMITE
+		elif h % 6 == 1:
+			decor = TileAtlasBuilder.Decor.PEBBLE
+	if decor < 0 and roofed and above != WorldGen.Tile.GLOW and h % 3 == 0:
+		decor = TileAtlasBuilder.Decor.STALACTITE_LONG if (h >> 4) % 3 == 0 else TileAtlasBuilder.Decor.STALACTITE
 	if decor >= 0:
-		set_cell(local, 0, TileAtlasBuilder.decor_coords(decor, WorldGen.Tile.BEDROCK))
+		set_cell(local, 0, TileAtlasBuilder.decor_coords(decor, WorldGen.Tile.size() - 1))
 	else:
 		erase_cell(local)
 

@@ -23,7 +23,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Ship design language (added 2026-11-13) | Base set A to H, variants I to O and parts sheet accepted for now; a longer ship and parts design session is deferred |
 | Crashed ship in the game (D Anvil replaces the pod) | Done (2026-11-13), look check pending |
 | Art pass 2: ground variation | Done (2026-11-13), look check pending |
-| Terrain shape (added 2026-11-13, see "World shape") | **Needs a decision** |
+| Terrain shape, option 2 (wilder height line, giant caverns) | Done (2026-11-13), play check pending |
+| Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
+| Art pass 3: astronaut | **Next** |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -271,8 +273,20 @@ That is a world-generation change, not an art change. The current generator is a
 `Game.surface_y()` (spawn, crashed ship placement, sun recharge), the per-chunk underground
 backing (opaque below the surface line), the rule that all-sky chunk rows are never built,
 and `test_seam` / the golden hashes. Floating islands, overhangs and arches need a density
-field with terrain above the surface line. Not started; scope and options are in the chat of
-2026-11-13 and need Joey's decision before any generator change.
+field with terrain above the surface line.
+
+**Decision (Joey, 2026-11-13): option 2 for now.** Keep the height line but make it wilder;
+floating hills and mountains can live inside giant underground caverns. Done:
+- `surface_amp` 14 to 26, four octaves; dirt layer thinner (`layer_depths` 28 / 130 / 250),
+  `layer_wobble` 13.
+- Caves start 6 tiles down (was 12), flatter and longer (`cave_y_scale` 2.2).
+- Giant caverns (`freq_cavern`, `cavern_threshold`, `cavern_min_depth`) with an island field
+  (`freq_island`, `island_threshold`) that leaves rock standing inside them: floating hills,
+  bridges and pillars underground.
+- Boulders of rock (with ore) in the dirt, dirt pockets in the rock (`freq_boulder`, ...).
+- New tile `GLOW` (id 8, `data/tiles/glow.tres`): glow crystals on cave and cavern walls.
+- Golden hashes updated on purpose; the overlay fingerprint is now `gen d10bfaf1`.
+The full density-field world (open-sky floating islands) is still a later option.
 
 ## Ship art direction (Joey, 2026-11-13)
 
@@ -355,6 +369,20 @@ field with terrain above the surface line. Not started; scope and options are in
 - **Per-planet gravity, shown as a stat** (Joey, 2026-11-13): each planet should feel different
   and the UI should show its gravity. `PlanetDef.gravity` already exists; the display does not.
 - Outline clouds (spec: "can wait").
+
+62. **Energy x6 and underground recharge** (Joey, 2026-11-13: exploring was impossible).
+    `energy_max` 100 to 600; `recharge_pod` 150/s, `recharge_sun` 25/s. Glow crystals recharge
+    30/s while you stand within `glow_radius_tiles` (2) and pay `TileDef.energy` (150) when
+    mined. `recharge_trickle` 2/s everywhere, always, so nobody is stranded: this softens the
+    design bible's "not at all deep underground".
+63. **Dirt:** six looks (two with an embedded stone, one with short lines mixed into the dots)
+    weighted by `VARIANT_ROLL`, plus a light tone in patches (`TileAtlasBuilder.variant_for`).
+    Atlas is 16 masks x 6 looks x 2 tones wide; only dirt uses the light half.
+64. **Cave decoration:** stalactites, stalagmites and mushrooms as decoration tiles
+    (`Chunk._draw_cell`), no collision.
+65. **`tools/smoke.gd` is a fifth `check.sh` stage:** a scripted dig, jetpack and chunk reload,
+    then every drawn cell checked against world state. Added after an edit deleted
+    `Chunk.release()` and the 30-frame boot test did not notice.
 
 ## Open questions
 

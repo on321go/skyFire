@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="TileDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/tile_def.gd" id="1_glow"]
+
+[resource]
+script = ExtResource("1_glow")
+id = 8
+name = &"glow"
+hardness_s = 1.0
+fill = 6
+sparkle = true
+break_pitch = 1.8
+energy = 150.0

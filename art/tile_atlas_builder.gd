@@ -1,24 +1,31 @@
 class_name TileAtlasBuilder
 ## Draws the blueprint tile atlas in code.
 ##   rows:    one per tile type (id - 1), then one row of surface decorations
-##   columns: 16 edge masks x VARIANTS looks. Mask bits: up 1, right 2, down 4, left 8;
-##            a bit is set when that neighbour is AIR.
-## Each cell picks its variant from a hash of its world position (variant_of), so the same
-## ground always looks the same but no two neighbouring tiles repeat on a grid.
+##   columns: 16 edge masks x VARIANTS looks x 2 tones (normal, then light). Mask bits:
+##            up 1, right 2, down 4, left 8; a bit is set when that neighbour is AIR.
+## Each cell picks its look from a hash of its world position (variant_for), so the same
+## ground always looks the same but neighbouring tiles do not repeat on a grid. Dirt also
+## comes in a light tone, laid down in patches a few tiles across, and two of its looks have
+## a stone embedded in them.
 
 const TILE := WorldCoords.TILE_PX
 const MASKS := 16
-const VARIANTS := 4
+const VARIANTS := 6
+const LIGHT := VARIANTS          # column-group offset of the light tone (dirt only)
+const STONE_SMALL := 4           # dirt looks with an embedded stone
+const STONE_LARGE := 5
+# How often each look is used, out of 12 rolls.
+const VARIANT_ROLL: PackedInt32Array = [0, 0, 0, 1, 1, 1, 2, 2, 3, 3, 4, 5]
 const UP := 1
 const RIGHT := 2
 const DOWN := 4
 const LEFT := 8
 
 ## TileDef.fill values.
-enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT }
+enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT, GEMS }
 ## Decoration kinds: drawn in the air cell above a surface tile; no collision.
-enum Decor { TUFT, TUFT_TALL, PEBBLE, SPROUT }
-const DECOR_COUNT := 4
+enum Decor { TUFT, TUFT_TALL, PEBBLE, SPROUT, STALACTITE, STALACTITE_LONG, STALAGMITE, MUSHROOM }
+const DECOR_COUNT := 8
 
 # Sparkle pixels in line colour, per tile type that has `sparkle` set (fallback: ORE's).
 const SPARKLE_ORE: Array[Vector2i] = [Vector2i(4, 6), Vector2i(5, 5), Vector2i(6, 4), Vector2i(11, 10)]
@@ -40,8 +47,15 @@ static func cell_hash(cell: Vector2i) -> int:
 	return (h ^ (h >> 16)) & 0x7fffffff
 
 
-static func variant_of(cell: Vector2i) -> int:
-	return cell_hash(cell) % VARIANTS
+## Which column group a cell draws from: one of VARIANTS looks, plus LIGHT for dirt that
+## falls in a light patch.
+static func variant_for(id: int, cell: Vector2i) -> int:
+	var v := VARIANT_ROLL[cell_hash(cell) % VARIANT_ROLL.size()]
+	if id == WorldGen.Tile.DIRT:
+		var patch := Vector2i(floori(cell.x / 3.0), floori(cell.y / 2.0))
+		if cell_hash(patch + Vector2i(9173, 311)) % 3 == 0:
+			v += LIGHT
+	return v
 
 
 static func tile_rows(defs: Array[TileDef]) -> int:
@@ -51,15 +65,17 @@ static func tile_rows(defs: Array[TileDef]) -> int:
 	return rows
 
 
-static func build_image(defs: Array[TileDef], line: Color, dim: Color) -> Image:
+static func build_image(defs: Array[TileDef], line: Color, dim: Color, bright: Color = Color.WHITE) -> Image:
 	var rows := tile_rows(defs)
-	var img := Image.create_empty(MASKS * VARIANTS * TILE, (rows + 1) * TILE, false, Image.FORMAT_RGBA8)   # transparent
+	var img := Image.create_empty(MASKS * VARIANTS * 2 * TILE, (rows + 1) * TILE, false, Image.FORMAT_RGBA8)   # transparent
+	var light := dim.lerp(line, 0.55)
 	for d in defs:
 		if d.id == WorldGen.Tile.AIR:
 			continue
-		for variant in VARIANTS:
-			for mask in MASKS:
-				_draw_tile(img, atlas_coords(d.id, mask, variant) * TILE, d, mask, variant, line, dim)
+		for tone in (2 if d.id == WorldGen.Tile.DIRT else 1):
+			for variant in VARIANTS:
+				for mask in MASKS:
+					_draw_tile(img, atlas_coords(d.id, mask, variant + tone * LIGHT) * TILE, d, mask, variant, line, light if tone == 1 else dim, bright)
 	for kind in DECOR_COUNT:
 		_draw_decor(img, decor_coords(kind, rows) * TILE, kind, line.darkened(0.15))
 	return img
@@ -78,7 +94,7 @@ static func build_tileset(atlas: Texture2D, defs: Array[TileDef]) -> TileSet:
 	for d in defs:
 		if d.id == WorldGen.Tile.AIR:
 			continue
-		for variant in VARIANTS:
+		for variant in (VARIANTS * 2 if d.id == WorldGen.Tile.DIRT else VARIANTS):
 			for mask in MASKS:
 				var at := atlas_coords(d.id, mask, variant)
 				src.create_tile(at)
@@ -91,7 +107,7 @@ static func build_tileset(atlas: Texture2D, defs: Array[TileDef]) -> TileSet:
 	return ts
 
 
-static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color) -> void:
+static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color, bright: Color) -> void:
 	var last := TILE - 1
 	var clear := Color(0, 0, 0, 0)
 	# 1. transparent already. 2. dither, broken up per variant.
@@ -100,6 +116,37 @@ static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant:
 		for x in TILE:
 			if _fill_at(d.fill, x, y, variant, d.id):
 				img.set_pixel(at.x + x, at.y + y, fill_color)
+	# 2a. dirt looks with a stone in them: a light outline with a dark middle, for contrast
+	if d.fill == Fill.SPARSE and variant >= STONE_SMALL:
+		var big := variant == STONE_LARGE
+		var r := Rect2i(3, 4, 10, 7) if big else Rect2i(6, 6, 6, 4)
+		var stone := line.darkened(0.25)
+		for y in range(r.position.y, r.end.y):
+			for x in range(r.position.x, r.end.x):
+				var lx := x - r.position.x
+				var ly := y - r.position.y
+				var rx := r.size.x - 1 - lx
+				var ry := r.size.y - 1 - ly
+				if mini(lx, rx) + mini(ly, ry) < (2 if big else 1):
+					continue                                  # rounded corners
+				var edge := mini(mini(lx, rx), mini(ly, ry)) == 0 or mini(lx, rx) + mini(ly, ry) == (2 if big else 1)
+				img.set_pixel(at.x + x, at.y + y, stone if edge else clear)
+		if big:
+			img.set_pixel(at.x + 7, at.y + 7, dim)
+			img.set_pixel(at.x + 9, at.y + 8, dim)
+	# 2c. glow crystals: a cluster of gems, light outlines with bright hearts
+	if d.fill == Fill.GEMS:
+		var o := Vector2i(variant % 3 - 1, variant % 2)
+		for gem: Array in [[Vector2i(5, 6), 3], [Vector2i(11, 5), 2], [Vector2i(9, 11), 3]]:
+			var c: Vector2i = gem[0] + o
+			var rad: int = gem[1]
+			for y in range(-rad, rad + 1):
+				for x in range(-rad, rad + 1):
+					var m := absi(x) + absi(y)
+					if m == rad:
+						img.set_pixel(at.x + c.x + x, at.y + c.y + y, line)
+					elif m < rad:
+						img.set_pixel(at.x + c.x + x, at.y + c.y + y, bright if m <= rad - 2 else clear)
 	# 2b. exposed edges: sparse fills get a denser band just inside the line; dense fills
 	#     get a clear gap, so the outline always reads.
 	var dense := d.fill == Fill.CHECKER or d.fill == Fill.HATCH or d.fill == Fill.CROSSHATCH
@@ -175,13 +222,26 @@ static func _h(a: int, b: int, c: int) -> int:
 static func _fill_at(fill: int, x: int, y: int, variant: int, id: int) -> bool:
 	var block := _h(variant * 31 + id, x / 4, y / 4) % 16      # one roll per 4 x 4 block
 	match fill:
-		Fill.SPARSE:      # loose dots: singles, pairs and the odd gap, each block on its own row
-			if y % 4 != (block >> 2) % 3:
+		Fill.SPARSE:      # clusters: single dots, dashes, little triangles and squares, and gaps
+			var lx := x % 4
+			var ly := y % 4
+			var row := (block >> 2) % 3
+			if variant == 3:                      # the look with short lines mixed in
+				if block < 4:
+					return ly == row and lx <= 2                                   # a dash
+				if block < 9:
+					return ly == row and lx == 1                                   # a dot
+				if block < 12:
+					return (ly == 1 and lx == 1) or (ly == 2 and lx == 2)          # a diagonal pair
 				return false
-			if block < 9:
-				return x % 4 == 1
-			if block < 14:
-				return x % 4 == 1 or x % 4 == 2
+			if block < 6:
+				return ly == row and lx == 1                                       # a dot
+			if block < 8:
+				return ly == row and (lx == 1 or lx == 2)                          # a pair
+			if block < 10:
+				return (ly == 1 and (lx == 1 or lx == 2)) or (ly == 2 and lx == 1) # a triangle
+			if block == 10:
+				return ly >= 1 and ly <= 2 and lx >= 1 and lx <= 2                 # a square
 			return false
 		Fill.CHECKER:     # 2 px checker with the odd bare patch
 			if block == 0 and (x / 4 + y / 4 + variant) % 2 == 0:
@@ -222,5 +282,19 @@ static func _draw_decor(img: Image, at: Vector2i, kind: int, c: Color) -> void:
 		Decor.SPROUT:
 			px = [Vector2i(8, 15), Vector2i(8, 14), Vector2i(8, 13), Vector2i(8, 12), Vector2i(7, 11), Vector2i(6, 10), Vector2i(6, 11),
 				Vector2i(9, 11), Vector2i(10, 10), Vector2i(10, 11), Vector2i(8, 10)]
+		Decor.STALACTITE:        # hangs from the ceiling: a short spike and a nub
+			px = [Vector2i(5, 0), Vector2i(6, 0), Vector2i(7, 0), Vector2i(5, 1), Vector2i(7, 1), Vector2i(6, 2), Vector2i(6, 3), Vector2i(6, 4),
+				Vector2i(11, 0), Vector2i(12, 0), Vector2i(11, 1), Vector2i(11, 2)]
+		Decor.STALACTITE_LONG:
+			px = [Vector2i(6, 0), Vector2i(7, 0), Vector2i(8, 0), Vector2i(9, 0), Vector2i(6, 1), Vector2i(9, 1), Vector2i(6, 2), Vector2i(9, 2),
+				Vector2i(7, 3), Vector2i(8, 3), Vector2i(7, 4), Vector2i(8, 4), Vector2i(7, 5), Vector2i(8, 5), Vector2i(7, 6), Vector2i(7, 7),
+				Vector2i(7, 8), Vector2i(7, 9), Vector2i(3, 0), Vector2i(3, 1), Vector2i(3, 2)]
+		Decor.STALAGMITE:        # rises from the floor
+			px = [Vector2i(6, 15), Vector2i(7, 15), Vector2i(8, 15), Vector2i(9, 15), Vector2i(6, 14), Vector2i(9, 14), Vector2i(7, 13), Vector2i(8, 13),
+				Vector2i(7, 12), Vector2i(8, 12), Vector2i(7, 11), Vector2i(7, 10), Vector2i(7, 9), Vector2i(12, 15), Vector2i(12, 14), Vector2i(12, 13)]
+		Decor.MUSHROOM:
+			px = [Vector2i(7, 15), Vector2i(7, 14), Vector2i(7, 13), Vector2i(5, 12), Vector2i(6, 12), Vector2i(7, 12), Vector2i(8, 12), Vector2i(9, 12),
+				Vector2i(5, 11), Vector2i(9, 11), Vector2i(6, 10), Vector2i(7, 10), Vector2i(8, 10), Vector2i(12, 15), Vector2i(12, 14),
+				Vector2i(11, 13), Vector2i(12, 13), Vector2i(13, 13)]
 	for p in px:
 		img.set_pixel(at.x + p.x, at.y + p.y, c)

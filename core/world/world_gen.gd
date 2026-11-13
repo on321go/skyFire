@@ -2,7 +2,7 @@ class_name WorldGen
 ## The world as a pure function of (planet, seed, cell). No state, no scene access.
 ## x is wrapped onto a circle before any noise lookup, so the ring is seamless.
 
-enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK }
+enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW }
 
 const APRON_TILES := WorldCoords.CHUNK_TILES + 2   # 34: the chunk plus a one-cell apron
 const ICE_SQUASH := 2.5                            # y stretch on ice noise: flat lenses
@@ -59,13 +59,21 @@ class Sampler extends RefCounted:
 	var _tunnel: FastNoiseLite
 	var _ice: FastNoiseLite
 	var _ore: FastNoiseLite
+	var _cavern: FastNoiseLite
+	var _island: FastNoiseLite
+	var _boulder: FastNoiseLite
+	var _glow: FastNoiseLite
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
 		_p = planet
 		_ring = planet.ring_tiles()
 		_radius = _ring / TAU
 		_depth = planet.depth_tiles()
-		_surface = _noise(world_seed, "surface", planet.freq_surface, 3)
+		_surface = _noise(world_seed, "surface", planet.freq_surface, 4)
+		_cavern = _noise(world_seed, "cavern", planet.freq_cavern, 2)
+		_island = _noise(world_seed, "island", planet.freq_island, 2)
+		_boulder = _noise(world_seed, "boulder", planet.freq_boulder, 1)
+		_glow = _noise(world_seed, "glow", planet.freq_glow, 1)
 		_layer = _noise(world_seed, "layer", planet.freq_layer, 1)
 		_cave = _noise(world_seed, "cave", planet.freq_cave, 2)
 		_tunnel = _noise(world_seed, "tunnel", planet.freq_tunnel, 1)
@@ -93,23 +101,45 @@ class Sampler extends RefCounted:
 			return Tile.BEDROCK
 		# 4. caves (checked before material: carved cells need no material lookup)
 		var below := y - h
+		var wall := false                          # just inside a cave or cavern wall: glow can grow
 		if below >= _p.cave_min_depth:
 			var ease := clampf((below - _p.cave_min_depth) / (_p.cave_ease_depth - _p.cave_min_depth), 0.0, 1.0)
-			if _cave.get_noise_3d(p.x, p.y, y * _p.cave_y_scale) > lerpf(1.0, _p.cave_threshold, ease):
+			var thr := lerpf(1.0, _p.cave_threshold, ease)
+			var cave := _cave.get_noise_3d(p.x, p.y, y * _p.cave_y_scale)
+			if cave > thr:
 				return Tile.AIR
+			wall = cave > thr - _p.glow_band
 			if absf(_tunnel.get_noise_3d(p.x, p.y, y * _p.cave_y_scale)) < _p.tunnel_width * ease:
 				return Tile.AIR
+		# 4b. giant caverns: open wherever the cavern field is high, except where the island
+		#     field leaves rock standing, which gives floating hills and bridges inside them
+		if below >= _p.cavern_min_depth:
+			var open := _cavern.get_noise_3d(p.x, p.y, y) - _p.cavern_threshold
+			if open > 0.0:
+				var keep := _island.get_noise_3d(p.x, p.y, y * 1.4) - _p.island_threshold
+				if keep <= 0.0:
+					return Tile.AIR
+				wall = wall or keep < _p.glow_band
+			else:
+				wall = wall or open > -_p.glow_band * 0.5
+		if wall and _glow.get_noise_3d(p.x, p.y, y) > _p.glow_threshold:
+			return Tile.GLOW
 		# 3. base material by layer, boundaries offset by low-frequency noise
 		var d := _p.layer_depths
+		var lump := _boulder.get_noise_3d(p.x, p.y, y)
 		if y < d[0] + _wobble(p, 0):
-			# 5a. ice lenses in topsoil
+			# 5a. boulders of rock (and their ore) in the dirt, then ice lenses
+			if lump > _p.boulder_threshold:
+				return Tile.ORE if _ore.get_noise_3d(p.x, p.y, y) > _p.ore_threshold - 0.12 else Tile.ROCK
 			if _ice.get_noise_3d(p.x, p.y, y * ICE_SQUASH) > _p.ice_threshold:
 				return Tile.ICE
 			return Tile.DIRT
 		if y < d[1] + _wobble(p, 1):
-			# 5b. ore veins in rock
+			# 5b. ore veins in rock, and pockets of dirt
 			if _ore.get_noise_3d(p.x, p.y, y) > _p.ore_threshold:
 				return Tile.ORE
+			if lump < -_p.dirt_pocket_threshold:
+				return Tile.DIRT
 			return Tile.ROCK
 		if y >= d[2] + _wobble(p, 2) and _ore.get_noise_3d(p.x, p.y, y) > _p.crystal_threshold:
 			return Tile.CRYSTAL

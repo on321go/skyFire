@@ -6,4 +6,3 @@
 script = ExtResource("1_ohefe")
 id = &"home"
 gravity = 700.0
-layer_depths = PackedInt32Array(40, 140, 260)

@@ -1,0 +1,114 @@
+extends SceneTree
+## Headless play smoke test, run by tools/check.sh: boots the surface scene, drives the
+## astronaut through a scripted PlayerInput (tunnel, dig down, jetpack), teleports to force
+## chunks to unload and reload, then checks every drawn cell against world state.
+## Exits non-zero on a mismatch; check.sh also fails on any script error in the log.
+## Scripts run with -s compile before autoloads exist, so nothing here may name a class that
+## uses Game or ArtProvider: nodes are reached through Node and get().
+
+var _surf: Node2D
+var _a: CharacterBody2D
+var _mgr: Node
+var _game: Node
+var _inp: PlayerInput
+var _tick := 0
+var _stage := 0
+var _stage_ms := 0
+
+const WAIT_MS := 20000        # worker threads run in real time; headless ticks do not
+
+
+func _initialize() -> void:
+	_surf = (load("res://surface/surface.tscn") as PackedScene).instantiate()
+	root.add_child(_surf)
+	_a = _surf.get_node("Astronaut")
+	_mgr = _surf.get_node("ChunkManager")
+	_game = root.get_node("Game")
+	if _a.get_script() == null or _mgr.get_script() == null:
+		printerr("smoke: scene scripts failed to load")
+		quit(1)
+
+
+func _physics_process(_delta: float) -> bool:
+	_tick += 1
+	(_surf.get("_input_source") as Node).set("input", null)      # we are the input source
+	if _tick < 30:
+		_inp = _a.get("input")
+		return false
+	_inp.jump_pressed = false
+	_inp.jump_held = false
+	_inp.move = Vector2.ZERO
+	_inp.aim = Vector2.ZERO
+	if _tick < 270:                         # tunnel left through whatever is there
+		_inp.move.x = -1.0
+		_inp.aim = Vector2(-1.0, 0.12)
+	elif _tick < 510:                       # shaft straight down
+		_inp.aim = Vector2(0.0, 1.0)
+	elif _tick < 600:                       # jetpack back up
+		_inp.jump_held = true
+		_inp.jump_pressed = _tick == 510
+	elif _stage == 0:                       # far away: every chunk unloads, new ones load
+		_a.position.x += 6000.0
+		_a.velocity = Vector2.ZERO
+		_next_stage()
+	elif _stage == 1 and _settled():        # and back: edited chunks reload with their edits
+		_a.position.x -= 6000.0
+		_next_stage()
+	elif _stage == 2 and _settled():
+		var bad := _mismatches()
+		var edits := (_game.get("edits") as WorldEdits).edit_count()
+		var live := (_mgr.get("_live") as Dictionary).size()
+		print("smoke: %d edits, %d live chunks, %d cells out of step with world state" % [edits, live, bad])
+		if edits == 0 or live == 0:
+			printerr("smoke: the laser broke nothing, or no chunks loaded")
+			bad += 1
+		quit(mini(bad, 125))
+		return true
+	elif Time.get_ticks_msec() - _stage_ms > WAIT_MS:
+		printerr("smoke: chunks did not load within %d ms in stage %d" % [WAIT_MS, _stage])
+		quit(1)
+		return true
+	return false
+
+
+func _next_stage() -> void:
+	_stage += 1
+	_stage_ms = Time.get_ticks_msec()
+
+
+## The view has caught up with the astronaut and every wanted chunk is drawn.
+func _settled() -> bool:
+	var cam := root.get_viewport().get_camera_2d()
+	return cam != null and absf(cam.position.x - _a.position.x) < 2.0 and int(_mgr.get("pending_count")) == 0 \
+			and not bool(_a.get("frozen")) and (_mgr.get("_ready_data") as Dictionary).is_empty()
+
+
+## Every cell of every live chunk must show the tile, edge mask and look that world state says.
+func _mismatches() -> int:
+	var bad := 0
+	var live: Dictionary = _mgr.get("_live")
+	var e := _game.get("edits") as WorldEdits
+	var decor_row := WorldGen.Tile.size() - 1
+	for coord: Vector2i in live:
+		var chunk: TileMapLayer = live[coord]
+		for ly in WorldCoords.CHUNK_TILES:
+			for lx in WorldCoords.CHUNK_TILES:
+				var cell := WorldCoords.chunk_local_to_cell(coord, Vector2i(lx, ly))
+				var id := e.tile(cell)
+				var got := chunk.get_cell_atlas_coords(Vector2i(lx, ly))
+				if id == WorldGen.Tile.AIR:
+					if got != Vector2i(-1, -1) and got.y != decor_row:
+						bad += 1
+					continue
+				var m := 0
+				if e.tile(cell + Vector2i.UP) == WorldGen.Tile.AIR:
+					m |= TileAtlasBuilder.UP
+				if e.tile(cell + Vector2i.RIGHT) == WorldGen.Tile.AIR:
+					m |= TileAtlasBuilder.RIGHT
+				if e.tile(cell + Vector2i.DOWN) == WorldGen.Tile.AIR:
+					m |= TileAtlasBuilder.DOWN
+				if e.tile(cell + Vector2i.LEFT) == WorldGen.Tile.AIR:
+					m |= TileAtlasBuilder.LEFT
+				if got != TileAtlasBuilder.atlas_coords(id, m, TileAtlasBuilder.variant_for(id, cell)):
+					bad += 1
+	return bad

@@ -1,7 +1,7 @@
 extends "res://tests/suite.gd"
 ## The .tres instances load, have the right script, and tile ids are 0..7 with no gaps.
 
-const TILE_NAMES: PackedStringArray = ["air", "dirt", "rock", "hard_rock", "ice", "ore", "crystal", "bedrock"]
+const TILE_NAMES: PackedStringArray = ["air", "dirt", "rock", "hard_rock", "ice", "ore", "crystal", "bedrock", "glow"]
 
 
 func test_tiles() -> void:
@@ -26,7 +26,7 @@ func test_planet() -> void:
 	eq(p.ring_tiles(), 1216, "ring_tiles")
 	eq(p.ring_px(), 19456, "ring_px")
 	eq(p.depth_tiles(), 320, "depth_tiles")
-	eq(p.layer_depths, PackedInt32Array([40, 140, 260]), "layer_depths")
+	eq(p.layer_depths, PackedInt32Array([28, 130, 250]), "layer_depths")
 
 
 func test_tunables() -> void:

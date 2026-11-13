@@ -1,5 +1,6 @@
 #!/bin/sh
-# Headless check: import, compile every script, run tests. Exits non-zero on any failure.
+# Headless check: import, compile every script, run tests, boot the game, play smoke test.
+# Exits non-zero on any failure.
 # Usage: tools/check.sh            (uses $GODOT, else a Godot*.app on macOS, else `godot` on PATH)
 set -e
 cd "$(dirname "$0")/.."
@@ -22,4 +23,8 @@ echo "check.sh: using $GODOT"
 LOG=$(mktemp)
 "$GODOT" --headless --path . --quit-after 30 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then cat "$LOG"; exit 1; fi
+# Play smoke: scripted dig, fly and chunk reload, then every drawn cell checked against world state.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke:" "$LOG"
 echo "check.sh: OK"
