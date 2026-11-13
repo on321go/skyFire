@@ -29,11 +29,7 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 	for ly in N:
 		var i := (ly + 1) * STRIDE + 1
 		for lx in N:
-			var id := data[i]
-			if id == WorldGen.Tile.AIR:
-				erase_cell(Vector2i(lx, ly))      # the node is recycled; clear what was there
-			else:
-				set_cell(Vector2i(lx, ly), 0, TileAtlasBuilder.atlas_coords(id, _mask(i)))
+			_draw_cell(Vector2i(lx, ly), i)       # the node is recycled: every cell is rewritten
 			i += 1
 	enabled = true
 
@@ -65,11 +61,30 @@ func write(local: Vector2i, id: int) -> void:
 func _redraw(local: Vector2i) -> void:
 	if local.x < 0 or local.y < 0 or local.x >= N or local.y >= N:
 		return
-	var i := WorldGen.apron_index(local)
-	if data[i] == WorldGen.Tile.AIR:
-		erase_cell(local)
+	_draw_cell(local, WorldGen.apron_index(local))
+
+
+## Draws one cell from `data[i]`: a tile with its edge mask and variant, or, in an air cell
+## standing on dirt or rock, sometimes a small decoration.
+func _draw_cell(local: Vector2i, i: int) -> void:
+	var id := data[i]
+	var h := TileAtlasBuilder.cell_hash(WorldCoords.chunk_local_to_cell(coord, local))
+	if id != WorldGen.Tile.AIR:
+		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), h % TileAtlasBuilder.VARIANTS))
+		return
+	var below := data[i + STRIDE]
+	var decor := -1
+	if below == WorldGen.Tile.DIRT:
+		if h % 5 == 0:
+			decor = TileAtlasBuilder.Decor.TUFT if (h >> 5) % 2 == 0 else TileAtlasBuilder.Decor.TUFT_TALL
+		elif h % 19 == 1:
+			decor = TileAtlasBuilder.Decor.SPROUT
+	elif below == WorldGen.Tile.ROCK and h % 7 == 0:
+		decor = TileAtlasBuilder.Decor.PEBBLE
+	if decor >= 0:
+		set_cell(local, 0, TileAtlasBuilder.decor_coords(decor, WorldGen.Tile.BEDROCK))
 	else:
-		set_cell(local, 0, TileAtlasBuilder.atlas_coords(data[i], _mask(i)))
+		erase_cell(local)
 
 
 func release() -> void:

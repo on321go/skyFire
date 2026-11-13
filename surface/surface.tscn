@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://surface/surface.gd" id="1"]
 [ext_resource type="Script" path="res://surface/chunk_manager.gd" id="2"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://surface/crashed_ship.gd" id="7"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="8"]
 [ext_resource type="Script" path="res://surface/background.gd" id="9"]
+[ext_resource type="Script" path="res://surface/fx/ore_twinkle.gd" id="10"]
 
 [node name="Surface" type="Node2D"]
 script = ExtResource("1")
@@ -21,6 +22,9 @@ script = ExtResource("7")
 
 [node name="ChunkManager" type="Node2D" parent="."]
 script = ExtResource("2")
+
+[node name="OreTwinkle" type="Node2D" parent="."]
+script = ExtResource("10")
 
 [node name="Astronaut" parent="." instance=ExtResource("4")]
 

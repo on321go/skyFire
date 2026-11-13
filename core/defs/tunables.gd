@@ -43,6 +43,8 @@ class_name Tunables extends Resource
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles
+@export var fx_twinkle_per_s: float = 14.0   # how many random on-screen cells are tested for a twinkle each second
+@export var fx_twinkle_s: float = 0.35       # how long one twinkle lasts
 @export var fx_nudge_px: float = 1.0         # camera kick on a break, for one tick
 @export var sfx_volume_db: float = -8.0
 

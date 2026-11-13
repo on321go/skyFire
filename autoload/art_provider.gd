@@ -10,6 +10,7 @@ const BG_STARS := &"bg_stars"
 const BG_FAR := &"bg_far"
 const BG_NEAR := &"bg_near"
 const SHIP_ANVIL := &"ship_anvil"
+const GLINT := &"glint"
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
@@ -34,6 +35,7 @@ func _ready() -> void:
 		BackgroundBuilder.ridge(BG_WIDTH, 128, 21, 70, 124, 30, 40, 90, far_line, t.color_dim.darkened(0.35), t.color_bg))
 	_textures[BG_NEAR] = ImageTexture.create_from_image(
 		BackgroundBuilder.ridge(BG_WIDTH, 80, 22, 34, 76, 14, 28, 64, t.color_line.darkened(0.25), t.color_dim, t.color_bg))
+	_textures[GLINT] = ImageTexture.create_from_image(TileAtlasBuilder.glint_image(t.color_astronaut))
 	_textures[SHIP_ANVIL] = ImageTexture.create_from_image(
 		HullBuilder.build(ShipSpecs.anvil(), t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 103))
 

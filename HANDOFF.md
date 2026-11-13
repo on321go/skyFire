@@ -22,7 +22,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Art pass 1: background | Done (2026-11-13), look check pending |
 | Ship design language (added 2026-11-13) | Base set A to H, variants I to O and parts sheet accepted for now; a longer ship and parts design session is deferred |
 | Crashed ship in the game (D Anvil replaces the pod) | Done (2026-11-13), look check pending |
-| Art pass 2: ground variation | **Next** |
+| Art pass 2: ground variation | Done (2026-11-13), look check pending |
+| Terrain shape (added 2026-11-13, see "World shape") | **Needs a decision** |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -94,9 +95,11 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 this order, each a separate commit and check-in:
 1. Background: done. `surface/background.gd` (stars + two ridgelines on `Parallax2D`),
    `art/background_builder.gd`, opaque underground backing per chunk.
-2. Ground: several variants per tile picked per cell (hash of the cell), denser dither near
-   exposed edges as in `docs/reference/planet-artstyle-1.jpg`, surface details (tufts, pebbles),
-   ore twinkle.
+2. Ground: done. Atlas is 16 masks x 4 variants per tile plus a decoration row; variant from
+   `TileAtlasBuilder.cell_hash(cell)`; broken-up dither, a denser band (or a clear gap on dense
+   fills) inside exposed edges, convex corners rounded by one pixel; tufts, sprouts and
+   pebbles drawn in the air cell above dirt and rock (no collision, `Chunk._draw_cell`);
+   `surface/fx/ore_twinkle.gd` flashes glints on sparkle tiles in view.
 3. Astronaut: backpack, arm that points along the aim, visor facing the travel direction,
    jetpack flame, smoother run cycle.
 Then step 11 (save), step 12 (tuning panel, give `debug_panel` a non-function key), iPad check.
@@ -255,6 +258,21 @@ before autoloads exist, so they can only touch `core/`.
     transparent between their dots, so without it the sky would show through solid ground and
     caves. A pit dug below the original surface shows plain navy, not mountains.
 61. **`WorldGen.surface_rows()`** (new) feeds the backing; computed on the worker with the chunk.
+
+## World shape (Joey, 2026-11-13)
+
+Joey's inspiration is a Steam game he named as "Ship Miner" (reference image shared in chat:
+floating rock masses in open space, rounded outlines, paired dots, gem-like ore). He wants
+"bridges, caverns, floating hills and mountains and all kinds of crazy terrain that had us
+going in all directions to explore and mine", and finds the current world very flat.
+
+That is a world-generation change, not an art change. The current generator is a heightmap
+(one surface row per column) with caves below it, and several systems assume that:
+`Game.surface_y()` (spawn, crashed ship placement, sun recharge), the per-chunk underground
+backing (opaque below the surface line), the rule that all-sky chunk rows are never built,
+and `test_seam` / the golden hashes. Floating islands, overhangs and arches need a density
+field with terrain above the surface line. Not started; scope and options are in the chat of
+2026-11-13 and need Joey's decision before any generator change.
 
 ## Ship art direction (Joey, 2026-11-13)
 
