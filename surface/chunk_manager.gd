@@ -1,0 +1,137 @@
+class_name ChunkManager extends Node2D
+## Keeps the chunks covering the view (plus a one-chunk margin) alive. Generation runs on
+## WorkerThreadPool; at most one finished chunk is drawn per physics tick.
+##
+## Chunks are keyed by canonical coordinate (x wrapped to the ring) but positioned at the
+## unwrapped chunk x nearest the view, which is what makes the ring seam invisible.
+
+const MARGIN := 1
+
+var live_count: int:
+	get: return _live.size()
+var pending_count: int:
+	get: return _pending.size()
+var pool_count: int:
+	get: return _pool.size()
+var last_apply_ms: float = 0.0
+var max_apply_ms: float = 0.0
+
+var _view := Rect2()
+var _live: Dictionary[Vector2i, Chunk] = {}                 # canonical coord -> node
+var _pending: Dictionary[Vector2i, int] = {}                # canonical coord -> task id
+var _ready_data: Dictionary[Vector2i, PackedByteArray] = {} # generated, waiting to be drawn
+var _wanted: Dictionary[Vector2i, int] = {}                 # canonical coord -> unwrapped chunk x
+var _pool: Array[Chunk] = []
+var _mutex := Mutex.new()
+var _results: Array[Dictionary] = []                        # worker -> main, guarded by _mutex
+
+
+## The visible world rectangle in (unwrapped) pixels. Call once per physics tick.
+func set_view(rect: Rect2) -> void:
+	_view = rect
+
+
+func _physics_process(_delta: float) -> void:
+	if _view.size == Vector2.ZERO:
+		return
+	_refresh_wanted()
+	_unload_unwanted()
+	_request_missing()
+	_collect_results()
+	_apply_one()
+
+
+func _exit_tree() -> void:
+	for task_id: int in _pending.values():
+		WorkerThreadPool.wait_for_task_completion(task_id)
+	_pending.clear()
+
+
+func _refresh_wanted() -> void:
+	_wanted.clear()
+	var c0 := WorldCoords.px_to_chunk(_view.position) - Vector2i(MARGIN, MARGIN)
+	var c1 := WorldCoords.px_to_chunk(_view.end) + Vector2i(MARGIN, MARGIN)
+	# Rows entirely above the highest possible terrain are all air: never build them.
+	var top_row := WorldCoords.cell_to_chunk(Vector2i(0, -ceili(Game.planet.surface_amp) - 2)).y
+	c0.y = maxi(c0.y, top_row)
+	for cy in range(c0.y, c1.y + 1):
+		for ux in range(c0.x, c1.x + 1):
+			_wanted[Vector2i(posmod(ux, Game.planet.ring_chunks), cy)] = ux
+
+
+func _unload_unwanted() -> void:
+	for coord: Vector2i in _live.keys():
+		if _wanted.has(coord):
+			_place(_live[coord], coord)      # may have moved one ring over
+		else:
+			var chunk := _live[coord]
+			chunk.release()
+			_pool.append(chunk)
+			_live.erase(coord)
+	for coord: Vector2i in _ready_data.keys():
+		if not _wanted.has(coord):
+			_ready_data.erase(coord)
+
+
+func _request_missing() -> void:
+	for coord: Vector2i in _wanted:
+		if _live.has(coord) or _pending.has(coord) or _ready_data.has(coord):
+			continue
+		_pending[coord] = WorkerThreadPool.add_task(
+			_generate.bind(coord, Game.planet, Game.world_seed), false, "gen_chunk")
+
+
+## Worker thread. Touches nothing shared except _results, under the mutex.
+func _generate(coord: Vector2i, planet: PlanetDef, world_seed: int) -> void:
+	var data := WorldGen.gen_chunk(planet, world_seed, coord)
+	_mutex.lock()
+	_results.append({"coord": coord, "data": data})
+	_mutex.unlock()
+
+
+func _collect_results() -> void:
+	_mutex.lock()
+	var done := _results
+	_results = []
+	_mutex.unlock()
+	for r in done:
+		var coord: Vector2i = r["coord"]
+		WorkerThreadPool.wait_for_task_completion(_pending[coord])   # already finished; frees the task
+		_pending.erase(coord)
+		if _wanted.has(coord):
+			_ready_data[coord] = r["data"]
+
+
+func _apply_one() -> void:
+	if _ready_data.is_empty():
+		return
+	# Nearest to the view centre first, so what is on screen fills in before the margin.
+	var centre := _view.get_center() / WorldCoords.CHUNK_PX - Vector2(0.5, 0.5)
+	var best := Vector2i.ZERO
+	var best_d := INF
+	for coord: Vector2i in _ready_data:
+		var d := Vector2(_wanted[coord], coord.y).distance_squared_to(centre)
+		if d < best_d:
+			best_d = d
+			best = coord
+	var t0 := Time.get_ticks_usec()
+	var chunk := _take_chunk()
+	chunk.show_data(best, _ready_data[best])
+	_place(chunk, best)
+	_live[best] = chunk
+	_ready_data.erase(best)
+	last_apply_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	max_apply_ms = maxf(max_apply_ms, last_apply_ms)
+
+
+func _place(chunk: Chunk, coord: Vector2i) -> void:
+	chunk.position = WorldCoords.chunk_to_px(Vector2i(_wanted[coord], coord.y))
+
+
+func _take_chunk() -> Chunk:
+	if not _pool.is_empty():
+		return _pool.pop_back()
+	var chunk := Chunk.new()
+	chunk.tile_set = ArtProvider.tileset()
+	add_child(chunk)
+	return chunk

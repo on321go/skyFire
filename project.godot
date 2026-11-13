@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Sky-Fire"
-run/main_scene="res://art/atlas_test.tscn"
+run/main_scene="res://surface/surface.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]

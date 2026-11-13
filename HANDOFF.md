@@ -12,8 +12,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 2. Definitions and coordinates | Done (2026-11-12) |
 | 3. World generation | Done (2026-11-12) |
 | 4. Atlas and TileSet | Done (2026-11-12) |
-| 5. Chunks | **Next** |
-| 6 to 12 | Not started |
+| 5. Chunks | Done (2026-11-12), frame-time check on the Mac pending |
+| 6. Astronaut | **Next** |
+| 7 to 12 | Not started |
 
 ## What works
 
@@ -25,7 +26,12 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 - `TileAtlasBuilder` (`art/tile_atlas_builder.gd`) draws the 256 x 112 atlas and builds the
   `TileSet` with collision; `ArtProvider.tileset()` / `ArtProvider.texture(&"tile_atlas")`.
 - `Game.t`, `Game.planet`, `Game.tile_defs` / `Game.tile_def(id)`.
-- Main scene is `art/atlas_test.tscn` (F5): 16 masks x 7 tile types, plus solid blocks.
+- `art/atlas_test.tscn` (open it and F6): 16 masks x 7 tile types, plus solid blocks.
+- Main scene is `surface/surface.tscn` (F5): `ChunkManager` streams pooled `Chunk`s
+  (`TileMapLayer`) around a free-fly debug camera (WASD / arrows, Shift = slow), generation on
+  `WorkerThreadPool`, one chunk drawn per physics tick. Stats overlay top-left: fps, worst
+  frame in the last 2 s, chunk counts, chunk apply time.
+- `Game.world_seed` (default 1).
 - `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
   `godot --headless --path . -s res://tools/dump_planet.gd -- --seed=1`.
 - `TileDef`, `PlanetDef`, `Tunables` in `core/defs/`; instances in `data/tiles/*.tres` (8 tiles),
@@ -34,10 +40,11 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 5: `surface/chunk.gd`, `surface/chunk_manager.gd` (pool, `WorkerThreadPool` generation,
-one chunk applied per tick), `surface/surface.tscn` with a free-fly debug camera; switch the
-main scene to `surface.tscn`. `Game` needs the seed. No bottom clamp (deviation 13). Edge masks
-come from the apron; the mask bit values are the constants in `TileAtlasBuilder`.
+Step 6: astronaut (`surface/astronaut.tscn/.gd`, 10 x 20 capsule `CharacterBody2D`),
+`core/input/player_input.gd`, `LocalInputSource`, Input Map actions (keyboard + gamepad),
+follow camera as a sibling of the astronaut, generated sprite sheet in `ArtProvider`,
+`Game.players`, `Game.tile()` (main-thread `WorldGen.Sampler`; `WorldEdits` arrives in step 8)
+for auto-step. Keep `debug_camera.gd` behind a toggle for the step 7 seam check.
 
 ## How to run the checks
 
@@ -107,6 +114,13 @@ before autoloads exist, so they can only touch `core/`.
 21. **Desktop window override 1920 x 1080** in project settings, so the 480 x 270 canvas opens
     at 4x (the spec's "Mac editor window" row). Device builds ignore it.
 
+22. **Live chunk count exceeds the design bible's "at most 9".** Spec section 4 (view rect plus a
+    one-chunk margin) gives 16 on a 480 x 270 view and up to about 25 on an iPad. Following the
+    spec; revisit if memory or frame time says so in step 9.
+23. **Chunk rows that are entirely sky are never created** (rows above `-surface_amp - 2` tiles).
+24. **`Tunables` has a Debug group** (`debug_fly_speed`, `debug_fly_slow`).
+25. **Engine version is 4.7.2** on the Mac; the assistant's Linux build was switched to match.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -124,6 +138,15 @@ before autoloads exist, so they can only touch `core/`.
    risk 2); record it here rather than editing the hash.
 
 ## Known issues / notes
+
+- Headless scripts run with `-s` are compiled before autoloads exist. They cannot statically
+  reference any class that uses `Game` / `ArtProvider` (`Chunk`, `ChunkManager`, ...); use
+  `Node` and `get()` instead. An unguarded probe that does this spams errors every frame.
+- World-gen golden hashes match between macOS (4.7.2) and Linux arm64. iOS still to be checked
+  in step 9.
+- Headless fly-through probe (2,000 px/s for 20 s, across the seam and down to bedrock): worst
+  tick 2.2 ms without rendering, chunk apply max 0.5 ms, the chunk under the camera was always
+  drawn. Rendered frame times on the Mac and devices are still unmeasured.
 
 - `data/tunables.tres` and most of `home.tres` look empty: Godot does not serialise values equal
   to the script default. The starting numbers are the defaults in `core/defs/tunables.gd`; the

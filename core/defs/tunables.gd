@@ -44,6 +44,10 @@ class_name Tunables extends Resource
 @export var joystick_mm: float = 18.0
 @export var jump_button_mm: float = 11.0
 
+@export_group("Debug")
+@export var debug_fly_speed: float = 2000.0   # px/s, free-fly camera
+@export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
+
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")
 @export var color_line: Color = Color("6fb7e8")
