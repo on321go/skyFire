@@ -23,6 +23,14 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 	return out
 
 
+## MD5 of a generated chunk: the fingerprint the determinism test and the on-device overlay compare.
+static func chunk_md5(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	ctx.update(gen_chunk(planet, world_seed, chunk))
+	return ctx.finish().hex_encode()
+
+
 ## Index into a gen_chunk result for a chunk-local cell in -1..32.
 static func apron_index(local: Vector2i) -> int:
 	return (local.y + 1) * APRON_TILES + local.x + 1

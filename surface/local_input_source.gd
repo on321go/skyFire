@@ -20,7 +20,7 @@ func _physics_process(_delta: float) -> void:
 	if not enabled:
 		input.clear()
 		return
-	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), 0.0)
+	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_up", &"move_down"))
 	input.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		input.aim = (mouse_aim_origin.get_global_mouse_position() - mouse_aim_origin.global_position).normalized()

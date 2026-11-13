@@ -43,7 +43,7 @@ class_name Tunables extends Resource
 @export_group("Camera and scaling")
 @export var tile_mm: float = 4.4             # physical size of one tile
 @export var min_view_height_px: int = 180
-@export var desktop_scale: int = 4           # k override where DPI is meaningless
+@export var desktop_view_height: int = 270   # desktop: k = window height / this (DPI is meaningless there)
 @export var cam_smoothing: float = 8.0
 @export var cam_lookahead_px: float = 24.0
 @export var cam_dead_zone_tiles: float = 1.0
@@ -51,10 +51,17 @@ class_name Tunables extends Resource
 @export_group("Touch")
 @export var joystick_mm: float = 18.0
 @export var jump_button_mm: float = 11.0
+@export var jump_button_hit_scale: float = 1.3   # touch area relative to the drawn ring
+@export var jump_button_inset_mm: float = 6.0    # gap from the right screen edge
+@export var jump_button_y: float = 0.30          # centre, as a fraction of view height
+@export var stick_zone: float = 0.4              # each stick owns this fraction of the width
+@export var move_deadzone: float = 0.2
+@export var aim_deadzone: float = 0.1
 
 @export_group("Debug")
 @export var debug_fly_speed: float = 2000.0   # px/s, free-fly camera
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
+@export var debug_touch_on_desktop: bool = false   # show the touch layer and drive it with the mouse
 @export var debug_free_energy: bool = false  # laser and jetpack cost nothing
 @export var spawn_x: int = 8                 # tile column the first player starts on
 

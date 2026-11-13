@@ -19,6 +19,15 @@ var tile_defs: Array[TileDef] = [
 	preload("res://data/tiles/bedrock.tres"),
 ]
 
+## Fired after apply_scale() changes the pixel scale or the view size.
+signal scale_changed
+
+## k: whole device pixels per canvas pixel, chosen so a tile is about Tunables.tile_mm wide.
+var pixel_scale: int = 1
+## Canvas pixels per physical millimetre (for sizing touch controls).
+var px_per_mm: float = 16.0 / 4.4
+var reported_dpi: int = 0
+
 ## Milestone 1 has one entry. Nothing may assume there is exactly one.
 var players: Array[Astronaut] = []
 
@@ -32,6 +41,35 @@ var edits: WorldEdits:
 func _ready() -> void:
 	for i in tile_defs.size():
 		assert(tile_defs[i].id == i, "tile_defs must be in WorldGen.Tile order")
+	get_tree().root.size_changed.connect(apply_scale)
+	apply_scale()
+
+
+## Picks the integer pixel scale from the screen's physical size (tech spec section 8), so
+## a tile is about the same number of millimetres on every device and a tablet sees more world.
+func apply_scale() -> void:
+	var win := DisplayServer.window_get_size()
+	if win.x <= 0 or win.y <= 0:
+		return                                   # headless
+	reported_dpi = DisplayServer.screen_get_dpi()
+	var device_px_per_mm := reported_dpi / 25.4
+	var k: int
+	if OS.has_feature("mobile"):
+		k = roundi(t.tile_mm * device_px_per_mm / WorldCoords.TILE_PX)
+	else:
+		k = roundi(win.y / float(t.desktop_view_height))   # desktop DPI is not meaningful
+	k = clampi(k, 1, maxi(1, win.y / t.min_view_height_px))  # never fewer than min_view_height_px rows
+	var size := win / k
+	var mm := device_px_per_mm / k if OS.has_feature("mobile") else WorldCoords.TILE_PX / t.tile_mm
+	var root := get_tree().root
+	if k == pixel_scale and root.content_scale_size == size and is_equal_approx(mm, px_per_mm):
+		return
+	pixel_scale = k
+	px_per_mm = mm
+	root.content_scale_size = size
+	print("[scale] window %s  dpi %d  k %d  view %s  tile %.2f mm  canvas px/mm %.2f" % [
+		win, reported_dpi, k, size, WorldCoords.TILE_PX * k / device_px_per_mm, px_per_mm])
+	scale_changed.emit()
 
 
 func tile_def(id: int) -> TileDef:

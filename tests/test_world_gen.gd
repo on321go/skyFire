@@ -31,8 +31,8 @@ func test_seeds_differ() -> void:
 
 
 func test_golden_hash() -> void:
-	eq(_md5(WorldGen.gen_chunk(_planet, 1, Vector2i(0, 0))), GOLDEN_SURFACE, "seed 1 chunk (0,0)")
-	eq(_md5(WorldGen.gen_chunk(_planet, 1, Vector2i(5, 3))), GOLDEN_CAVES, "seed 1 chunk (5,3)")
+	eq(WorldGen.chunk_md5(_planet, 1, Vector2i(0, 0)), GOLDEN_SURFACE, "seed 1 chunk (0,0)")
+	eq(WorldGen.chunk_md5(_planet, 1, Vector2i(5, 3)), GOLDEN_CAVES, "seed 1 chunk (5,3)")
 
 
 func test_chunk_matches_sampler() -> void:
@@ -70,9 +70,3 @@ func test_every_tile_type_exists() -> void:
 	for id: int in WorldGen.Tile.values():
 		check(seen.has(id), "generator produces %s" % WorldGen.Tile.keys()[id])
 
-
-func _md5(data: PackedByteArray) -> String:
-	var ctx := HashingContext.new()
-	ctx.start(HashingContext.HASH_MD5)
-	ctx.update(data)
-	return ctx.finish().hex_encode()

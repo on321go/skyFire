@@ -15,15 +15,19 @@ var _input_source := LocalInputSource.new()
 var _worst_ms: float = 0.0
 var _shown_worst_ms: float = 0.0
 var _window_s: float = 0.0
+var _gen_print := ""
 
 
 func _ready() -> void:
+	# Determinism fingerprint: must read f5591b92 on every platform for seed 1 with stock dials.
+	_gen_print = WorldGen.chunk_md5(Game.planet, 1, Vector2i(5, 3)).left(8)
+	print("[gen] seed-1 chunk (5,3) md5 ", _gen_print)
 	var x := Game.t.spawn_x
 	var feet := WorldCoords.cell_to_px(Vector2i(x, Game.surface_y(x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
 	_astronaut.position = feet - Vector2(0.0, Astronaut.HALF_H + 1.0)
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
-	if not DisplayServer.is_touchscreen_available():
+	if not DisplayServer.is_touchscreen_available() and not Game.t.debug_touch_on_desktop:
 		_input_source.mouse_aim_origin = _astronaut
 	add_child(_input_source)
 	Game.players.append(_astronaut)
@@ -84,10 +88,11 @@ func _process(delta: float) -> void:
 		_worst_ms = 0.0
 		_window_s = 0.0
 	var cell := WorldCoords.px_to_cell(_astronaut.position)
-	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled  apply max %.2f ms\ncell %d, %d  (ring x %d)  seed %d\nvel %4.0f, %4.0f  %s  energy %3.0f  edits %d%s" % [
+	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled  apply max %.2f ms\ncell %d, %d  (ring x %d)  seed %d\nvel %4.0f, %4.0f  %s  energy %3.0f  edits %d%s\nk %d  dpi %d  view %.0f x %.0f  gen %s" % [
 		Engine.get_frames_per_second(), _shown_worst_ms, STATS_WINDOW_S,
 		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms,
 		cell.x, cell.y, WorldCoords.wrap_x(cell.x, Game.planet.ring_tiles()), Game.world_seed,
 		_astronaut.velocity.x, _astronaut.velocity.y,
 		"floor" if _astronaut.is_on_floor() else "air", _astronaut.energy, Game.edits.edit_count(),
-		"  FLY CAM (` to exit)" if _debug_camera.is_current() else ""]
+		"  FLY CAM (` to exit)" if _debug_camera.is_current() else "",
+		Game.pixel_scale, Game.reported_dpi, get_viewport_rect().size.x, get_viewport_rect().size.y, _gen_print]
