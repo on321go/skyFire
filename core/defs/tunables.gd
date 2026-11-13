@@ -13,6 +13,7 @@ class_name Tunables extends Resource
 @export var coyote_time: float = 0.10        # s
 @export var jump_buffer: float = 0.12        # s
 @export var auto_step_ticks: int = 4         # ticks to lift one tile
+@export var anim_run_fps: float = 8.0        # run-cycle frames per second
 
 @export_group("Jetpack and energy")
 @export var jet_accel: float = 1400.0        # px/s^2 upward
@@ -47,6 +48,7 @@ class_name Tunables extends Resource
 @export_group("Debug")
 @export var debug_fly_speed: float = 2000.0   # px/s, free-fly camera
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
+@export var spawn_x: int = 8                 # tile column the first player starts on
 
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")

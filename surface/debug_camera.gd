@@ -1,9 +1,11 @@
 extends Camera2D
-## Step 5 free-fly camera. Debug only (reads the keyboard directly; gameplay never does).
-## WASD or arrows to fly, Shift for slow.
+## Free-fly camera. Debug only (reads the keyboard directly; gameplay never does).
+## F4 toggles it in the surface scene. WASD or arrows to fly, Shift for slow.
 
 
 func _physics_process(delta: float) -> void:
+	if not is_current():
+		return
 	var dir := Vector2(
 		_axis(KEY_A, KEY_LEFT, KEY_D, KEY_RIGHT),
 		_axis(KEY_W, KEY_UP, KEY_S, KEY_DOWN))

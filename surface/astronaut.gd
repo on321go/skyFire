@@ -1,0 +1,98 @@
+class_name Astronaut extends CharacterBody2D
+## The on-foot player. Driven only by its PlayerInput (tech spec section 6).
+## Origin is the centre of the 10 x 20 capsule.
+
+const HALF_W := 5.0
+const HALF_H := 10.0
+const RUN_ANIM_MIN_SPEED := 5.0   # px/s below which the idle frame shows
+
+var player_id: int = 0
+var input := PlayerInput.new()
+var frozen: bool = false          # true while the terrain under the player is not loaded yet
+var facing: int = 1
+
+var _coyote: float = 0.0
+var _buffer: float = 0.0
+var _jump_rising: bool = false
+var _step_ticks_left: int = 0
+var _step_vx: float = 0.0
+var _wanted_vx: float = 0.0
+var _anim_t: float = 0.0
+
+@onready var _sprite: Sprite2D = $Sprite
+
+
+func _ready() -> void:
+	_sprite.texture = ArtProvider.texture(ArtProvider.ASTRONAUT)
+	_sprite.hframes = AstronautSpriteBuilder.FRAME_COUNT
+
+
+func _physics_process(delta: float) -> void:
+	if frozen:
+		return
+	var t := Game.t
+	# 1. input was filled by its source earlier this tick.
+	# 2. horizontal
+	var accel := t.ground_accel if is_on_floor() else t.air_accel
+	velocity.x = move_toward(velocity.x, input.move.x * t.run_speed, accel * delta)
+	# 3. vertical: gravity, buffered jump with coyote time, jump cut
+	_coyote = t.coyote_time if is_on_floor() else maxf(0.0, _coyote - delta)
+	_buffer = t.jump_buffer if input.jump_pressed else maxf(0.0, _buffer - delta)
+	velocity.y = minf(velocity.y + Game.planet.gravity * delta, t.max_fall)
+	if _buffer > 0.0 and _coyote > 0.0:
+		velocity.y = -t.jump_velocity
+		_buffer = 0.0
+		_coyote = 0.0
+		_jump_rising = true
+		_step_ticks_left = 0
+	if _jump_rising:
+		if velocity.y >= 0.0:
+			_jump_rising = false
+		elif not input.jump_held:
+			velocity.y *= t.jump_cut
+			_jump_rising = false
+	# 4. auto-step
+	_auto_step(t)
+	# 5. move
+	_wanted_vx = velocity.x
+	move_and_slide()
+	# 6. ring wrap: step 7.  7. energy: step 8.
+	# 8. animation
+	_animate(delta, t)
+
+
+## Walks up single-tile ledges without a jump. Uses tile data, not raycasts.
+func _auto_step(t: Tunables) -> void:
+	if _step_ticks_left > 0:
+		position.y -= float(WorldCoords.TILE_PX) / t.auto_step_ticks
+		velocity = Vector2(_step_vx, 0.0)
+		_step_ticks_left -= 1
+		return
+	var dir := signf(input.move.x)
+	if dir == 0.0 or not is_on_floor() or not is_on_wall() or signf(get_wall_normal().x) == dir:
+		return
+	var feet_y := position.y + HALF_H - 1.0
+	var ahead := WorldCoords.px_to_cell(Vector2(position.x + dir * (HALF_W + 2.0), feet_y))
+	var own := WorldCoords.px_to_cell(Vector2(position.x, feet_y))
+	# The ledge must be solid with two clear cells above it, and there must be headroom to rise.
+	if Game.is_solid(ahead) and not Game.is_solid(ahead + Vector2i(0, -1)) \
+			and not Game.is_solid(ahead + Vector2i(0, -2)) and not Game.is_solid(own + Vector2i(0, -2)):
+		_step_ticks_left = t.auto_step_ticks
+		_step_vx = _wanted_vx if signf(_wanted_vx) == dir else 0.0
+		_auto_step(t)
+
+
+func _animate(delta: float, t: Tunables) -> void:
+	if input.aim.x != 0.0:
+		facing = 1 if input.aim.x > 0.0 else -1
+	elif input.move.x != 0.0:
+		facing = 1 if input.move.x > 0.0 else -1
+	_sprite.flip_h = facing < 0
+	if not is_on_floor() and _step_ticks_left == 0:
+		_sprite.frame = AstronautSpriteBuilder.Frame.JUMP if velocity.y < 0.0 else AstronautSpriteBuilder.Frame.FALL
+	elif absf(velocity.x) > RUN_ANIM_MIN_SPEED:
+		_anim_t += delta * t.anim_run_fps
+		_sprite.frame = AstronautSpriteBuilder.Frame.RUN_A if int(_anim_t) % 2 == 0 else AstronautSpriteBuilder.Frame.RUN_B
+	else:
+		_anim_t = 0.0
+		_sprite.frame = AstronautSpriteBuilder.Frame.IDLE

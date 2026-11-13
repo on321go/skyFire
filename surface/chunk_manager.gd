@@ -31,6 +31,14 @@ func set_view(rect: Rect2) -> void:
 	_view = rect
 
 
+## True when the chunk containing this world position is drawn and collidable.
+func is_ready_at(px: Vector2) -> bool:
+	var c := WorldCoords.px_to_chunk(px)
+	if c.y < _top_row():
+		return true      # open sky: nothing to load
+	return _live.has(WorldCoords.wrap_chunk(c, Game.planet.ring_chunks))
+
+
 func _physics_process(_delta: float) -> void:
 	if _view.size == Vector2.ZERO:
 		return
@@ -52,11 +60,14 @@ func _refresh_wanted() -> void:
 	var c0 := WorldCoords.px_to_chunk(_view.position) - Vector2i(MARGIN, MARGIN)
 	var c1 := WorldCoords.px_to_chunk(_view.end) + Vector2i(MARGIN, MARGIN)
 	# Rows entirely above the highest possible terrain are all air: never build them.
-	var top_row := WorldCoords.cell_to_chunk(Vector2i(0, -ceili(Game.planet.surface_amp) - 2)).y
-	c0.y = maxi(c0.y, top_row)
+	c0.y = maxi(c0.y, _top_row())
 	for cy in range(c0.y, c1.y + 1):
 		for ux in range(c0.x, c1.x + 1):
 			_wanted[Vector2i(posmod(ux, Game.planet.ring_chunks), cy)] = ux
+
+
+func _top_row() -> int:
+	return WorldCoords.cell_to_chunk(Vector2i(0, -ceili(Game.planet.surface_amp) - 2)).y
 
 
 func _unload_unwanted() -> void:

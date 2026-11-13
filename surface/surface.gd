@@ -1,25 +1,58 @@
 extends Node2D
-## The on-foot world scene. Step 5: chunk streaming under a free-fly debug camera.
+## The on-foot world scene: chunk streaming, one astronaut, follow camera.
+## F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
 
 const STATS_WINDOW_S := 2.0
 
 @onready var _chunks: ChunkManager = $ChunkManager
-@onready var _camera: Camera2D = $DebugCamera
+@onready var _astronaut: Astronaut = $Astronaut
+@onready var _camera: FollowCamera = $FollowCamera
+@onready var _debug_camera: Camera2D = $DebugCamera
 @onready var _stats: Label = $DebugLayer/Stats
 
+var _input_source := LocalInputSource.new()
 var _worst_ms: float = 0.0
 var _shown_worst_ms: float = 0.0
 var _window_s: float = 0.0
 
 
 func _ready() -> void:
-	var sampler := WorldGen.Sampler.new(Game.planet, Game.world_seed)
-	_camera.position = WorldCoords.cell_to_px(Vector2i(0, sampler.surface_y(0)))
+	var x := Game.t.spawn_x
+	var feet := WorldCoords.cell_to_px(Vector2i(x, Game.surface_y(x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
+	_astronaut.position = feet - Vector2(0.0, Astronaut.HALF_H + 1.0)
+	_astronaut.frozen = true
+	_input_source.input = _astronaut.input
+	add_child(_input_source)
+	Game.players.append(_astronaut)
+	_camera.target = _astronaut
+	_camera.snap_to_target()
+	_camera.make_current()
+
+
+func _exit_tree() -> void:
+	Game.players.erase(_astronaut)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_F4:
+		var fly := not _debug_camera.is_current()
+		if fly:
+			_debug_camera.position = _camera.get_screen_center_position()
+			_debug_camera.make_current()
+		else:
+			_camera.make_current()
+		_input_source.enabled = not fly
 
 
 func _physics_process(_delta: float) -> void:
-	var size := get_viewport_rect().size / _camera.zoom
-	_chunks.set_view(Rect2(_camera.position - size * 0.5, size))
+	var cam := get_viewport().get_camera_2d()
+	var size := get_viewport_rect().size / cam.zoom
+	_chunks.set_view(Rect2(cam.get_screen_center_position() - size * 0.5, size))
+	# Never simulate a player over terrain that has no collision yet.
+	for p in Game.players:
+		p.frozen = not _chunks.is_ready_at(p.position) \
+				or not _chunks.is_ready_at(p.position + Vector2(0.0, WorldCoords.TILE_PX * 2.0))
 
 
 func _process(delta: float) -> void:
@@ -29,9 +62,11 @@ func _process(delta: float) -> void:
 		_shown_worst_ms = _worst_ms
 		_worst_ms = 0.0
 		_window_s = 0.0
-	var cell := WorldCoords.px_to_cell(_camera.position)
-	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled\napply %.2f ms  max %.2f ms\ncell %d, %d  (ring x %d)  seed %d" % [
+	var cell := WorldCoords.px_to_cell(_astronaut.position)
+	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled  apply max %.2f ms\ncell %d, %d  (ring x %d)  seed %d\nvel %4.0f, %4.0f  %s%s" % [
 		Engine.get_frames_per_second(), _shown_worst_ms, STATS_WINDOW_S,
-		_chunks.live_count, _chunks.pending_count, _chunks.pool_count,
-		_chunks.last_apply_ms, _chunks.max_apply_ms,
-		cell.x, cell.y, WorldCoords.wrap_x(cell.x, Game.planet.ring_tiles()), Game.world_seed]
+		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms,
+		cell.x, cell.y, WorldCoords.wrap_x(cell.x, Game.planet.ring_tiles()), Game.world_seed,
+		_astronaut.velocity.x, _astronaut.velocity.y,
+		"floor" if _astronaut.is_on_floor() else "air",
+		"  FLY CAM (F4)" if _debug_camera.is_current() else ""]

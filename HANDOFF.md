@@ -13,8 +13,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 3. World generation | Done (2026-11-12) |
 | 4. Atlas and TileSet | Done (2026-11-12) |
 | 5. Chunks | Done (2026-11-12), frame-time check on the Mac pending |
-| 6. Astronaut | **Next** |
-| 7 to 12 | Not started |
+| 6. Astronaut | Done (2026-11-12), feel check on a gamepad pending |
+| 7. Ring wrap | **Next** |
+| 8 to 12 | Not started |
 
 ## What works
 
@@ -31,7 +32,13 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   (`TileMapLayer`) around a free-fly debug camera (WASD / arrows, Shift = slow), generation on
   `WorkerThreadPool`, one chunk drawn per physics tick. Stats overlay top-left: fps, worst
   frame in the last 2 s, chunk counts, chunk apply time.
-- `Game.world_seed` (default 1).
+- `Game.world_seed` (default 1), `Game.players`, `Game.tile(cell)`, `Game.is_solid(cell)`,
+  `Game.surface_y(x)`.
+- Astronaut (`surface/astronaut.tscn/.gd`): run, jump with coyote time, buffer and jump cut,
+  auto-step, generated 5-frame sprite. Driven only by `PlayerInput`, filled by
+  `LocalInputSource` from Input Map actions (keyboard A/D/Space/E, gamepad sticks/A/X).
+- `FollowCamera` (sibling of the astronaut): smoothing 8, 1-tile vertical dead zone.
+- F4 toggles the free-fly debug camera and pauses the astronaut's input.
 - `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
   `godot --headless --path . -s res://tools/dump_planet.gd -- --seed=1`.
 - `TileDef`, `PlanetDef`, `Tunables` in `core/defs/`; instances in `data/tiles/*.tres` (8 tiles),
@@ -40,11 +47,10 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 6: astronaut (`surface/astronaut.tscn/.gd`, 10 x 20 capsule `CharacterBody2D`),
-`core/input/player_input.gd`, `LocalInputSource`, Input Map actions (keyboard + gamepad),
-follow camera as a sibling of the astronaut, generated sprite sheet in `ArtProvider`,
-`Game.players`, `Game.tile()` (main-thread `WorldGen.Sampler`; `WorldEdits` arrives in step 8)
-for auto-step. Keep `debug_camera.gd` behind a toggle for the step 7 seam check.
+Step 7: ring wrap. Chunk placement already follows the view (rule 1). Still to do: when the
+astronaut's x leaves `[0, ring_px)`, shift astronaut and `FollowCamera` by one ring length in the
+same tick and reset smoothing (`FollowCamera.snap`-style, but preserving the offset). Check: run a
+full lap; record the seam and step through frames.
 
 ## How to run the checks
 
@@ -121,6 +127,20 @@ before autoloads exist, so they can only touch `core/`.
 24. **`Tunables` has a Debug group** (`debug_fly_speed`, `debug_fly_slow`).
 25. **Engine version is 4.7.2** on the Mac; the assistant's Linux build was switched to match.
 
+26. **Jetpack and energy are not in step 6.** Spec section 6 lists them in the controller's tick
+    order, but build step 8 names "suit energy and jetpack", so they land there.
+27. **Auto-step checks a fourth cell:** headroom two cells above the astronaut's own column, so
+    the 16 px lift cannot push the head into a ceiling. Spec lists three cells.
+28. **Players are frozen until their terrain is loaded.** `Surface` sets `Astronaut.frozen` while
+    the chunk under a player is not live, otherwise the astronaut falls through the world on
+    the first frames. Not in the spec.
+29. **Astronaut sprite:** helmet filled white with a dark visor and two-pixel face; body is a
+    white outline filled with the background colour so terrain dots do not show through.
+    Spec says "white outline".
+30. **Input Map was written by script** (`ProjectSettings.save()`), all events `device = -1`.
+    Mouse aim (keyboard debug) arrives with the laser in step 8.
+31. **`Tunables` additions:** `anim_run_fps`, `spawn_x`.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -142,6 +162,10 @@ before autoloads exist, so they can only touch `core/`.
 - Headless scripts run with `-s` are compiled before autoloads exist. They cannot statically
   reference any class that uses `Game` / `ArtProvider` (`Chunk`, `ChunkManager`, ...); use
   `Node` and `get()` instead. An unguarded probe that does this spams errors every frame.
+- Headless astronaut probe (scripted `PlayerInput`): runs at 84 px/s average over stepped
+  terrain with auto-step firing, held jump apex 39.8 px (2.5 tiles), tap jump 13.8 px. A wall
+  of two or more tiles stops the run, as intended. Coyote time and jump buffer are implemented
+  but only checkable by hand.
 - World-gen golden hashes match between macOS (4.7.2) and Linux arm64. iOS still to be checked
   in step 9.
 - Headless fly-through probe (2,000 px/s for 20 s, across the seam and down to bedrock): worst
