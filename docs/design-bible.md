@@ -391,13 +391,14 @@ Landscape, two thumbs, and every action reachable without lifting a hand from th
 
 | Context | Left thumb | Right thumb | Buttons |
 | --- | --- | --- | --- |
-| On foot | Stick: walk | Stick: aim and fire the laser while held | Jump / jetpack (hold), Interact |
+| On foot | Stick: walk; push up to jump, keep holding up for the jetpack, lean to steer | Stick: aim and fire the laser while held | Interact |
 | Flying | Stick: rotate | Vertical slider: throttle | Circularise, Land assist, Exit ship |
 | Constructor | Drag parts from side trays to slots | Same | Tap a part for its card |
 
 **Rules.**
 
 - Aim-and-fire on one stick means no separate fire button and no precision tapping on blocks.
+- Jump and jetpack are on the move stick (up), not a button, so the right thumb stays free to aim and dig while flying. Decided 13 November 2026 after the first iPhone test; gamepad keeps A.
 - Pickups are collected by walking near them. No tap-to-loot.
 - Auto-jump up single blocks, so walking over rough ground needs no input.
 - One menu button opens a single hub: Pack, Suit, Journal, Map, Settings.

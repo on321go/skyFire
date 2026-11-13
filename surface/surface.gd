@@ -10,6 +10,7 @@ const STATS_WINDOW_S := 2.0
 @onready var _camera: FollowCamera = $FollowCamera
 @onready var _debug_camera: Camera2D = $DebugCamera
 @onready var _stats: Label = $DebugLayer/Stats
+@onready var _touch: CanvasLayer = $TouchLayer
 
 var _input_source := LocalInputSource.new()
 var _worst_ms: float = 0.0
@@ -73,6 +74,7 @@ func _physics_process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()
 	var size := get_viewport_rect().size / cam.zoom
 	_chunks.set_view(Rect2(cam.get_screen_center_position() - size * 0.5, size))
+	_input_source.stick_jump = _touch.visible
 	_camera.look = _astronaut.input.aim.normalized() if _astronaut.firing else Vector2.ZERO
 	# Never simulate a player over terrain that has no collision yet.
 	for p in Game.players:

@@ -50,10 +50,8 @@ class_name Tunables extends Resource
 
 @export_group("Touch")
 @export var joystick_mm: float = 18.0
-@export var jump_button_mm: float = 11.0
-@export var jump_button_hit_scale: float = 1.3   # touch area relative to the drawn ring
-@export var jump_button_inset_mm: float = 6.0    # gap from the right screen edge
-@export var jump_button_y: float = 0.30          # centre, as a fraction of view height
+@export var stick_jump_threshold: float = 0.55   # upward deflection of the move stick that counts as jump
+@export var stick_jump_release: float = 0.8      # fraction of the threshold at which it lets go
 @export var stick_zone: float = 0.4              # each stick owns this fraction of the width
 @export var move_deadzone: float = 0.2
 @export var aim_deadzone: float = 0.1

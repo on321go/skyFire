@@ -8,6 +8,11 @@ var enabled: bool = true
 ## Keyboard debug: while the left mouse button is held, aim from this node toward the cursor.
 ## Left null on touch devices, where touches would otherwise count as mouse clicks.
 var mouse_aim_origin: Node2D
+## Touch: pushing the move stick up past Tunables.stick_jump_threshold is the jump button
+## (press to jump, keep holding for the jetpack). Off for gamepad and keyboard.
+var stick_jump: bool = false
+
+var _stick_up: bool = false
 
 
 func _init() -> void:
@@ -19,11 +24,16 @@ func _physics_process(_delta: float) -> void:
 		return
 	if not enabled:
 		input.clear()
+		_stick_up = false
 		return
 	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_up", &"move_down"))
 	input.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
 	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
 		input.aim = (mouse_aim_origin.get_global_mouse_position() - mouse_aim_origin.global_position).normalized()
-	input.jump_pressed = Input.is_action_just_pressed(&"jump")
-	input.jump_held = Input.is_action_pressed(&"jump")
+	var was_up := _stick_up
+	# Hysteresis: release a little below the press point so a thumb resting on the edge does not chatter.
+	var need := Game.t.stick_jump_threshold * (Game.t.stick_jump_release if was_up else 1.0)
+	_stick_up = stick_jump and -input.move.y >= need
+	input.jump_pressed = Input.is_action_just_pressed(&"jump") or (_stick_up and not was_up)
+	input.jump_held = Input.is_action_pressed(&"jump") or _stick_up
 	input.interact_pressed = Input.is_action_just_pressed(&"interact")
