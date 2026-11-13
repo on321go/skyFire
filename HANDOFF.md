@@ -104,6 +104,9 @@ before autoloads exist, so they can only touch `core/`.
 20. **Clear colour is set at runtime** from `Tunables.color_bg` in `ArtProvider._ready()`, not
     in project settings, so the palette stays in one place.
 
+21. **Desktop window override 1920 x 1080** in project settings, so the 480 x 270 canvas opens
+    at 4x (the spec's "Mac editor window" row). Device builds ignore it.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
