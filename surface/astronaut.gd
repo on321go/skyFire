@@ -5,12 +5,16 @@ class_name Astronaut extends CharacterBody2D
 const HALF_W := 5.0
 const HALF_H := 10.0
 const RUN_ANIM_MIN_SPEED := 5.0   # px/s below which the idle frame shows
+const MUZZLE := Vector2(0.0, -2.0)
 
 ## Emitted in the tick the player crosses the ring seam, after position was shifted by shift_px.
 signal ring_wrapped(shift_px: float)
 
 var player_id: int = 0
 var input := PlayerInput.new()
+var energy: float = 0.0
+var jetting: bool = false
+var firing: bool = false
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
 
@@ -23,11 +27,27 @@ var _wanted_vx: float = 0.0
 var _anim_t: float = 0.0
 
 @onready var _sprite: Sprite2D = $Sprite
+@onready var _laser: Laser = $Laser
 
 
 func _ready() -> void:
 	_sprite.texture = ArtProvider.texture(ArtProvider.ASTRONAUT)
 	_sprite.hframes = AstronautSpriteBuilder.FRAME_COUNT
+	_laser.player_id = player_id
+	_laser.position = MUZZLE
+	set_energy(Game.t.energy_max)
+
+
+func set_energy(value: float) -> void:
+	var v := clampf(value, 0.0, Game.t.energy_max)
+	if v != energy:
+		energy = v
+		Events.energy_changed.emit(player_id, energy)
+
+
+func _spend(amount: float) -> void:
+	if not Game.t.debug_free_energy:
+		set_energy(energy - amount)
 
 
 func _physics_process(delta: float) -> void:
@@ -54,6 +74,11 @@ func _physics_process(delta: float) -> void:
 		elif not input.jump_held:
 			velocity.y *= t.jump_cut
 			_jump_rising = false
+	# jetpack: held jump while airborne. Thrust only while slower than the rise cap.
+	jetting = not is_on_floor() and input.jump_held and energy > 0.0 and velocity.y > -t.jet_max_rise
+	if jetting:
+		velocity.y = maxf(velocity.y - t.jet_accel * delta, -t.jet_max_rise)
+		_spend(t.jet_drain * delta)
 	# 4. auto-step
 	_auto_step(t)
 	# 5. move
@@ -65,7 +90,12 @@ func _physics_process(delta: float) -> void:
 		var shift := -floorf(position.x / ring) * ring
 		position.x += shift
 		ring_wrapped.emit(shift)
-	# 7. energy: step 8.
+	# laser: after the move, so the beam starts where the body is drawn
+	firing = input.firing(t.fire_threshold) and energy > 0.0
+	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
+	if firing:
+		_spend(t.laser_drain * delta)
+	# 7. recharge: step 10.
 	# 8. animation
 	_animate(delta, t)
 

@@ -1,5 +1,6 @@
 extends Node2D
 ## The on-foot world scene: chunk streaming, one astronaut, follow camera.
+## Left mouse aims and fires on desktop. R refills energy (debug).
 ## ` (backtick) or F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
 
 const STATS_WINDOW_S := 2.0
@@ -22,6 +23,8 @@ func _ready() -> void:
 	_astronaut.position = feet - Vector2(0.0, Astronaut.HALF_H + 1.0)
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
+	if not DisplayServer.is_touchscreen_available():
+		_input_source.mouse_aim_origin = _astronaut
 	add_child(_input_source)
 	Game.players.append(_astronaut)
 	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
@@ -43,6 +46,8 @@ func _on_ring_wrapped(shift_px: float, who: Astronaut) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_R:
+		_astronaut.set_energy(Game.t.energy_max)       # debug refill until the pod exists (step 10)
 	if key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_QUOTELEFT or key.physical_keycode == KEY_F4):
 		var fly := not _debug_camera.is_current()
 		if fly:
@@ -57,6 +62,7 @@ func _physics_process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()
 	var size := get_viewport_rect().size / cam.zoom
 	_chunks.set_view(Rect2(cam.get_screen_center_position() - size * 0.5, size))
+	_camera.look = _astronaut.input.aim.normalized() if _astronaut.firing else Vector2.ZERO
 	# Never simulate a player over terrain that has no collision yet.
 	for p in Game.players:
 		p.frozen = not _chunks.is_ready_at(p.position) \
@@ -71,10 +77,10 @@ func _process(delta: float) -> void:
 		_worst_ms = 0.0
 		_window_s = 0.0
 	var cell := WorldCoords.px_to_cell(_astronaut.position)
-	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled  apply max %.2f ms\ncell %d, %d  (ring x %d)  seed %d\nvel %4.0f, %4.0f  %s%s" % [
+	_stats.text = "%d fps  worst %.1f ms (%.0fs)\nchunks %d live  %d pending  %d pooled  apply max %.2f ms\ncell %d, %d  (ring x %d)  seed %d\nvel %4.0f, %4.0f  %s  energy %3.0f  edits %d%s" % [
 		Engine.get_frames_per_second(), _shown_worst_ms, STATS_WINDOW_S,
 		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms,
 		cell.x, cell.y, WorldCoords.wrap_x(cell.x, Game.planet.ring_tiles()), Game.world_seed,
 		_astronaut.velocity.x, _astronaut.velocity.y,
-		"floor" if _astronaut.is_on_floor() else "air",
+		"floor" if _astronaut.is_on_floor() else "air", _astronaut.energy, Game.edits.edit_count(),
 		"  FLY CAM (` to exit)" if _debug_camera.is_current() else ""]

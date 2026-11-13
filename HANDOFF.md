@@ -15,7 +15,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 5. Chunks | Done (2026-11-12), frame-time check on the Mac pending |
 | 6. Astronaut | Done (2026-11-12), feel check on a gamepad pending |
 | 7. Ring wrap | Done (2026-11-12), visual seam check pending |
-| 8. Edits and laser | **Next** |
+| 8a. Edits, laser, energy, jetpack | Done (2026-11-12), play check pending |
+| 8b. Laser feedback (sparks, debris, nudge, sounds, haptics) | **Next** |
 | 9 to 12 | Not started |
 
 ## What works
@@ -39,6 +40,17 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   auto-step, generated 5-frame sprite. Driven only by `PlayerInput`, filled by
   `LocalInputSource` from Input Map actions (keyboard A/D/Space/E, gamepad sticks/A/X).
 - `FollowCamera` (sibling of the astronaut): smoothing 8, 1-tile vertical dead zone.
+- `WorldEdits` (`core/world/world_edits.gd`) behind `Game.tile()`; `Game.set_tile(cell, id, by)`
+  is the only way a tile changes and emits `Events.tile_changed`. `ChunkManager` redraws the cell
+  and its neighbours (across chunk borders via the apron) and lays edits over freshly generated
+  chunks.
+- `GridRay.cast` (`core/world/grid_ray.gd`), `Laser` (`surface/laser.gd`): per-cell damage with
+  2 s decay, 6 degree aim assist, tier gate, three crack frames from a 16-sprite pool, 1 px beam
+  with a flickering tip. Left mouse aims and fires on desktop; right stick on a gamepad.
+- Suit energy on the astronaut (`Events.energy_changed`); laser drains 6/s, jetpack 15/s.
+  Jetpack: hold jump while airborne. No recharge yet (step 10): R refills (debug), or set
+  `debug_free_energy` in `tunables.tres`.
+- Camera look-ahead (24 px toward the aim while firing).
 - Ring wrap: the astronaut's x stays in `[0, ring_px)`; on crossing, `Astronaut.ring_wrapped`
   fires and `Surface` shifts the camera and re-places live chunks in the same tick.
 - Backtick (or F4; on a MacBook that needs Fn) toggles the free-fly debug camera and pauses the
@@ -51,12 +63,11 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 8: `core/world/world_edits.gd`, `Game.set_tile` + `Events.tile_changed`, chunk redraw of
-the cell and its four neighbours (across chunk borders), `core/world/grid_ray.gd`, `surface/laser.gd`
-(damage, decay, aim assist), crack overlay pool, beam, sparks, break debris, three sounds
-(generated, no imported audio), suit energy and jetpack, `Events.energy_changed`, mouse aim for
-keyboard, `laser_power` tunable. Tests: `test_edits.gd`, `test_grid_ray.gd`. Watch for collision
-rebuild spikes when breaking tiles (spec risk 1).
+Step 8b: laser feedback (spec section 7, "Feedback"): sparks at the hit point
+(`CPUParticles2D`, 8 to 12 live), 6 debris pixels on break, 1-tick 1 px camera nudge, three
+generated sounds (break click pitched by tile type, ore chime, too-hard dull tone) with no
+imported audio (`AudioStreamWAV` built in code or `AudioStreamGenerator`), bigger ore burst,
+blocked-beam spark, haptics behind `Tunables.haptics`. Files go in `surface/fx/`.
 
 ## How to run the checks
 
@@ -154,6 +165,21 @@ before autoloads exist, so they can only touch `core/`.
 33. **`ChunkManager.shift_view(dx)`** re-places live chunks inside the wrap tick. Without it the
     frame after a wrap is drawn with chunks one ring away from the camera.
 
+34. **Step 8 is split** into 8a (mechanics) and 8b (feedback), agreed 2026-11-12.
+35. **`WorldEdits` keeps a second dictionary** (`_lookup`, canonical cell to id) beside the
+    spec's per-chunk pair arrays, for O(1) reads; the pair arrays stay the save format. Setting
+    a cell back to its generated value removes the pair.
+36. **Edits are laid over chunk data at draw time,** not when generation finishes, so a chunk
+    generated while tiles were changing is still current. Neighbour edits fill the apron.
+37. **`laser_power`** multiplier in `Tunables` (agreed fix for open question 3).
+38. **Damage is keyed by canonical cell;** crack sprites are drawn at the copy nearest the
+    player, so cracks at the seam show on the right side.
+39. **Jetpack needs a jump press first** (hold after jumping, or press and hold in mid-air).
+    Holding the button while already standing does nothing.
+40. **Debug energy helpers** until step 10: R refills; `Tunables.debug_free_energy`.
+41. **Mouse aim** is enabled only when no touchscreen is present, because touches are also
+    delivered as emulated mouse clicks.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -186,6 +212,10 @@ before autoloads exist, so they can only touch `core/`.
 - Headless seam probe: ran left across x = 0 and back right across it. Camera-to-player offset
   never changed by more than 1.4 px in a tick (ordinary easing), no fall or snag at the seam,
   a live chunk was under the player on every tick.
+- Headless dig probe: tunnelled left across the seam, dug a shaft 34 tiles down to the rock
+  layer in 10 s, jetpacked 427 px back up in 3 s. Worst tick 1.6 ms including ticks with tile
+  breaks, so no collision-rebuild spike (spec risk 1) without rendering. Every cell and edge
+  mask of every live chunk matched world state afterwards (0 mismatches).
 - World-gen golden hashes match between macOS (4.7.2) and Linux arm64. iOS still to be checked
   in step 9.
 - Headless fly-through probe (2,000 px/s for 20 s, across the seam and down to bedrock): worst

@@ -5,6 +5,7 @@ extends Node
 
 const TILE_ATLAS := &"tile_atlas"
 const ASTRONAUT := &"astronaut"
+const CRACKS := &"cracks"
 
 var _textures: Dictionary[StringName, Texture2D] = {}
 var _tileset: TileSet
@@ -18,6 +19,7 @@ func _ready() -> void:
 	_tileset = TileAtlasBuilder.build_tileset(atlas, Game.tile_defs)
 	_textures[ASTRONAUT] = ImageTexture.create_from_image(
 		AstronautSpriteBuilder.build_image(Game.t.color_astronaut, Game.t.color_bg))
+	_textures[CRACKS] = ImageTexture.create_from_image(CrackBuilder.build_image(Game.t.color_line))
 
 
 func tileset() -> TileSet:

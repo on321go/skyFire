@@ -4,6 +4,8 @@ class_name FollowCamera extends Camera2D
 ## smoothing, because the built-in state cannot be shifted by a ring length without a pop.
 
 var target: Node2D
+## Unit-length aim direction while the target is firing, else zero. Set by the scene each tick.
+var look := Vector2.ZERO
 
 var _goal := Vector2.ZERO     # where the camera is easing toward
 
@@ -18,7 +20,8 @@ func _physics_process(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	position = position.lerp(_goal, 1.0 - exp(-Game.t.cam_smoothing * delta))
+	var goal := _goal + look * Game.t.cam_lookahead_px
+	position = position.lerp(goal, 1.0 - exp(-Game.t.cam_smoothing * delta))
 
 
 ## Jump straight to the target with no easing (spawn, teleports).

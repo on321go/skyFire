@@ -31,6 +31,42 @@ func set_view(rect: Rect2) -> void:
 	_view = rect
 
 
+const _SELF_AND_NEIGHBOURS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT]
+
+
+func _ready() -> void:
+	Events.tile_changed.connect(_on_tile_changed)
+
+
+## Redraw the changed cell in its chunk, and in any neighbouring chunk whose apron holds it.
+func _on_tile_changed(cell: Vector2i, _old_id: int, new_id: int, _by: int) -> void:
+	var chunk := WorldCoords.cell_to_chunk(cell)
+	var local := WorldCoords.cell_to_local(cell)
+	for d in _SELF_AND_NEIGHBOURS:
+		var seen_at := local - d * WorldCoords.CHUNK_TILES     # the cell in chunk + d's local space
+		if not _in_apron(seen_at):
+			continue
+		var coord := WorldCoords.wrap_chunk(chunk + d, Game.planet.ring_chunks)
+		if _live.has(coord):
+			_live[coord].write(seen_at, new_id)
+
+
+static func _in_apron(local: Vector2i) -> bool:
+	return local.x >= -1 and local.y >= -1 and local.x <= WorldCoords.CHUNK_TILES and local.y <= WorldCoords.CHUNK_TILES
+
+
+## Generated data with every edit laid over it, apron included. Done at draw time, so a
+## chunk that was generating while tiles changed still comes out current.
+func _with_edits(coord: Vector2i, data: PackedByteArray) -> PackedByteArray:
+	for d in _SELF_AND_NEIGHBOURS:
+		var pairs := Game.edits.chunk_edits(WorldCoords.wrap_chunk(coord + d, Game.planet.ring_chunks))
+		for i in range(0, pairs.size(), 2):
+			var local := WorldCoords.index_to_local(pairs[i]) + d * WorldCoords.CHUNK_TILES
+			if _in_apron(local):
+				data[WorldGen.apron_index(local)] = pairs[i + 1]
+	return data
+
+
 ## Ring wrap: the view jumped by one ring length mid-tick. Re-place every live chunk now so
 ## the frame drawn after this tick is identical to the one before it.
 func shift_view(dx: float) -> void:
@@ -137,7 +173,7 @@ func _apply_one() -> void:
 			best = coord
 	var t0 := Time.get_ticks_usec()
 	var chunk := _take_chunk()
-	chunk.show_data(best, _ready_data[best])
+	chunk.show_data(best, _with_edits(best, _ready_data[best]))
 	_place(chunk, best)
 	_live[best] = chunk
 	_ready_data.erase(best)

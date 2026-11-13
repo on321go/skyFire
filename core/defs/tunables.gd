@@ -26,6 +26,7 @@ class_name Tunables extends Resource
 @export_group("Laser")
 @export var laser_range: float = 80.0        # px
 @export var laser_drain: float = 6.0         # energy/s
+@export var laser_power: float = 1.0         # break-speed multiplier over every tile's hardness
 @export var laser_tier: int = 1
 @export var fire_threshold: float = 0.3      # stick deflection
 @export var damage_decay_s: float = 2.0      # s unhit before a cell's damage clears
@@ -48,6 +49,7 @@ class_name Tunables extends Resource
 @export_group("Debug")
 @export var debug_fly_speed: float = 2000.0   # px/s, free-fly camera
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
+@export var debug_free_energy: bool = false  # laser and jetpack cost nothing
 @export var spawn_x: int = 8                 # tile column the first player starts on
 
 @export_group("Palette")

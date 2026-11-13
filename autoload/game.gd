@@ -1,6 +1,7 @@
 extends Node
 ## Game: current slot, seed, PlanetDef, Tunables, list of players (tech spec section 3).
-## So far: Game.t, Game.planet, Game.world_seed, Game.tile_defs, Game.players, Game.tile().
+## So far: Game.t, Game.planet, Game.world_seed, Game.tile_defs, Game.players,
+## Game.edits, Game.tile(), Game.set_tile().
 
 var t: Tunables = preload("res://data/tunables.tres")
 var planet: PlanetDef = preload("res://data/planets/home.tres")
@@ -21,7 +22,11 @@ var tile_defs: Array[TileDef] = [
 ## Milestone 1 has one entry. Nothing may assume there is exactly one.
 var players: Array[Astronaut] = []
 
-var _sampler: WorldGen.Sampler   # main-thread point queries
+var edits: WorldEdits:
+	get:
+		if edits == null:
+			edits = WorldEdits.new(planet, world_seed)
+		return edits
 
 
 func _ready() -> void:
@@ -33,19 +38,24 @@ func tile_def(id: int) -> TileDef:
 	return tile_defs[id]
 
 
-## Tile id at any cell (x wraps). Step 8 puts WorldEdits in front of the generator here.
+## Tile id at any cell (x wraps): the edit if there is one, else the generated tile.
 func tile(cell: Vector2i) -> int:
-	if _sampler == null:
-		_sampler = WorldGen.Sampler.new(planet, world_seed)
-	return _sampler.tile(cell)
+	return edits.tile(cell)
 
 
 func is_solid(cell: Vector2i) -> bool:
-	return tile_defs[tile(cell)].solid
+	return tile_defs[edits.tile(cell)].solid
 
 
-## First non-sky row at column x.
+## The only way a tile changes. Records the diff and tells everyone (renderer, save,
+## later pickups, network, creature AI). Returns the old id.
+func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
+	var old := edits.set_tile(cell, id)
+	if old != id:
+		Events.tile_changed.emit(WorldCoords.wrap_cell(cell, planet.ring_tiles()), old, id, by_player)
+	return old
+
+
+## First non-sky row at column x in the generated world (ignores edits).
 func surface_y(x: int) -> int:
-	if _sampler == null:
-		_sampler = WorldGen.Sampler.new(planet, world_seed)
-	return _sampler.surface_y(x)
+	return edits.sampler.surface_y(x)
