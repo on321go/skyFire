@@ -293,6 +293,16 @@ before autoloads exist, so they can only touch `core/`.
   ship system is specced. In `HullBuilder`, a spec's `features` stand for those components.
 - Sheet v4: cannon feature replaces hoops; Dart has its third thruster back; Mule redrawn from
   the close-up; G and H have polygon noses with larger ports.
+- Sheet v4 accepted as the base set (Joey: "more variants plus parts is the move"; ships will be
+  a heavy element of the fun, so looks and parts matter).
+- `art/ship_parts.gd` (`ShipParts`): the section library lifted from D, E and F (spire, tower,
+  delta fin, horn) plus wing, tab, belly pod, nose cone, blunt nose; `place()` scales, mirrors,
+  turns and positions a part; `spire_windows()` places the matching cockpit and slits.
+- `tools/ship_concepts.gd -- --sheet=base|variants|parts|all` writes three labelled sheets:
+  `ship_concepts.png` (A to H), `ship_variants.png` (I Javelin: F's spire laid forward as the
+  nose of an arrowhead ship, from Joey's reference; J Rocket, K Anvil Wide, L Bastion Scout,
+  M Bastion Raider, N Ark Cutter, O Ark Cathedral), `ship_parts.png` (21 parts and components,
+  each on a 2 x 2 stub of hull).
 - Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add

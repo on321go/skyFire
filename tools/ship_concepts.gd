@@ -1,7 +1,7 @@
 extends SceneTree
-## Concept sheet: draws every hull in hulls() with HullBuilder, with the astronaut for scale,
-## to debug_out/ship_concepts.png (2x). Not part of the game yet.
-##   godot --headless --path . -s res://tools/ship_concepts.gd
+## Concept sheets, drawn with HullBuilder at 2x with the astronaut for scale. Not in the game yet.
+##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|all
+## Writes debug_out/ship_concepts.png (base), ship_variants.png, ship_parts.png.
 ##
 ## Sheet v4 (2026-11-13): Joey's paint-overs of the v1 hulls, redrawn and corrected. The v1 bodies are the
 ## cores; his additions are the "shapes" and "features".
@@ -10,7 +10,7 @@ const GAP := 22
 const SHEET_W := 1000
 
 
-func hulls() -> Array[Dictionary]:
+func base_hulls() -> Array[Dictionary]:
 	return [
 		{"name": "A DART", "rows": ["1A##", "#ED#"],
 			"shapes": [[3.6, 0.02, 5.9, 0.5, 6.35, 0.8, 6.35, 1.2, 5.9, 1.5, 3.6, 1.98]],
@@ -80,20 +80,130 @@ func hulls() -> Array[Dictionary]:
 	]
 
 
+## Variants of the three reference ships (D Anvil, E Bastion, F Ark) built from ShipParts,
+## plus the Javelin: F's spire laid forward as the nose of an arrowhead ship.
+func variant_hulls() -> Array[Dictionary]:
+	var P := ShipParts
+	var out: Array[Dictionary] = []
+	var nose := Vector2(3.9, 2.0)
+	out.append({"name": "I JAVELIN", "rows": ["#S#T", "#S##", "#W##", "##E#"],
+		"shapes": [P.place(P.SPIRE, nose, 0.9, 1), P.WING, [-0.05, 3.6, -0.7, 4.7, 0.4, 4.7, 1.3, 3.98]],
+		"features": [
+			{"type": "thruster", "x": 0.1, "y": 0.6, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.0, "len": 0.6},
+			{"type": "thruster", "x": 0.1, "y": 3.4, "len": 0.5}, {"type": "leg", "x": 6.0, "y": 3.45},
+		] + P.spire_windows(nose, 0.9, 1)})
+	var top := Vector2(3.0, 0.25)
+	out.append({"name": "J ROCKET", "rows": [".1##2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"],
+		"shapes": [P.place(P.DELTA, Vector2(0.0, 1.9)), P.place(P.DELTA, Vector2(6.0, 1.9), 1.0, 0, true), P.place(P.SPIRE, top, 0.62)],
+		"features": P.spire_windows(top, 0.62, 0, false)})
+	out.append({"name": "K ANVIL WIDE", "rows": [".1#AA#2.", "1######2", "#SS#W#D#", "LE#EE#EL"],
+		"shapes": [P.place(P.DELTA, Vector2(0.0, 1.2), 0.9), P.place(P.DELTA, Vector2(8.0, 1.2), 0.9, 0, true)],
+		"features": [
+			{"type": "cannon", "x": 1.45, "y": 0.55, "r": 0.3, "deg": -135.0}, {"type": "cannon", "x": 6.55, "y": 0.55, "r": 0.3, "deg": -45.0},
+			{"type": "window", "poly": [3.3, 0.5, 4.7, 0.5, 5.1, 1.45, 2.9, 1.45]}]})
+	out.append({"name": "L BASTION SCOUT", "rows": ["1CCCC2", "#W##D#", "4E##E3"],
+		"shapes": [P.place(P.TOWER, Vector2(1.6, 0.4), 0.55), P.place(P.TOWER, Vector2(4.4, 0.4), 0.55, 0, true)],
+		"features": [
+			{"type": "cannon", "x": 0.03, "y": 1.5, "r": 0.28, "deg": -150.0}, {"type": "cannon", "x": 5.97, "y": 1.5, "r": 0.28, "deg": -30.0}]})
+	out.append({"name": "M BASTION RAIDER", "rows": ["...1AA2...", "..1CCCC2..", "1########2", "#W#SS#W##C", "#D#SS####3", "4E#EE#EE3."],
+		"shapes": [P.place(P.TOWER, Vector2(3.5, 1.0)), P.place(P.TOWER, Vector2(6.5, 1.0), 1.0, 0, true)],
+		"features": [
+			{"type": "thruster", "x": 0.45, "y": 2.6, "len": 0.8}, {"type": "thruster", "x": 0.1, "y": 3.5, "len": 1.0},
+			{"type": "thruster", "x": 0.1, "y": 4.5, "len": 0.8}, {"type": "cannon", "x": 9.95, "y": 3.5, "r": 0.3, "deg": 0.0}]})
+	top = Vector2(3.5, 0.3)
+	out.append({"name": "N ARK CUTTER", "rows": ["1#####2", "#SS#SS#", "#S#D#S#", "4E#E#E3"],
+		"shapes": [P.place(P.SPIRE, top, 0.65), P.place(P.HORN, Vector2(0.0, 1.3), 0.7), P.place(P.HORN, Vector2(7.0, 1.3), 0.7, 0, true)],
+		"features": P.spire_windows(top, 0.65)})
+	var a := Vector2(4.5, 1.3)
+	var b := Vector2(8.5, 1.3)
+	out.append({"name": "O ARK CATHEDRAL", "rows": ["....1WAW2....", "..1#######2..", "1##W#W#W###C2", "#SSS####SSS#C", "#SSS#D##SSS##", "4###########3", ".4E#EE#EE#E3."],
+		"shapes": [P.place(P.SPIRE, a, 0.55), P.place(P.SPIRE, b, 0.55), P.place(P.DELTA, Vector2(0.0, 3.0)), P.place(P.DELTA, Vector2(13.0, 3.0), 1.0, 0, true)],
+		"features": P.spire_windows(a, 0.55, 0, false) + P.spire_windows(b, 0.55, 0, false)})
+	return out
+
+
+## Every hull section and component on its own, each on a 2 x 2 stub of hull.
+func part_hulls() -> Array[Dictionary]:
+	var P := ShipParts
+	var stub: Array = ["##", "##"]
+	var top := Vector2(1.0, 0.2)
+	return [
+		{"name": "SPIRE", "rows": stub, "shapes": [P.place(P.SPIRE, top, 0.45)], "features": P.spire_windows(top, 0.45, 0, false)},
+		{"name": "TOWER", "rows": stub, "shapes": [P.place(P.TOWER, Vector2(0.9, 0.3), 0.5)]},
+		{"name": "DELTA FIN", "rows": stub, "shapes": [P.place(P.DELTA, Vector2(0.0, 0.2), 0.65)]},
+		{"name": "HORN", "rows": stub, "shapes": [P.place(P.HORN, Vector2(0.0, 1.2), 0.6)]},
+		{"name": "WING", "rows": stub, "shapes": [P.place(P.WING, Vector2(0.0, 0.0), 0.55)]},
+		{"name": "TAB", "rows": stub, "shapes": [P.place(P.TAB, Vector2(1.0, 0.0))]},
+		{"name": "NOSE CONE", "rows": stub, "shapes": [P.place(P.CONE, Vector2(2.0, 1.0))],
+			"features": [{"type": "window", "poly": [3.5, 0.7, 4.1, 0.86, 4.1, 1.14, 3.5, 1.3]}]},
+		{"name": "BLUNT NOSE", "rows": stub, "shapes": [P.place(P.BLUNT, Vector2(2.0, 1.0), 0.66)],
+			"features": [{"type": "port", "x": 2.7, "y": 0.95, "s": 18}]},
+		{"name": "BELLY POD", "rows": stub, "shapes": [P.place(P.POD, Vector2(1.0, 2.0), 0.45)], "features": [{"type": "bell", "x": 1.0, "y": 2.2}]},
+		{"name": "THRUSTER", "rows": stub, "features": [{"type": "thruster", "x": 0.1, "y": 1.0, "len": 0.4}]},
+		{"name": "NACELLE", "rows": stub, "features": [{"type": "thruster", "x": 0.1, "y": 1.0, "len": 1.5}]},
+		{"name": "ENGINE", "rows": ["##", "E#"]},
+		{"name": "LEG", "rows": ["##", "#L"]},
+		{"name": "CANNON", "rows": stub, "features": [{"type": "cannon", "x": 1.0, "y": 0.06, "r": 0.3, "deg": -45.0}]},
+		{"name": "ANTENNA", "rows": ["A#", "##"]},
+		{"name": "DOOR", "rows": ["##", "D#"]},
+		{"name": "PORTHOLE", "rows": ["W#", "##"]},
+		{"name": "CANOPY", "rows": ["CC", "##"]},
+		{"name": "COCKPIT", "rows": stub, "features": [{"type": "window", "poly": [0.55, 0.45, 1.45, 0.45, 1.75, 1.3, 0.25, 1.3]}]},
+		{"name": "CARGO", "rows": ["SS", "SS"]},
+		{"name": "STRIPE", "rows": ["TT", "##"]},
+	]
+
+
+# 3 x 5 pixel font for labels: each glyph is five rows of three bits.
+const FONT: Dictionary[String, Array] = {
+	"A": [2, 5, 7, 5, 5], "B": [6, 5, 6, 5, 6], "C": [3, 4, 4, 4, 3], "D": [6, 5, 5, 5, 6], "E": [7, 4, 6, 4, 7], "F": [7, 4, 6, 4, 4],
+	"G": [3, 4, 5, 5, 3], "H": [5, 5, 7, 5, 5], "I": [7, 2, 2, 2, 7], "J": [1, 1, 1, 5, 2], "K": [5, 5, 6, 5, 5], "L": [4, 4, 4, 4, 7],
+	"M": [5, 7, 7, 5, 5], "N": [6, 5, 5, 5, 5], "O": [2, 5, 5, 5, 2], "P": [6, 5, 6, 4, 4], "Q": [2, 5, 5, 6, 3], "R": [6, 5, 6, 5, 5],
+	"S": [3, 4, 2, 1, 6], "T": [7, 2, 2, 2, 2], "U": [5, 5, 5, 5, 7], "V": [5, 5, 5, 5, 2], "W": [5, 5, 7, 7, 5], "X": [5, 5, 2, 5, 5],
+	"Y": [5, 5, 2, 2, 2], "Z": [7, 1, 2, 4, 7],
+}
+
+
+func _text(img: Image, at: Vector2i, text: String, c: Color) -> void:
+	var x := at.x
+	for ch in text:
+		if FONT.has(ch):
+			var rows: Array = FONT[ch]
+			for ry in 5:
+				for rx in 3:
+					if int(rows[ry]) & (4 >> rx):
+						img.set_pixel(x + rx, at.y + ry, c)
+		x += 4
+
+
 func _init() -> void:
+	var which := "all"
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--sheet="):
+			which = arg.trim_prefix("--sheet=")
+	if which == "base" or which == "all":
+		_sheet(base_hulls(), "ship_concepts", 1000, 100)
+	if which == "variants" or which == "all":
+		_sheet(variant_hulls(), "ship_variants", 1000, 200)
+	if which == "parts" or which == "all":
+		_sheet(part_hulls(), "ship_parts", 760, 300)
+	quit()
+
+
+func _sheet(specs: Array[Dictionary], file: String, sheet_w: int, seed_base: int) -> void:
 	var t := load("res://data/tunables.tres") as Tunables
-	var specs := hulls()
+	var label_h := 10
 	var sheet_rows: Array[Array] = [[]]
 	var x := GAP
 	var images: Array[Image] = []
 	for i in specs.size():
-		var img := HullBuilder.build(specs[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 100 + i)
+		var img := HullBuilder.build(specs[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut, seed_base + i)
 		images.append(img)
-		if x + img.get_width() + GAP + 16 > SHEET_W and not sheet_rows[-1].is_empty():
+		if x + img.get_width() + GAP + 16 > sheet_w and not sheet_rows[-1].is_empty():
 			sheet_rows.append([])
 			x = GAP
 		sheet_rows[-1].append(i)
-		x += img.get_width() + GAP + 16
+		x += maxi(img.get_width(), 48) + GAP + 16
 	var total_h := GAP
 	var row_h: PackedInt32Array = []
 	for row: Array in sheet_rows:
@@ -101,24 +211,24 @@ func _init() -> void:
 		for i: int in row:
 			h = maxi(h, images[i].get_height())
 		row_h.append(h)
-		total_h += h + GAP
-	var sheet := Image.create_empty(SHEET_W, total_h, false, Image.FORMAT_RGBA8)
+		total_h += h + label_h + GAP
+	var sheet := Image.create_empty(sheet_w, total_h, false, Image.FORMAT_RGBA8)
 	sheet.fill(t.color_bg)
 	var man := AstronautSpriteBuilder.build_image(t.color_astronaut, t.color_bg).get_region(Rect2i(Vector2i.ZERO, AstronautSpriteBuilder.FRAME))
 	var y := GAP
 	for ri in sheet_rows.size():
 		x = GAP
 		var ground := y + row_h[ri] - HullBuilder.PAD       # the lowest bell rim or leg rests here
-		for gx in range(0, SHEET_W, 2):
+		for gx in range(0, sheet_w, 2):
 			sheet.set_pixel(gx, ground, t.color_dim)
 		for i: int in sheet_rows[ri]:
 			var img := images[i]
 			sheet.blend_rect(man, Rect2i(Vector2i.ZERO, man.get_size()), Vector2i(x, ground - man.get_height()))
 			sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x + 16, y + row_h[ri] - img.get_height()))
-			x += img.get_width() + GAP + 16
-		y += row_h[ri] + GAP
+			_text(sheet, Vector2i(x, ground + 4), String(specs[i]["name"]), t.color_line)
+			x += maxi(img.get_width(), 48) + GAP + 16
+		y += row_h[ri] + label_h + GAP
 	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
-	sheet.save_png("res://debug_out/ship_concepts.png")
-	print("debug_out/ship_concepts.png  ", sheet.get_size())
-	quit()
+	sheet.save_png("res://debug_out/%s.png" % file)
+	print("debug_out/%s.png  %s" % [file, sheet.get_size()])
