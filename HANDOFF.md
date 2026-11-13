@@ -11,8 +11,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 1. Skeleton | Done (2026-11-12) |
 | 2. Definitions and coordinates | Done (2026-11-12) |
 | 3. World generation | Done (2026-11-12) |
-| 4. Atlas and TileSet | **Next** |
-| 5 to 12 | Not started |
+| 4. Atlas and TileSet | Done (2026-11-12) |
+| 5. Chunks | **Next** |
+| 6 to 12 | Not started |
 
 ## What works
 
@@ -21,6 +22,10 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   (`test_coords.gd`, `test_defs.gd`, `test_world_gen.gd`, `test_seam.gd`).
 - `WorldGen` (`core/world/world_gen.gd`): `gen_chunk(planet, seed, chunk)` returns 34 x 34 ids
   with apron; `WorldGen.Sampler` answers single-cell queries (`tile()`, `surface_y()`).
+- `TileAtlasBuilder` (`art/tile_atlas_builder.gd`) draws the 256 x 112 atlas and builds the
+  `TileSet` with collision; `ArtProvider.tileset()` / `ArtProvider.texture(&"tile_atlas")`.
+- `Game.t`, `Game.planet`, `Game.tile_defs` / `Game.tile_def(id)`.
+- Main scene is `art/atlas_test.tscn` (F5): 16 masks x 7 tile types, plus solid blocks.
 - `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
   `godot --headless --path . -s res://tools/dump_planet.gd -- --seed=1`.
 - `TileDef`, `PlanetDef`, `Tunables` in `core/defs/`; instances in `data/tiles/*.tres` (8 tiles),
@@ -29,9 +34,10 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 4: `art/tile_atlas_builder.gd`, `ArtProvider` (`tileset()`, `texture(id)`), and a test
-scene showing all 16 masks of every tile type. First step with something to F5. `Game` needs
-`t` (tunables) by then. Decide bedrock's dither pattern (open question 2).
+Step 5: `surface/chunk.gd`, `surface/chunk_manager.gd` (pool, `WorkerThreadPool` generation,
+one chunk applied per tick), `surface/surface.tscn` with a free-fly debug camera; switch the
+main scene to `surface.tscn`. `Game` needs the seed. No bottom clamp (deviation 13). Edge masks
+come from the apron; the mask bit values are the constants in `TileAtlasBuilder`.
 
 ## How to run the checks
 
@@ -88,6 +94,16 @@ before autoloads exist, so they can only touch `core/`.
 14. **Crystal reuses the ore noise field** with its own threshold, below the third layer boundary.
 15. **`gen_chunk`'s seed parameter is `world_seed`**; `seed` shadows a global function.
 
+16. **`check.sh` has a fourth stage:** boots the main scene headless for 30 frames and fails on
+    any `SCRIPT ERROR` / `ERROR:` line (Godot's exit code stays 0 on script errors).
+17. **Ice is not "no fill".** With no dither and no air-facing edge, buried ice rendered as an
+    unoutlined hole. It now has fill `GLINT` (5): two short diagonal strokes in line colour.
+18. **Bedrock has its own fill,** `CROSSHATCH` (4), so unbreakable reads differently from rock.
+19. **Sparkle clears a 1 px halo** in the dither around each bright pixel so it reads on the
+    checker; ore and crystal have different sparkle shapes.
+20. **Clear colour is set at runtime** from `Tunables.color_bg` in `ArtProvider._ready()`, not
+    in project settings, so the palette stays in one place.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -110,7 +126,6 @@ before autoloads exist, so they can only touch `core/`.
   to the script default. The starting numbers are the defaults in `core/defs/tunables.gd`; the
   `.tres` holds only what has been changed.
 
-- No main scene yet, so F5 has nothing to run until step 4.
 - Checks from the assistant's side run on the official 4.7-stable **Linux arm64** build, not
   the Mac binary. Run `tools/check.sh` on the Mac once per step as the real gate.
 - `.uid` files next to scripts are committed on purpose (Godot 4.4+ convention).

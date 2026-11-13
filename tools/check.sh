@@ -10,4 +10,8 @@ fi
 "$GODOT" --headless --path . --import
 "$GODOT" --headless --path . -s res://tools/compile_all.gd   # parse and type errors
 "$GODOT" --headless --path . -s res://tests/run_tests.gd
+# Boot the main scene for 30 frames; script errors do not change Godot's exit code, so grep.
+LOG=$(mktemp)
+"$GODOT" --headless --path . --quit-after 30 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then cat "$LOG"; exit 1; fi
 echo "check.sh: OK"

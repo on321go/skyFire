@@ -8,4 +8,4 @@ id = 7
 name = &"bedrock"
 hardness_s = 1.5
 min_laser_tier = 99
-fill = 2
+fill = 4
