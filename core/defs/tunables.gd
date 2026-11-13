@@ -18,14 +18,18 @@ class_name Tunables extends Resource
 @export_group("Jetpack and energy")
 @export var jet_accel: float = 1400.0        # px/s^2 upward
 @export var jet_max_rise: float = 140.0      # px/s
-@export var jet_drain: float = 15.0          # energy/s
+@export var jet_drain: float = 12.0          # energy/s
 @export var energy_max: float = 100.0
 @export var recharge_pod: float = 25.0       # energy/s near the pod
-@export var recharge_sun: float = 3.0        # energy/s on the surface under open sky
+@export var recharge_sun: float = 5.0        # energy/s on the surface under open sky
+@export var pod_radius_px: float = 56.0      # recharge range around the crash pod
+@export var sun_max_depth: int = 8           # tiles below the generated surface where sunlight still reaches
+@export var sun_check_ticks: int = 10        # how often the open-sky test runs
+@export var energy_low: float = 0.2          # HUD bar turns white at this fraction
 
 @export_group("Laser")
 @export var laser_range: float = 80.0        # px
-@export var laser_drain: float = 6.0         # energy/s
+@export var laser_drain: float = 4.0         # energy/s
 @export var laser_power: float = 1.0         # break-speed multiplier over every tile's hardness
 @export var laser_tier: int = 1
 @export var fire_threshold: float = 0.3      # stick deflection
@@ -61,7 +65,8 @@ class_name Tunables extends Resource
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
 @export var debug_touch_on_desktop: bool = false   # show the touch layer and drive it with the mouse
 @export var debug_free_energy: bool = false  # laser and jetpack cost nothing
-@export var spawn_x: int = 8                 # tile column the first player starts on
+@export var spawn_x: int = 8                 # tile column of the crash pod
+@export var spawn_offset: int = 3            # the first player starts this many tiles right of the pod
 
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")

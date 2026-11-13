@@ -31,6 +31,9 @@ var reported_dpi: int = 0
 ## Milestone 1 has one entry. Nothing may assume there is exactly one.
 var players: Array[Astronaut] = []
 
+## Things a player recharges next to (the crash pod now; ships and bases later).
+var recharge_points: Array[Node2D] = []
+
 var edits: WorldEdits:
 	get:
 		if edits == null:
@@ -97,3 +100,17 @@ func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
 ## First non-sky row at column x in the generated world (ignores edits).
 func surface_y(x: int) -> int:
 	return edits.sampler.surface_y(x)
+
+
+## Distance between two world positions the short way round the ring.
+func ring_distance(a: Vector2, b: Vector2) -> float:
+	var ring := float(planet.ring_px())
+	var dx := absf(fposmod(a.x - b.x + ring * 0.5, ring) - ring * 0.5)
+	return Vector2(dx, a.y - b.y).length()
+
+
+## Top-left safe-area inset in canvas pixels (notch, rounded corners). Zero on desktop.
+func safe_inset() -> Vector2:
+	if not OS.has_feature("mobile"):
+		return Vector2.ZERO
+	return Vector2(DisplayServer.get_display_safe_area().position) / pixel_scale

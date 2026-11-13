@@ -11,6 +11,9 @@ const STATS_WINDOW_S := 2.0
 @onready var _debug_camera: Camera2D = $DebugCamera
 @onready var _stats: Label = $DebugLayer/Stats
 @onready var _touch: CanvasLayer = $TouchLayer
+@onready var _pod: CrashPod = $Pod
+
+var _pod_home := Vector2.ZERO     # canonical position
 
 var _input_source := LocalInputSource.new()
 var _worst_ms: float = 0.0
@@ -23,7 +26,10 @@ func _ready() -> void:
 	# Determinism fingerprint: must read f5591b92 on every platform for seed 1 with stock dials.
 	_gen_print = WorldGen.chunk_md5(Game.planet, 1, Vector2i(5, 3)).left(8)
 	print("[gen] seed-1 chunk (5,3) md5 ", _gen_print)
-	var x := Game.t.spawn_x
+	var pod_x := Game.t.spawn_x
+	_pod_home = WorldCoords.cell_to_px(Vector2i(pod_x, Game.surface_y(pod_x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
+	_pod.position = _pod_home
+	var x := pod_x + Game.t.spawn_offset
 	var feet := WorldCoords.cell_to_px(Vector2i(x, Game.surface_y(x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
 	_astronaut.position = feet - Vector2(0.0, Astronaut.HALF_H + 1.0)
 	_astronaut.frozen = true
@@ -34,6 +40,8 @@ func _ready() -> void:
 	Game.players.append(_astronaut)
 	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
 	Events.tile_changed.connect(_on_tile_changed)
+	Game.scale_changed.connect(_place_stats)
+	_place_stats()
 	_camera.target = _astronaut
 	_camera.snap_to_target()
 	_camera.make_current()
@@ -48,6 +56,11 @@ func _on_ring_wrapped(shift_px: float, who: Astronaut) -> void:
 		_camera.shift_x(shift_px)
 		if _camera.is_current():
 			_chunks.shift_view(shift_px)
+
+
+func _place_stats() -> void:
+	_stats.visible = OS.is_debug_build()
+	_stats.position = Game.safe_inset() + Vector2(4.0, 14.0)      # under the energy bar
 
 
 func _on_tile_changed(_cell: Vector2i, _old_id: int, new_id: int, by: int) -> void:
@@ -74,6 +87,9 @@ func _physics_process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()
 	var size := get_viewport_rect().size / cam.zoom
 	_chunks.set_view(Rect2(cam.get_screen_center_position() - size * 0.5, size))
+	# Draw the pod at whichever copy of it is nearest the view (it may be across the seam).
+	var ring := float(Game.planet.ring_px())
+	_pod.position.x = _pod_home.x + roundf((cam.get_screen_center_position().x - _pod_home.x) / ring) * ring
 	_input_source.stick_jump = _touch.visible
 	_camera.look = _astronaut.input.aim.normalized() if _astronaut.firing else Vector2.ZERO
 	# Never simulate a player over terrain that has no collision yet.

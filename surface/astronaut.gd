@@ -25,6 +25,8 @@ var _step_ticks_left: int = 0
 var _step_vx: float = 0.0
 var _wanted_vx: float = 0.0
 var _anim_t: float = 0.0
+var _sun_in: int = 0
+var _in_sun: bool = false
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _laser: Laser = $Laser
@@ -95,9 +97,34 @@ func _physics_process(delta: float) -> void:
 	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
 	if firing:
 		_spend(t.laser_drain * delta)
-	# 7. recharge: step 10.
+	# 7. recharge: fast beside a recharge point, slow in sunlight, nothing underground
+	var rate := 0.0
+	for point in Game.recharge_points:
+		if Game.ring_distance(position, point.position) <= t.pod_radius_px:
+			rate = t.recharge_pod
+	if rate == 0.0 and _sunlit(t):
+		rate = t.recharge_sun
+	if rate > 0.0:
+		set_energy(energy + rate * delta)
 	# 8. animation
 	_animate(delta, t)
+
+
+## On the surface under open sky: near the generated surface with only air overhead.
+## Checked every few ticks; it walks a column of tiles.
+func _sunlit(t: Tunables) -> bool:
+	_sun_in -= 1
+	if _sun_in > 0:
+		return _in_sun
+	_sun_in = t.sun_check_ticks
+	var cell := WorldCoords.px_to_cell(position)
+	_in_sun = cell.y <= Game.surface_y(cell.x) + t.sun_max_depth
+	var top := -ceili(Game.planet.surface_amp) - 2
+	var y := cell.y - 1
+	while _in_sun and y >= top:
+		_in_sun = not Game.is_solid(Vector2i(cell.x, y))
+		y -= 1
+	return _in_sun
 
 
 ## Walks up single-tile ledges without a jump. Uses tile data, not raycasts.
