@@ -8,3 +8,4 @@ id = 4
 name = &"ice"
 hardness_s = 0.4
 fill = 5
+break_pitch = 1.45

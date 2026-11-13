@@ -16,8 +16,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 6. Astronaut | Done (2026-11-12), feel check on a gamepad pending |
 | 7. Ring wrap | Done (2026-11-12), visual seam check pending |
 | 8a. Edits, laser, energy, jetpack | Done (2026-11-12), play check pending |
-| 8b. Laser feedback (sparks, debris, nudge, sounds, haptics) | **Next** |
-| 9 to 12 | Not started |
+| 8b. Laser feedback (sparks, debris, nudge, sounds, haptics) | Done (2026-11-12), look and sound check pending |
+| 9. Touch and scaling | **Next** |
+| 10 to 12 | Not started |
 
 ## What works
 
@@ -51,6 +52,10 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   Jetpack: hold jump while airborne. No recharge yet (step 10): R refills (debug), or set
   `debug_free_energy` in `tunables.tres`.
 - Camera look-ahead (24 px toward the aim while firing).
+- `LaserFx` (`surface/fx/laser_fx.gd`): sparks while cutting, white spark and dull tone on
+  too-hard tiles, debris burst and pitched click on a break, bigger burst and chime for ore
+  and crystal, 1 px camera nudge, haptics behind `Tunables.haptics`. Sounds are synthesised in
+  `art/sfx_builder.gd`.
 - Ring wrap: the astronaut's x stays in `[0, ring_px)`; on crossing, `Astronaut.ring_wrapped`
   fires and `Surface` shifts the camera and re-places live chunks in the same tick.
 - Backtick (or F4; on a MacBook that needs Fn) toggles the free-fly debug camera and pauses the
@@ -63,11 +68,11 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 8b: laser feedback (spec section 7, "Feedback"): sparks at the hit point
-(`CPUParticles2D`, 8 to 12 live), 6 debris pixels on break, 1-tick 1 px camera nudge, three
-generated sounds (break click pitched by tile type, ore chime, too-hard dull tone) with no
-imported audio (`AudioStreamWAV` built in code or `AudioStreamGenerator`), bigger ore burst,
-blocked-beam spark, haptics behind `Tunables.haptics`. Files go in `surface/fx/`.
+Step 9: `apply_scale()` (spec section 8) at start-up and on resize, `ui/touch_layer.tscn` with
+two `VirtualJoystick` controls (check names against the 4.7 class reference: this API is new in
+4.7 and the spec took it from a search extract) and a jump `TouchScreenButton`, sized in mm,
+hidden when a gamepad is connected; iOS export presets; log DPI and chosen `k` per device.
+Needs Joey for the Xcode / device side. Also check on iOS: golden hashes, `screen_get_dpi()`.
 
 ## How to run the checks
 
@@ -180,6 +185,12 @@ before autoloads exist, so they can only touch `core/`.
 41. **Mouse aim** is enabled only when no touchscreen is present, because touches are also
     delivered as emulated mouse clicks.
 
+42. **`TileDef.break_pitch`** (new field) sets the click's pitch per tile type.
+43. **Debris is line colour** (white for ore and crystal), not "the tile's colour": the dim
+    fill colour is close to invisible as single pixels on navy.
+44. **`Tunables` Feedback group:** `fx_debris`, `fx_debris_ore`, `fx_nudge_px`, `sfx_volume_db`.
+    Spark counts and velocities are constants in `laser_fx.gd`.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -197,6 +208,9 @@ before autoloads exist, so they can only touch `core/`.
    risk 2); record it here rather than editing the hash.
 
 ## Known issues / notes
+
+- Joey, 2026-11-12: digging feels great; energy drains too fast to dig and fly for long with no
+  recharge. Recharge lands in step 10; revisit `laser_drain` / `jet_drain` / `energy_max` then.
 
 - MacBook function keys are system keys without Fn. The spec binds `debug_panel` to F3
   (Mission Control); give it a second, non-function key when the tuning panel is built (step 12).

@@ -8,3 +8,4 @@ id = 2
 name = &"rock"
 hardness_s = 0.6
 fill = 2
+break_pitch = 0.8

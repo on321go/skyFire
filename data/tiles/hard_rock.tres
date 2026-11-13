@@ -9,3 +9,4 @@ name = &"hard_rock"
 hardness_s = 1.5
 min_laser_tier = 2
 fill = 3
+break_pitch = 0.6

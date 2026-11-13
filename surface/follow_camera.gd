@@ -8,9 +8,14 @@ var target: Node2D
 var look := Vector2.ZERO
 
 var _goal := Vector2.ZERO     # where the camera is easing toward
+var _nudge_ticks: int = 0
 
 
 func _physics_process(_delta: float) -> void:
+	if _nudge_ticks > 0:
+		_nudge_ticks -= 1
+		if _nudge_ticks == 0:
+			offset = Vector2.ZERO
 	if target == null:
 		return
 	_goal.x = target.position.x
@@ -35,3 +40,9 @@ func snap_to_target() -> void:
 func shift_x(dx: float) -> void:
 	_goal.x += dx
 	position.x += dx
+
+
+## A one-tick kick when a tile breaks.
+func nudge() -> void:
+	offset = Vector2(0.0, Game.t.fx_nudge_px)
+	_nudge_ticks = 2      # set mid-tick, so 2 leaves it visible for one full tick

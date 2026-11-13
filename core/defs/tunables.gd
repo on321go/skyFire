@@ -34,6 +34,12 @@ class_name Tunables extends Resource
 @export var haptics: bool = false
 @export var haptic_ms: int = 10
 
+@export_group("Feedback")
+@export var fx_debris: int = 6               # pixels thrown when a tile breaks
+@export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles
+@export var fx_nudge_px: float = 1.0         # camera kick on a break, for one tick
+@export var sfx_volume_db: float = -8.0
+
 @export_group("Camera and scaling")
 @export var tile_mm: float = 4.4             # physical size of one tile
 @export var min_view_height_px: int = 180

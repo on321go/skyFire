@@ -8,3 +8,4 @@ class_name TileDef extends Resource
 @export var min_laser_tier: int = 1
 @export var fill: int = 0              # dither pattern index for the atlas builder
 @export var sparkle: bool = false      # ore glint
+@export var break_pitch: float = 1.0   # playback pitch of the break click

@@ -9,3 +9,4 @@ name = &"ore"
 hardness_s = 0.8
 fill = 2
 sparkle = true
+break_pitch = 1.2

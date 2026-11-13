@@ -9,3 +9,4 @@ name = &"bedrock"
 hardness_s = 1.5
 min_laser_tier = 99
 fill = 4
+break_pitch = 0.5

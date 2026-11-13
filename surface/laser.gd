@@ -7,6 +7,8 @@ const DECAY_PASS_S := 1.0
 const TIP_PX := 2.0
 const ASSIST_STEP_DEG := 1.0
 
+enum Hit { NONE, CUT, BLOCKED }
+
 var player_id: int = 0
 
 var _damage: Dictionary[Vector2i, float] = {}      # canonical cell -> 0..1
@@ -17,6 +19,7 @@ var _cracks: Array[Sprite2D] = []
 var _beam_on: bool = false
 var _beam_end := Vector2.ZERO                      # local
 var _flicker: bool = false
+var _fx := LaserFx.new()
 
 
 func _ready() -> void:
@@ -32,6 +35,7 @@ func _ready() -> void:
 		holder.add_child(s)
 		_cracks.append(s)
 	Events.tile_changed.connect(_on_tile_changed)
+	add_child(_fx)
 
 
 ## One tick of the laser. `origin` is the muzzle in world pixels, `aim` the stick vector.
@@ -43,13 +47,18 @@ func update(delta: float, origin: Vector2, aim: Vector2, firing: bool) -> void:
 		_decay_in = DECAY_PASS_S
 		_decay()
 	_beam_on = firing
+	var state := Hit.NONE
+	var point := origin
+	var dir := aim.normalized()
 	if firing:
 		var t := Game.t
-		var r := _cast(origin, aim.normalized(), t)
-		_beam_end = to_local(r["point"])
+		var r := _cast(origin, dir, t)
+		point = r["point"]
+		_beam_end = to_local(point)
 		_flicker = not _flicker
 		if r["hit"]:
-			_cut(delta, r["cell"], t)
+			state = _cut(delta, r["cell"], t)
+	_fx.show_hit(delta, state, point, dir)
 	_place_cracks()
 	queue_redraw()
 
@@ -69,17 +78,18 @@ func _cast(origin: Vector2, dir: Vector2, t: Tunables) -> Dictionary:
 	return r
 
 
-func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> void:
+func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 	var cell := WorldCoords.wrap_cell(hit_cell, Game.planet.ring_tiles())
 	var def := Game.tile_def(Game.tile(cell))
 	if def.min_laser_tier > t.laser_tier:
-		return                                     # too hard: no damage (spark and dull tone: step 8b)
+		return Hit.BLOCKED                         # too hard: no damage; the fx teach the gate
 	var d: float = _damage.get(cell, 0.0) + delta * t.laser_power / def.hardness_s
 	if d >= 1.0:
 		Game.set_tile(cell, WorldGen.Tile.AIR, player_id)   # _on_tile_changed clears the entry
 	else:
 		_damage[cell] = d
 		_last_hit[cell] = _clock
+	return Hit.CUT
 
 
 func _decay() -> void:
@@ -89,21 +99,29 @@ func _decay() -> void:
 			_last_hit.erase(cell)
 
 
-func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
+func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, by: int) -> void:
 	_damage.erase(cell)
 	_last_hit.erase(cell)
+	if by == player_id and new_id == WorldGen.Tile.AIR:
+		_fx.burst(_nearest_px(cell) + Vector2(WorldCoords.TILE_PX, WorldCoords.TILE_PX) * 0.5, Game.tile_def(old_id))
+
+
+## Top-left pixel of the copy of `cell` nearest this laser (cells are canonical; we may be
+## standing just across the seam from it).
+func _nearest_px(cell: Vector2i) -> Vector2:
+	var ring := float(Game.planet.ring_px())
+	var px := WorldCoords.cell_to_px(cell)
+	px.x += roundf((global_position.x - px.x) / ring) * ring
+	return px
 
 
 func _place_cracks() -> void:
-	var ring := float(Game.planet.ring_px())
 	var i := 0
 	for cell: Vector2i in _damage:
 		if i >= CRACK_POOL:
 			break
 		var s := _cracks[i]
-		var px := WorldCoords.cell_to_px(cell)
-		px.x += roundf((global_position.x - px.x) / ring) * ring    # the copy of the cell nearest us
-		s.position = px
+		s.position = _nearest_px(cell)
 		s.frame = clampi(int(_damage[cell] * CrackBuilder.FRAMES), 0, CrackBuilder.FRAMES - 1)
 		s.visible = true
 		i += 1

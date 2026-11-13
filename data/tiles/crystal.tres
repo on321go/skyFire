@@ -10,3 +10,4 @@ hardness_s = 1.5
 min_laser_tier = 2
 fill = 3
 sparkle = true
+break_pitch = 1.6
