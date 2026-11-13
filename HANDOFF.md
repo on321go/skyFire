@@ -14,8 +14,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 4. Atlas and TileSet | Done (2026-11-12) |
 | 5. Chunks | Done (2026-11-12), frame-time check on the Mac pending |
 | 6. Astronaut | Done (2026-11-12), feel check on a gamepad pending |
-| 7. Ring wrap | **Next** |
-| 8 to 12 | Not started |
+| 7. Ring wrap | Done (2026-11-12), visual seam check pending |
+| 8. Edits and laser | **Next** |
+| 9 to 12 | Not started |
 
 ## What works
 
@@ -38,6 +39,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   auto-step, generated 5-frame sprite. Driven only by `PlayerInput`, filled by
   `LocalInputSource` from Input Map actions (keyboard A/D/Space/E, gamepad sticks/A/X).
 - `FollowCamera` (sibling of the astronaut): smoothing 8, 1-tile vertical dead zone.
+- Ring wrap: the astronaut's x stays in `[0, ring_px)`; on crossing, `Astronaut.ring_wrapped`
+  fires and `Surface` shifts the camera and re-places live chunks in the same tick.
 - Backtick (or F4; on a MacBook that needs Fn) toggles the free-fly debug camera and pauses the
   astronaut's input.
 - `tools/dump_planet.gd` writes `debug_out/planet_<seed>.png` (1 px per tile):
@@ -48,10 +51,12 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-Step 7: ring wrap. Chunk placement already follows the view (rule 1). Still to do: when the
-astronaut's x leaves `[0, ring_px)`, shift astronaut and `FollowCamera` by one ring length in the
-same tick and reset smoothing (`FollowCamera.snap`-style, but preserving the offset). Check: run a
-full lap; record the seam and step through frames.
+Step 8: `core/world/world_edits.gd`, `Game.set_tile` + `Events.tile_changed`, chunk redraw of
+the cell and its four neighbours (across chunk borders), `core/world/grid_ray.gd`, `surface/laser.gd`
+(damage, decay, aim assist), crack overlay pool, beam, sparks, break debris, three sounds
+(generated, no imported audio), suit energy and jetpack, `Events.energy_changed`, mouse aim for
+keyboard, `laser_power` tunable. Tests: `test_edits.gd`, `test_grid_ray.gd`. Watch for collision
+rebuild spikes when breaking tiles (spec risk 1).
 
 ## How to run the checks
 
@@ -142,6 +147,13 @@ before autoloads exist, so they can only touch `core/`.
     Mouse aim (keyboard debug) arrives with the laser in step 8.
 31. **`Tunables` additions:** `anim_run_fps`, `spawn_x`.
 
+32. **Camera smoothing is hand-rolled** in `FollowCamera._process` (exponential ease, same
+    speed tunable), not Camera2D's built-in smoothing. The spec says to reset smoothing on the
+    wrap frame; resetting snaps the camera onto the player and pops by the current lag (about
+    11 px at run speed). Shifting our own smoothed position by the ring length has no pop.
+33. **`ChunkManager.shift_view(dx)`** re-places live chunks inside the wrap tick. Without it the
+    frame after a wrap is drawn with chunks one ring away from the camera.
+
 ## Open questions
 
 1. Resolved: see deviation 9.
@@ -171,6 +183,9 @@ before autoloads exist, so they can only touch `core/`.
   terrain with auto-step firing, held jump apex 39.8 px (2.5 tiles), tap jump 13.8 px. A wall
   of two or more tiles stops the run, as intended. Coyote time and jump buffer are implemented
   but only checkable by hand.
+- Headless seam probe: ran left across x = 0 and back right across it. Camera-to-player offset
+  never changed by more than 1.4 px in a tick (ordinary easing), no fall or snag at the seam,
+  a live chunk was under the player on every tick.
 - World-gen golden hashes match between macOS (4.7.2) and Linux arm64. iOS still to be checked
   in step 9.
 - Headless fly-through probe (2,000 px/s for 20 s, across the seam and down to bedrock): worst

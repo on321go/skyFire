@@ -24,6 +24,7 @@ func _ready() -> void:
 	_input_source.input = _astronaut.input
 	add_child(_input_source)
 	Game.players.append(_astronaut)
+	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
 	_camera.target = _astronaut
 	_camera.snap_to_target()
 	_camera.make_current()
@@ -31,6 +32,13 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	Game.players.erase(_astronaut)
+
+
+func _on_ring_wrapped(shift_px: float, who: Astronaut) -> void:
+	if _camera.target == who:
+		_camera.shift_x(shift_px)
+		if _camera.is_current():
+			_chunks.shift_view(shift_px)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

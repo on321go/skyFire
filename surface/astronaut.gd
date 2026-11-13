@@ -6,6 +6,9 @@ const HALF_W := 5.0
 const HALF_H := 10.0
 const RUN_ANIM_MIN_SPEED := 5.0   # px/s below which the idle frame shows
 
+## Emitted in the tick the player crosses the ring seam, after position was shifted by shift_px.
+signal ring_wrapped(shift_px: float)
+
 var player_id: int = 0
 var input := PlayerInput.new()
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
@@ -56,7 +59,13 @@ func _physics_process(delta: float) -> void:
 	# 5. move
 	_wanted_vx = velocity.x
 	move_and_slide()
-	# 6. ring wrap: step 7.  7. energy: step 8.
+	# 6. ring wrap: x stays canonical
+	var ring := float(Game.planet.ring_px())
+	if position.x < 0.0 or position.x >= ring:
+		var shift := -floorf(position.x / ring) * ring
+		position.x += shift
+		ring_wrapped.emit(shift)
+	# 7. energy: step 8.
 	# 8. animation
 	_animate(delta, t)
 

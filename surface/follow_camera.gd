@@ -1,27 +1,34 @@
 class_name FollowCamera extends Camera2D
-## Follows one player. A sibling of the astronaut, not a child, so the ring-wrap shift
-## (step 7) can move both explicitly.
+## Follows one player. A sibling of the astronaut, not a child, so the ring-wrap shift can
+## move both explicitly. Smoothing is done here rather than with Camera2D's built-in
+## smoothing, because the built-in state cannot be shifted by a ring length without a pop.
 
 var target: Node2D
 
-
-func _ready() -> void:
-	position_smoothing_enabled = true
-	position_smoothing_speed = Game.t.cam_smoothing
+var _goal := Vector2.ZERO     # where the camera is easing toward
 
 
 func _physics_process(_delta: float) -> void:
 	if target == null:
 		return
-	position_smoothing_speed = Game.t.cam_smoothing
-	position.x = target.position.x
+	_goal.x = target.position.x
 	# Vertical dead zone: small hops and auto-steps do not move the view.
 	var dead := Game.t.cam_dead_zone_tiles * WorldCoords.TILE_PX
-	position.y = clampf(position.y, target.position.y - dead, target.position.y + dead)
+	_goal.y = clampf(_goal.y, target.position.y - dead, target.position.y + dead)
 
 
-## Jump straight to the target with no easing (spawn, teleports, ring wrap).
+func _process(delta: float) -> void:
+	position = position.lerp(_goal, 1.0 - exp(-Game.t.cam_smoothing * delta))
+
+
+## Jump straight to the target with no easing (spawn, teleports).
 func snap_to_target() -> void:
 	if target != null:
-		position = target.position
-		reset_smoothing()
+		_goal = target.position
+		position = _goal
+
+
+## Ring wrap: move the camera and its goal together so nothing changes on screen.
+func shift_x(dx: float) -> void:
+	_goal.x += dx
+	position.x += dx

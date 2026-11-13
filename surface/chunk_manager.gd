@@ -31,6 +31,16 @@ func set_view(rect: Rect2) -> void:
 	_view = rect
 
 
+## Ring wrap: the view jumped by one ring length mid-tick. Re-place every live chunk now so
+## the frame drawn after this tick is identical to the one before it.
+func shift_view(dx: float) -> void:
+	_view.position.x += dx
+	_refresh_wanted()
+	for coord: Vector2i in _live:
+		if _wanted.has(coord):
+			_place(_live[coord], coord)
+
+
 ## True when the chunk containing this world position is drawn and collidable.
 func is_ready_at(px: Vector2) -> bool:
 	var c := WorldCoords.px_to_chunk(px)
