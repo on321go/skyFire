@@ -1,12 +1,20 @@
 #!/bin/sh
 # Headless check: import, compile every script, run tests. Exits non-zero on any failure.
-# Usage: tools/check.sh            (uses $GODOT, else the macOS app, else `godot` on PATH)
+# Usage: tools/check.sh            (uses $GODOT, else a Godot*.app on macOS, else `godot` on PATH)
 set -e
 cd "$(dirname "$0")/.."
-MAC_GODOT=/Applications/Godot.app/Contents/MacOS/Godot
 if [ -z "$GODOT" ]; then
-    if [ -x "$MAC_GODOT" ]; then GODOT=$MAC_GODOT; else GODOT=godot; fi
+    # Any Godot*.app in the usual macOS places (newest name last wins), else `godot` on PATH.
+    for app in /Applications/Godot*.app "$HOME"/Applications/Godot*.app "$HOME"/Downloads/Godot*.app; do
+        [ -x "$app/Contents/MacOS/Godot" ] && GODOT="$app/Contents/MacOS/Godot"
+    done
+    GODOT=${GODOT:-godot}
 fi
+if ! command -v "$GODOT" >/dev/null 2>&1; then
+    echo "check.sh: Godot not found. Run as: GODOT=/path/to/Godot.app/Contents/MacOS/Godot tools/check.sh" >&2
+    exit 127
+fi
+echo "check.sh: using $GODOT"
 "$GODOT" --headless --path . --import
 "$GODOT" --headless --path . -s res://tools/compile_all.gd   # parse and type errors
 "$GODOT" --headless --path . -s res://tests/run_tests.gd
