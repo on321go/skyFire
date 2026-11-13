@@ -20,9 +20,11 @@ class_name Tunables extends Resource
 @export var jet_max_rise: float = 140.0      # px/s
 @export var jet_drain: float = 12.0          # energy/s
 @export var energy_max: float = 100.0
-@export var recharge_pod: float = 25.0       # energy/s near the pod
+@export var recharge_pod: float = 25.0       # energy/s near the crashed ship
 @export var recharge_sun: float = 5.0        # energy/s on the surface under open sky
-@export var pod_radius_px: float = 56.0      # recharge range around the crash pod
+@export var recharge_radius_px: float = 150.0   # recharge range around the crashed ship's keel
+@export var crash_tilt_deg: float = -13.0    # how far the crashed ship leans
+@export var crash_sink_px: float = 20.0      # how deep its keel sits below the surface
 @export var sun_max_depth: int = 8           # tiles below the generated surface where sunlight still reaches
 @export var sun_check_ticks: int = 10        # how often the open-sky test runs
 @export var energy_low: float = 0.2          # HUD bar turns white at this fraction
@@ -65,8 +67,8 @@ class_name Tunables extends Resource
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
 @export var debug_touch_on_desktop: bool = false   # show the touch layer and drive it with the mouse
 @export var debug_free_energy: bool = false  # laser and jetpack cost nothing
-@export var spawn_x: int = 8                 # tile column of the crash pod
-@export var spawn_offset: int = 3            # the first player starts this many tiles right of the pod
+@export var spawn_x: int = 14                # tile column of the crashed ship's keel centre
+@export var spawn_offset: int = 9            # the first player starts this many tiles right of it
 
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")

@@ -20,8 +20,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 9. Touch and scaling | Passed on iPhone (2026-11-13: k 5, dpi 460, gen f5591b92, no lag digging); **iPad not yet checked** |
 | 10. HUD and recharge | Done (2026-11-13), device check pending |
 | Art pass 1: background | Done (2026-11-13), look check pending |
-| Ship design language (added 2026-11-13) | Concept sheet v1 out for review; nothing in the game yet |
-| Art pass 2: ground variation | After ship direction is settled |
+| Ship design language (added 2026-11-13) | Base set A to H, variants I to O and parts sheet accepted for now; a longer ship and parts design session is deferred |
+| Crashed ship in the game (D Anvil replaces the pod) | Done (2026-11-13), look check pending |
+| Art pass 2: ground variation | **Next** |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -312,7 +313,18 @@ before autoloads exist, so they can only touch `core/`.
   Shown on the parts sheet and on the new O Pincer.
 - Javelin now has the same wing above and below (the lower one is the upper one with `flip_y`)
   and mirrored slit windows. It stands on a wing-tip leg and a long nose strut (`leg` has `len`).
-- Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
+- Javelin turned vertical (Joey): spire up, three engine bells underneath, the swept wing on
+  both sides, small landing gear at the wing tips.
+- **Decisions (Joey, 2026-11-13): D Anvil is the player's crashed ship. Ship and part design
+  is parked** for a dedicated long session later; back to game development now.
+- In the game: `art/ship_specs.gd` (`ShipSpecs.anvil()`), `ArtProvider.SHIP_ANVIL` (built at
+  start-up, about 60 ms), `surface/crashed_ship.gd` (`CrashedShip`, replaces `pod.gd`): the hull
+  tilted `crash_tilt_deg` and sunk `crash_sink_px`, placed before `ChunkManager` in the scene
+  tree so terrain and the underground backing draw over it and it reads as half-buried.
+  Recharge within `recharge_radius_px` (150) of the keel. `spawn_x` 14, `spawn_offset` 9.
+  It is scenery plus recharge: no collision, no interior, and digging does not uncover the
+  buried part. Real wrecks (laser-proof hull tiles, excavation, entering) are milestone 4.
+- `HullBuilder.origin_px(spec)` gives the core's position inside the built image. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add
   wreck tips or buried hulls as a scoped extra step, not inside the art pass).

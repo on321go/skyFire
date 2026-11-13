@@ -36,9 +36,7 @@ func base_hulls() -> Array[Dictionary]:
 				{"type": "cannon", "x": 4.5, "y": 0.06, "r": 0.3, "deg": -40.0}, {"type": "cannon", "x": 6.75, "y": 3.3, "r": 0.3, "deg": 35.0},
 				{"type": "thruster", "x": 2.45, "y": 0.6, "len": 2.3}, {"type": "thruster", "x": 0.45, "y": 1.6, "len": 1.2},
 				{"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.9}]},
-		{"name": "D ANVIL", "rows": [".1AA2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"],
-			"shapes": [[0.1, 1.9, -1.35, 4.8, 0.1, 4.8], [5.9, 1.9, 7.35, 4.8, 5.9, 4.8]],
-			"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]},
+		ShipSpecs.anvil(),
 		{"name": "E BASTION", "rows": ["...1AA2...", "..1CCCC2..", "1########2", "#W#SS#W##C", "#D#SS####3", "4E#EE#EE3."],
 			"shapes": [
 				[2.5, 1.0, 4.0, -4.2, 4.8, -4.2, 4.8, -1.4, 4.45, -1.2, 4.45, 0.05, 3.2, 1.0],
@@ -86,16 +84,17 @@ func base_hulls() -> Array[Dictionary]:
 func variant_hulls() -> Array[Dictionary]:
 	var P := ShipParts
 	var out: Array[Dictionary] = []
-	var nose := Vector2(3.9, 2.0)
-	out.append({"name": "I JAVELIN", "rows": ["#S#T", "#S##", "#W##", "#S#T"],
-		"shapes": [P.place(P.SPIRE, nose, 0.9, 1), P.WING, P.place(P.WING, Vector2(0.0, 4.0), 1.0, 0, false, true)],
+	var nose := Vector2(2.0, 0.1)
+	out.append({"name": "I JAVELIN", "rows": ["T##T", "####", "SSWS", "#D##"],
+		"shapes": [P.place(P.SPIRE, nose, 0.9),
+			[0.05, 3.7, -1.9, 4.6, -1.9, 3.5, 0.05, 0.4],          # swept wing, left
+			[3.95, 3.7, 5.9, 4.6, 5.9, 3.5, 3.95, 0.4]],           # the same wing mirrored
 		"features": [
-			{"type": "thruster", "x": 0.1, "y": 0.6, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.0, "len": 0.6},
-			{"type": "thruster", "x": 0.1, "y": 3.4, "len": 0.5},
-			{"type": "leg", "x": 0.1, "y": 5.9}, {"type": "leg", "x": 6.2, "y": 3.42, "len": 3.13},
-			{"type": "window", "poly": P.place(P.SPIRE_COCKPIT, nose, 0.9, 1)},
-			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9, 1)},
-			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9, 1, true)}]})
+			{"type": "bell", "x": 0.6, "y": 4.0}, {"type": "bell", "x": 2.0, "y": 4.0}, {"type": "bell", "x": 3.4, "y": 4.0},
+			{"type": "leg", "x": -1.55, "y": 4.5, "len": 0.4}, {"type": "leg", "x": 5.75, "y": 4.5, "len": 0.4},
+			{"type": "window", "poly": P.place(P.SPIRE_COCKPIT, nose, 0.9)},
+			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9)},
+			{"type": "window", "poly": P.place(P.SPIRE_SLITS[0], nose, 0.9, 0, true)}]})
 	var top := Vector2(3.0, 0.25)
 	out.append({"name": "J ROCKET", "rows": [".1##2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"],
 		"shapes": [P.place(P.DELTA, Vector2(0.0, 1.9)), P.place(P.DELTA, Vector2(6.0, 1.9), 1.0, 0, true), P.place(P.SPIRE, top, 0.62)],

@@ -100,7 +100,7 @@ func _physics_process(delta: float) -> void:
 	# 7. recharge: fast beside a recharge point, slow in sunlight, nothing underground
 	var rate := 0.0
 	for point in Game.recharge_points:
-		if Game.ring_distance(position, point.position) <= t.pod_radius_px:
+		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
 			rate = t.recharge_pod
 	if rate == 0.0 and is_on_floor() and _sunlit(t):       # sunlight charges you standing, not flying
 		rate = t.recharge_sun

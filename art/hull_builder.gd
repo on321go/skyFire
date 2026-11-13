@@ -56,31 +56,9 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 	rng.seed = rng_seed
 
 	# 0. bounds in cell units, then the pixel offset of the core's top-left
-	var lo := Vector2.ZERO
-	var hi := Vector2(cols, rows.size())
-	for r in rows.size():
-		assert(rows[r].length() == cols, "hull rows must be the same width")
-		if "A" in rows[r]:
-			lo.y = minf(lo.y, r - 0.7)
-		if "E" in rows[r] or "L" in rows[r]:
-			hi.y = maxf(hi.y, r + 1.8)
-	for poly in shapes:
-		for p in poly:
-			lo = lo.min(p)
-			hi = hi.max(p)
-	for f: Dictionary in features:
-		var at := Vector2(f.get("x", 0.0), f.get("y", 0.0))
-		match f["type"]:
-			"thruster":
-				lo = lo.min(Vector2(at.x - float(f["len"]) - 0.5, at.y - 0.5))
-				hi = hi.max(at + Vector2(0.0, 0.5))
-			"bell":
-				hi = hi.max(at + Vector2(0.5, 0.8))
-			"leg":
-				hi = hi.max(at + Vector2(0.5, float(f.get("len", 0.65)) + 0.15))
-			"cannon":
-				lo = lo.min(at - Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
-				hi = hi.max(at + Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
+	var ext := _extent(rows, shapes, features)
+	var lo := ext[0]
+	var hi := ext[1]
 	var off := Vector2i(PAD, PAD) - Vector2i((lo * CELL).floor())
 	var size := Vector2i(((hi - lo) * CELL).ceil()) + Vector2i(PAD, PAD) * 2
 	var full := Rect2i(Vector2i.ZERO, size)
@@ -225,6 +203,47 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 			"window":
 				_window(img, inside_outline, _to_px(_poly(f["poly"]), off), line, dim, bg, bright)
 	return img
+
+
+## Where the core's top-left cell corner lands inside the image build() returns, in pixels.
+## Add cell * CELL to it to find any point of the hull.
+static func origin_px(spec: Dictionary) -> Vector2i:
+	var shapes: Array[PackedVector2Array] = []
+	for flat: Array in spec.get("shapes", []):
+		shapes.append(_poly(flat))
+	var ext := _extent(PackedStringArray(spec["rows"]), shapes, spec.get("features", []))
+	return Vector2i(PAD, PAD) - Vector2i((ext[0] * CELL).floor())
+
+
+## [lo, hi]: everything the hull draws, in cell units from the core's top-left.
+static func _extent(rows: PackedStringArray, shapes: Array[PackedVector2Array], features: Array) -> Array[Vector2]:
+	var cols := rows[0].length()
+	var lo := Vector2.ZERO
+	var hi := Vector2(cols, rows.size())
+	for r in rows.size():
+		assert(rows[r].length() == cols, "hull rows must be the same width")
+		if "A" in rows[r]:
+			lo.y = minf(lo.y, r - 0.7)
+		if "E" in rows[r] or "L" in rows[r]:
+			hi.y = maxf(hi.y, r + 1.8)
+	for poly in shapes:
+		for p in poly:
+			lo = lo.min(p)
+			hi = hi.max(p)
+	for f: Dictionary in features:
+		var at := Vector2(f.get("x", 0.0), f.get("y", 0.0))
+		match f["type"]:
+			"thruster":
+				lo = lo.min(Vector2(at.x - float(f["len"]) - 0.5, at.y - 0.5))
+				hi = hi.max(at + Vector2(0.0, 0.5))
+			"bell":
+				hi = hi.max(at + Vector2(0.5, 0.8))
+			"leg":
+				hi = hi.max(at + Vector2(0.5, float(f.get("len", 0.65)) + 0.15))
+			"cannon":
+				lo = lo.min(at - Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
+				hi = hi.max(at + Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
+	return [lo, hi]
 
 
 # --- geometry ---
