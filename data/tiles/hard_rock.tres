@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TileDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/tile_def.gd" id="1_xcul6"]
+
+[resource]
+script = ExtResource("1_xcul6")
+id = 3
+name = &"hard_rock"
+hardness_s = 1.5
+min_laser_tier = 2
+fill = 3

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="TileDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/tile_def.gd" id="1_oit5r"]
+
+[resource]
+script = ExtResource("1_oit5r")
+id = 4
+name = &"ice"
+hardness_s = 0.4

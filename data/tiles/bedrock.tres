@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="TileDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/tile_def.gd" id="1_ix4m8"]
+
+[resource]
+script = ExtResource("1_ix4m8")
+id = 7
+name = &"bedrock"
+hardness_s = 1.5
+min_laser_tier = 99
+fill = 2
