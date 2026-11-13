@@ -25,7 +25,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Art pass 2: ground variation | Done (2026-11-13), look check pending |
 | Terrain shape, option 2 (wilder height line, giant caverns) | Done (2026-11-13), play check pending |
 | Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
-| Art pass 3: astronaut | **Next** |
+| Crashed ship as buried modules (added 2026-11-13) | **Next: design first, see "What is next"** |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -93,18 +93,61 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-**Art pass** (agreed 2026-11-13; Joey: ground "looks the same", astronaut "needs work"), in
-this order, each a separate commit and check-in:
-1. Background: done. `surface/background.gd` (stars + two ridgelines on `Parallax2D`),
-   `art/background_builder.gd`, opaque underground backing per chunk.
-2. Ground: done. Atlas is 16 masks x 4 variants per tile plus a decoration row; variant from
-   `TileAtlasBuilder.cell_hash(cell)`; broken-up dither, a denser band (or a clear gap on dense
-   fills) inside exposed edges, convex corners rounded by one pixel; tufts, sprouts and
-   pebbles drawn in the air cell above dirt and rock (no collision, `Chunk._draw_cell`);
-   `surface/fx/ore_twinkle.gd` flashes glints on sparkle tiles in view.
-3. Astronaut: backpack, arm that points along the aim, visor facing the travel direction,
-   jetpack flame, smoother run cycle.
-Then step 11 (save), step 12 (tuning panel, give `debug_panel` a non-function key), iPad check.
+**Session ended 2026-11-13 by agreement (the conversation had grown very long). Start the next
+one from this file.** Joey's verdict on the terrain, dirt, caves, glow crystals and energy
+change: "This is great. It looks exactly the way I imagined."
+
+### 1. Crashed ship as buried modules (Joey's next priority)
+
+Joey, 2026-11-13: the crashed ship "should probably be broke into parts that can be uncovered,
+and repaired later. Or the user can remove components to supply another ship later. The
+crashed ship is really big and breaking it into modules seems like the right move."
+
+Today the ship is one sprite drawn behind the terrain (`surface/crashed_ship.gd`): scenery
+plus recharge, no collision, and digging never uncovers the buried part. Making it modules
+is the first slice of milestone 4 (wrecks) in the design bible, so **agree a short design with
+Joey before writing code.** Starting point to put to him:
+
+- **Sections.** Cut the D Anvil spec (`ShipSpecs.anvil()`) along cell seams into a few hull
+  sections (for example cockpit, mid hull, engine block, the two delta fins). `HullBuilder`
+  already draws any sub-set of cells and shapes; a section is a smaller spec.
+- **In the world.** The cockpit section stays at spawn as the base and recharge point. The
+  others are scattered nearby, tilted and buried at different depths, each with a tip showing
+  above ground or a glint in a cave wall, so finding them drives exploration.
+- **Uncovering.** A section occupies real cells in the tile world as a new laser-proof tile
+  type (the design bible's "wreck blocks"; one hull cell is 2 x 2 tiles), so the outline
+  emerges as the dirt around it is cleared. Track percent uncovered per section.
+- **Later, not this slice.** Repair, carrying or craning sections home, pulling components
+  out of a section, the Constructor.
+
+Engineering questions the design has to answer:
+- Where do structures live? `WorldGen` is a pure function of (seed, cell); a deterministic
+  "structures" layer on top of it (seeded placements, queried per chunk) keeps that true and
+  keeps saves as diffs. Golden hashes would change again.
+- How is a section drawn so that digging reveals it? The current trick (sprite behind terrain,
+  hidden by the opaque underground backing) hides it permanently. Options: wreck tiles get
+  their art from the section's texture (a per-section atlas), or the backing is cut away
+  where a section sits.
+- Does a section collide with the astronaut (walk on the hull)? Wreck tiles as solid tiles
+  give this for free.
+- What does uncovering a section do in milestone 1, before repair exists? (A counter in the
+  HUD? Recharge at each uncovered section? Nothing yet?)
+- How many sections, how far apart, and how deep? Joey's testers are 8 and 9.
+
+### 2. Still open from milestone 1
+
+- Art pass 3, astronaut: backpack, arm that points along the aim, visor facing the travel
+  direction, jetpack flame, smoother run cycle.
+- Step 11, save (`core/save/save_io.gd`, `Save` autoload, autosave triggers, `test_save_io.gd`).
+  Note the save must store the world seed and that generation dials changed twice this
+  session; an edits file is only valid for the generator it was made with.
+- Step 12, tuning panel and playtest; give `debug_panel` a second, non-function key.
+- iPad check for step 9 (iPhone passed) and a device run of everything since step 10.
+
+### 3. Parked for a dedicated session
+
+Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
+components with design bible section 6.
 
 ## How to run the checks
 
@@ -113,8 +156,10 @@ tools/check.sh                      # uses /Applications/Godot.app/Contents/MacO
 GODOT=/path/to/godot tools/check.sh # any other 4.7 binary
 ```
 
-Three stages, non-zero exit on any failure: `--import`, `tools/compile_all.gd` (loads every
-`.gd`, catches parse and strict-typing errors), `tests/run_tests.gd`.
+Five stages, non-zero exit on any failure: `--import`; `tools/compile_all.gd` (loads every
+`.gd`, catches parse and strict-typing errors); `tests/run_tests.gd`; a 30-frame headless boot
+of the main scene; `tools/smoke.gd` (scripted dig, jetpack and chunk reload, then every drawn
+cell compared with world state). The last two also fail on any script error in the log.
 
 Writing a test: `tests/test_<name>.gd`, `extends "res://tests/suite.gd"`, methods named
 `test_*() -> void`, assert with `check()`, `eq()`, `near()`. Tests run in `SceneTree._init()`,
