@@ -8,10 +8,24 @@ const STRIDE := WorldGen.APRON_TILES
 var coord: Vector2i            # canonical chunk coordinate (x wrapped)
 var data: PackedByteArray
 
+var _ground_rows: PackedInt32Array     # per column: first row (chunk-local, 0..32) that is below the generated surface
+var _backing := Node2D.new()           # opaque underground backdrop, so the sky never shows through caves
 
-func show_data(p_coord: Vector2i, p_data: PackedByteArray) -> void:
+
+func _init() -> void:
+	_backing.show_behind_parent = true
+	_backing.draw.connect(_draw_backing)
+	add_child(_backing)
+
+
+## `surface_rows` is WorldGen.surface_rows for this chunk's columns (world rows).
+func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedInt32Array) -> void:
 	coord = p_coord
 	data = p_data
+	_ground_rows = surface_rows.duplicate()
+	for lx in N:
+		_ground_rows[lx] = clampi(surface_rows[lx] - coord.y * N, 0, N)
+	_backing.queue_redraw()
 	for ly in N:
 		var i := (ly + 1) * STRIDE + 1
 		for lx in N:
@@ -22,6 +36,19 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray) -> void:
 				set_cell(Vector2i(lx, ly), 0, TileAtlasBuilder.atlas_coords(id, _mask(i)))
 			i += 1
 	enabled = true
+
+
+func _draw_backing() -> void:
+	var tile := WorldCoords.TILE_PX
+	var c := Game.t.color_bg
+	var lx := 0
+	while lx < N:                                # merge runs of equal height into one rect
+		var run := lx
+		while run < N and _ground_rows[run] == _ground_rows[lx]:
+			run += 1
+		if _ground_rows[lx] < N:
+			_backing.draw_rect(Rect2(lx * tile, _ground_rows[lx] * tile, (run - lx) * tile, (N - _ground_rows[lx]) * tile), c)
+		lx = run
 
 
 ## A tile changed at `local` (-1..32 on each axis: the apron counts). Updates the data and

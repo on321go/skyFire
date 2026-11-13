@@ -102,7 +102,7 @@ func _physics_process(delta: float) -> void:
 	for point in Game.recharge_points:
 		if Game.ring_distance(position, point.position) <= t.pod_radius_px:
 			rate = t.recharge_pod
-	if rate == 0.0 and _sunlit(t):
+	if rate == 0.0 and is_on_floor() and _sunlit(t):       # sunlight charges you standing, not flying
 		rate = t.recharge_sun
 	if rate > 0.0:
 		set_energy(energy + rate * delta)

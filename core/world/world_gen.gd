@@ -23,6 +23,17 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 	return out
 
 
+## First non-sky row for each of a chunk's 32 columns (generated terrain, ignores edits).
+## Thread-safe like gen_chunk.
+static func surface_rows(planet: PlanetDef, world_seed: int, chunk_x: int) -> PackedInt32Array:
+	var sampler := Sampler.new(planet, world_seed)
+	var out := PackedInt32Array()
+	out.resize(WorldCoords.CHUNK_TILES)
+	for lx in WorldCoords.CHUNK_TILES:
+		out[lx] = sampler.surface_y(chunk_x * WorldCoords.CHUNK_TILES + lx)
+	return out
+
+
 ## MD5 of a generated chunk: the fingerprint the determinism test and the on-device overlay compare.
 static func chunk_md5(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> String:
 	var ctx := HashingContext.new()

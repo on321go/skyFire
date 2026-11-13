@@ -7,9 +7,9 @@ class_name Tunables extends Resource
 @export var run_speed: float = 90.0          # px/s
 @export var ground_accel: float = 900.0      # px/s^2
 @export var air_accel: float = 500.0         # px/s^2
-@export var jump_velocity: float = 260.0     # px/s
+@export var jump_velocity: float = 235.0     # px/s; with gravity 700 this still clears 2 tiles
 @export var jump_cut: float = 0.5            # velocity multiplier on early release
-@export var max_fall: float = 420.0          # px/s
+@export var max_fall: float = 300.0          # px/s
 @export var coyote_time: float = 0.10        # s
 @export var jump_buffer: float = 0.12        # s
 @export var auto_step_ticks: int = 4         # ticks to lift one tile

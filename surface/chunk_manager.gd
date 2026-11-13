@@ -20,6 +20,7 @@ var _view := Rect2()
 var _live: Dictionary[Vector2i, Chunk] = {}                 # canonical coord -> node
 var _pending: Dictionary[Vector2i, int] = {}                # canonical coord -> task id
 var _ready_data: Dictionary[Vector2i, PackedByteArray] = {} # generated, waiting to be drawn
+var _ready_rows: Dictionary[Vector2i, PackedInt32Array] = {} # surface rows for the same chunks
 var _wanted: Dictionary[Vector2i, int] = {}                 # canonical coord -> unwrapped chunk x
 var _pool: Array[Chunk] = []
 var _mutex := Mutex.new()
@@ -128,6 +129,7 @@ func _unload_unwanted() -> void:
 	for coord: Vector2i in _ready_data.keys():
 		if not _wanted.has(coord):
 			_ready_data.erase(coord)
+			_ready_rows.erase(coord)
 
 
 func _request_missing() -> void:
@@ -141,8 +143,9 @@ func _request_missing() -> void:
 ## Worker thread. Touches nothing shared except _results, under the mutex.
 func _generate(coord: Vector2i, planet: PlanetDef, world_seed: int) -> void:
 	var data := WorldGen.gen_chunk(planet, world_seed, coord)
+	var rows := WorldGen.surface_rows(planet, world_seed, coord.x)
 	_mutex.lock()
-	_results.append({"coord": coord, "data": data})
+	_results.append({"coord": coord, "data": data, "rows": rows})
 	_mutex.unlock()
 
 
@@ -157,6 +160,7 @@ func _collect_results() -> void:
 		_pending.erase(coord)
 		if _wanted.has(coord):
 			_ready_data[coord] = r["data"]
+			_ready_rows[coord] = r["rows"]
 
 
 func _apply_one() -> void:
@@ -173,7 +177,8 @@ func _apply_one() -> void:
 			best = coord
 	var t0 := Time.get_ticks_usec()
 	var chunk := _take_chunk()
-	chunk.show_data(best, _with_edits(best, _ready_data[best]))
+	chunk.show_data(best, _with_edits(best, _ready_data[best]), _ready_rows[best])
+	_ready_rows.erase(best)
 	_place(chunk, best)
 	_live[best] = chunk
 	_ready_data.erase(best)

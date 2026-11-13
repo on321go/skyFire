@@ -19,7 +19,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | 8b. Laser feedback (sparks, debris, nudge, sounds, haptics) | Done (2026-11-12), look and sound check pending |
 | 9. Touch and scaling | Passed on iPhone (2026-11-13: k 5, dpi 460, gen f5591b92, no lag digging); **iPad not yet checked** |
 | 10. HUD and recharge | Done (2026-11-13), device check pending |
-| Art pass (added 2026-11-13, see below) | **Next** |
+| Art pass 1: background | Done (2026-11-13), look check pending |
+| Art pass 2: ground variation | **Next** |
+| Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
 
@@ -88,8 +90,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 **Art pass** (agreed 2026-11-13; Joey: ground "looks the same", astronaut "needs work"), in
 this order, each a separate commit and check-in:
-1. Background: two `Parallax2D` layers of outline ridgelines from ring-wrapped noise, plus
-   single-pixel stars (spec section 5; never built, not in any numbered step).
+1. Background: done. `surface/background.gd` (stars + two ridgelines on `Parallax2D`),
+   `art/background_builder.gd`, opaque underground backing per chunk.
 2. Ground: several variants per tile picked per cell (hash of the cell), denser dither near
    exposed edges as in `docs/reference/planet-artstyle-1.jpg`, surface details (tufts, pebbles),
    ore twinkle.
@@ -238,6 +240,28 @@ before autoloads exist, so they can only touch `core/`.
 54. **Recharge points are a list** (`Game.recharge_points`), so ships and bases can join later.
 55. **The first player spawns `spawn_offset` (3) tiles right of the pod.**
 56. **HUD and overlay respect the display safe area** (`Game.safe_inset()`), for the notch.
+
+57. **Home planet gravity 900 to 700,** `max_fall` 420 to 300, `jump_velocity` 260 to 235 (keeps the
+    jump at about 2.5 tiles). Joey, 2026-11-13: gravity felt harsh; wants more float time.
+58. **Sun recharge only while standing** (`is_on_floor`). Otherwise holding the jetpack in open
+    sky recharges mid-air and you hover forever in a stutter.
+59. **Ridgelines are seeded jagged polylines, not noise** (spec: "generated from the same
+    ring-wrapped noise"). Straight-edged peaks with a dithered right face match the reference
+    image; noise gave soft hills. They still tile: textures are 1216 px wide and scroll scales
+    are 1/8, 1/4, 1/2, so the ring-wrap shift is a whole number of repeats (asserted at start-up).
+60. **Each chunk draws an opaque backing below the generated surface line.** Tiles are
+    transparent between their dots, so without it the sky would show through solid ground and
+    caves. A pit dug below the original surface shows plain navy, not mountains.
+61. **`WorldGen.surface_rows()`** (new) feeds the backing; computed on the worker with the chunk.
+
+## Backlog (asked for, deliberately later)
+
+- **Jump vs fly on touch** (Joey, 2026-11-13): up-to-jump works for now but wastes energy when
+  you only want a hop. Wants refinement, maybe a toggle. One idea: a short `jet_delay` after the
+  jump press before the jetpack engages. Touch only.
+- **Per-planet gravity, shown as a stat** (Joey, 2026-11-13): each planet should feel different
+  and the UI should show its gravity. `PlanetDef.gravity` already exists; the display does not.
+- Outline clouds (spec: "can wait").
 
 ## Open questions
 
