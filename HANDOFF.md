@@ -280,6 +280,19 @@ before autoloads exist, so they can only touch `core/`.
   `features`: thruster, bell, leg, window, port, hoop; see the file header). Extra sections get
   the same outline, frame and panelling, and the core's edge stays visible as a seam. His eight
   paint-overs are redrawn as specs in `tools/ship_concepts.gd` (A Dart to H Longhaul).
+- Sheet v3 feedback (Joey): C, D, E, F perfect; A cool; B (his favourite) needed a rework from
+  a new close-up drawing; G and H needed their fat, blunt noses back. The half-circle bulges
+  are **weapons (laser cannons)**, not hoops.
+- **D (Anvil), E (Bastion) and F (Ark) are the best ships and the reference standard.** Use
+  them most for variants; their wings and noses are the bar for any new part or component.
+- **Design correction (Joey, 2026-11-13): exterior components are player-placed.** The
+  thrusters, cannons and other parts on these ships are imperfect on purpose, to show player
+  design. Players will bolt extra engines, gun turrets and other components onto the outside
+  of hulls. This conflicts with design bible section 6 ("engines only fit engine mounts along
+  the bottom edge", thrust through the centre, turrets as slot modules); reconcile it when the
+  ship system is specced. In `HullBuilder`, a spec's `features` stand for those components.
+- Sheet v4: cannon feature replaces hoops; Dart has its third thruster back; Mule redrawn from
+  the close-up; G and H have polygon noses with larger ports.
 - Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add

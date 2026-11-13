@@ -13,8 +13,11 @@ class_name HullBuilder
 ##       bell      {x, y}       engine bell hanging down from (x, y)
 ##       leg       {x, y}       landing leg hanging down from (x, y)
 ##       window    {poly}       glass of any shape (cockpits)
-##       port      {x, y}       porthole centred at (x, y)
-##       hoop      {x, y, r}    ring behind the hull (antenna loop, docking ring)
+##       port      {x, y, s}    porthole centred at (x, y), s px across (default 14)
+##       cannon    {x, y, r, deg}  weapon: a dome of radius r half-sunk in the hull edge at
+##                                 (x, y) with a barrel at `deg` (0 = forward, -90 = up)
+## Features stand for components the player bolts onto the outside of a hull (engines,
+## turrets...), so they are allowed to crowd and overlap: that is the player's design.
 ##
 ## Core cell characters:
 ##   .  empty            #  hull plate        S  dense panel (cargo, radiator)
@@ -73,9 +76,9 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 				hi = hi.max(at + Vector2(0.0, 0.5))
 			"bell", "leg":
 				hi = hi.max(at + Vector2(0.5, 0.8))
-			"hoop":
-				lo = lo.min(at - Vector2.ONE * (float(f["r"]) + 0.1))
-				hi = hi.max(at + Vector2.ONE * (float(f["r"]) + 0.1))
+			"cannon":
+				lo = lo.min(at - Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
+				hi = hi.max(at + Vector2.ONE * (float(f["r"]) * 2.4 + 0.1))
 	var off := Vector2i(PAD, PAD) - Vector2i((lo * CELL).floor())
 	var size := Vector2i(((hi - lo) * CELL).ceil()) + Vector2i(PAD, PAD) * 2
 	var full := Rect2i(Vector2i.ZERO, size)
@@ -83,8 +86,8 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 
 	# 1. things that sit behind the hull
 	for f: Dictionary in features:
-		if f["type"] == "hoop":
-			_hoop(img, _at(f, off), float(f["r"]) * CELL, line)
+		if f["type"] == "cannon":
+			_cannon(img, _at(f, off), float(f["r"]) * CELL, deg_to_rad(float(f.get("deg", -45.0))), line, bg, bright)
 		elif f["type"] == "thruster":
 			_thruster(img, Vector2i(_at(f, off)), int(float(f["len"]) * CELL), line, dim, bg)
 
@@ -215,7 +218,8 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 				_leg(img, Vector2i(_at(f, off)), line)
 			"port":
 				var p := Vector2i(_at(f, off))
-				_glass(img, inside_outline, Rect2i(p.x - 7, p.y - 7, 14, 14), line, dim, bg, bright, 4)
+				var d: int = f.get("s", 14)
+				_glass(img, inside_outline, Rect2i(p.x - d / 2, p.y - d / 2, d, d), line, dim, bg, bright, maxi(4, d / 4))
 			"window":
 				_window(img, inside_outline, _to_px(_poly(f["poly"]), off), line, dim, bg, bright)
 	return img
@@ -447,12 +451,22 @@ static func _thruster(img: Image, at: Vector2i, length: int, line: Color, dim: C
 	_fill(img, Rect2i(x0 - 24, at.y - 14, 3, 28), line)      # rim
 
 
-static func _hoop(img: Image, at: Vector2, radius: float, line: Color) -> void:
+## Laser cannon: a dome (drawn behind the hull, so only the bulge shows) and a barrel.
+static func _cannon(img: Image, at: Vector2, radius: float, angle: float, line: Color, bg: Color, bright: Color) -> void:
 	var r := ceili(radius) + 2
 	for y in range(-r, r + 1):
 		for x in range(-r, r + 1):
-			if absf(Vector2(x, y).length() - radius) <= 1.2:
-				_put(img, int(at.x) + x, int(at.y) + y, line)
+			var d := Vector2(x, y).length()
+			if d <= radius:
+				_put(img, int(at.x) + x, int(at.y) + y, line if d > radius - 2.0 else bg)
+	var dir := Vector2.from_angle(angle)
+	var a := Vector2i(at + dir * (radius - 2.0))
+	var b := Vector2i(at + dir * radius * 2.2)
+	_line(img, a, b, line, 2)
+	_fill(img, Rect2i(b.x, b.y, 2, 2), bright)                # muzzle
+	var side := Vector2(-dir.y, dir.x) * 3.0                  # muzzle brake
+	var m := at + dir * radius * 1.7
+	_line(img, Vector2i(m - side), Vector2i(m + side), line, 1)
 
 
 static func _antenna(img: Image, o: Vector2i, line: Color, bright: Color) -> void:
