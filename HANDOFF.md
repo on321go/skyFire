@@ -266,6 +266,12 @@ before autoloads exist, so they can only touch `core/`.
 - Done so far: `art/hull_builder.gd` draws an exterior from a grid of 32 px cells (2 x 2 tiles;
   cell characters documented in the file). `tools/ship_concepts.gd` renders eight first-pass
   hulls with the astronaut for scale to `debug_out/ship_concepts.png`.
+- Sheet v1 feedback (Joey): 4, 5 and 6 look like spaceships, 5 (the fat capsule) is the
+  coolest; the rest look like houses. Wants more aerodynamic shapes and cooler features;
+  sent top-down wedge and twin-prong ships as inspiration.
+- Sheet v2: `HullBuilder` gained shallow wedge cells (`q r u v j k m n`) and a hazard-stripe
+  cell (`T`); all eight hulls redrawn with needle noses, tail fins, undercut bellies and one
+  long wedge warship. Twin prongs were tried and dropped: in side view they read as jaws.
 - Not done: nothing is in the game. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add

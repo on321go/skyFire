@@ -8,7 +8,13 @@ class_name HullBuilder
 ##   C  cockpit glass (adjacent C cells merge into one canopy)
 ##   W  porthole         D  door / airlock    E  hull with an engine bell below
 ##   A  hull with an antenna on top           L  hull with a landing leg below
-##   1 2 3 4  diagonal half cells: filled corner at bottom-right, bottom-left, top-left, top-right
+##   T  hull with a hazard stripe band
+## Wedges shape the silhouette. Each is a cell cut by one straight edge:
+##   top edges (hull below the line):    1 rises 45 deg to the right, 2 falls 45 deg;
+##                                       q r  a shallow rise over two cells;  u v  a shallow fall
+##   bottom edges (hull above the line): 3 belly rising 45 deg to the right, 4 belly falling;
+##                                       j k  a shallow rising belly;  m n  a shallow falling belly
+## A needle nose is "uv" over "jk"; a tail fin is "2" on top of the rear cell.
 
 const CELL := 32
 const PAD_SIDE := 8
@@ -17,6 +23,12 @@ const PAD_BOTTOM := 30
 const OUTLINE := 2           # px: the thick outer line
 const FRAME_AT := 5          # px in from the edge: the thin inner frame line
 const CHAMFER := 9           # px cut off every convex corner
+
+## char -> [is_bottom_edge, y at the cell's left side, y at its right side], y measured down from the cell top.
+const WEDGES: Dictionary[String, Array] = {
+	"1": [false, 32, 0], "2": [false, 0, 32], "q": [false, 32, 16], "r": [false, 16, 0], "u": [false, 0, 16], "v": [false, 16, 32],
+	"3": [true, 32, 0], "4": [true, 0, 32], "j": [true, 32, 16], "k": [true, 16, 0], "m": [true, 0, 16], "n": [true, 16, 32],
+}
 
 
 static func size_of(rows: PackedStringArray) -> Vector2i:
@@ -71,7 +83,7 @@ static func build(rows: PackedStringArray, line: Color, dim: Color, bg: Color, b
 	for r in rows.size():
 		for c in cols:
 			var ch := rows[r][c]
-			if ch == "." or ch in "1234":
+			if ch == "." or WEDGES.has(ch):
 				continue
 			var o := _origin(c, r)
 			if _plate(rows, c + 1, r):                       # seam to the right
@@ -86,6 +98,13 @@ static func build(rows: PackedStringArray, line: Color, dim: Color, bg: Color, b
 						if (px + py) % 2 == 0:
 							_dot(img, interior, o.x + px, o.y + py, dim)
 				_box(img, interior, Rect2i(o.x + 3, o.y + 3, CELL - 7, CELL - 7), line.darkened(0.2), 1)
+			elif ch == "T":                                  # hazard stripes across the middle
+				for py in range(11, 21):
+					for px in CELL:
+						_dot(img, interior, o.x + px, o.y + py, line.darkened(0.2) if (px + py) % 8 < 4 else bg)
+				for px in CELL:
+					_dot(img, interior, o.x + px, o.y + 10, line.darkened(0.2))
+					_dot(img, interior, o.x + px, o.y + 21, line.darkened(0.2))
 			elif ch == "#":
 				var roll := rng.randf()
 				if roll < 0.3:                               # sparse dots
@@ -150,26 +169,20 @@ static func _solid(rows: PackedStringArray, c: int, r: int) -> bool:
 
 static func _plate(rows: PackedStringArray, c: int, r: int) -> bool:
 	var ch := _cell(rows, c, r)
-	return ch != "." and not ch in "1234"
+	return ch != "." and not WEDGES.has(ch)
 
 
 static func _in_cell(ch: String, px: int, py: int) -> bool:
-	var last := CELL - 1
-	match ch:
-		"1":
-			return px + py >= last
-		"2":
-			return px <= py
-		"3":
-			return px + py <= last
-		"4":
-			return px >= py
-	return true
+	if not WEDGES.has(ch):
+		return true
+	var w := WEDGES[ch]
+	var edge: float = lerpf(w[1], w[2], (px + 0.5) / CELL)
+	return py + 0.5 <= edge if w[0] else py + 0.5 >= edge
 
 
 ## Convex corners of full cells are cut at 45 degrees.
 static func _chamfered(rows: PackedStringArray, c: int, r: int, ch: String, px: int, py: int) -> bool:
-	if ch in "1234":
+	if WEDGES.has(ch):
 		return false
 	var last := CELL - 1
 	var up := _solid(rows, c, r - 1)

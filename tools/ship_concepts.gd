@@ -4,14 +4,14 @@ extends SceneTree
 ##   godot --headless --path . -s res://tools/ship_concepts.gd
 
 const HULLS: Array[Dictionary] = [
-	{"name": "1 DART - escape pod", "rows": ["1AC2", "DE#3"]},
-	{"name": "2 HOPPER - scout", "rows": [".1CC2", "1#W##", "DE#E3"]},
-	{"name": "3 MULE - light hauler", "rows": ["1SSS#C2", "#SSS#W#", "LE#E#D3"]},
-	{"name": "4 KESTREL - explorer", "rows": ["..1AWCC2", "1##S###C", "#SS#W#D3", "4E#EE#3."]},
-	{"name": "5 ANVIL - tanker", "rows": [".1AA2.", "1####2", "#S##W#", "#SD#CC", "LE#EEL"]},
-	{"name": "6 LONGHAUL - freighter", "rows": ["1CC2.......", "###SSSSSS2.", "#W#SSSSSS#2", "DE#E#LE#E#3"]},
-	{"name": "7 BASTION - heavy", "rows": ["...1AA2...", "..1CCCC2..", "1########2", "#W#SS#W##C", "#D#SS####3", "4E#EE#EE3."]},
-	{"name": "8 ARK - habitat", "rows": ["....1WAW2....", "..1#######2..", "1##W#W#W###C2", "#SSS####SSS#C", "#SSS#D##SSS##", "4###########3", ".4E#EE#EE#E3."]},
+	{"name": "1 DART - pod", "rows": ["2.....", "#ACCuv", "4ED#jk"]},
+	{"name": "2 HOPPER - scout", "rows": ["2.......", "##uv....", "#W#CCuv.", "4E#E#D3."]},
+	{"name": "3 MULE - light hauler", "rows": ["2.......", "#SSSSC2.", "#SSSS##2", "4E#E#LD3"]},
+	{"name": "4 KESTREL - explorer", "rows": ["..2.......", "1###AWCCuv", "#SS#T###jk", "4E#EE#D3.."]},
+	{"name": "5 ANVIL - tanker", "rows": [".1AA2.", "1#CC#2", "#S##W#", "#TTTT#", "4EEEE3"]},
+	{"name": "6 LONGHAUL - freighter", "rows": ["1CC2........", "###SSSSSS#uv", "#W#SSSSSS#jk", "4E#E.LE.E3.."]},
+	{"name": "7 BASTION - heavy", "rows": ["1AA2........", "#CCCuv......", "######uv....", "#W#SS###uv..", "#D#SS#T###uv", "4E#EE#EE##jk"]},
+	{"name": "8 ARK - habitat", "rows": ["...1WAAW2.....", "2.1#######uv..", "##W#W#W###CCuv", "#SSS##T#SSS#jk", "#SSS#D##SSS3..", "4E#EE#EE#E3..."]},
 ]
 const GAP := 26
 const SHEET_W := 900
