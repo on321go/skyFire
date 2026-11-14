@@ -642,6 +642,13 @@ The full density-field world (open-sky floating islands) is still a later option
   works per tile). Joey saw it and called the parts "perfect".
 - Seed 1's ground near `crash_x` is steep everywhere: the base's shoulder is level, but the
   player starts beside a narrow pit with a mountain to the right.
+- **Setting up a new assistant session** (learned 2026-11-13): the shell on Joey's computer
+  has no Godot. Download `Godot_v4.7.2-stable_linux.arm64.zip` from the godotengine/godot
+  GitHub releases into the shell's home (outside the project) and run
+  `GODOT=<that binary> tools/check.sh`. Git cannot commit in the project folder until file
+  deletion is allowed there (it removes its own lock files): ask for it once, before the
+  first commit. Headless Godot cannot render: use `tools/dump_view.gd` and the concept-sheet
+  tools for pictures, and say plainly what has not been seen on screen.
 - Checks from the assistant's side run on the official 4.7.2-stable **Linux arm64** build, not
   the Mac binary. Run `tools/check.sh` on the Mac once per step as the real gate.
 - `.uid` files next to scripts are committed on purpose (Godot 4.4+ convention).
