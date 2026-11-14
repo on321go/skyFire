@@ -47,7 +47,7 @@ var _near_glow: bool = false
 func _ready() -> void:
 	_sprite.hframes = AstronautSpriteBuilder.FRAME_COUNT
 	_arm.centered = false
-	_arm.offset = Vector2(0.0, -1.0)               # turns about the shoulder: the left end of the picture
+	_arm.offset = Vector2(0.0, -AstronautSpriteBuilder.ARM_PIVOT_Y)   # turns about the shoulder: the left end of the picture
 	look = Game.t.astronaut_look
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
@@ -223,3 +223,10 @@ func _animate(delta: float, t: Tunables) -> void:
 	else:
 		var rest := deg_to_rad(AstronautSpriteBuilder.ARM_DEG[_sprite.frame])
 		_arm.rotation = rest if facing > 0 else PI - rest
+	# Pointing left, the picture is mirrored top to bottom so the gun's grip stays underneath.
+	var leftward := cos(_arm.rotation) < 0.0
+	_arm.flip_v = leftward
+	var muzzle := AstronautSpriteBuilder.GUN_MUZZLE
+	if leftward:
+		muzzle.y = -muzzle.y
+	_laser.beam_from = _arm.position + muzzle.rotated(_arm.rotation) - _laser.position

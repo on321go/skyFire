@@ -29,7 +29,7 @@ func _init() -> void:
 	sheet.fill(bg)
 	for li in AstronautSpriteBuilder.LOOK_COUNT:
 		var body := AstronautSpriteBuilder.build_image(li, white, line, bg)
-		var arm := AstronautSpriteBuilder.palette(li, white, line, bg)
+		var arm := AstronautSpriteBuilder.arm_image(li, white, line, bg)
 		var y0 := 14 + li * cell.y
 		_text(sheet, Vector2i(gap, y0 - 9), AstronautSpriteBuilder.LOOK_NAMES[li], line)
 		var ground := y0 + H + 24
@@ -48,7 +48,7 @@ func _init() -> void:
 				deg = -60.0
 			elif name == "AIM DOWN":
 				deg = 60.0
-			_arm(sheet, at + SHOULDER, deg, arm[0], arm[4], arm[5])
+			_arm(sheet, at + SHOULDER, deg, arm)
 			_text(sheet, Vector2i(at.x, ground + 4), name, t.color_dim.lightened(0.3))
 	sheet.resize(sheet.get_width() * scale, sheet.get_height() * scale, Image.INTERPOLATE_NEAREST)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
@@ -57,18 +57,16 @@ func _init() -> void:
 	quit()
 
 
-## The arm: a two-pixel-thick limb from the shoulder with the laser tool as a bright tip.
-func _arm(img: Image, shoulder: Vector2i, deg: float, outline: Color, fill: Color, tip: Color) -> void:
-	var dir := Vector2.from_angle(deg_to_rad(deg))
-	for i in 8:
-		var p := Vector2i((Vector2(shoulder) + dir * i).round())
-		for o: Vector2i in [Vector2i.ZERO, Vector2i(0, 1), Vector2i(1, 0), Vector2i(1, 1)]:
-			img.set_pixelv(p + o, outline if i == 0 or i == 5 else fill)
-	var end := Vector2i((Vector2(shoulder) + dir * 8.0).round())
-	img.set_pixelv(end, tip)
-	img.set_pixelv(end + Vector2i(1, 0), tip)
-	img.set_pixelv(end + Vector2i(0, 1), tip)
-	img.set_pixelv(end + Vector2i(1, 1), tip)
+## The arm and its gun, as the game draws them: the arm picture turned about the shoulder.
+func _arm(img: Image, shoulder: Vector2i, deg: float, arm: Image) -> void:
+	var rot := deg_to_rad(deg)
+	for y in arm.get_height():
+		for x in arm.get_width():
+			var c := arm.get_pixel(x, y)
+			if c.a == 0.0:
+				continue
+			var p := Vector2(x + 0.5, y + 0.5 - AstronautSpriteBuilder.ARM_PIVOT_Y).rotated(rot)
+			img.set_pixelv(shoulder + Vector2i(p.floor()), c)
 
 
 ## Jetpack exhaust under the nozzle: a white-hot core in a blue flame, and smoke puffs trailing off.

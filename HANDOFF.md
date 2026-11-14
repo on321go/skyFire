@@ -101,8 +101,14 @@ art pass 3, tuning panel, new jetpack controls; 2026-11-14: roadmap.** Everythin
 milestone 1 is now built. Joey played it on the iPhone (2026-11-14): "I really like the
 hover and the new controls work very well on iphones." Left: the iPad run, the device
 persistence check, and the fun gate with the testers (`docs/roadmap.md`, "Where we are").
-**Next decision is Joey's:** which milestone to spec next, 2 (launch toy, the bible's order)
-or 3 (loot). Write the tech spec and agree it before building. Start the next one
+**Milestone 2 is next** (Joey, 2026-11-14). `docs/tech-spec-m2.md` is a **draft waiting for
+his agreement**, with five decisions listed in its section 11 (the main one: one flight
+simulation with two views, not the bible's two scenes and a conversion). Build nothing of
+it until he agrees.
+Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
+Joey asked for a "resource and component meter... or maybe the scanner can handle those":
+proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
+instrument, more things to detect); not built, waiting for his view. Start the next one
 from this file. Joey's verdict on the terrain, dirt, caves, glow crystals and energy change:
 "This is great. It looks exactly the way I imagined."
 
@@ -160,7 +166,9 @@ components with design bible section 6.
   used while flying on the jetpack). `Look` BLUE, WHITE_OUTLINE, WHITE_SOLID are the same
   shapes with different palettes. `ArtProvider.astronaut(look)` / `astronaut_arm(look)`.
 - The arm is its own sprite (`Astronaut/Arm`), turning about the shoulder to the aim; at rest
-  it takes `ARM_DEG` for the current frame.
+  it takes `ARM_DEG` for the current frame. It holds the laser gun (`ARM` in the builder),
+  mirrored top to bottom when pointing left so the grip stays underneath. The beam is drawn
+  from the gun's muzzle (`Laser.beam_from`); the cut is still measured from `Astronaut.MUZZLE`.
 - `Astronaut.look` (default `Tunables.astronaut_look`, 1). **L** cycles looks in debug builds.
   **Unlocking is not built** (nothing to unlock with before the loot milestone) and the
   look is not saved.

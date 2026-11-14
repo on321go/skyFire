@@ -2,7 +2,8 @@ class_name AstronautSpriteBuilder
 ## Draws the astronaut in code: side-on, facing right, with a round helmet, a backpack and
 ## striding legs (art pass 3). 16 x 22 px frames; the capsule it collides with is 10 x 20.
 ## '#' outline, 'o' suit fill, 'v' visor, 'p' backpack, '.' transparent.
-## The arm is a separate little picture (arm_image) so it can swing to the aim.
+## The arm, holding the laser gun, is a separate little picture (arm_image) so it can swing
+## to the aim; the laser beam leaves the gun's muzzle.
 ##
 ## Three looks, the same shapes in different colours (Joey, 2026-11-13: keep all three and
 ## let players unlock them; B is the default).
@@ -21,6 +22,20 @@ const LOOK_NAMES: PackedStringArray = ["A BLUE", "B WHITE OUTLINE", "C WHITE SOL
 const SHOULDER := Vector2i(9, 11)
 const NOZZLE := Vector2i(3, 16)
 const ARM_LENGTH := 10
+
+## The arm and its gun, pointing right. 'h' hand and shoulder (outline colour), 'a' sleeve,
+## 'g' gun. The shoulder is at the left end, between rows ARM_PIVOT_Y - 1 and ARM_PIVOT_Y.
+const ARM: PackedStringArray = [
+	"..............",
+	"........ggggg.",
+	"haaaahaagggggg",
+	"haaaahaagg....",
+	"........gg....",
+	"..............",
+]
+const ARM_PIVOT_Y := 3
+## Where the beam leaves the gun, measured from the shoulder with the arm pointing right.
+const GUN_MUZZLE := Vector2(14.0, -0.5)
 ## Resting arm angle for each frame, degrees (0 = straight ahead, 90 = straight down).
 const ARM_DEG: PackedFloat32Array = [55.0, 20.0, 55.0, 80.0, -25.0, 0.0]
 
@@ -91,14 +106,14 @@ const LEGS: Array[Array] = [
 ]
 
 
-## The colours of a look: [outline, suit fill, visor, backpack, arm, arm tip (the laser tool)].
+## The colours of a look: [outline, suit fill, visor, backpack, sleeve, laser gun].
 static func palette(look: int, white: Color, line: Color, background: Color) -> Array[Color]:
 	match look:
 		Look.BLUE:
 			return [line, line, background, line.darkened(0.35), line.lightened(0.35), white]
 		Look.WHITE_SOLID:
 			return [white, white, background, line, line, white]
-	return [white, background, line, background, white, white]
+	return [white, background, line, background, white, line]
 
 
 ## The sprite sheet for one look: FRAME_COUNT frames side by side.
@@ -118,13 +133,17 @@ static func build_image(look: int, white: Color, line: Color, background: Color)
 	return img
 
 
-## The arm for one look: ARM_LENGTH x 2, pointing right, shoulder at the left end, the laser
-## tool as the two tip columns.
+## The arm and gun for one look (see ARM).
 static func arm_image(look: int, white: Color, line: Color, background: Color) -> Image:
 	var c := palette(look, white, line, background)
-	var img := Image.create_empty(ARM_LENGTH, 2, false, Image.FORMAT_RGBA8)
-	for x in ARM_LENGTH:
-		var colour := c[5] if x >= ARM_LENGTH - 2 else (c[0] if x == 0 or x == 5 else c[4])
-		img.set_pixel(x, 0, colour)
-		img.set_pixel(x, 1, colour)
+	var img := Image.create_empty(ARM[0].length(), ARM.size(), false, Image.FORMAT_RGBA8)
+	for y in ARM.size():
+		for x in ARM[y].length():
+			match ARM[y][x]:
+				"h":
+					img.set_pixel(x, y, c[0])
+				"a":
+					img.set_pixel(x, y, c[4])
+				"g":
+					img.set_pixel(x, y, c[5])
 	return img

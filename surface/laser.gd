@@ -10,6 +10,9 @@ const ASSIST_STEP_DEG := 1.0
 enum Hit { NONE, CUT, BLOCKED }
 
 var player_id: int = 0
+## Where the beam is drawn from, in this node's space: the muzzle of the gun the astronaut
+## holds. Looks only: the cut is still measured from the origin passed to update().
+var beam_from := Vector2.ZERO
 
 var _damage: Dictionary[Vector2i, float] = {}      # canonical cell -> 0..1
 var _last_hit: Dictionary[Vector2i, float] = {}    # canonical cell -> _clock when last cut
@@ -134,6 +137,6 @@ func _draw() -> void:
 	if not _beam_on:
 		return
 	var c := Game.t.color_line
-	draw_line(Vector2.ZERO, _beam_end, c, 1.0)
+	draw_line(beam_from, _beam_end, c, 1.0)
 	if _flicker:
 		draw_rect(Rect2(_beam_end - Vector2(TIP_PX, TIP_PX) * 0.5, Vector2(TIP_PX, TIP_PX)), Game.t.color_astronaut)
