@@ -1,0 +1,95 @@
+# Sky-Fire — Roadmap
+
+Written 2026-11-14, at the end of building milestone 1. One page: every milestone, what is in
+it, what exists, and what is still only a design. Update it when a milestone closes.
+
+- **The complete plan** is `design-bible.md` section 15: nine milestones, each ending in a
+  fun question for the testers.
+- **The detailed build plan** is one technical spec per milestone. Only milestone 1 has one
+  (`tech-spec-m1.md`). Each later spec gets written just before that milestone is built.
+- **Day-to-day state** is `../HANDOFF.md`.
+
+## Where we are
+
+Milestone 1 is fully built. It is not closed: its exit checks have not all been run.
+
+| Milestone 1 exit check | State |
+| --- | --- |
+| Fun gate: the 8 and 9 year old testers dig for 10 minutes unprompted | Not run |
+| iPhone | Played 2026-11-13 and 14: digging, ship parts, new jetpack controls all good |
+| iPad | Not run |
+| 60 fps on the oldest test iPhone, no chunk-border spikes | Not measured |
+| Kill the app mid-dig, relaunch: tunnels and position restored | Not confirmed on a device |
+| Same seed gives the same world on Mac and iOS | Matched on iPhone at step 9; not rechecked since |
+
+## The nine milestones
+
+| # | Milestone | What it adds | Built | Tech spec |
+| --- | --- | --- | --- | --- |
+| 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
+| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Nothing | No |
+| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below) | No |
+| 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
+| 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
+| 6 | Space | Asteroids, derelicts, second and third planets, spacewalks | Nothing | No |
+| 7 | Life | Creature generator, pets, Habitat, hybrids | Nothing | No |
+| 8 | Bases, gadgets, raids | Shipyard and modular hulls, ground bases, auto-miner, raids, alien parts | Nothing | No |
+| 9 | Ship it | Onboarding, audio, final art, store builds | Nothing | No |
+
+The bible says the game is complete and shippable after milestone 6 plus onboarding.
+
+## Where the big features live
+
+| Feature | Milestone |
+| --- | --- |
+| Mining resources that are collected and used | 3 |
+| Components that upgrade the suit | 3 |
+| Components that upgrade the ship; building a ship | 4 |
+| Repairing a dug-up hull | 4 |
+| Flying: launch, orbit, landing | 2, joined to the planet in 5 |
+| Moving hulls and big parts (Sky Crane) | 5 |
+| Other planets, space | 6 |
+| Cutting hulls apart and welding them into new ships (Shipyard) | 8 |
+
+## Built ahead of its milestone
+
+These were pulled forward on purpose. Each is a foundation the later milestone can build on,
+not the finished feature.
+
+| What exists | Belongs to | What is still missing there |
+| --- | --- | --- |
+| The crashed ship as four hull sections: placed in the world, hidden until dug near, dug out, each a recharge point | 4 | Other wrecks, repair, entering, looting, the Constructor |
+| Hull-section detector on the HUD (signal bars) | 3 (the scanner is a suit component there) | Making it a found, upgradeable part |
+| Jetpack, always available, with hover and sideways flight | 3 (it becomes a found component) | Gating and upgrades |
+| Suit energy, recharge at the ship, in sunlight and at glow crystals | 3 | Energy as an upgradeable stat |
+| Three astronaut looks | 3 or 4 | A way to unlock them, and saving the choice |
+| One save slot | 5 (several slots) | The slot picker |
+| 15 ship hulls and a parts library as concept sheets | 4 | The real ship and part system |
+
+## Where the bible and the game now disagree
+
+Each needs a decision, then the bible updated. None blocks milestone 2 or 3.
+
+1. **Exterior ship parts.** Joey, 2026-11-13: players bolt engines, turrets and other parts
+   onto the outside of hulls, anywhere. Bible section 6: engines only on bottom mounts, thrust
+   through the centre, turrets as slot modules. Settle before the milestone 4 spec.
+2. **The crashed ship's sections.** Bible: scattered across the starter planet, welded back at
+   the Shipyard (milestone 8). Game: within about 150 tiles of the start, each a recharge
+   point once dug out. What "repairing" or "reassembling" them means before the Shipyard is
+   not designed.
+3. **The detector.** Not in the bible. It overlaps the scanner (milestone 3) and the signal
+   dish (milestone 8).
+4. **The jetpack.** Bible and spec describe a burst jetpack. The game has fly-where-you-point
+   with hover, which Joey prefers.
+5. **World shape.** Joey wants floating hills and bridges in open sky. The game keeps a
+   surface line and puts them inside giant caverns. The full version is a generator rewrite,
+   parked.
+6. **Order.** The bible says not to start a milestone until the previous fun gate is a yes.
+   Parts of 3 and 4 were built before milestone 1's gate was run.
+
+## Next decision
+
+Which milestone to specify next. The bible's order is 2 (launch toy): it is independent of
+everything built so far, small, and proves the other half of the game early. The alternative
+is 3 (loot), which makes the build the testers already have more rewarding. Either way the
+first step is a technical spec, agreed before any of it is built.

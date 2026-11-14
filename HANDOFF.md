@@ -1,6 +1,7 @@
 # Sky-Fire — HANDOFF
 
 Living status doc. Read this first in any new session, then `docs/tech-spec-m1.md` section 10.
+`docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
 
@@ -96,10 +97,12 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 ## What is next
 
 **Last session: 2026-11-13 (evening): the crashed ship as buried modules, save, astronaut
-art pass 3, tuning panel.** Everything in milestone 1 is now built. Left: look checks on the
-Mac (tuning panel), the iPhone and iPad runs, and the fun gate with the testers. Joey wants a one-page roadmap of all nine milestones
-(`docs/roadmap.md`) written once milestone 1 is done; he was worried the tech spec was the
-whole plan (it covers milestone 1 only; design bible section 15 has the rest). Start the next one
+art pass 3, tuning panel, new jetpack controls; 2026-11-14: roadmap.** Everything in
+milestone 1 is now built. Joey played it on the iPhone (2026-11-14): "I really like the
+hover and the new controls work very well on iphones." Left: the iPad run, the device
+persistence check, and the fun gate with the testers (`docs/roadmap.md`, "Where we are").
+**Next decision is Joey's:** which milestone to spec next, 2 (launch toy, the bible's order)
+or 3 (loot). Write the tech spec and agree it before building. Start the next one
 from this file. Joey's verdict on the terrain, dirt, caves, glow crystals and energy change:
 "This is great. It looks exactly the way I imagined."
 
@@ -445,8 +448,8 @@ before autoloads exist, so they can only touch `core/`.
     While on: jump held climbs, otherwise it **hovers**; `move.x` flies sideways at
     `jet_fly_speed` (130, faster than running). Pushing down past `stick_jump_threshold` (S
     on the keyboard), landing or an empty tank switches it off. Walking off a ledge never
-    switches it on. Hovering drains `jet_drain` like climbing. Checked with a scripted
-    headless run only; **not yet played**.
+    switches it on. Hovering drains `jet_drain` like climbing. Played on the iPhone
+    2026-11-14: Joey likes it.
 
 ## World shape (Joey, 2026-11-13)
 
