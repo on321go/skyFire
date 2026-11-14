@@ -1,6 +1,6 @@
 extends Node2D
 ## The on-foot world scene: chunk streaming, one astronaut, follow camera.
-## Left mouse aims and fires on desktop. R refills energy (debug). Shift+N wipes the save and starts again (debug).
+## Left mouse aims and fires on desktop. R refills energy (debug). Shift+N wipes the save and starts again (debug). L cycles the astronaut look (debug).
 ## ` (backtick) or F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
 
 const STATS_WINDOW_S := 2.0
@@ -78,6 +78,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_R:
 		_astronaut.set_energy(Game.t.energy_max)       # debug refill until the pod exists (step 10)
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_L and OS.is_debug_build():
+		_astronaut.look += 1                           # debug: L tries the next astronaut look
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_N and key.shift_pressed and OS.is_debug_build():
 		Save.wipe()                                    # debug: Shift+N starts a new game
 		get_tree().reload_current_scene()

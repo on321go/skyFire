@@ -17,6 +17,13 @@ var jetting: bool = false
 var firing: bool = false
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
+## Which AstronautSpriteBuilder.Look is worn. All three exist; unlocking them is not built yet.
+var look: int = 0:
+	set(value):
+		look = posmod(value, AstronautSpriteBuilder.LOOK_COUNT)
+		if is_node_ready():
+			_sprite.texture = ArtProvider.astronaut(look)
+			_arm.texture = ArtProvider.astronaut_arm(look)
 
 var _coyote: float = 0.0
 var _buffer: float = 0.0
@@ -30,12 +37,15 @@ var _in_sun: bool = false
 var _near_glow: bool = false
 
 @onready var _sprite: Sprite2D = $Sprite
+@onready var _arm: Sprite2D = $Arm
 @onready var _laser: Laser = $Laser
 
 
 func _ready() -> void:
-	_sprite.texture = ArtProvider.texture(ArtProvider.ASTRONAUT)
 	_sprite.hframes = AstronautSpriteBuilder.FRAME_COUNT
+	_arm.centered = false
+	_arm.offset = Vector2(0.0, -1.0)               # turns about the shoulder: the left end of the picture
+	look = Game.t.astronaut_look
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
 	set_energy(Game.t.energy_max)
@@ -176,7 +186,17 @@ func _animate(delta: float, t: Tunables) -> void:
 		_sprite.frame = AstronautSpriteBuilder.Frame.JUMP if velocity.y < 0.0 else AstronautSpriteBuilder.Frame.FALL
 	elif absf(velocity.x) > RUN_ANIM_MIN_SPEED:
 		_anim_t += delta * t.anim_run_fps
-		_sprite.frame = AstronautSpriteBuilder.Frame.RUN_A if int(_anim_t) % 2 == 0 else AstronautSpriteBuilder.Frame.RUN_B
+		_sprite.frame = AstronautSpriteBuilder.RUN_CYCLE[int(_anim_t) % AstronautSpriteBuilder.RUN_CYCLE.size()]
 	else:
 		_anim_t = 0.0
 		_sprite.frame = AstronautSpriteBuilder.Frame.IDLE
+	# The arm: along the aim while aiming, otherwise at the frame's resting angle.
+	var shoulder := Vector2(AstronautSpriteBuilder.SHOULDER) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
+	if facing < 0:
+		shoulder.x = -shoulder.x
+	_arm.position = _sprite.position + shoulder
+	if input.aim != Vector2.ZERO:
+		_arm.rotation = input.aim.angle()
+	else:
+		var rest := deg_to_rad(AstronautSpriteBuilder.ARM_DEG[_sprite.frame])
+		_arm.rotation = rest if facing > 0 else PI - rest

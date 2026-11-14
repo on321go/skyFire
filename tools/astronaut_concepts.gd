@@ -1,92 +1,18 @@
 extends SceneTree
 ## Concept sheet for art pass 3: the astronaut side-on, with a backpack, an arm that points
 ## along the aim, and a jetpack flame with smoke. Three colour treatments to choose from.
-## Not in the game yet.
+## The figure is in the game (B is the default look); the flame and smoke here are a still drawing.
 ##   godot --headless --path . -s res://tools/astronaut_concepts.gd
 ## Writes debug_out/astronaut_concepts.png.
 ##
-## Frames are 16 x 22, facing right. '#' outline, 'o' suit fill, 'v' visor, 'p' backpack,
-## '.' transparent. The arm is drawn separately so it can swing to the aim.
+## The shapes and colours come from art/astronaut_sprite_builder.gd, which the game uses.
 
 const Concepts := preload("res://tools/ship_concepts.gd")       # for its 3 x 5 label font
 
 const W := 16
 const H := 22
-const SHOULDER := Vector2i(9, 11)
-const NOZZLE := Vector2i(3, 16)
-
-const BODY: PackedStringArray = [
-	".......####.....",
-	".....########...",
-	"....##oooooo##..",
-	"....#ooovvvvv#..",
-	"....#oovvvvvv#..",
-	"....#ooovvvvv#..",
-	"....##oooooo##..",
-	".....########...",
-	".......####.....",
-	"..####.#####....",
-	".#pppp#oooo##...",
-	".#pppp#ooooo#...",
-	".#pppp#ooooo#...",
-	".#pppp#ooooo#...",
-	".#pppp#oooo##...",
-	"..####.#####....",
-]
-
-const LEGS: Dictionary[String, Array] = {
-	"IDLE": [
-		"......#oo#oo#...",
-		"......#oo#oo#...",
-		"......#oo#oo#...",
-		"......#oo#oo#...",
-		"......#oo#ooo#..",
-		"......########..",
-	],
-	"RUN A": [
-		"......#ooooo#...",
-		".....#oo##oo#...",
-		"....#oo#.#oo#...",
-		"...#oo#...#oo#..",
-		"..#oo#....#ooo#.",
-		"..###.....#####.",
-	],
-	"RUN B": [
-		"......#oooo#....",
-		"......#oooo#....",
-		".......#ooo#....",
-		".......#oo#.....",
-		".......#ooo#....",
-		".......#####....",
-	],
-	"RUN C": [
-		"......#ooooo#...",
-		".....#oo##oo#...",
-		".....#oo#.#oo#..",
-		"....#oo#...#oo#.",
-		"...#ooo#...#oo#.",
-		"...####....####.",
-	],
-	"JUMP": [
-		"......#ooooo#...",
-		".....#oo#ooo#...",
-		".....#oo##oo#...",
-		".....###.#oo#...",
-		".........####...",
-		"................",
-	],
-	"JET": [
-		"......#oooo#....",
-		".....#oo#oo#....",
-		"....#oo#.#oo#...",
-		"....#oo#.#oo#...",
-		"....###..#oo#...",
-		".........####...",
-	],
-}
-
-# Arm angle per frame, degrees (0 = straight ahead, 90 = straight down).
-const ARM_DEG: Dictionary[String, float] = {"IDLE": 55.0, "RUN A": 20.0, "RUN B": 55.0, "RUN C": 80.0, "JUMP": -25.0, "JET": 0.0}
+const SHOULDER := AstronautSpriteBuilder.SHOULDER
+const NOZZLE := AstronautSpriteBuilder.NOZZLE
 
 
 func _init() -> void:
@@ -94,63 +20,41 @@ func _init() -> void:
 	var white := t.color_astronaut
 	var line := t.color_line
 	var bg := t.color_bg
-	# name, outline, suit fill, visor, backpack, arm
-	var looks: Array[Array] = [
-		["A BLUE", line, line, bg, line.darkened(0.35), line.lightened(0.35)],
-		["B WHITE OUTLINE", white, bg, line, bg, white],
-		["C WHITE SOLID", white, white, bg, line, line],
-	]
 	var scale := 6
 	var gap := 10
 	var names: Array[String] = ["IDLE", "RUN A", "RUN B", "RUN C", "JUMP", "JET", "AIM UP", "AIM DOWN"]
+	var frames: PackedInt32Array = [AstronautSpriteBuilder.Frame.IDLE, AstronautSpriteBuilder.Frame.RUN_A, AstronautSpriteBuilder.Frame.RUN_B, AstronautSpriteBuilder.Frame.RUN_C, AstronautSpriteBuilder.Frame.JUMP, AstronautSpriteBuilder.Frame.FALL, AstronautSpriteBuilder.Frame.IDLE, AstronautSpriteBuilder.Frame.IDLE]
 	var cell := Vector2i(W + gap + 6, H + 46)
-	var sheet := Image.create_empty(gap * 2 + cell.x * names.size(), 14 + cell.y * looks.size(), false, Image.FORMAT_RGBA8)
+	var sheet := Image.create_empty(gap * 2 + cell.x * names.size(), 14 + cell.y * AstronautSpriteBuilder.LOOK_COUNT, false, Image.FORMAT_RGBA8)
 	sheet.fill(bg)
-	for li in looks.size():
-		var look := looks[li]
+	for li in AstronautSpriteBuilder.LOOK_COUNT:
+		var body := AstronautSpriteBuilder.build_image(li, white, line, bg)
+		var arm := AstronautSpriteBuilder.palette(li, white, line, bg)
 		var y0 := 14 + li * cell.y
-		_text(sheet, Vector2i(gap, y0 - 9), String(look[0]), line)
+		_text(sheet, Vector2i(gap, y0 - 9), AstronautSpriteBuilder.LOOK_NAMES[li], line)
 		var ground := y0 + H + 24
 		for gx in range(0, sheet.get_width(), 2):
 			sheet.set_pixel(gx, ground, t.color_dim)
 		for fi in names.size():
 			var name := names[fi]
-			var legs := "IDLE" if name.begins_with("AIM") else name
-			var lift := 22 if legs == "JET" else (5 if legs == "JUMP" else 0)
+			var frame := frames[fi]
+			var lift := 22 if name == "JET" else (5 if name == "JUMP" else 0)
 			var at := Vector2i(gap + fi * cell.x, ground - H - lift)
-			_frame(sheet, at, legs, look)
-			if legs == "JET":
+			sheet.blend_rect(body, Rect2i(frame * W, 0, W, H), at)
+			if name == "JET":
 				_flame(sheet, at + NOZZLE, white, line, t.color_dim)
-			var deg: float = ARM_DEG[legs]
+			var deg := AstronautSpriteBuilder.ARM_DEG[frame]
 			if name == "AIM UP":
 				deg = -60.0
 			elif name == "AIM DOWN":
 				deg = 60.0
-			_arm(sheet, at + SHOULDER, deg, look[1], look[5], white)
+			_arm(sheet, at + SHOULDER, deg, arm[0], arm[4], arm[5])
 			_text(sheet, Vector2i(at.x, ground + 4), name, t.color_dim.lightened(0.3))
 	sheet.resize(sheet.get_width() * scale, sheet.get_height() * scale, Image.INTERPOLATE_NEAREST)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
 	sheet.save_png("res://debug_out/astronaut_concepts.png")
 	print("debug_out/astronaut_concepts.png  ", sheet.get_size())
 	quit()
-
-
-func _frame(img: Image, at: Vector2i, legs: String, look: Array) -> void:
-	var rows := BODY.duplicate()
-	rows.append_array(PackedStringArray(LEGS[legs]))
-	assert(rows.size() == H, "frame %s has %d rows" % [legs, rows.size()])
-	for y in H:
-		assert(rows[y].length() == W, "frame %s row %d is %d wide" % [legs, y, rows[y].length()])
-		for x in W:
-			match rows[y][x]:
-				"#":
-					img.set_pixelv(at + Vector2i(x, y), look[1])
-				"o":
-					img.set_pixelv(at + Vector2i(x, y), look[2])
-				"v":
-					img.set_pixelv(at + Vector2i(x, y), look[3])
-				"p":
-					img.set_pixelv(at + Vector2i(x, y), look[4])
 
 
 ## The arm: a two-pixel-thick limb from the shoulder with the laser tool as a bright tip.

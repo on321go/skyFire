@@ -16,5 +16,7 @@ shape = SubResource("capsule")
 [node name="Sprite" type="Sprite2D" parent="."]
 position = Vector2(0, -1)
 
+[node name="Arm" type="Sprite2D" parent="."]
+
 [node name="Laser" type="Node2D" parent="."]
 script = ExtResource("2")

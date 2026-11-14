@@ -221,7 +221,7 @@ func _sheet(specs: Array[Dictionary], file: String, sheet_w: int, seed_base: int
 		total_h += h + label_h + GAP
 	var sheet := Image.create_empty(sheet_w, total_h, false, Image.FORMAT_RGBA8)
 	sheet.fill(t.color_bg)
-	var man := AstronautSpriteBuilder.build_image(t.color_astronaut, t.color_bg).get_region(Rect2i(Vector2i.ZERO, AstronautSpriteBuilder.FRAME))
+	var man := AstronautSpriteBuilder.build_image(t.astronaut_look, t.color_astronaut, t.color_line, t.color_bg).get_region(Rect2i(Vector2i.ZERO, AstronautSpriteBuilder.FRAME))
 	var y := GAP
 	for ri in sheet_rows.size():
 		x = GAP

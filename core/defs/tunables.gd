@@ -81,3 +81,4 @@ class_name Tunables extends Resource
 @export var color_line: Color = Color("6fb7e8")
 @export var color_dim: Color = Color("2c4a6b")
 @export var color_astronaut: Color = Color("f2f6fa")
+@export var astronaut_look: int = 1          # AstronautSpriteBuilder.Look the player starts in: 0 blue, 1 white outline, 2 white solid

@@ -4,7 +4,6 @@ extends Node
 ## replace it later without touching callers.
 
 const TILE_ATLAS := &"tile_atlas"
-const ASTRONAUT := &"astronaut"
 const CRACKS := &"cracks"
 const BG_STARS := &"bg_stars"
 const BG_FAR := &"bg_far"
@@ -36,8 +35,11 @@ func _ready() -> void:
 		TileAtlasBuilder.build_image(Game.tile_defs, Game.t.color_line, Game.t.color_dim, Game.t.color_astronaut))
 	_textures[TILE_ATLAS] = atlas
 	_tileset = TileAtlasBuilder.build_tileset(atlas, Game.tile_defs)
-	_textures[ASTRONAUT] = ImageTexture.create_from_image(
-		AstronautSpriteBuilder.build_image(Game.t.color_astronaut, Game.t.color_bg))
+	for look in AstronautSpriteBuilder.LOOK_COUNT:
+		_textures[_astronaut_id(look)] = ImageTexture.create_from_image(
+			AstronautSpriteBuilder.build_image(look, Game.t.color_astronaut, Game.t.color_line, Game.t.color_bg))
+		_textures[_arm_id(look)] = ImageTexture.create_from_image(
+			AstronautSpriteBuilder.arm_image(look, Game.t.color_astronaut, Game.t.color_line, Game.t.color_bg))
 	_textures[CRACKS] = ImageTexture.create_from_image(CrackBuilder.build_image(Game.t.color_line))
 	var t := Game.t
 	var far_line := t.color_dim.lerp(t.color_line, 0.35)       # distance: the far ridge is fainter
@@ -130,6 +132,23 @@ func wreck_near(origin: Vector2i, side: int) -> bool:
 		if posmod(w.origin.x - origin.x, ring) < side or posmod(origin.x - w.origin.x, ring) < w.size.x:
 			return true
 	return false
+
+
+## The astronaut's sprite sheet and arm for one AstronautSpriteBuilder.Look.
+func astronaut(look: int) -> Texture2D:
+	return _textures[_astronaut_id(look)]
+
+
+func astronaut_arm(look: int) -> Texture2D:
+	return _textures[_arm_id(look)]
+
+
+func _astronaut_id(look: int) -> StringName:
+	return StringName("astronaut_%d" % look)
+
+
+func _arm_id(look: int) -> StringName:
+	return StringName("astronaut_arm_%d" % look)
 
 
 func tileset() -> TileSet:

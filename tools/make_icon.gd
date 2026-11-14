@@ -19,7 +19,7 @@ func _init() -> void:
 		for gx in range(SCALE, SIZE, SCALE * 2):
 			img.fill_rect(Rect2i(gx, gy, SCALE / 2, SCALE / 2), t.color_dim)
 	# astronaut, idle frame, standing on the line
-	var sheet := AstronautSpriteBuilder.build_image(t.color_astronaut, t.color_bg)
+	var sheet := AstronautSpriteBuilder.build_image(t.astronaut_look, t.color_astronaut, t.color_line, t.color_bg)
 	var frame := sheet.get_region(Rect2i(Vector2i.ZERO, AstronautSpriteBuilder.FRAME))
 	frame.resize(frame.get_width() * SCALE, frame.get_height() * SCALE, Image.INTERPOLATE_NEAREST)
 	img.blend_rect(frame, Rect2i(Vector2i.ZERO, frame.get_size()), Vector2i((SIZE - frame.get_width()) / 2, ground_y - frame.get_height()))
