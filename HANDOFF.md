@@ -25,7 +25,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Art pass 2: ground variation | Done (2026-11-13), look check pending |
 | Terrain shape, option 2 (wilder height line, giant caverns) | Done (2026-11-13), play check pending |
 | Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
-| Crashed ship as buried modules (added 2026-11-13) | **Next: design first, see "What is next"** |
+| Crashed ship as buried modules (added 2026-11-13) | Done (2026-11-13): four hull sections, reveal by digging, HUD count, progress and detector. Joey played each step on the Mac; iPhone and iPad not yet run |
 | Art pass 3: astronaut | Not started |
 | 11. Save | Not started |
 | 12. Tuning panel and playtest | Not started |
@@ -34,7 +34,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 - Project opens in Godot 4.7 with the section 2 settings; four autoloads registered as empty stubs.
 - `tools/check.sh` passes: headless import, compile of every script, test runner
-  (`test_coords.gd`, `test_defs.gd`, `test_world_gen.gd`, `test_seam.gd`).
+  (`test_coords.gd`, `test_defs.gd`, `test_world_gen.gd`, `test_seam.gd`, `test_edits.gd`,
+  `test_grid_ray.gd`, `test_structures.gd`).
 - `WorldGen` (`core/world/world_gen.gd`): `gen_chunk(planet, seed, chunk)` returns 34 x 34 ids
   with apron; `WorldGen.Sampler` answers single-cell queries (`tile()`, `surface_y()`).
 - `TileAtlasBuilder` (`art/tile_atlas_builder.gd`) draws the 256 x 112 atlas and builds the
@@ -75,8 +76,9 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   it runs the jetpack (`LocalInputSource.stick_jump`, touch only).
 - `ui/hud.tscn`: energy bar top-left inside the safe area (turns white under 20%), seed text in
   debug builds. The stats overlay sits under it, debug builds only.
-- Crash pod (`surface/pod.gd`) at `spawn_x`, code-drawn, registered in `Game.recharge_points`;
-  recharges 25/s within `pod_radius_px`. Sun recharge 5/s within `sun_max_depth` tiles of the
+- The crashed ship is four hull sections placed in the world (see "Crashed ship as buried
+  modules" below). Its base section is the recharge point at spawn (`RechargePoint`,
+  registered in `Game.recharge_points`; `recharge_pod` within `recharge_radius_px`). Sun recharge 5/s within `sun_max_depth` tiles of the
   surface with only air overhead. Nothing underground.
   `Tunables.debug_touch_on_desktop` shows it on the Mac and drives it with the mouse.
 - Overlay last line: `k`, reported DPI, view size, and `gen f5591b92` (world-gen fingerprint).
@@ -93,52 +95,29 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-**Session ended 2026-11-13 by agreement (the conversation had grown very long). Start the next
-one from this file.** Joey's verdict on the terrain, dirt, caves, glow crystals and energy
-change: "This is great. It looks exactly the way I imagined."
+**Last session: 2026-11-13 (evening), the crashed ship as buried modules.** Start the next one
+from this file. Joey's verdict on the terrain, dirt, caves, glow crystals and energy change:
+"This is great. It looks exactly the way I imagined."
 
-### 1. Crashed ship as buried modules (Joey's next priority)
+### 1. Next up (Joey to choose)
 
-Joey, 2026-11-13: the crashed ship "should probably be broke into parts that can be uncovered,
-and repaired later. Or the user can remove components to supply another ship later. The
-crashed ship is really big and breaking it into modules seems like the right move."
-
-Today the ship is one sprite drawn behind the terrain (`surface/crashed_ship.gd`): scenery
-plus recharge, no collision, and digging never uncovers the buried part. Making it modules
-is the first slice of milestone 4 (wrecks) in the design bible, so **agree a short design with
-Joey before writing code.** Starting point to put to him:
-
-- **Sections.** Cut the D Anvil spec (`ShipSpecs.anvil()`) along cell seams into a few hull
-  sections (for example cockpit, mid hull, engine block, the two delta fins). `HullBuilder`
-  already draws any sub-set of cells and shapes; a section is a smaller spec.
-- **In the world.** The cockpit section stays at spawn as the base and recharge point. The
-  others are scattered nearby, tilted and buried at different depths, each with a tip showing
-  above ground or a glint in a cave wall, so finding them drives exploration.
-- **Uncovering.** A section occupies real cells in the tile world as a new laser-proof tile
-  type (the design bible's "wreck blocks"; one hull cell is 2 x 2 tiles), so the outline
-  emerges as the dirt around it is cleared. Track percent uncovered per section.
-- **Later, not this slice.** Repair, carrying or craning sections home, pulling components
-  out of a section, the Constructor.
-
-Engineering questions the design has to answer:
-- Where do structures live? `WorldGen` is a pure function of (seed, cell); a deterministic
-  "structures" layer on top of it (seeded placements, queried per chunk) keeps that true and
-  keeps saves as diffs. Golden hashes would change again.
-- How is a section drawn so that digging reveals it? The current trick (sprite behind terrain,
-  hidden by the opaque underground backing) hides it permanently. Options: wreck tiles get
-  their art from the section's texture (a per-section atlas), or the backing is cut away
-  where a section sits.
-- Does a section collide with the astronaut (walk on the hull)? Wreck tiles as solid tiles
-  give this for free.
-- What does uncovering a section do in milestone 1, before repair exists? (A counter in the
-  HUD? Recharge at each uncovered section? Nothing yet?)
-- How many sections, how far apart, and how deep? Joey's testers are 8 and 9.
+The crashed ship as buried modules is done for this slice (section below). Candidates:
+- Tune placement on devices: `PlanetDef` "Crashed ship" group (`crash_x`, `crash_scan`,
+  `crash_apron`, `wreck_dist`, `wreck_jitter`, `wreck_depth`) and `Tunables`
+  `detector_range_tiles` (48), `uncover_fraction` (0.8), `find_radius_tiles` (8). Joey's two
+  open questions were never answered: is the fanfare right, and is 80% a fair amount of
+  digging for the testers?
+- The rest of milestone 1 (below): save is the one the modules now depend on.
 
 ### 2. Still open from milestone 1
 
 - Art pass 3, astronaut: backpack, arm that points along the aim, visor facing the travel
   direction, jetpack flame, smoother run cycle.
 - Step 11, save (`core/save/save_io.gd`, `Save` autoload, autosave triggers, `test_save_io.gd`).
+  Hull sections need nothing saved ("dug out" is read from the tiles), but two things must
+  happen on load: `ArtProvider._build_wrecks()` and `Structures` are built for
+  `Game.world_seed` at start-up, so a different seed needs them rebuilt (and the TileSet
+  sources replaced); and `Salvage` skips sounds only on its first check.
   Note the save must store the world seed and that generation dials changed twice this
   session; an edits file is only valid for the generator it was made with.
 - Step 12, tuning panel and playtest; give `debug_panel` a second, non-function key.
@@ -148,6 +127,59 @@ Engineering questions the design has to answer:
 
 Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
 components with design bible section 6.
+
+## Crashed ship as buried modules (done 2026-11-13)
+
+Design agreed with Joey, in order: four pieces; buried pieces only ever upright, on a side or
+upside down, never tilted; the base is solid tiles too (the lean is gone); about 40, 90 and
+150 tiles out; a tip showing, about 15 down, about 40 down; cut B; fin tips buried in the
+ground. He first chose "no clue" for the hidden two, then, after playing, asked for a HUD
+detector "but not too easy".
+
+- **Sections** (`ShipSpecs.anvil_sections()`, cut B): `base` (cabin with door, canopy and the
+  right fin), `nose`, `cargo` (with the left fin), `engines`. `tools/ship_concepts.gd --
+  --sheet=sections` draws them. `ShipSpecs.footprint(spec)` gives the tiles a section fills:
+  core cells only, a tile counts at half coverage; fins, bells, legs and antennas are never solid.
+- **In the world** (`core/world/structures.gd`, `Structures`): placements are a pure function
+  of (planet, seed), built once per world and cached (`Structures.for_world`), and laid over
+  the terrain by `WorldGen.Sampler.tile()` as tile `WRECK` (id 9, laser-proof, `wreck.tres`).
+  `Sampler.terrain()` is the ground alone. `gen_chunk` only does the per-cell lookup in chunks
+  a section touches (no measurable cost elsewhere).
+  - Base: level ground with a gentle apron near `crash_x` (seed 1: tiles 1206 to 1213, across
+    the seam side of the ring, on a shoulder between two mountains). The player starts
+    `spawn_offset` tiles right of its middle. `Tunables.spawn_x` is gone.
+  - Nose: upright, top two tiles above ground, on the flattest stretch near its distance.
+  - Cargo, engines: random quarter turn and mirror, with 3 tiles of unbroken ground all
+    round so nothing shows in a cave; the engines first look for a spot with a cave within 10.
+    Depths are approximate because of that search.
+  - Seed 1: nose at x 32 (on the summit right of the base), cargo at x 1121 (7 down),
+    engines at x 1060 (45 down).
+- **Drawing** (`ArtProvider._build_wrecks`, `Chunk._draw_cell`): each placed section is its
+  own TileSet source cut from its `HullBuilder` picture, turned as it lies, collision on
+  footprint tiles. A WRECK tile is drawn as the ground it lies in until open air is within
+  `Structures.REVEAL_TILES` (2) (`WorldEdits.wreck_shows`); the base always shows. Parts that
+  hang off a section draw wherever their cell is open air. `ChunkManager` redraws hull tiles
+  within that distance of any change.
+- **Salvage** (`surface/salvage.gd`), every `salvage_check_ticks`:
+  - found: first time a player is within `find_radius_tiles` of a section that shows. Soft
+    bell, `Events.section_found`. Session only, never counted.
+  - progress: beside a section not yet dug out the HUD shows "NOSE 48%"
+    (`Events.section_progress`; 100% is the dig-out point).
+  - dug out: `uncover_fraction` of the cells touching the hull (`Placement.around`, corners
+    and the cells underneath included) are air. Fanfare, `Events.section_uncovered`, the HUD
+    count "SHIP PARTS n/3" goes up, and the section becomes a `RechargePoint`.
+  - detector: five signal bars beside the count, by distance to the nearest section not yet
+    dug out (`detector_range_tiles`), no direction (`Events.section_signal`). Joey: "a lot
+    more fun having an indicator to follow".
+- **Tools:** `tools/dump_view.gd` writes a picture of what the chunks draw round a cell,
+  with optional scripted digs (headless Godot cannot take screenshots):
+  `godot --headless --path . --fixed-fps 60 -s res://tools/dump_view.gd -- --at=1212,6 --size=44,24 --dig=x,y,w,h --out=name`.
+  `tools/dump_planet.gd` shows sections in red.
+- **Not done, on purpose:** repair, carrying sections home, pulling components out, interiors,
+  the Constructor (milestone 4). The design bible's Shipyard welds the sections back together.
+- **What went wrong on the way** (so it is not repeated): the first HUD counted sections
+  *found*, and the base is not one of the three. Joey dug out the base, saw nothing, then got
+  "1/3" on walking near the nose and read it as a late response. The count now means dug out.
 
 ## How to run the checks
 
@@ -306,6 +338,33 @@ before autoloads exist, so they can only touch `core/`.
     caves. A pit dug below the original surface shows plain navy, not mountains.
 61. **`WorldGen.surface_rows()`** (new) feeds the backing; computed on the worker with the chunk.
 
+66. **Wrecks pulled forward from milestone 4** (Joey's priority, 2026-11-13): the tech spec
+    lists wrecks as out of scope for milestone 1. Only the crashed ship's own sections, and
+    only placing, uncovering and recharge.
+67. **`core/world/structures.gd` reads hull specs from `art/ship_specs.gd`** (and
+    `ShipSpecs.footprint` calls `HullBuilder._in_cell`). Both are pure data and run in tests,
+    but it bends "core/ takes values in": move the specs to `core/` or `data/` when the ship
+    system is specced.
+68. **`Structures` keeps a static, mutex-guarded cache** keyed by PlanetDef instance and seed,
+    because every `gen_chunk` call builds its own `Sampler`. Changing a planet's dials at
+    runtime needs `Structures.clear_cache()`.
+69. **`Sampler.tile()` is terrain plus structures; `Sampler.terrain()` is the terrain alone.**
+    `test_sky_and_bedrock` uses `terrain()` because a section may stand above the surface line.
+70. **Spawn is no longer a tunable column.** `Tunables.spawn_x`, `crash_tilt_deg` and
+    `crash_sink_px` are gone; `PlanetDef` has a "Crashed ship" group and the base section
+    decides where the player starts.
+71. **`CrashedShip` is now `RechargePoint`** (`surface/recharge_point.gd`); the scene node is
+    still named `CrashedShip`. The whole-Anvil texture (`ArtProvider.SHIP_ANVIL`) is gone.
+72. **Design bible section 6 differences:** it says the crashed ship's other sections are
+    "scattered across the starter planet" (ours are within about 150 tiles, for 8 and 9 year
+    olds) and has no detector before the scanner component. Not yet written into the bible.
+73. **Golden hashes did not change:** neither hashed chunk holds a section. `test_structures.gd`
+    covers placement determinism instead.
+74. **`tools/smoke.gd`** now also checks hull tiles: drawn from the section's art when
+    uncovered, as the ground when not.
+75. **The HUD has two more lines** than the spec's "one energy bar": the ship-parts count with
+    the detector bars, and the progress line. The debug stats overlay moved down to fit.
+
 ## World shape (Joey, 2026-11-13)
 
 Joey's inspiration is a Steam game he named as "Ship Miner" (reference image shared in chat:
@@ -401,6 +460,8 @@ The full density-field world (open-sky floating islands) is still a later option
   Recharge within `recharge_radius_px` (150) of the keel. `spawn_x` 14, `spawn_offset` 9.
   It is scenery plus recharge: no collision, no interior, and digging does not uncover the
   buried part. Real wrecks (laser-proof hull tiles, excavation, entering) are milestone 4.
+  **Superseded the same day:** see "Crashed ship as buried modules"; `crashed_ship.gd`, the
+  tilt and the sprite are gone.
 - `HullBuilder.origin_px(spec)` gives the core's position inside the built image. Burying ships needs wreck generation, laser-proof wreck
   tiles and excavation, which the design bible puts in milestone 4. Decide with Joey how much
   of that to pull into milestone 1 (suggestion: replace the pod with one chosen hull now; add
@@ -480,7 +541,13 @@ The full density-field world (open-sky floating islands) is still a later option
   to the script default. The starting numbers are the defaults in `core/defs/tunables.gd`; the
   `.tres` holds only what has been changed.
 
-- Checks from the assistant's side run on the official 4.7-stable **Linux arm64** build, not
+- One seed in twelve tried (seed 10) cannot hide the engines fully: they take the spot with
+  the least open air round them, so a few hull tiles may show in a cave.
+- The nose is drawn with a square bite out of it where it is still buried (the reveal rule
+  works per tile). Joey saw it and called the parts "perfect".
+- Seed 1's ground near `crash_x` is steep everywhere: the base's shoulder is level, but the
+  player starts beside a narrow pit with a mountain to the right.
+- Checks from the assistant's side run on the official 4.7.2-stable **Linux arm64** build, not
   the Mac binary. Run `tools/check.sh` on the Mac once per step as the real gate.
 - `.uid` files next to scripts are committed on purpose (Godot 4.4+ convention).
 - Input Map actions are not defined yet; they arrive with step 6 (spec section 8).
