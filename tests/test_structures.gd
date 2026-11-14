@@ -115,6 +115,7 @@ func test_across_the_seam() -> void:
 	var planet := _planet.duplicate() as PlanetDef
 	planet.crash_x = 1                               # the base now spans the ring seam
 	planet.crash_scan = 0
+	planet.crash_apron = 0
 	var s := WorldGen.Sampler.new(planet, 1)
 	var base := s.structures.find(&"base")
 	var ring := planet.ring_tiles()
@@ -189,6 +190,7 @@ func test_distance_to() -> void:
 	var planet := _planet.duplicate() as PlanetDef
 	planet.crash_x = 1
 	planet.crash_scan = 0
+	planet.crash_apron = 0
 	var st := WorldGen.Sampler.new(planet, 1).structures     # base spans x -3..4, across the seam
 	var base := st.find(&"base")
 	var ring := planet.ring_tiles()

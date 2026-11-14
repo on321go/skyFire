@@ -1,7 +1,7 @@
 class_name Structures extends RefCounted
 ## Structures placed on top of the generated terrain. For now: the crashed Anvil's four hull
-## sections (ShipSpecs.anvil_sections()). The base sits on the flattest ground near
-## PlanetDef.crash_x; the nose, cargo and engines are buried at growing distance and depth.
+## sections (ShipSpecs.anvil_sections()). The base sits on level ground with gentle
+## ground either side, near PlanetDef.crash_x; the nose, cargo and engines are buried at growing distance and depth.
 ##
 ## Placements are a pure function of (planet, world_seed), like the terrain: nothing is
 ## stored, and saves stay a table of edits. One instance per world, built once, then shared
@@ -13,6 +13,7 @@ class_name Structures extends RefCounted
 const REVEAL_TILES := 2       # a buried hull tile shows once open air is this close (WorldEdits.wreck_shows)
 const HIDE_MARGIN := 3        # tiles of unbroken ground kept all round a buried section
 const CAVE_REACH := 10        # the engines look for a spot with a cave this close
+const BASE_LEVEL_WEIGHT := 4  # level ground under the base matters this much more than a gentle apron
 const TIP_SCAN := 6           # how far sideways the nose may move to find flat ground
 const X_SCAN := 24            # how far sideways from the wanted spot a buried section may move
 const DEPTH_SCAN := 10        # how far up or down from the wanted depth
@@ -139,10 +140,19 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 		turns.append(rng.randi() % 4)
 		flips.append(rng.randi() % 2)
 
-	# The base: on the flattest ground near crash_x, standing on the lowest ground under it,
-	# so it never floats and is dug in wherever the ground is higher.
+	# The base: near crash_x, where the ground under it is most level and the ground either
+	# side (the apron: the player starts there) is gentlest. It stands on the lowest ground
+	# under it, so it never floats and is dug in wherever the ground is higher.
 	var base := _section(specs[0], 0, false)
-	base.cell.x = _flattest(planet.crash_x - base.size.x / 2, base.size.x, planet.crash_scan, sampler)
+	var want := planet.crash_x - base.size.x / 2
+	var best := 1000000
+	for step in planet.crash_scan * 2 + 1:
+		var left := want + _outward(step)
+		var score := _height_range(left, base.size.x, sampler) * BASE_LEVEL_WEIGHT \
+				+ _height_range(left - planet.crash_apron, base.size.x + planet.crash_apron * 2, sampler)
+		if score < best:
+			best = score
+			base.cell.x = left
 	var low := -1000000
 	for x in base.size.x:
 		low = maxi(low, sampler.surface_y(base.cell.x + x))
@@ -202,16 +212,22 @@ func _flattest(want_x: int, width: int, scan: int, sampler: WorldGen.Sampler) ->
 	var best_range := 1000000
 	for step in scan * 2 + 1:
 		var left := want_x + _outward(step)
-		var lo := 1000000
-		var hi := -1000000
-		for x in width:
-			var y := sampler.surface_y(left + x)
-			lo = mini(lo, y)
-			hi = maxi(hi, y)
-		if hi - lo < best_range:
-			best_range = hi - lo
+		var height_range := _height_range(left, width, sampler)
+		if height_range < best_range:
+			best_range = height_range
 			best_x = left
 	return best_x
+
+
+## Highest minus lowest surface row over `width` columns from `left`.
+func _height_range(left: int, width: int, sampler: WorldGen.Sampler) -> int:
+	var lo := 1000000
+	var hi := -1000000
+	for x in width:
+		var y := sampler.surface_y(left + x)
+		lo = mini(lo, y)
+		hi = maxi(hi, y)
+	return hi - lo
 
 
 ## Fully buried, with HIDE_MARGIN tiles of unbroken ground all round so nothing shows in a
