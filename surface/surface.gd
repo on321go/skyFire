@@ -26,7 +26,8 @@ func _ready() -> void:
 	# Determinism fingerprint: must read d10bfaf1 on every platform for seed 1 with stock dials.
 	_gen_print = WorldGen.chunk_md5(Game.planet, 1, Vector2i(5, 3)).left(8)
 	print("[gen] seed-1 chunk (5,3) md5 ", _gen_print)
-	var ship_x := Game.t.spawn_x
+	var base := Game.edits.sampler.structures.find(&"base")
+	var ship_x := base.cell.x + base.size.x / 2
 	_ship_home = WorldCoords.cell_to_px(Vector2i(ship_x, Game.surface_y(ship_x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
 	_ship.position = _ship_home
 	var x := ship_x + Game.t.spawn_offset

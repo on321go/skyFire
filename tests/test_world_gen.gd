@@ -56,8 +56,9 @@ func test_sky_and_bedrock() -> void:
 	var sampler := WorldGen.Sampler.new(_planet, 1)
 	for x in range(0, _planet.ring_tiles(), 61):
 		eq(sampler.tile(Vector2i(x, _planet.depth_tiles())), WorldGen.Tile.BEDROCK, "bedrock at depth, x=%d" % x)
-		eq(sampler.tile(Vector2i(x, sampler.surface_y(x) - 1)), WorldGen.Tile.AIR, "air above surface, x=%d" % x)
-		check(sampler.tile(Vector2i(x, sampler.surface_y(x))) != WorldGen.Tile.AIR, "solid at surface, x=%d" % x)
+		# terrain(), not tile(): a wreck section may stand above the surface line
+		eq(sampler.terrain(Vector2i(x, sampler.surface_y(x) - 1)), WorldGen.Tile.AIR, "air above surface, x=%d" % x)
+		check(sampler.terrain(Vector2i(x, sampler.surface_y(x))) != WorldGen.Tile.AIR, "solid at surface, x=%d" % x)
 
 
 func test_every_tile_type_exists() -> void:

@@ -13,6 +13,7 @@ const COLORS: PackedColorArray = [
 	Color("c05cff"),  # CRYSTAL
 	Color("f2f6fa"),  # BEDROCK
 	Color("5cff8a"),  # GLOW
+	Color("ff3c6e"),  # WRECK
 ]
 
 

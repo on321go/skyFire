@@ -1,0 +1,138 @@
+extends "res://tests/suite.gd"
+## The crashed ship's four hull sections: footprints, placement rules, determinism, the seam.
+
+const WRECK := WorldGen.Tile.WRECK
+const AIR := WorldGen.Tile.AIR
+const SEEDS: PackedInt32Array = [1, 2, 3, 99, 123456]
+
+var _planet: PlanetDef = load("res://data/planets/home.tres")
+
+
+func _count(solid: PackedByteArray) -> int:
+	return solid.size() - solid.count(0)
+
+
+func test_footprints() -> void:
+	var specs := ShipSpecs.anvil_sections()
+	eq(specs.size(), 4, "four sections")
+	var want_size: Array[Vector2i] = [Vector2i(8, 4), Vector2i(12, 4), Vector2i(4, 4), Vector2i(12, 4 / 2)]
+	var want_tiles: PackedInt32Array = [32, 36, 16, 24]      # the nose: four 45 degree wedge cells at 3 tiles each
+	for i in specs.size():
+		var fp := ShipSpecs.footprint(specs[i])
+		eq(fp["size"], want_size[i], "%s size" % specs[i]["id"])
+		eq(_count(fp["solid"]), want_tiles[i], "%s solid tiles" % specs[i]["id"])
+
+
+func test_turned() -> void:
+	var size := Vector2i(3, 2)
+	var grid := PackedByteArray([1, 0, 0,
+			1, 1, 0])
+	eq(Structures.turned(size, grid, 0, false), [size, grid], "no turn")
+	eq(Structures.turned(size, grid, 1, false), [Vector2i(2, 3), PackedByteArray([1, 1, 1, 0, 0, 0])], "quarter turn clockwise")
+	eq(Structures.turned(size, grid, 2, false), [size, PackedByteArray([0, 1, 1, 0, 0, 1])], "half turn")
+	eq(Structures.turned(size, grid, 0, true), [size, PackedByteArray([0, 0, 1, 0, 1, 1])], "mirrored")
+	eq(Structures.turned(size, grid, 4, false), [size, grid], "four turns is none")
+
+
+func test_placed_in_the_world() -> void:
+	for world_seed in SEEDS:
+		var s := WorldGen.Sampler.new(_planet, world_seed)
+		var st := s.structures
+		eq(st.placements.size(), 4, "seed %d: four placements" % world_seed)
+		var filled := 0
+		var wrong := 0
+		for i in st.placements.size():
+			var p := st.placements[i]
+			for y in p.size.y:
+				for x in p.size.x:
+					var cell := p.cell + Vector2i(x, y)
+					if p.solid[y * p.size.x + x] == 0:
+						continue
+					filled += 1
+					if s.tile(cell) != WRECK or st.index_at(cell) != i:
+						wrong += 1
+		eq(filled, 32 + 36 + 16 + 24, "seed %d: every section whole" % world_seed)
+		eq(wrong, 0, "seed %d: every footprint tile is WRECK and belongs to its own section" % world_seed)
+
+
+func test_placement_rules() -> void:
+	var ring := _planet.ring_tiles()
+	for world_seed in SEEDS:
+		var s := WorldGen.Sampler.new(_planet, world_seed)
+		var st := s.structures
+		var base := st.find(&"base")
+		var base_x := base.cell.x + base.size.x / 2
+		check(absi(posmod(base_x - _planet.crash_x + ring / 2, ring) - ring / 2) <= _planet.crash_scan, "seed %d: base within crash_scan of crash_x" % world_seed)
+		check(s.terrain(Vector2i(base.cell.x, base.cell.y + base.size.y - 1)) == AIR \
+				or s.terrain(Vector2i(base.cell.x + base.size.x - 1, base.cell.y + base.size.y - 1)) == AIR \
+				or s.surface_y(base_x) == base.cell.y + base.size.y, "seed %d: base stands on the lowest ground under it" % world_seed)
+		var grounded := 0
+		for x in base.size.x:
+			if s.terrain(Vector2i(base.cell.x + x, base.cell.y + base.size.y)) != AIR:
+				grounded += 1
+		eq(grounded, base.size.x, "seed %d: ground under the whole base" % world_seed)
+		# distance from the base, the short way round
+		var ids: Array[StringName] = [&"nose", &"cargo", &"engines"]
+		for i in ids.size():
+			var p := st.find(ids[i])
+			var d := posmod(p.cell.x + p.size.x / 2 - base_x + ring / 2, ring) - ring / 2
+			var slack := _planet.wreck_jitter + Structures.X_SCAN + 1
+			check(absi(absi(d) - _planet.wreck_dist[i]) <= slack, "seed %d: %s is %d tiles from the base" % [world_seed, ids[i], d])
+		# the nose shows above ground; the other two are hidden with a margin of ground all round
+		var nose := st.find(&"nose")
+		var showing := 0
+		for x in nose.size.x:
+			if nose.cell.y < s.surface_y(nose.cell.x + x) and nose.solid[x] + nose.solid[nose.size.x + x] > 0:
+				showing += 1
+		check(showing >= 2, "seed %d: the nose has a tip above ground (%d columns)" % [world_seed, showing])
+		for id: StringName in [&"cargo", &"engines"]:
+			var p := st.find(id)
+			var open := 0
+			var m := Structures.HIDE_MARGIN
+			for y in range(p.cell.y - m, p.cell.y + p.size.y + m):
+				for x in range(p.cell.x - m, p.cell.x + p.size.x + m):
+					if s.terrain(Vector2i(x, y)) == AIR:
+						open += 1
+			eq(open, 0, "seed %d: %s is fully buried, no air within %d tiles" % [world_seed, id, m])
+			check(p.cell.y > s.surface_y(p.cell.x + p.size.x / 2) + m, "seed %d: %s is below the surface" % [world_seed, id])
+
+
+func test_deterministic_and_seeded() -> void:
+	var a := _layout(1)
+	Structures.clear_cache()
+	eq(_layout(1), a, "same seed, rebuilt from scratch")
+	check(_layout(2) != a, "seed 2 differs from seed 1")
+
+
+func _layout(world_seed: int) -> Array:
+	var out := []
+	for p in WorldGen.Sampler.new(_planet, world_seed).structures.placements:
+		out.append([p.id, p.cell, p.size, p.turns, p.flip, p.solid])
+	return out
+
+
+func test_across_the_seam() -> void:
+	var planet := _planet.duplicate() as PlanetDef
+	planet.crash_x = 1                               # the base now spans the ring seam
+	planet.crash_scan = 0
+	var s := WorldGen.Sampler.new(planet, 1)
+	var base := s.structures.find(&"base")
+	var ring := planet.ring_tiles()
+	eq(base.cell.x, ring - 3, "base starts three tiles before the seam")
+	var y := base.cell.y + 1
+	eq(s.tile(Vector2i(ring - 3, y)), WRECK, "west of the seam")
+	eq(s.tile(Vector2i(-3, y)), WRECK, "west of the seam, unwrapped x")
+	eq(s.tile(Vector2i(4, y)), WRECK, "east of the seam")
+	eq(s.tile(Vector2i(ring + 4, y)), WRECK, "east of the seam, x past the ring")
+	check(s.tile(Vector2i(5, y)) != WRECK, "one past the base")
+	var last := planet.ring_chunks - 1
+	var cy := floori(y / 32.0)
+	var west := WorldGen.gen_chunk(planet, 1, Vector2i(last, cy))
+	var east := WorldGen.gen_chunk(planet, 1, Vector2i(0, cy))
+	var mismatches := 0
+	for ly in 32:
+		if west[WorldGen.apron_index(Vector2i(32, ly))] != east[WorldGen.apron_index(Vector2i(0, ly))]:
+			mismatches += 1
+		if east[WorldGen.apron_index(Vector2i(-1, ly))] != west[WorldGen.apron_index(Vector2i(31, ly))]:
+			mismatches += 1
+	eq(mismatches, 0, "aprons agree across the seam with a section on it")

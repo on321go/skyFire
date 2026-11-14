@@ -1,7 +1,7 @@
 extends SceneTree
 ## Concept sheets, drawn with HullBuilder at 2x with the astronaut for scale. Not in the game yet.
 ##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|all
-## Writes debug_out/ship_concepts.png (base), ship_variants.png, ship_parts.png, ship_sections_a/b.png.
+## Writes debug_out/ship_concepts.png (base), ship_variants.png, ship_parts.png, ship_sections.png (the crashed Anvil and its four sections).
 ##
 ## Sheet v4 (2026-11-13): Joey's paint-overs of the v1 hulls, redrawn and corrected. The v1 bodies are the
 ## cores; his additions are the "shapes" and "features".
@@ -158,29 +158,6 @@ func part_hulls() -> Array[Dictionary]:
 	]
 
 
-## The crashed Anvil cut into sections along cell seams (crashed ship as buried modules).
-## Two candidate cuts for Joey to choose from; the chosen one moves to ShipSpecs.
-##   a: big base (nose + cabin + right fin); buried: cargo with the left fin, two engine halves
-##   b: cabin base with the right fin; buried: nose, cargo with the left fin, engine block
-func section_hulls(cut: String) -> Array[Dictionary]:
-	var P := ShipParts
-	var cockpit: Array = [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]
-	var cargo := {"name": "CARGO", "rows": ["#S", "#S"], "shapes": [P.place(P.DELTA, Vector2(0.0, 0.0))]}
-	if cut == "a":
-		return [
-			{"name": "BASE", "rows": [".1AA2.", "1####2", "..##W#", "..D#CC"],
-				"shapes": [P.place(P.DELTA, Vector2(6.0, 1.9), 1.0, 0, true)],
-				"features": [{"type": "window", "poly": cockpit}]},
-			cargo,
-			{"name": "ENGINE L", "rows": ["LE#"]},
-			{"name": "ENGINE R", "rows": ["EEL"]}]
-	return [
-		{"name": "BASE", "rows": ["##W#", "D#CC"], "shapes": [P.place(P.DELTA, Vector2(4.0, 0.0), 1.0, 0, true)]},
-		{"name": "NOSE", "rows": [".1AA2.", "1####2"], "features": [{"type": "window", "poly": cockpit}]},
-		cargo,
-		{"name": "ENGINES", "rows": ["LE#EEL"]}]
-
-
 # 3 x 5 pixel font for labels: each glyph is five rows of three bits.
 const FONT: Dictionary[String, Array] = {
 	"A": [2, 5, 7, 5, 5], "B": [6, 5, 6, 5, 6], "C": [3, 4, 4, 4, 3], "D": [6, 5, 5, 5, 6], "E": [7, 4, 6, 4, 7], "F": [7, 4, 6, 4, 4],
@@ -216,8 +193,7 @@ func _init() -> void:
 		_sheet(part_hulls(), "ship_parts", 760, 300)
 	if which == "sections" or which == "all":
 		var whole: Array[Dictionary] = [ShipSpecs.anvil()]
-		_sheet(whole + section_hulls("a"), "ship_sections_a", 1000, 400)
-		_sheet(whole + section_hulls("b"), "ship_sections_b", 1000, 410)
+		_sheet(whole + ShipSpecs.anvil_sections(), "ship_sections", 1000, 400)
 	quit()
 
 

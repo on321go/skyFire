@@ -72,8 +72,7 @@ class_name Tunables extends Resource
 @export var debug_fly_slow: float = 0.1       # multiplier while Shift is held
 @export var debug_touch_on_desktop: bool = false   # show the touch layer and drive it with the mouse
 @export var debug_free_energy: bool = false  # laser and jetpack cost nothing
-@export var spawn_x: int = 14                # tile column of the crashed ship's keel centre
-@export var spawn_offset: int = 9            # the first player starts this many tiles right of it
+@export var spawn_offset: int = 9            # the first player starts this many tiles right of the middle of the base section
 
 @export_group("Palette")
 @export var color_bg: Color = Color("0f1424")

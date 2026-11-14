@@ -42,6 +42,15 @@ class_name PlanetDef extends Resource
 @export var glow_threshold: float = 0.3       # lower = more of them
 
 
+@export_group("Crashed ship")
+# The player's ship in four hull sections (Structures). Changing these moves them.
+@export var crash_x: int = 14                                # tile column the base section aims for
+@export var crash_scan: int = 16                             # it moves up to this far to find flat ground
+@export var wreck_dist: PackedInt32Array = [40, 90, 150]     # tiles from the base to the nose, cargo, engines
+@export var wreck_jitter: int = 8                            # each distance varies by up to this, by seed
+@export var wreck_depth: PackedInt32Array = [-2, 15, 40]     # top of each, in tiles below the local surface
+
+
 func ring_tiles() -> int:
 	return ring_chunks * WorldCoords.CHUNK_TILES
 

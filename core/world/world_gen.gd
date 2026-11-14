@@ -1,8 +1,9 @@
 class_name WorldGen
 ## The world as a pure function of (planet, seed, cell). No state, no scene access.
+## Terrain comes from noise; placed structures (Structures: wreck hull sections) lie over it.
 ## x is wrapped onto a circle before any noise lookup, so the ring is seamless.
 
-enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW }
+enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK }
 
 const APRON_TILES := WorldCoords.CHUNK_TILES + 2   # 34: the chunk plus a one-cell apron
 const ICE_SQUASH := 2.5                            # y stretch on ice noise: flat lenses
@@ -15,10 +16,12 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 	var out := PackedByteArray()
 	out.resize(APRON_TILES * APRON_TILES)
 	var origin := WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE
+	var built := sampler.structures.touches(origin, APRON_TILES)   # almost always false: skip the per-cell lookup
 	var i := 0
 	for ly in APRON_TILES:
 		for lx in APRON_TILES:
-			out[i] = sampler.tile(Vector2i(origin.x + lx, origin.y + ly))
+			var cell := Vector2i(origin.x + lx, origin.y + ly)
+			out[i] = sampler.tile(cell) if built else sampler.terrain(cell)
 			i += 1
 	return out
 
@@ -63,6 +66,7 @@ class Sampler extends RefCounted:
 	var _island: FastNoiseLite
 	var _boulder: FastNoiseLite
 	var _glow: FastNoiseLite
+	var structures: Structures       # shared and read-only; see Structures.for_world
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
 		_p = planet
@@ -79,6 +83,7 @@ class Sampler extends RefCounted:
 		_tunnel = _noise(world_seed, "tunnel", planet.freq_tunnel, 1)
 		_ice = _noise(world_seed, "ice", planet.freq_ice, 1)
 		_ore = _noise(world_seed, "ore", planet.freq_ore, 1)
+		structures = Structures.for_world(planet, world_seed, self)
 
 	## Terrain height in tiles at column x (negative is above nominal surface).
 	func surface_h(x: int) -> float:
@@ -90,6 +95,12 @@ class Sampler extends RefCounted:
 		return ceili(surface_h(x))
 
 	func tile(cell: Vector2i) -> int:
+		if structures.index_at(cell) >= 0:
+			return Tile.WRECK
+		return terrain(cell)
+
+	## The ground alone, as if no structure were there (what a buried hull is hidden as).
+	func terrain(cell: Vector2i) -> int:
 		var p := _ring_point(cell.x)
 		var y := cell.y
 		# 1. sky
