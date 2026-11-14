@@ -27,7 +27,7 @@ Milestone 1 is fully built. It is not closed: its exit checks have not all been 
 | # | Milestone | What it adds | Built | Tech spec |
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
-| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Nothing | Draft (`tech-spec-m2.md`), not yet agreed |
+| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Step 1 of 10 (flight model) | Yes (`tech-spec-m2.md`) |
 | 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below) | No |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |

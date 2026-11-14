@@ -1,0 +1,36 @@
+class_name FlightDef extends Resource
+## The flight numbers of one ship on one planet (tech spec M2, section 4). Milestone 2 has
+## one instance, data/flight/launch_toy.tres; from milestone 4 the ship's half comes from
+## ShipStats. Units: base-canvas pixels, seconds, mass units.
+
+@export_group("Planet")
+@export var ring_px: float = 19456.0         # distance round the planet; the radius follows from it
+@export var flight_gravity: float = 30.0     # px/s^2 at the ground (not the on-foot gravity)
+@export var atmo_height: float = 800.0       # px: air, and so drag, below this
+@export var drag: float = 0.0083             # per px: falling speed at the ground settles near sqrt(gravity / drag)
+@export var handover_height: float = 600.0   # px: where the picture changes from strip to circle; no effect on physics
+
+@export_group("Ship")
+@export var dry_mass: float = 10.0
+@export var fuel_max: float = 8.0
+@export var thrust: float = 702.0            # lift 1.3 on a full tank
+@export var burn_rate: float = 0.2           # fuel per second at full throttle
+@export var turn_accel: float = 6.0          # rad/s^2
+@export var max_spin: float = 2.5            # rad/s
+@export var ignite_s: float = 1.0            # fire and smoke on the pad before the ship is released
+@export var refuel_s: float = 3.0            # landed with the throttle at zero: a full refill takes this long
+
+@export_group("Landing")
+@export var safe_speed: float = 40.0         # px/s
+@export var safe_tilt_deg: float = 25.0      # from upright
+@export var bounce: float = 0.3              # share of speed kept after a hard landing
+@export var assist_height: float = 240.0     # px: landing assist turns the ship upright below this
+
+
+func radius() -> float:
+	return ring_px / TAU
+
+
+## Gravity's strength constant: acceleration at distance r from the centre is mu() / r^2.
+func mu() -> float:
+	return flight_gravity * radius() * radius()

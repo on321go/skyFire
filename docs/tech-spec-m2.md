@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 2 (Launch Toy)
 
-Nov 14, 2026 · draft for Joey's agreement. Nothing here is built.
+Nov 14, 2026 · agreed by Joey the same day, with the lift-off requirements in section 6 added at his request.
 
 ## 1. Scope and exit criteria
 
@@ -27,6 +27,7 @@ It is deliberately separate from the digging game. The two are joined in milesto
 | Check | Pass condition |
 | --- | --- |
 | Fun gate | The tester relaunches after landing without being asked |
+| Lift-off | It feels like a real rocket leaving: Joey's call (section 6, "Lift-off") |
 | Reach space | A first-time player reaches orbit height within three tries, with assists on |
 | Prediction | With the engine off, the ship follows the drawn line: after 10 s it is within 4 px of where the line said |
 | Handover | Climbing or descending through the handover height shows no jump in position, speed or the line |
@@ -90,6 +91,7 @@ var heading: float        # radians; the way the nose points
 var spin: float           # radians per second
 var fuel: float           # mass units left
 var landed: bool
+var ignition: float       # 0 to 1: engines spooling up on the pad before the ship is released
 ```
 
 ```gdscript
@@ -102,6 +104,7 @@ var land_assist: bool     # assist on
 
 **One step** (semi-implicit Euler, fixed 1/60 s):
 
+0. Ignition. On the ground, raising the throttle does not lift the ship at once: `ignition` climbs from 0 to 1 over `ignite_s` while the ship is held down, then it is released at full thrust. Cutting the throttle during the hold winds it back down. In flight the engine answers instantly.
 1. Rotation. `turn` accelerates `spin`; with `stabilise` on and the stick released, `spin` is braked to zero.
 2. Thrust. `throttle * thrust / mass` along the heading, if there is fuel. Fuel burns at `throttle * burn_rate`; mass is `dry_mass + fuel`, so the ship gets livelier as the tank empties.
 3. Gravity. `flight_gravity * (R / r)^2` toward the centre.
@@ -123,6 +126,8 @@ var land_assist: bool     # assist on
 | `safe_speed` / `safe_tilt` | 40 px/s / 25 degrees | |
 | `bounce` | 0.3 | Fraction of speed kept after a hard landing |
 | `handover_height` | 600 px | Where the picture changes; no effect on physics |
+| `ignite_s` | 1.0 s | Fire and smoke on the pad before the ship is released |
+| `refuel_s` | 3.0 s | A landed ship with the throttle at zero refills in this time |
 
 What those give, worked out from the formulas in bible section 7: orbital speed at the ground is about 305 px/s, one low orbit takes about 64 s, escape speed is about 431 px/s, and a full tank holds about 2,060 px/s of speed change. That is generous on purpose: nearly seven times orbital speed, so a child cannot run dry on a first flight.
 
@@ -158,15 +163,28 @@ What those give, worked out from the formulas in bible section 7: orbital speed 
 
 Between 0.8 and 1.2 times `handover_height` both are drawn and cross-faded, behind a band of outline clouds.
 
-**Camera** (`flight_camera.gd`). One continuous zoom driven by altitude:
+**Camera** (`flight_camera.gd`). One continuous zoom driven by altitude, starting the instant the ship leaves the pad:
 
 | Altitude | View height shows | 
 | --- | --- |
-| Ground | The ship and a few tiles round it (as on foot) |
+| On the pad | The ship and a few tiles round it (as on foot) |
+| Just off the pad | Already widening: the first ship-length of climb pulls the view back by about a half |
 | `handover_height` | About 100 tiles |
 | Low orbit | The whole planet with margin |
 
 Zoom is eased, never stepped. It is the one place the game leaves whole-number pixel scaling, so some shimmer on thin lines while zooming is expected; if it is ugly, the ship and line are drawn in a full-resolution layer (the same fix the M1 spec lists for touch controls).
+
+**Lift-off** (Joey, 2026-11-14: "I want the user to feel like a real rocket ship is blasting off", even if the smoke and fire run for a second before the ship moves, as in a real launch). This is the moment the milestone is judged on, so it is specified, not left to polish.
+
+| Phase | What happens |
+| --- | --- |
+| Ignition (`ignite_s`, about 1 s) | The ship is held on the pad. Flame builds under the engines to full size; smoke and dust billow outward along the ground on both sides; the screen starts to shake and the shake grows; a rumble rises. Haptics on phones |
+| Release | Shake at its peak for a beat. The ship starts to rise, slowly at first (lift 1.3 means it strains) |
+| Climb-out | **The camera starts pulling back the moment the ship leaves the pad**, not at some altitude, and keeps pulling back as it climbs. The flame is a long, bright column several ship-lengths tall; the smoke trail stays behind in the air. Shake fades as the air thins and is gone above the atmosphere |
+
+- The flame and trail are the jetpack's (`JetFx`) made much larger: more particles, longer life, one emitter per engine bell, sized by throttle.
+- Shake is a camera offset of a few pixels, random each frame, scaled by throttle and by air density, so it is strongest on the pad and absent in space. Its strength (`shake_px`) and the ignition time are tunables.
+- Engine cut-off in space is sudden silence and stillness, on purpose: the contrast is the point (bible section 7, "Engine cut-off").
 
 **Landing.** On a soft landing the ship stops, stands upright and refuels fully over a few seconds. The player can launch again at once. A hard landing bounces with a thud and a "too fast" or "tipped over" message; there is no damage in this milestone. Out of fuel and not landed: a "Tow home" button appears and puts the ship back on the pad.
 
@@ -204,11 +222,11 @@ Each ends in something to see or a test that passes, and is committed on its own
 1. **Flight model.** `FlightDef`, `FlightState`, `FlightInput`, `flight_model.gd`. Check: `test_flight_model.gd` passes.
 2. **Trajectory.** `trajectory.gd`. Check: `test_trajectory.gd` passes.
 3. **Strip map.** `strip_map.gd`. Check: `test_strip_map.gd` passes.
-4. **Ship on the pad.** `launch_toy.tscn`, the ship drawn, keyboard control, strip view only, fixed camera. Check: it lifts off, tips over and falls back.
+4. **Ship on the pad.** `launch_toy.tscn`, the ship drawn, keyboard control, strip view only, fixed camera, the ignition hold with a first version of flame, smoke and shake. Check: it holds, lifts off, tips over and falls back.
 5. **Trajectory line.** Drawn in the strip view with its endings. Check: cut the engine and watch the ship follow the line.
 6. **Zoom and the round view.** Camera, circle view, cross-fade. Check: fly to orbit on the Mac; no jump at the handover.
 7. **Landing and relaunch.** Soft and hard landings, refuel, tow. Check: land and take off again three times.
-8. **Feel.** Flame, smoke, dust, engine tone, the escape flourish.
+8. **Feel.** The full lift-off of section 6: flame column, ground smoke, dust, shake, rumble, haptics, then the escape flourish. Check: Joey says it feels like a rocket.
 9. **Touch and HUD.** Stick, throttle slider, flight HUD, assists. iPhone and iPad builds.
 10. **Tuning and playtest.** Flight numbers in the panel, the "Launch toy" button, then sit with the testers.
 
@@ -224,7 +242,7 @@ Each ends in something to see or a test that passes, and is committed on its own
 | Throttle slider is awkward for small thumbs | Step 9 | Make it hold-to-thrust with a lock toggle |
 | Rotating and throttling together is too much for an 8 year old | Fun gate | Stronger landing assist; an optional "point where I push" steering mode |
 
-## 11. Decisions for Joey
+## 11. Decisions (all five agreed by Joey, 2026-11-14)
 
 1. **One simulation, two views** (section 3), not the bible's two scenes with a conversion. Recommended.
 2. **The ship is the D Anvil**, whole, as drawn on the concept sheet.

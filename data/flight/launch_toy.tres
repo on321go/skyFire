@@ -1,0 +1,6 @@
+[gd_resource type="Resource" script_class="FlightDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/flight_def.gd" id="1_flight"]
+
+[resource]
+script = ExtResource("1_flight")

@@ -1,0 +1,166 @@
+extends "res://tests/suite.gd"
+## FlightModel: determinism, energy and orbit stability, thrust and fuel, drag, landings,
+## the ignition hold.
+
+const DT := 1.0 / 60.0
+
+var _d: FlightDef = load("res://data/flight/launch_toy.tres")
+
+
+func _coast() -> FlightInput:
+	var i := FlightInput.new()
+	i.stabilise = false
+	i.land_assist = false
+	return i
+
+
+func _in_orbit(height: float) -> FlightState:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + height))
+	s.vel = Vector2(FlightModel.orbital_speed(_d, s.pos.length()), 0.0)
+	s.heading = 0.0
+	return s
+
+
+func test_numbers_from_the_spec() -> void:
+	near(_d.radius(), 3096.5, 0.1, "radius")
+	near(FlightModel.orbital_speed(_d, _d.radius()), 304.8, 0.1, "orbital speed at the ground")
+	near(FlightModel.escape_speed(_d, _d.radius()), 431.0, 0.1, "escape speed at the ground")
+	near(_d.thrust / ((_d.dry_mass + _d.fuel_max) * _d.flight_gravity), 1.3, 0.001, "lift on a full tank")
+
+
+func test_deterministic() -> void:
+	var a := FlightModel.on_pad(_d)
+	var b := FlightModel.on_pad(_d)
+	var inp := FlightInput.new()
+	for k in 600:
+		inp.throttle = 1.0 if k < 400 else 0.0
+		inp.turn = 0.3 if k > 150 and k < 220 else 0.0
+		FlightModel.step(_d, a, inp, DT)
+		FlightModel.step(_d, b, inp, DT)
+	eq(a.pos, b.pos, "same inputs, same position")
+	eq(a.vel, b.vel, "same velocity")
+	eq(a.fuel, b.fuel, "same fuel")
+
+
+func test_orbit_holds() -> void:
+	var s := _in_orbit(1000.0)                          # above the atmosphere
+	var r0 := s.pos.length()
+	var e0 := FlightModel.energy(_d, s)
+	var period := TAU * sqrt(r0 * r0 * r0 / _d.mu())
+	var worst := 0.0
+	var swept := 0.0
+	var last := s.pos.angle()
+	for k in int(period / DT):
+		FlightModel.step(_d, s, _coast(), DT)
+		worst = maxf(worst, absf(s.pos.length() - r0) / r0)
+		swept += angle_difference(last, s.pos.angle())
+		last = s.pos.angle()
+	check(worst < 0.01, "circular orbit stays within 1%% of its height (worst %.4f)" % worst)
+	check(absf(FlightModel.energy(_d, s) - e0) / absf(e0) < 0.005, "energy within 0.5% after one orbit")
+	near(absf(swept), TAU, 0.05, "one period is one lap")
+	check(not s.landed and s.fuel == 0.0, "still flying; coasting burns nothing")
+
+
+func test_thrust_and_fuel() -> void:
+	var s := _in_orbit(1000.0)
+	s.vel = Vector2.ZERO
+	s.fuel = _d.fuel_max
+	s.heading = 0.0                                     # nose along +x; gravity is along y here
+	var inp := _coast()
+	inp.throttle = 1.0
+	FlightModel.step(_d, s, inp, DT)
+	near(s.vel.x, _d.thrust / (_d.dry_mass + _d.fuel_max) * DT, 0.0001, "first step: thrust / mass along the nose")
+	for k in 59:
+		FlightModel.step(_d, s, inp, DT)
+	near(s.fuel, _d.fuel_max - _d.burn_rate, 0.0001, "one second at full throttle burns burn_rate")
+	near(FlightModel.mass(_d, s), _d.dry_mass + _d.fuel_max - _d.burn_rate, 0.0001, "and the ship is that much lighter")
+	s.fuel = 0.0
+	var coasting := s.copy()
+	FlightModel.step(_d, coasting, _coast(), DT)
+	FlightModel.step(_d, s, inp, DT)
+	eq(s.vel, coasting.vel, "no fuel: full throttle does the same as none")
+
+
+func test_drag_caps_falling_speed() -> void:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + 700.0))
+	s.heading = s.pos.angle()
+	var speed_low := 0.0
+	for k in 3000:
+		FlightModel.step(_d, s, _coast(), DT)
+		if s.impact != FlightState.Impact.NONE:
+			break
+		if FlightModel.altitude(_d, s) < 30.0:
+			speed_low = s.vel.length()
+	near(speed_low, sqrt(_d.flight_gravity / _d.drag), 6.0, "falling speed near the ground settles near sqrt(gravity / drag)")
+	eq(s.impact, FlightState.Impact.TOO_FAST, "an unpowered fall is a hard landing")
+	check(not s.landed and s.vel.dot(s.pos.normalized()) > 0.0, "and it bounces back up")
+
+
+func _arriving(speed: float, heading_off: float) -> FlightState:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + 0.2))
+	s.vel = Vector2(0.0, speed)                         # +y is toward the centre here
+	s.heading = s.pos.angle() + heading_off
+	return s
+
+
+func test_landings() -> void:
+	var soft := _arriving(20.0, 0.0)
+	FlightModel.step(_d, soft, _coast(), DT)
+	eq(soft.impact, FlightState.Impact.SOFT, "slow and upright: soft")
+	check(soft.landed and soft.vel == Vector2.ZERO, "landed and still")
+	near(FlightModel.altitude(_d, soft), 0.0, 0.001, "on the ground")
+	var fast := _arriving(100.0, 0.0)
+	FlightModel.step(_d, fast, _coast(), DT)
+	eq(fast.impact, FlightState.Impact.TOO_FAST, "fast: too fast")
+	check(not fast.landed, "not landed")
+	near(fast.vel.length(), 100.0 * _d.bounce, 1.0, "bounces with a share of its speed")
+	var tipped := _arriving(20.0, deg_to_rad(60.0))
+	FlightModel.step(_d, tipped, _coast(), DT)
+	eq(tipped.impact, FlightState.Impact.TIPPED, "slow but leaning: tipped")
+	var again := _arriving(20.0, 0.0)
+	FlightModel.step(_d, again, _coast(), DT)
+	FlightModel.step(_d, again, _coast(), DT)
+	eq(again.impact, FlightState.Impact.NONE, "impact is reported for one step only")
+
+
+func test_ignition_hold_and_lift_off() -> void:
+	var s := FlightModel.on_pad(_d)
+	var inp := FlightInput.new()
+	inp.throttle = 1.0
+	for k in 30:
+		FlightModel.step(_d, s, inp, DT)
+	check(s.landed, "half way through ignition: still held down")
+	near(s.ignition, 0.5, 0.02, "ignition half built")
+	near(FlightModel.altitude(_d, s), 0.0, 0.001, "has not moved")
+	eq(s.fuel, _d.fuel_max, "the hold burns no fuel")
+	for k in 40:
+		FlightModel.step(_d, s, inp, DT)
+	check(not s.landed, "released after ignite_s")
+	for k in 120:
+		FlightModel.step(_d, s, inp, DT)
+	check(FlightModel.altitude(_d, s) > 5.0 and s.vel.dot(s.pos.normalized()) > 0.0, "two seconds later it is climbing")
+	check(s.fuel < _d.fuel_max, "and burning fuel")
+	# throttle cut during the hold: winds down, stays put, refuels
+	var t := FlightModel.on_pad(_d)
+	t.fuel = 1.0
+	for k in 30:
+		FlightModel.step(_d, t, inp, DT)
+	inp.throttle = 0.0
+	for k in 60:
+		FlightModel.step(_d, t, inp, DT)
+	check(t.landed and t.ignition == 0.0, "throttle cut on the pad: engines wind down, ship stays")
+	check(t.fuel > 1.0, "and it refuels while it sits")
+
+
+func test_land_assist_turns_upright() -> void:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + 150.0))
+	s.vel = Vector2(0.0, 10.0)                          # descending
+	s.heading = s.pos.angle() + 1.0                     # leaning a long way over
+	var inp := FlightInput.new()                        # assists on by default
+	for k in 90:
+		FlightModel.step(_d, s, inp, DT)
+	check(FlightModel.tilt(s) < deg_to_rad(5.0), "landing assist has it upright within 1.5 s")

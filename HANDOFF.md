@@ -101,10 +101,13 @@ art pass 3, tuning panel, new jetpack controls; 2026-11-14: roadmap.** Everythin
 milestone 1 is now built. Joey played it on the iPhone (2026-11-14): "I really like the
 hover and the new controls work very well on iphones." Left: the iPad run, the device
 persistence check, and the fun gate with the testers (`docs/roadmap.md`, "Where we are").
-**Milestone 2 is next** (Joey, 2026-11-14). `docs/tech-spec-m2.md` is a **draft waiting for
-his agreement**, with five decisions listed in its section 11 (the main one: one flight
-simulation with two views, not the bible's two scenes and a conversion). Build nothing of
-it until he agrees.
+**Milestone 2 is being built** (`docs/tech-spec-m2.md`, agreed by Joey 2026-11-14 with all
+five decisions in its section 11; he added the lift-off requirements now in its section 6:
+zoom-out starts the instant the ship leaves the pad, an ignition hold of about a second
+with fire and smoke, heavy screen shake, the jetpack's flame and trail "magnified a lot").
+Build steps are the spec's section 9. **Step 1 (flight model) is done**: `core/flight/`,
+`core/defs/flight_def.gd`, `data/flight/launch_toy.tres`, `tests/test_flight_model.gd`.
+Next: step 2, the trajectory.
 Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
 Joey asked for a "resource and component meter... or maybe the scanner can handle those":
 proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
