@@ -8,6 +8,7 @@ const STRIDE := WorldGen.APRON_TILES
 var coord: Vector2i            # canonical chunk coordinate (x wrapped)
 var data: PackedByteArray
 
+var _wreck_art: bool                   # a hull section's art reaches into this chunk: cells must ask for it
 var _ground_rows: PackedInt32Array     # per column: first row (chunk-local, 0..32) that is below the generated surface
 var _backing := Node2D.new()           # opaque underground backdrop, so the sky never shows through caves
 
@@ -26,6 +27,7 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 	for lx in N:
 		_ground_rows[lx] = clampi(surface_rows[lx] - coord.y * N, 0, N)
 	_backing.queue_redraw()
+	_wreck_art = ArtProvider.wreck_near(WorldCoords.chunk_to_cell(coord), N)
 	for ly in N:
 		var i := (ly + 1) * STRIDE + 1
 		for lx in N:
@@ -51,14 +53,15 @@ func _draw_backing() -> void:
 ## redraws that cell and its four neighbours, whose edge masks may have changed.
 func write(local: Vector2i, id: int) -> void:
 	data[WorldGen.apron_index(local)] = id
-	_redraw(local)
-	_redraw(local + Vector2i.UP)
-	_redraw(local + Vector2i.RIGHT)
-	_redraw(local + Vector2i.DOWN)
-	_redraw(local + Vector2i.LEFT)
+	redraw(local)
+	redraw(local + Vector2i.UP)
+	redraw(local + Vector2i.RIGHT)
+	redraw(local + Vector2i.DOWN)
+	redraw(local + Vector2i.LEFT)
 
 
-func _redraw(local: Vector2i) -> void:
+## Draws one cell again from the chunk's data (cells outside the chunk are ignored).
+func redraw(local: Vector2i) -> void:
 	if local.x < 0 or local.y < 0 or local.x >= N or local.y >= N:
 		return
 	_draw_cell(local, WorldGen.apron_index(local))
@@ -66,9 +69,19 @@ func _redraw(local: Vector2i) -> void:
 
 ## Draws one cell from `data[i]`: a tile with its edge mask and look, or, in an air cell,
 ## sometimes a small decoration standing on the floor or hanging from the ceiling.
+## Hull sections: a WRECK tile shows its piece of the section's art once it is uncovered
+## (WorldEdits.wreck_shows) and is drawn as the ground it lies in until then; the parts that
+## hang off a section (fins, bells, legs) show wherever their cell is open air.
 func _draw_cell(local: Vector2i, i: int) -> void:
 	var id := data[i]
 	var cell := WorldCoords.chunk_local_to_cell(coord, local)
+	if _wreck_art and (id == WorldGen.Tile.AIR or id == WorldGen.Tile.WRECK):
+		var art := ArtProvider.wreck_art(cell)
+		if art.x >= 0 and (id == WorldGen.Tile.AIR or Game.edits.wreck_shows(cell)):
+			set_cell(local, art.x, Vector2i(art.y, art.z))
+			return
+	if id == WorldGen.Tile.WRECK:
+		id = Game.edits.sampler.terrain(cell)
 	if id != WorldGen.Tile.AIR:
 		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), TileAtlasBuilder.variant_for(id, cell)))
 		return

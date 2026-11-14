@@ -14,8 +14,21 @@ const GLINT := &"glint"
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
+## What wreck_art() returns for a cell no hull section draws in.
+const WRECK_NONE := Vector3i(-1, 0, 0)
+
+
+## One placed hull section's art, cut into tiles: a TileSet source of its own.
+class WreckArt extends RefCounted:
+	var source: int             # TileSet source id
+	var origin: Vector2i        # world cell of the art's top-left tile (x canonical)
+	var size: Vector2i          # in tiles; larger than the section's footprint (fins, bells, legs)
+	var has: PackedByteArray    # size.x * size.y, 1 where the tile has anything drawn in it
+
+
 var _textures: Dictionary[StringName, Texture2D] = {}
 var _tileset: TileSet
+var _wrecks: Array[WreckArt] = []
 
 
 func _ready() -> void:
@@ -38,6 +51,90 @@ func _ready() -> void:
 	_textures[GLINT] = ImageTexture.create_from_image(TileAtlasBuilder.glint_image(t.color_astronaut))
 	_textures[SHIP_ANVIL] = ImageTexture.create_from_image(
 		HullBuilder.build(ShipSpecs.anvil(), t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 103))
+
+
+	_build_wrecks()
+
+
+## Draws each placed hull section (Structures) turned the way it lies, and adds it to the
+## TileSet as its own source: one tile per 16 px of the picture, with collision on the tiles
+## the section's footprint fills. Built for Game.world_seed at start-up.
+func _build_wrecks() -> void:
+	var t := Game.t
+	var tile := WorldCoords.TILE_PX
+	var half := tile * 0.5
+	var box := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
+	var specs := ShipSpecs.anvil_sections()
+	var placements := Game.edits.sampler.structures.placements
+	for i in placements.size():
+		var p := placements[i]
+		var spec: Dictionary = {}
+		for s in specs:
+			if s["id"] == p.id:
+				spec = s
+		var img := HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
+		# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
+		var o := HullBuilder.origin_px(spec)
+		var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
+		var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
+		var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+		canvas.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), off)
+		var core := Rect2i(o + off, Vector2i(ShipSpecs.footprint(spec)["size"]) * tile)   # the footprint, in canvas pixels
+		# The same mirror and quarter turns as Structures.turned.
+		if p.flip:
+			canvas.flip_x()
+			core.position.x = size.x - core.end.x
+		for k in p.turns:
+			canvas.rotate_90(CLOCKWISE)
+			core = Rect2i(size.y - core.end.y, core.position.x, core.size.y, core.size.x)
+			size = Vector2i(size.y, size.x)
+		assert(core.size == p.size * tile, "section art and footprint disagree")
+		var art := WreckArt.new()
+		art.source = i + 1
+		art.size = size / tile
+		art.origin = p.cell - core.position / tile
+		art.has.resize(art.size.x * art.size.y)
+		var src := TileSetAtlasSource.new()
+		src.texture = ImageTexture.create_from_image(canvas)
+		src.texture_region_size = Vector2i(tile, tile)
+		_tileset.add_source(src, art.source)
+		for ay in art.size.y:
+			for ax in art.size.x:
+				if canvas.get_region(Rect2i(ax * tile, ay * tile, tile, tile)).is_invisible():
+					continue
+				art.has[ay * art.size.x + ax] = 1
+				src.create_tile(Vector2i(ax, ay))
+				var f := Vector2i(ax, ay) - core.position / tile          # this tile in the footprint grid
+				if f.x >= 0 and f.y >= 0 and f.x < p.size.x and f.y < p.size.y and p.solid[f.y * p.size.x + f.x] != 0:
+					var td := src.get_tile_data(Vector2i(ax, ay), 0)
+					td.add_collision_polygon(0)
+					td.set_collision_polygon_points(0, 0, box)
+		_wrecks.append(art)
+
+
+## The hull-section art tile that belongs at a world cell (x wraps): (TileSet source,
+## atlas x, atlas y), or WRECK_NONE. Covers footprint tiles and the parts that hang off them.
+func wreck_art(cell: Vector2i) -> Vector3i:
+	var ring := Game.planet.ring_tiles()
+	for w in _wrecks:
+		var dy := cell.y - w.origin.y
+		if dy < 0 or dy >= w.size.y:
+			continue
+		var dx := posmod(cell.x - w.origin.x, ring)
+		if dx < w.size.x and w.has[dy * w.size.x + dx] != 0:
+			return Vector3i(w.source, dx, dy)
+	return WRECK_NONE
+
+
+## True when any section's art reaches into the square of `side` tiles whose top-left is `origin`.
+func wreck_near(origin: Vector2i, side: int) -> bool:
+	var ring := Game.planet.ring_tiles()
+	for w in _wrecks:
+		if w.origin.y >= origin.y + side or w.origin.y + w.size.y <= origin.y:
+			continue
+		if posmod(w.origin.x - origin.x, ring) < side or posmod(origin.x - w.origin.x, ring) < w.size.x:
+			return true
+	return false
 
 
 func tileset() -> TileSet:

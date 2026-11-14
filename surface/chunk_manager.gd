@@ -50,6 +50,18 @@ func _on_tile_changed(cell: Vector2i, _old_id: int, new_id: int, _by: int) -> vo
 		var coord := WorldCoords.wrap_chunk(chunk + d, Game.planet.ring_chunks)
 		if _live.has(coord):
 			_live[coord].write(seen_at, new_id)
+	# Hull tiles show or hide by the air near them, further than the neighbours redrawn above.
+	var r := Structures.REVEAL_TILES
+	if not Game.edits.sampler.structures.touches(cell - Vector2i(r, r), r * 2 + 1):
+		return
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			var c := WorldCoords.wrap_cell(cell + Vector2i(dx, dy), Game.planet.ring_tiles())
+			if Game.edits.sampler.structures.index_at(c) < 0:
+				continue
+			var coord := WorldCoords.cell_to_chunk(c)
+			if _live.has(coord):
+				_live[coord].redraw(WorldCoords.cell_to_local(c))
 
 
 static func _in_apron(local: Vector2i) -> bool:

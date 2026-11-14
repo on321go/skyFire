@@ -89,6 +89,7 @@ func _mismatches() -> int:
 	var live: Dictionary = _mgr.get("_live")
 	var e := _game.get("edits") as WorldEdits
 	var decor_row := WorldGen.Tile.size() - 1
+	var art := root.get_node("ArtProvider")
 	for coord: Vector2i in live:
 		var chunk: TileMapLayer = live[coord]
 		for ly in WorldCoords.CHUNK_TILES:
@@ -96,6 +97,16 @@ func _mismatches() -> int:
 				var cell := WorldCoords.chunk_local_to_cell(coord, Vector2i(lx, ly))
 				var id := e.tile(cell)
 				var got := chunk.get_cell_atlas_coords(Vector2i(lx, ly))
+				var source := chunk.get_cell_source_id(Vector2i(lx, ly))
+				if source > 0:                      # a hull section's art: on an uncovered WRECK tile, or hanging into open air
+					var want: Vector3i = art.call("wreck_art", cell)
+					if Vector3i(source, got.x, got.y) != want or not (id == WorldGen.Tile.AIR or (id == WorldGen.Tile.WRECK and e.wreck_shows(cell))):
+						bad += 1
+					continue
+				if id == WorldGen.Tile.WRECK:       # still buried: must be drawn as the ground it lies in
+					if e.wreck_shows(cell):
+						bad += 1
+					id = e.sampler.terrain(cell)
 				if id == WorldGen.Tile.AIR:
 					if got != Vector2i(-1, -1) and got.y != decor_row:
 						bad += 1

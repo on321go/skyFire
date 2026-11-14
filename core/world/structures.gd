@@ -10,6 +10,7 @@ class_name Structures extends RefCounted
 ## A placed section occupies whole tiles (its "solid" grid). Sections are only ever turned by
 ## quarter turns or mirrored, never tilted, so they sit exactly on the tile grid.
 
+const REVEAL_TILES := 2       # a buried hull tile shows once open air is this close (WorldEdits.wreck_shows)
 const HIDE_MARGIN := 3        # tiles of unbroken ground kept all round a buried section
 const CAVE_REACH := 10        # the engines look for a spot with a cave this close
 const TIP_SCAN := 6           # how far sideways the nose may move to find flat ground
@@ -24,6 +25,7 @@ class Placement extends RefCounted:
 	var solid: PackedByteArray  # size.x * size.y, row-major: 1 where the hull fills the tile
 	var turns: int              # quarter turns clockwise
 	var flip: bool              # mirrored left-right before turning
+	var shown: bool             # always drawn as hull, never hidden as ground (the base)
 
 
 var placements: Array[Placement] = []
@@ -130,6 +132,7 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 	for x in base.size.x:
 		low = maxi(low, sampler.surface_y(base.cell.x + x))
 	base.cell.y = low - base.size.y
+	base.shown = true
 	_add(base)
 
 	for i in 3:

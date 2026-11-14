@@ -136,3 +136,21 @@ func test_across_the_seam() -> void:
 		if east[WorldGen.apron_index(Vector2i(-1, ly))] != west[WorldGen.apron_index(Vector2i(31, ly))]:
 			mismatches += 1
 	eq(mismatches, 0, "aprons agree across the seam with a section on it")
+
+
+func test_reveal() -> void:
+	var e := WorldEdits.new(_planet, 1)
+	var st := e.sampler.structures
+	var base := st.find(&"base")
+	check(e.wreck_shows(base.cell + Vector2i(base.size.x / 2, base.size.y - 1)), "the base always shows")
+	var cargo := st.find(&"cargo")
+	var corner := cargo.cell                          # the cargo block is a full square: every tile is hull
+	check(not e.wreck_shows(corner), "buried cargo is hidden")
+	check(not e.wreck_shows(corner + Vector2i(-1, 0)), "ground beside it is not hull")
+	e.set_tile(corner + Vector2i(-3, 0), AIR)
+	check(not e.wreck_shows(corner), "air three tiles away: still hidden")
+	e.set_tile(corner + Vector2i(-2, 0), AIR)
+	check(e.wreck_shows(corner), "air two tiles away: shows")
+	check(e.wreck_shows(corner + Vector2i(0, 2)), "and two tiles down the same edge")
+	check(not e.wreck_shows(corner + Vector2i(0, 3)), "but not three")
+	check(not e.wreck_shows(corner + Vector2i(1, 0)), "nor a tile further in")

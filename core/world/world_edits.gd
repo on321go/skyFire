@@ -22,6 +22,24 @@ func tile(cell: Vector2i) -> int:
 	return edited if edited >= 0 else sampler.tile(c)
 
 
+## Whether the hull tile at `cell` is drawn as hull or still hidden as the ground it lies in.
+## It shows once open air is within Structures.REVEAL_TILES of it, so a section comes into
+## view as the dirt beside it is cleared. Derived from the tiles: nothing extra to save.
+func wreck_shows(cell: Vector2i) -> bool:
+	var c := WorldCoords.wrap_cell(cell, _ring)
+	var at := sampler.structures.index_at(c)
+	if at < 0:
+		return false
+	if sampler.structures.placements[at].shown or sampler.terrain(c) == WorldGen.Tile.AIR:
+		return true
+	var r := Structures.REVEAL_TILES
+	for dy in range(-r, r + 1):
+		for dx in range(-r, r + 1):
+			if tile(c + Vector2i(dx, dy)) == WorldGen.Tile.AIR:
+				return true
+	return false
+
+
 ## Records the diff and returns the old id. Setting a cell back to its generated value
 ## removes the diff, so the table never holds redundant entries.
 func set_tile(cell: Vector2i, id: int) -> int:
