@@ -28,7 +28,7 @@ func _physics_process(_delta: float) -> void:
 		return
 	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_up", &"move_down"))
 	input.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
-	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Game.pointer_over_ui:
 		input.aim = (mouse_aim_origin.get_global_mouse_position() - mouse_aim_origin.global_position).normalized()
 	var was_up := _stick_up
 	# Hysteresis: release a little below the press point so a thumb resting on the edge does not chatter.

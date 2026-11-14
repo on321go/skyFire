@@ -28,7 +28,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Crashed ship as buried modules (added 2026-11-13) | Done (2026-11-13): four hull sections, reveal by digging, HUD count, progress and detector. Joey played each step on the Mac; iPhone and iPad not yet run |
 | Art pass 3: astronaut | Done (2026-11-13): side-on figure, aim arm, three looks, jetpack flame and smoke. **Look check on the Mac pending** (never seen rendered) |
 | 11. Save | Done (2026-11-13), headless round trip only; **not yet tried on the Mac or a device** |
-| 12. Tuning panel and playtest | Not started |
+| 12. Tuning panel and playtest | Panel done (2026-11-13), **never seen on screen**: layout check on the Mac and devices pending. Playtest with the testers not run |
 
 ## What works
 
@@ -96,8 +96,8 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 ## What is next
 
 **Last session: 2026-11-13 (evening): the crashed ship as buried modules, save, astronaut
-art pass 3.** Left in milestone 1: step 12 (tuning panel, with a "New game" button) and the
-device and tester checks. Joey wants a one-page roadmap of all nine milestones
+art pass 3, tuning panel.** Everything in milestone 1 is now built. Left: look checks on the
+Mac (tuning panel), the iPhone and iPad runs, and the fun gate with the testers. Joey wants a one-page roadmap of all nine milestones
 (`docs/roadmap.md`) written once milestone 1 is done; he was worried the tech spec was the
 whole plan (it covers milestone 1 only; design bible section 15 has the rest). Start the next one
 from this file. Joey's verdict on the terrain, dirt, caves, glow crystals and energy change:
@@ -115,13 +115,36 @@ The crashed ship as buried modules is done for this slice (section below). Candi
 
 ### 2. Still open from milestone 1
 
-- Step 12, tuning panel and playtest; give `debug_panel` a second, non-function key.
+- Step 12: the panel is built (section below); the playtest with the testers is the
+  milestone's exit check and has not been run.
 - iPad check for step 9 (iPhone passed) and a device run of everything since step 10.
 
 ### 3. Parked for a dedicated session
 
 Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
 components with design bible section 6.
+
+## Tuning panel (step 12, built 2026-11-13, layout check pending)
+
+- `ui/tuning_panel.gd` (instanced in `surface.tscn`, layer 20, left half of the screen, the
+  game keeps running): a slider for every `Tunables` float and int and a checkbox for every
+  bool, grouped as in `tunables.gd`, applied live. Colours are not listed.
+- **Open or close:** `debug_panel` = F3, **T** (added: F3 is Mission Control on a MacBook),
+  gamepad Select, or a three-finger tap.
+- **Save** writes only what differs from the project's defaults to
+  `user://tunables_override.json` (spec: a whole `.tres`; changed so a default changed in the
+  project still reaches a tester who never touched that number). `Game._ready` applies it.
+  **Reset** returns to `Game.t_defaults` and deletes the file. **New game** wipes the save
+  slot and reloads the scene (the only way to do it on a phone).
+- Slider ranges are guessed from each default (0 to 3x; whole numbers that start at 1 or
+  more cannot reach 0, because several are tick counts the code divides by).
+- `astronaut_look` and `spawn_offset` are only read when the scene starts: New game after
+  changing them. Touch and scaling values re-run the layout.
+- `core/defs/tunable_overrides.gd` (`TunableOverrides`) holds the list, diff, apply and file
+  code, with `test_tunable_overrides.gd`. Overrides, like saves, are off in headless runs.
+- `Game.pointer_over_ui` stops a mouse click on the panel from also firing the laser.
+- Built blind in a 480 x 270 canvas with 8 px text and the default theme's slider grabbers:
+  expect to adjust sizes once it is seen, especially on the phone.
 
 ## Astronaut, art pass 3 (done 2026-11-13, look check pending)
 
@@ -563,8 +586,7 @@ The full density-field world (open-sky floating islands) is still a later option
 - Joey, 2026-11-12: digging feels great; energy drains too fast to dig and fly for long with no
   recharge. Recharge lands in step 10; revisit `laser_drain` / `jet_drain` / `energy_max` then.
 
-- MacBook function keys are system keys without Fn. The spec binds `debug_panel` to F3
-  (Mission Control); give it a second, non-function key when the tuning panel is built (step 12).
+- MacBook function keys are system keys without Fn: `debug_panel` is also on T.
 - Step 5 frame-time check: Joey flew around at speed and saw no problems (no number recorded).
 
 - Headless scripts run with `-s` are compiled before autoloads exist. They cannot statically

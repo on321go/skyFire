@@ -4,6 +4,10 @@ extends Node
 ## Game.edits, Game.tile(), Game.set_tile().
 
 var t: Tunables = preload("res://data/tunables.tres")
+## The project's own tunables, untouched by the tuning panel (what Reset goes back to).
+var t_defaults: Tunables
+## True while the pointer is over a panel, so a click on it does not also fire the laser.
+var pointer_over_ui: bool = false
 var planet: PlanetDef = preload("res://data/planets/home.tres")
 var world_seed: int = 1   # the spec's Game.seed; `seed` shadows a global function
 
@@ -49,8 +53,10 @@ var edits: WorldEdits:
 
 func _ready() -> void:
 	saves_enabled = DisplayServer.get_name() != "headless" or "--save" in OS.get_cmdline_user_args()
+	t_defaults = t.duplicate() as Tunables
 	if saves_enabled:
-		# The saved world's seed, before anything is generated or drawn from it (Save loads the rest).
+		# What the tuning panel saved, then the saved world's seed, before anything is generated or drawn from it (Save loads the rest).
+		TunableOverrides.apply(t, TunableOverrides.read("user://tunables_override.json"))
 		var meta := SaveIO.read_meta(Save.slot_dir(Save.SLOT))
 		if meta.has("seed"):
 			world_seed = int(meta["seed"])
