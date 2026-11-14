@@ -1,27 +1,11 @@
 class_name CrashedShip extends Node2D
-## The player's crashed ship at spawn (the D Anvil hull): the first recharge point.
-## Drawn by HullBuilder, tilted and sunk into the ground. It sits behind the terrain in the
-## scene tree, so everything below the original surface line is hidden and it reads as
-## half-buried. Scenery plus recharge for now; entering and repairing it is milestone 4.
-## Origin: the middle of the keel (the hull's bottom edge).
+## The recharge point at the player's crashed ship: sits at the middle of the base hull
+## section (placed by Surface) and recharges players within Tunables.recharge_radius_px.
+## The hull itself is tiles now (Structures, ArtProvider.wreck_art); this node only draws
+## the recharge ring. Entering and repairing the ship is milestone 4.
 
 var _t: float = 0.0
 var _charging: bool = false
-var _sprite := Sprite2D.new()
-
-
-func _ready() -> void:
-	var spec := ShipSpecs.anvil()
-	var rows := PackedStringArray(spec["rows"])
-	var keel := Vector2(rows[0].length() * 0.5, rows.size()) * HullBuilder.CELL
-	_sprite.texture = ArtProvider.texture(ArtProvider.SHIP_ANVIL)
-	_sprite.centered = false
-	_sprite.position = -(Vector2(HullBuilder.origin_px(spec)) + keel)
-	var tilt := Node2D.new()                    # rotate about the keel, then sink
-	tilt.rotation_degrees = Game.t.crash_tilt_deg
-	tilt.position.y = Game.t.crash_sink_px
-	tilt.add_child(_sprite)
-	add_child(tilt)
 
 
 func _enter_tree() -> void:

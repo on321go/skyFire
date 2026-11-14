@@ -28,7 +28,7 @@ func _ready() -> void:
 	print("[gen] seed-1 chunk (5,3) md5 ", _gen_print)
 	var base := Game.edits.sampler.structures.find(&"base")
 	var ship_x := base.cell.x + base.size.x / 2
-	_ship_home = WorldCoords.cell_to_px(Vector2i(ship_x, Game.surface_y(ship_x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
+	_ship_home = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
 	_ship.position = _ship_home
 	var x := ship_x + Game.t.spawn_offset
 	var feet := WorldCoords.cell_to_px(Vector2i(x, Game.surface_y(x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
@@ -88,7 +88,7 @@ func _physics_process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()
 	var size := get_viewport_rect().size / cam.zoom
 	_chunks.set_view(Rect2(cam.get_screen_center_position() - size * 0.5, size))
-	# Draw the ship at whichever copy of it is nearest the view (it may be across the seam).
+	# Draw the ship's recharge ring at whichever copy of it is nearest the view (it may be across the seam).
 	var ring := float(Game.planet.ring_px())
 	_ship.position.x = _ship_home.x + roundf((cam.get_screen_center_position().x - _ship_home.x) / ring) * ring
 	_input_source.stick_jump = _touch.visible

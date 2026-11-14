@@ -25,9 +25,7 @@ class_name Tunables extends Resource
 @export var recharge_glow: float = 30.0      # energy/s standing next to glow crystals
 @export var glow_radius_tiles: int = 2       # how close "next to" is
 @export var recharge_trickle: float = 2.0    # energy/s everywhere, always: you can never be stranded
-@export var recharge_radius_px: float = 150.0   # recharge range around the crashed ship's keel
-@export var crash_tilt_deg: float = -13.0    # how far the crashed ship leans
-@export var crash_sink_px: float = 20.0      # how deep its keel sits below the surface
+@export var recharge_radius_px: float = 150.0   # recharge range around the middle of the crashed ship's base section
 @export var sun_max_depth: int = 8           # tiles below the generated surface where sunlight still reaches
 @export var sun_check_ticks: int = 10        # how often the open-sky test runs
 @export var energy_low: float = 0.2          # HUD bar turns white at this fraction
