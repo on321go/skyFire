@@ -7,6 +7,10 @@ var t: Tunables = preload("res://data/tunables.tres")
 var planet: PlanetDef = preload("res://data/planets/home.tres")
 var world_seed: int = 1   # the spec's Game.seed; `seed` shadows a global function
 
+## False in headless runs (checks, smoke test) unless the command line has `-- --save`:
+## they must never read or write a player's save. Set in _ready, before Save loads.
+var saves_enabled: bool = false
+
 ## Indexed by WorldGen.Tile. Explicit list: res:// directory scans do not survive export.
 var tile_defs: Array[TileDef] = [
 	preload("res://data/tiles/air.tres"),
@@ -44,6 +48,12 @@ var edits: WorldEdits:
 
 
 func _ready() -> void:
+	saves_enabled = DisplayServer.get_name() != "headless" or "--save" in OS.get_cmdline_user_args()
+	if saves_enabled:
+		# The saved world's seed, before anything is generated or drawn from it (Save loads the rest).
+		var meta := SaveIO.read_meta(Save.slot_dir(Save.SLOT))
+		if meta.has("seed"):
+			world_seed = int(meta["seed"])
 	for i in tile_defs.size():
 		assert(tile_defs[i].id == i, "tile_defs must be in WorldGen.Tile order")
 	get_tree().root.size_changed.connect(apply_scale)

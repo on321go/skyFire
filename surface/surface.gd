@@ -1,6 +1,6 @@
 extends Node2D
 ## The on-foot world scene: chunk streaming, one astronaut, follow camera.
-## Left mouse aims and fires on desktop. R refills energy (debug).
+## Left mouse aims and fires on desktop. R refills energy (debug). Shift+N wipes the save and starts again (debug).
 ## ` (backtick) or F4 toggles the free-fly debug camera (the astronaut's input is paused while it is on).
 
 const STATS_WINDOW_S := 2.0
@@ -30,9 +30,13 @@ func _ready() -> void:
 	var ship_x := base.cell.x + base.size.x / 2
 	_ship_home = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
 	_ship.position = _ship_home
-	var x := ship_x + Game.t.spawn_offset
+	var x := WorldCoords.wrap_x(ship_x + Game.t.spawn_offset, Game.planet.ring_tiles())   # the base may sit at the seam
 	var feet := WorldCoords.cell_to_px(Vector2i(x, Game.surface_y(x))) + Vector2(WorldCoords.TILE_PX * 0.5, 0.0)
 	_astronaut.position = feet - Vector2(0.0, Astronaut.HALF_H + 1.0)
+	var saved := Save.player_state(_astronaut.player_id)
+	if not saved.is_empty():
+		_astronaut.position = Vector2(saved.get("x", _astronaut.position.x), saved.get("y", _astronaut.position.y))
+		_astronaut.set_energy(saved.get("energy", Game.t.energy_max))
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
 	if not DisplayServer.is_touchscreen_available() and not Game.t.debug_touch_on_desktop:
@@ -74,6 +78,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_R:
 		_astronaut.set_energy(Game.t.energy_max)       # debug refill until the pod exists (step 10)
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_N and key.shift_pressed and OS.is_debug_build():
+		Save.wipe()                                    # debug: Shift+N starts a new game
+		get_tree().reload_current_scene()
 	if key != null and key.pressed and not key.echo and (key.physical_keycode == KEY_QUOTELEFT or key.physical_keycode == KEY_F4):
 		var fly := not _debug_camera.is_current()
 		if fly:

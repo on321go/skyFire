@@ -1,0 +1,95 @@
+class_name SaveIO
+## Reads and writes one save slot: a folder holding
+##   meta.json   { "version": 1, "seed": 1, "planet": "home", "gen": "<fingerprint>",
+##                 "played_s": 812.0, "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0 } ] }
+##   edits.bin   WorldEdits.to_bytes()
+## Each file is written to *.tmp and renamed over the real one, so a kill mid-write leaves
+## the previous save intact (tech spec section 9). No scene or autoload access: the caller
+## passes the folder.
+
+const VERSION := 1
+const META := "meta.json"
+const EDITS := "edits.bin"
+
+
+## Returns OK or the first error.
+static func write(dir: String, meta: Dictionary, edits: PackedByteArray) -> Error:
+	var err := DirAccess.make_dir_recursive_absolute(dir)
+	if err != OK:
+		return err
+	var stamped := meta.duplicate()
+	stamped["version"] = VERSION
+	err = _write_file(dir.path_join(EDITS), edits)             # edits first: a meta without its edits would be worse
+	if err != OK:
+		return err
+	return _write_file(dir.path_join(META), JSON.stringify(stamped, "  ").to_utf8_buffer())
+
+
+## { "ok": bool, "meta": Dictionary (migrated to VERSION), "edits": PackedByteArray }.
+## Not ok when there is no save, it cannot be parsed, or it is from a newer version.
+static func read(dir: String) -> Dictionary:
+	var out := {"ok": false, "meta": {}, "edits": PackedByteArray()}
+	var meta := read_meta(dir)
+	if meta.is_empty():
+		return out
+	out["ok"] = true
+	out["meta"] = meta
+	if FileAccess.file_exists(dir.path_join(EDITS)):
+		out["edits"] = FileAccess.get_file_as_bytes(dir.path_join(EDITS))
+	return out
+
+
+## The slot's meta alone, migrated to VERSION; empty if there is no usable save.
+static func read_meta(dir: String) -> Dictionary:
+	var path := dir.path_join(META)
+	if not FileAccess.file_exists(path):
+		return {}
+	var json := JSON.new()                                    # parse(), not parse_string(): no error in the log for a broken file
+	if json.parse(FileAccess.get_file_as_string(path)) != OK or not json.data is Dictionary:
+		return {}
+	var meta: Dictionary = json.data
+	var version := int(meta.get("version", 0))
+	if version > VERSION:
+		return {}
+	return migrate(meta, version)
+
+
+## Brings an older save's meta up to VERSION, one version at a time.
+static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
+	var m := meta.duplicate(true)
+	if from_version < 1:
+		# Version 0 (never shipped; the format before players became a list): one player's
+		# x, y and energy sat at the top level.
+		if not m.has("players"):
+			m["players"] = [{"x": m.get("x", 0.0), "y": m.get("y", 0.0), "energy": m.get("energy", 0.0)}]
+		m.erase("x")
+		m.erase("y")
+		m.erase("energy")
+	m["version"] = VERSION
+	return m
+
+
+## Sets a save aside (meta.stale.json, edits.stale.bin) so a new one can start without
+## destroying it: used when the save was made with a different world generator.
+static func set_aside(dir: String) -> void:
+	for file: String in [META, EDITS]:
+		var path := dir.path_join(file)
+		if FileAccess.file_exists(path):
+			DirAccess.rename_absolute(path, dir.path_join(file.get_basename() + ".stale." + file.get_extension()))
+
+
+## Deletes a slot's files (the current save and any set-aside one).
+static func wipe(dir: String) -> void:
+	for file: String in [META, EDITS, "meta.stale.json", "edits.stale.bin", META + ".tmp", EDITS + ".tmp"]:
+		if FileAccess.file_exists(dir.path_join(file)):
+			DirAccess.remove_absolute(dir.path_join(file))
+
+
+static func _write_file(path: String, bytes: PackedByteArray) -> Error:
+	var tmp := path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		return FileAccess.get_open_error()
+	f.store_buffer(bytes)
+	f.close()
+	return DirAccess.rename_absolute(tmp, path)

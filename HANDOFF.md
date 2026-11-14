@@ -27,7 +27,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
 | Crashed ship as buried modules (added 2026-11-13) | Done (2026-11-13): four hull sections, reveal by digging, HUD count, progress and detector. Joey played each step on the Mac; iPhone and iPad not yet run |
 | Art pass 3: astronaut | Not started |
-| 11. Save | Not started |
+| 11. Save | Done (2026-11-13), headless round trip only; **not yet tried on the Mac or a device** |
 | 12. Tuning panel and playtest | Not started |
 
 ## What works
@@ -35,7 +35,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 - Project opens in Godot 4.7 with the section 2 settings; four autoloads registered as empty stubs.
 - `tools/check.sh` passes: headless import, compile of every script, test runner
   (`test_coords.gd`, `test_defs.gd`, `test_world_gen.gd`, `test_seam.gd`, `test_edits.gd`,
-  `test_grid_ray.gd`, `test_structures.gd`).
+  `test_grid_ray.gd`, `test_structures.gd`, `test_save_io.gd`).
 - `WorldGen` (`core/world/world_gen.gd`): `gen_chunk(planet, seed, chunk)` returns 34 x 34 ids
   with apron; `WorldGen.Sampler` answers single-cell queries (`tile()`, `surface_y()`).
 - `TileAtlasBuilder` (`art/tile_atlas_builder.gd`) draws the 256 x 112 atlas and builds the
@@ -107,19 +107,12 @@ The crashed ship as buried modules is done for this slice (section below). Candi
   `detector_range_tiles` (48), `uncover_fraction` (0.8), `find_radius_tiles` (8). Joey's two
   open questions were never answered: is the fanfare right, and is 80% a fair amount of
   digging for the testers?
-- The rest of milestone 1 (below): save is the one the modules now depend on.
+- The rest of milestone 1 (below).
 
 ### 2. Still open from milestone 1
 
 - Art pass 3, astronaut: backpack, arm that points along the aim, visor facing the travel
   direction, jetpack flame, smoother run cycle.
-- Step 11, save (`core/save/save_io.gd`, `Save` autoload, autosave triggers, `test_save_io.gd`).
-  Hull sections need nothing saved ("dug out" is read from the tiles), but two things must
-  happen on load: `ArtProvider._build_wrecks()` and `Structures` are built for
-  `Game.world_seed` at start-up, so a different seed needs them rebuilt (and the TileSet
-  sources replaced); and `Salvage` skips sounds only on its first check.
-  Note the save must store the world seed and that generation dials changed twice this
-  session; an edits file is only valid for the generator it was made with.
 - Step 12, tuning panel and playtest; give `debug_panel` a second, non-function key.
 - iPad check for step 9 (iPhone passed) and a device run of everything since step 10.
 
@@ -127,6 +120,30 @@ The crashed ship as buried modules is done for this slice (section below). Candi
 
 Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
 components with design bible section 6.
+
+## Save (step 11, done 2026-11-13)
+
+- `core/save/save_io.gd` (`SaveIO`): one slot is a folder with `meta.json` (version, seed,
+  planet, `gen`, played_s, players[x, y, energy]) and `edits.bin`; each written to `*.tmp`
+  and renamed. `migrate()` handles a version 0 fixture (single player at the top level).
+- `autoload/save.gd` (`Save`): slot 0 at `user://slots/slot_0`. Autosave every 30 s if a tile
+  changed or a player moved more than a tile; at once on app pause, focus out and window
+  close. `Save.player_state(i)` gives Surface the saved position and energy.
+- **Order at start-up:** `Game._ready` reads the slot's seed (everything is generated from
+  it), `ArtProvider` builds for that seed, then `Save._ready` loads the edits.
+- **`gen` fingerprint** (`WorldGen.fingerprint`: two chunks plus the structure placements). A
+  save whose seed or `gen` differs from the running game is **set aside**
+  (`meta.stale.json`, `edits.stale.bin`), not loaded: edits would not line up with the
+  ground. So every deliberate generator or placement change resets testers' worlds.
+- **Saves are off in headless runs** (`Game.saves_enabled`), so `tools/check.sh` and the smoke
+  test never read or write a player's save. `-- --save` turns them on for a headless test.
+- **Shift+N** (debug builds) wipes the slot and restarts the scene. There is no way to do
+  this on a phone yet: give the tuning panel a "New game" button (step 12).
+- Hull sections need nothing saved: "dug out" is read from the tiles, and Salvage's first
+  check is silent, so a loaded game shows its count and recharge points with no fanfare.
+- Checked headless on Linux only: dig out the cargo, save, relaunch: position, energy, 20
+  edits, "SHIP PARTS 1/3" and the second recharge point all came back; a tampered `gen` was
+  set aside. The device check ("kill the app mid-dig, relaunch") is still to do.
 
 ## Crashed ship as buried modules (done 2026-11-13)
 
@@ -364,6 +381,13 @@ before autoloads exist, so they can only touch `core/`.
     uncovered, as the ground when not.
 75. **The HUD has two more lines** than the spec's "one energy bar": the ship-parts count with
     the detector bars, and the progress line. The debug stats overlay moved down to fit.
+
+76. **The save's meta has a `gen` field** the spec does not: see "Save". `seed` is read back
+    through JSON as a float and converted; fine until seeds exceed 2^53.
+77. **Save needs `Game.saves_enabled`** and an early seed read in `Game._ready`; the spec has
+    all loading in the `Save` autoload, which runs after the art for the seed is built.
+78. **Autosave also fires when a player has moved** (spec: "if anything changed"), so walking
+    without digging is not lost.
 
 ## World shape (Joey, 2026-11-13)
 

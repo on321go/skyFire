@@ -45,6 +45,20 @@ static func chunk_md5(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> St
 	return ctx.finish().hex_encode()
 
 
+## A short fingerprint of everything generated for (planet, seed): two chunks of terrain and
+## the structure placements. A save's edits only line up with the world that has the same one.
+static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
+	var ctx := HashingContext.new()
+	ctx.start(HashingContext.HASH_MD5)
+	ctx.update(gen_chunk(planet, world_seed, Vector2i(0, 0)))
+	ctx.update(gen_chunk(planet, world_seed, Vector2i(5, 3)))
+	var layout := []
+	for p in Sampler.new(planet, world_seed).structures.placements:
+		layout.append([String(p.id), p.cell, p.size, p.turns, p.flip, p.solid])
+	ctx.update(var_to_bytes(layout))
+	return ctx.finish().hex_encode().left(12)
+
+
 ## Index into a gen_chunk result for a chunk-local cell in -1..32.
 static func apron_index(local: Vector2i) -> int:
 	return (local.y + 1) * APRON_TILES + local.x + 1

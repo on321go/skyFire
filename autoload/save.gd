@@ -1,3 +1,127 @@
 extends Node
-## Save: slot I/O and autosave timing.
-## Empty in step 1; built in step 11 (tech spec section 9).
+## Save: slot I/O and autosave timing (tech spec section 9). One slot for now; the slot
+## picker is milestone 5.
+##
+## Start-up: Game reads the slot's seed first (everything is generated from it). Save._ready
+## then loads the edits into Game.edits and keeps the players' saved state for Surface to
+## place them. A save made with a different world generator (WorldGen.fingerprint) is set
+## aside, not loaded: its edits would no longer line up with the ground.
+##
+## Saves happen every AUTOSAVE_S if anything changed, and at once when the app is paused,
+## loses focus or is closed. Off in headless runs (tools/check.sh, the smoke test) unless
+## the command line has `-- --save`.
+
+const SLOT := 0
+const AUTOSAVE_S := 30.0
+const MOVED_PX := 16.0          # a player further than this from where they were saved counts as a change
+
+var played_s: float = 0.0
+
+var _players: Array = []        # saved player states ({x, y, energy}), waiting for Surface
+var _dirty: bool = false
+var _since_save: float = 0.0
+var _saved_at: Dictionary[int, Vector2] = {}
+
+
+static func slot_dir(n: int) -> String:
+	return "user://slots/slot_%d" % n
+
+
+func _ready() -> void:
+	Events.tile_changed.connect(_on_tile_changed)
+	if Game.saves_enabled:
+		load_slot(SLOT)
+
+
+## Loads slot `n` into the running game. False if there was nothing usable to load.
+func load_slot(n: int) -> bool:
+	var data := SaveIO.read(slot_dir(n))
+	if not data["ok"]:
+		return false
+	var meta: Dictionary = data["meta"]
+	var gen := WorldGen.fingerprint(Game.planet, Game.world_seed)
+	if int(meta.get("seed", -1)) != Game.world_seed or String(meta.get("gen", "")) != gen:
+		print("[save] slot %d was made with a different world (seed %s, gen %s; now seed %d, gen %s): set aside, starting fresh" % [
+			n, meta.get("seed"), meta.get("gen"), Game.world_seed, gen])
+		SaveIO.set_aside(slot_dir(n))
+		return false
+	Game.edits.load_bytes(data["edits"])
+	played_s = float(meta.get("played_s", 0.0))
+	_players = meta.get("players", [])
+	print("[save] loaded slot %d: %d edits, %d s played" % [n, Game.edits.edit_count(), int(played_s)])
+	return true
+
+
+## The saved state of player `index` ({x, y, energy}), or empty if there is none. Surface
+## asks once when it places each player.
+func player_state(index: int) -> Dictionary:
+	if index < 0 or index >= _players.size() or not _players[index] is Dictionary:
+		return {}
+	return _players[index]
+
+
+## Marks the game as changed, so the next autosave writes it.
+func request_save() -> void:
+	_dirty = true
+
+
+## Writes the slot now. Nothing to write until a surface with players is running.
+func save_now() -> void:
+	if not Game.saves_enabled or Game.players.is_empty():
+		return
+	var players := []
+	_saved_at.clear()
+	for p in Game.players:
+		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy})
+		_saved_at[p.player_id] = p.position
+	var meta := {
+		"seed": Game.world_seed,
+		"planet": String(Game.planet.id),
+		"gen": WorldGen.fingerprint(Game.planet, Game.world_seed),
+		"played_s": snappedf(played_s, 0.1),
+		"players": players,
+	}
+	var err := SaveIO.write(slot_dir(SLOT), meta, Game.edits.to_bytes())
+	if err != OK:
+		push_error("[save] could not write slot %d: %s" % [SLOT, error_string(err)])
+		return
+	_players = players
+	_dirty = false
+	_since_save = 0.0
+
+
+## Debug: forget the slot and everything dug, so the next scene load is a new game.
+func wipe() -> void:
+	SaveIO.wipe(slot_dir(SLOT))
+	Game.edits.load_bytes(PackedByteArray())
+	_players = []
+	played_s = 0.0
+	_dirty = false
+
+
+func _process(delta: float) -> void:
+	if Game.players.is_empty():
+		return
+	played_s += delta
+	_since_save += delta
+	if _since_save < AUTOSAVE_S:
+		return
+	_since_save = 0.0
+	if _dirty or _someone_moved():
+		save_now()
+
+
+func _someone_moved() -> bool:
+	for p in Game.players:
+		if not _saved_at.has(p.player_id) or _saved_at[p.player_id].distance_to(p.position) > MOVED_PX:
+			return true
+	return false
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_PAUSED or what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_now()
+
+
+func _on_tile_changed(_cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
+	_dirty = true
