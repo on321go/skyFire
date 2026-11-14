@@ -26,7 +26,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Terrain shape, option 2 (wilder height line, giant caverns) | Done (2026-11-13), play check pending |
 | Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
 | Crashed ship as buried modules (added 2026-11-13) | Done (2026-11-13): four hull sections, reveal by digging, HUD count, progress and detector. Joey played each step on the Mac; iPhone and iPad not yet run |
-| Art pass 3: astronaut | Not started |
+| Art pass 3: astronaut | Done (2026-11-13): side-on figure, aim arm, three looks, jetpack flame and smoke. **Look check on the Mac pending** (never seen rendered) |
 | 11. Save | Done (2026-11-13), headless round trip only; **not yet tried on the Mac or a device** |
 | 12. Tuning panel and playtest | Not started |
 
@@ -95,7 +95,11 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 
 ## What is next
 
-**Last session: 2026-11-13 (evening), the crashed ship as buried modules.** Start the next one
+**Last session: 2026-11-13 (evening): the crashed ship as buried modules, save, astronaut
+art pass 3.** Left in milestone 1: step 12 (tuning panel, with a "New game" button) and the
+device and tester checks. Joey wants a one-page roadmap of all nine milestones
+(`docs/roadmap.md`) written once milestone 1 is done; he was worried the tech spec was the
+whole plan (it covers milestone 1 only; design bible section 15 has the rest). Start the next one
 from this file. Joey's verdict on the terrain, dirt, caves, glow crystals and energy change:
 "This is great. It looks exactly the way I imagined."
 
@@ -111,8 +115,6 @@ The crashed ship as buried modules is done for this slice (section below). Candi
 
 ### 2. Still open from milestone 1
 
-- Art pass 3, astronaut: backpack, arm that points along the aim, visor facing the travel
-  direction, jetpack flame, smoother run cycle.
 - Step 12, tuning panel and playtest; give `debug_panel` a second, non-function key.
 - iPad check for step 9 (iPhone passed) and a device run of everything since step 10.
 
@@ -120,6 +122,30 @@ The crashed ship as buried modules is done for this slice (section below). Candi
 
 Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
 components with design bible section 6.
+
+## Astronaut, art pass 3 (done 2026-11-13, look check pending)
+
+- Joey sent a side-on pixel figure as reference and wanted the jetpack's flame and smoke.
+  He chose look B from a three-look sheet (`tools/astronaut_concepts.gd`,
+  `debug_out/astronaut_concepts.png`) and asked to **keep all three and let players unlock
+  the looks, B as the default**.
+- `art/astronaut_sprite_builder.gd`: 16 x 22 frames (the capsule is still 10 x 20), side-on
+  with helmet, backpack and legs; frames IDLE, RUN_A/B/C (cycle A B C B), JUMP, FALL (also
+  used while flying on the jetpack). `Look` BLUE, WHITE_OUTLINE, WHITE_SOLID are the same
+  shapes with different palettes. `ArtProvider.astronaut(look)` / `astronaut_arm(look)`.
+- The arm is its own sprite (`Astronaut/Arm`), turning about the shoulder to the aim; at rest
+  it takes `ARM_DEG` for the current frame.
+- `Astronaut.look` (default `Tunables.astronaut_look`, 1). **L** cycles looks in debug builds.
+  **Unlocking is not built** (nothing to unlock with before the loot milestone) and the
+  look is not saved.
+- `surface/fx/jet_fx.gd` (`JetFx`, before the sprite in `astronaut.tscn`): flame particles
+  that ride with the astronaut, smoke particles left in the world. Counts and lifetimes are
+  constants in the file.
+- To check on screen: arm position facing both ways and against the beam (the beam still
+  starts at `Astronaut.MUZZLE`, the middle of the body); the backpack overhanging the
+  capsule into walls; run-cycle speed (`anim_run_fps` now spans four frames); flame and
+  smoke size and direction when facing left. `icon.png` still shows the old astronaut
+  (regenerate with `tools/make_icon.gd` once the look is accepted).
 
 ## Save (step 11, done 2026-11-13)
 

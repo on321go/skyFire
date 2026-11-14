@@ -38,6 +38,7 @@ var _near_glow: bool = false
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _arm: Sprite2D = $Arm
+@onready var _jet: JetFx = $JetFx
 @onready var _laser: Laser = $Laser
 
 
@@ -183,13 +184,18 @@ func _animate(delta: float, t: Tunables) -> void:
 		facing = 1 if input.move.x > 0.0 else -1
 	_sprite.flip_h = facing < 0
 	if not is_on_floor() and _step_ticks_left == 0:
-		_sprite.frame = AstronautSpriteBuilder.Frame.JUMP if velocity.y < 0.0 else AstronautSpriteBuilder.Frame.FALL
+		_sprite.frame = AstronautSpriteBuilder.Frame.JUMP if velocity.y < 0.0 and not jetting else AstronautSpriteBuilder.Frame.FALL   # legs trail on the jetpack
 	elif absf(velocity.x) > RUN_ANIM_MIN_SPEED:
 		_anim_t += delta * t.anim_run_fps
 		_sprite.frame = AstronautSpriteBuilder.RUN_CYCLE[int(_anim_t) % AstronautSpriteBuilder.RUN_CYCLE.size()]
 	else:
 		_anim_t = 0.0
 		_sprite.frame = AstronautSpriteBuilder.Frame.IDLE
+	# Jetpack exhaust from the nozzle under the backpack (the middle of that pixel).
+	var nozzle := Vector2(AstronautSpriteBuilder.NOZZLE) + Vector2(0.5, 0.5) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
+	if facing < 0:
+		nozzle.x = -nozzle.x
+	_jet.show_jet(jetting, _sprite.position + nozzle)
 	# The arm: along the aim while aiming, otherwise at the frame's resting angle.
 	var shoulder := Vector2(AstronautSpriteBuilder.SHOULDER) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
 	if facing < 0:
