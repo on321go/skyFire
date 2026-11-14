@@ -11,15 +11,15 @@ it, what exists, and what is still only a design. Update it when a milestone clo
 
 ## Where we are
 
-Milestone 1 is fully built. It is not closed: its exit checks have not all been run.
+Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is still open: the iPad, which Joey will run after the flight milestone. Milestone 2 is being built.
 
 | Milestone 1 exit check | State |
 | --- | --- |
-| Fun gate: the 8 and 9 year old testers dig for 10 minutes unprompted | Not run |
+| Fun gate: the 8 and 9 year old testers dig for 10 minutes unprompted | **Passed 2026-11-14.** Joey: the 10 minute dig session "was great. My son and daughter loved it" |
 | iPhone | Played 2026-11-13 and 14: digging, ship parts, new jetpack controls all good |
-| iPad | Not run |
+| iPad | Not run; Joey will test it after the flight milestone |
 | 60 fps on the oldest test iPhone, no chunk-border spikes | Not measured |
-| Kill the app mid-dig, relaunch: tunnels and position restored | Not confirmed on a device |
+| Kill the app mid-dig, relaunch: tunnels and position restored | **Passed on the iPhone 2026-11-14** |
 | Same seed gives the same world on Mac and iOS | Matched on iPhone at step 9; not rechecked since |
 
 ## The nine milestones

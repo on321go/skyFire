@@ -28,7 +28,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 | Dirt variety, cave decoration, glow crystals, energy x6 | Done (2026-11-13), play check pending |
 | Crashed ship as buried modules (added 2026-11-13) | Done (2026-11-13): four hull sections, reveal by digging, HUD count, progress and detector. Joey played each step on the Mac; iPhone and iPad not yet run |
 | Art pass 3: astronaut | Done (2026-11-13): side-on figure, aim arm, three looks, jetpack flame and smoke. **Look check on the Mac pending** (never seen rendered) |
-| 11. Save | Done (2026-11-13), headless round trip only; **not yet tried on the Mac or a device** |
+| 11. Save | Done (2026-11-13); kill and relaunch passed on the iPhone (2026-11-14) |
 | 12. Tuning panel and playtest | Panel done (2026-11-13), **never seen on screen**: layout check on the Mac and devices pending. Playtest with the testers not run |
 
 ## What works
@@ -99,8 +99,10 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
 **Last session: 2026-11-13 (evening): the crashed ship as buried modules, save, astronaut
 art pass 3, tuning panel, new jetpack controls; 2026-11-14: roadmap.** Everything in
 milestone 1 is now built. Joey played it on the iPhone (2026-11-14): "I really like the
-hover and the new controls work very well on iphones." Left: the iPad run, the device
-persistence check, and the fun gate with the testers (`docs/roadmap.md`, "Where we are").
+hover and the new controls work very well on iphones." **Milestone 1's fun gate is passed**
+(2026-11-14: the 10 minute dig session "was great. My son and daughter loved it") and
+kill-and-relaunch works on the iPhone. Only the iPad run is left; Joey will do it after the
+flight milestone (`docs/roadmap.md`, "Where we are").
 **Milestone 2 is being built** (`docs/tech-spec-m2.md`, agreed by Joey 2026-11-14 with all
 five decisions in its section 11; he added the lift-off requirements now in its section 6:
 zoom-out starts the instant the ship leaves the pad, an ignition hold of about a second
@@ -661,10 +663,10 @@ while digging; tile width not ruler-measured. iPad: not yet run.
 
 | Check | Pass condition | iPhone | iPad |
 | --- | --- | --- | --- |
-| Fun gate | The 8 and 9 year old testers dig for 10 minutes unprompted | | |
+| Fun gate | The 8 and 9 year old testers dig for 10 minutes unprompted | Passed 2026-11-14: "My son and daughter loved it" | |
 | Frame rate | 60 fps sustained on the oldest test iPhone while digging and moving | | |
 | Chunk streaming | No frame over 20 ms crossing chunk borders at full run speed | | |
 | Seam | Walking across the ring seam shows no pop, gap or camera jump | | |
 | Determinism | Same seed gives byte-identical chunks on Mac and iOS | | |
-| Persistence | Kill the app mid-dig, relaunch: tunnels and position restored | | |
+| Persistence | Kill the app mid-dig, relaunch: tunnels and position restored | Passed 2026-11-14 | |
 | Headless | `tools/check.sh` passes | | |
