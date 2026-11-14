@@ -18,6 +18,8 @@ class_name Tunables extends Resource
 @export_group("Jetpack and energy")
 @export var jet_accel: float = 1400.0        # px/s^2 upward
 @export var jet_max_rise: float = 140.0      # px/s
+@export var jet_fly_speed: float = 130.0     # px/s sideways while the jetpack is on (running is run_speed)
+@export var jet_delay: float = 0.18          # s the jump must be held in the air before the jetpack switches on: a tap is just a hop
 @export var jet_drain: float = 12.0          # energy/s
 @export var energy_max: float = 600.0
 @export var recharge_pod: float = 150.0      # energy/s near the crashed ship

@@ -60,7 +60,7 @@ Milestone 1 (Dig Toy), build steps from tech spec section 10.
   2 s decay, 6 degree aim assist, tier gate, three crack frames from a 16-sprite pool, 1 px beam
   with a flickering tip. Left mouse aims and fires on desktop; right stick on a gamepad.
 - Suit energy on the astronaut (`Events.energy_changed`); laser drains 6/s, jetpack 15/s.
-  Jetpack: hold jump while airborne. No recharge yet (step 10): R refills (debug), or set
+  Jetpack: see deviation 79 (hold jump to switch on, hover, fly sideways, push down for off). No recharge yet (step 10): R refills (debug), or set
   `debug_free_energy` in `tunables.tres`.
 - Camera look-ahead (24 px toward the aim while firing).
 - `LaserFx` (`surface/fx/laser_fx.gd`): sparks while cutting, white spark and dull tone on
@@ -438,6 +438,16 @@ before autoloads exist, so they can only touch `core/`.
 78. **Autosave also fires when a player has moved** (spec: "if anything changed"), so walking
     without digging is not lost.
 
+79. **Jetpack: fly where you point** (Joey, 2026-11-13, after the iPhone run: sideways travel
+    was awkward because the jetpack only fired on a precise up-diagonal). Replaces the spec's
+    "held jump while airborne" and deviation 39. Holding jump in the air for `jet_delay`
+    (0.18 s), or pressing it again in the air, switches the jetpack on; a tap is just a hop.
+    While on: jump held climbs, otherwise it **hovers**; `move.x` flies sideways at
+    `jet_fly_speed` (130, faster than running). Pushing down past `stick_jump_threshold` (S
+    on the keyboard), landing or an empty tank switches it off. Walking off a ledge never
+    switches it on. Hovering drains `jet_drain` like climbing. Checked with a scripted
+    headless run only; **not yet played**.
+
 ## World shape (Joey, 2026-11-13)
 
 Joey's inspiration is a Steam game he named as "Ship Miner" (reference image shared in chat:
@@ -542,9 +552,8 @@ The full density-field world (open-sky floating islands) is still a later option
 
 ## Backlog (asked for, deliberately later)
 
-- **Jump vs fly on touch** (Joey, 2026-11-13): up-to-jump works for now but wastes energy when
-  you only want a hop. Wants refinement, maybe a toggle. One idea: a short `jet_delay` after the
-  jump press before the jetpack engages. Touch only.
+- **Jump vs fly on touch:** addressed by `jet_delay` (a tap is a hop, see deviation 79). Joey
+  has not said whether hops now feel right on the phone.
 - **Per-planet gravity, shown as a stat** (Joey, 2026-11-13): each planet should feel different
   and the UI should show its gravity. `PlanetDef.gravity` already exists; the display does not.
 - Outline clouds (spec: "can wait").

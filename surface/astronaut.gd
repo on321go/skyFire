@@ -13,7 +13,7 @@ signal ring_wrapped(shift_px: float)
 var player_id: int = 0
 var input := PlayerInput.new()
 var energy: float = 0.0
-var jetting: bool = false
+var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
@@ -28,6 +28,8 @@ var look: int = 0:
 var _coyote: float = 0.0
 var _buffer: float = 0.0
 var _jump_rising: bool = false
+var _jet_on: bool = false          # switched on in the air; stays on (hovering) until landing, a push down, or no energy
+var _air_hold: float = 0.0         # how long jump has been held in the air, towards Tunables.jet_delay
 var _step_ticks_left: int = 0
 var _step_vx: float = 0.0
 var _wanted_vx: float = 0.0
@@ -72,7 +74,7 @@ func _physics_process(delta: float) -> void:
 	# 1. input was filled by its source earlier this tick.
 	# 2. horizontal
 	var accel := t.ground_accel if is_on_floor() else t.air_accel
-	velocity.x = move_toward(velocity.x, input.move.x * t.run_speed, accel * delta)
+	velocity.x = move_toward(velocity.x, input.move.x * (t.jet_fly_speed if _jet_on else t.run_speed), accel * delta)
 	# 3. vertical: gravity, buffered jump with coyote time, jump cut
 	_coyote = t.coyote_time if is_on_floor() else maxf(0.0, _coyote - delta)
 	_buffer = t.jump_buffer if input.jump_pressed else maxf(0.0, _buffer - delta)
@@ -89,10 +91,25 @@ func _physics_process(delta: float) -> void:
 		elif not input.jump_held:
 			velocity.y *= t.jump_cut
 			_jump_rising = false
-	# jetpack: held jump while airborne. Thrust only while slower than the rise cap.
-	jetting = not is_on_floor() and input.jump_held and energy > 0.0 and velocity.y > -t.jet_max_rise
+	# jetpack: fly where you point. Holding jump in the air for jet_delay (or pressing it
+	# again in the air) switches it on. While on: jump held climbs, otherwise it hovers, and
+	# move.x flies sideways at jet_fly_speed. Pushing down, landing or running out of energy
+	# switches it off. Walking off a ledge never switches it on.
+	if is_on_floor():
+		_jet_on = false
+		_air_hold = 0.0
+	else:
+		_air_hold = _air_hold + delta if input.jump_held else 0.0
+		if _air_hold >= t.jet_delay or (input.jump_pressed and _coyote <= 0.0):
+			_jet_on = true
+		if input.move.y >= t.stick_jump_threshold or energy <= 0.0:
+			_jet_on = false
+			_air_hold = 0.0
+	jetting = _jet_on
 	if jetting:
-		velocity.y = maxf(velocity.y - t.jet_accel * delta, -t.jet_max_rise)
+		var rise := -t.jet_max_rise if input.jump_held else 0.0      # target vertical speed: climb or hover
+		if velocity.y > rise:
+			velocity.y = maxf(velocity.y - t.jet_accel * delta, rise)
 		_spend(t.jet_drain * delta)
 	# 4. auto-step
 	_auto_step(t)
