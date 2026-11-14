@@ -154,3 +154,48 @@ func test_reveal() -> void:
 	check(e.wreck_shows(corner + Vector2i(0, 2)), "and two tiles down the same edge")
 	check(not e.wreck_shows(corner + Vector2i(0, 3)), "but not three")
 	check(not e.wreck_shows(corner + Vector2i(1, 0)), "nor a tile further in")
+
+
+func test_found_and_uncovered() -> void:
+	var e := WorldEdits.new(_planet, 1)
+	var st := e.sampler.structures
+	var i := st.placements.find(st.find(&"cargo"))
+	var cargo := st.placements[i]
+	eq(cargo.around.size(), 6 * 6 - 4 * 4, "a 4 x 4 block has 20 cells round it")
+	check(not e.section_showing(i), "buried: nothing shows")
+	near(e.section_uncovered(i), 0.0, 0.0001, "buried: 0 uncovered")
+	e.set_tile(cargo.cell + Vector2i(-1, 0), AIR)
+	check(e.section_showing(i), "one tile dug beside it: it shows")
+	near(e.section_uncovered(i), 1.0 / 20.0, 0.0001, "one of 20 open")
+	for d in cargo.around:
+		e.set_tile(cargo.cell + d, AIR)
+	near(e.section_uncovered(i), 1.0, 0.0001, "all round it open")
+	var nose := st.placements.find(st.find(&"nose"))
+	check(e.section_showing(nose), "the nose shows from the start")
+	check(e.section_uncovered(nose) < 0.8, "but is not dug out")
+	var bad := 0
+	for d in st.placements[nose].around:                  # a wedge-cornered shape: check the rule, not a count
+		var c := st.placements[nose].cell + d
+		var touching := false
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				touching = touching or st.index_at(c + Vector2i(dx, dy)) == nose
+		if st.index_at(c) >= 0 or not touching:
+			bad += 1
+	eq(bad, 0, "nose: every cell round it is outside the hull and touches it")
+
+
+func test_distance_to() -> void:
+	var planet := _planet.duplicate() as PlanetDef
+	planet.crash_x = 1
+	planet.crash_scan = 0
+	var st := WorldGen.Sampler.new(planet, 1).structures     # base spans x -3..4, across the seam
+	var base := st.find(&"base")
+	var ring := planet.ring_tiles()
+	var y := base.cell.y
+	eq(st.distance_to(0, Vector2i(0, y)), 0, "inside")
+	eq(st.distance_to(0, Vector2i(ring - 3, y + 3)), 0, "inside, west of the seam")
+	eq(st.distance_to(0, Vector2i(5, y)), 1, "one tile east")
+	eq(st.distance_to(0, Vector2i(ring - 4, y)), 1, "one tile west, across the seam")
+	eq(st.distance_to(0, Vector2i(10, y - 2)), 6, "the larger of the two gaps")
+	eq(st.distance_to(0, Vector2i(2, y + 3 + 9)), 9, "below")

@@ -1,8 +1,8 @@
-class_name CrashedShip extends Node2D
-## The recharge point at the player's crashed ship: sits at the middle of the base hull
-## section (placed by Surface) and recharges players within Tunables.recharge_radius_px.
-## The hull itself is tiles now (Structures, ArtProvider.wreck_art); this node only draws
-## the recharge ring. Entering and repairing the ship is milestone 4.
+class_name RechargePoint extends Node2D
+## A place that recharges players within Tunables.recharge_radius_px: the crashed ship's base
+## section (placed by Surface) and every hull section once it is dug out (placed by Salvage).
+## The hull itself is tiles (Structures, ArtProvider.wreck_art); this node only draws the
+## recharge ring while someone is in range.
 
 var _t: float = 0.0
 var _charging: bool = false

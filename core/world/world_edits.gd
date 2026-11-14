@@ -40,6 +40,26 @@ func wreck_shows(cell: Vector2i) -> bool:
 	return false
 
 
+## True when any hull tile of section `i` shows (see wreck_shows).
+func section_showing(i: int) -> bool:
+	var p := sampler.structures.placements[i]
+	for y in p.size.y:
+		for x in p.size.x:
+			if p.solid[y * p.size.x + x] != 0 and wreck_shows(p.cell + Vector2i(x, y)):
+				return true
+	return false
+
+
+## How far section `i` is dug out: the share, 0 to 1, of the cells touching its hull that are open air.
+func section_uncovered(i: int) -> float:
+	var p := sampler.structures.placements[i]
+	var open := 0
+	for d in p.around:
+		if tile(p.cell + d) == WorldGen.Tile.AIR:
+			open += 1
+	return float(open) / p.around.size()
+
+
 ## Records the diff and returns the old id. Setting a cell back to its generated value
 ## removes the diff, so the table never holds redundant entries.
 func set_tile(cell: Vector2i, id: int) -> int:

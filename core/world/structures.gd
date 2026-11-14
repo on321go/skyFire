@@ -26,6 +26,7 @@ class Placement extends RefCounted:
 	var turns: int              # quarter turns clockwise
 	var flip: bool              # mirrored left-right before turning
 	var shown: bool             # always drawn as hull, never hidden as ground (the base)
+	var around: Array[Vector2i] # the cells touching the hull (corners count), relative to `cell`: dig these out to uncover it
 
 
 var placements: Array[Placement] = []
@@ -76,6 +77,20 @@ func touches(origin: Vector2i, side: int) -> bool:
 		if posmod(p.cell.x - origin.x, _ring) < side or posmod(origin.x - p.cell.x, _ring) < p.size.x:
 			return true
 	return false
+
+
+## How many tiles from `cell` to the nearest edge of section `i`'s rectangle (0 inside it;
+## corners count as one step; the short way round the ring).
+func distance_to(i: int, cell: Vector2i) -> int:
+	var p := placements[i]
+	var dx := posmod(cell.x - p.cell.x, _ring)                # 0..size.x-1 is inside
+	var x_gap := 0 if dx < p.size.x else mini(dx - p.size.x + 1, _ring - dx)
+	var y_gap := maxi(maxi(p.cell.y - cell.y, cell.y - (p.cell.y + p.size.y - 1)), 0)
+	return maxi(x_gap, y_gap)
+
+
+static func _filled(p: Placement, x: int, y: int) -> bool:
+	return x >= 0 and y >= 0 and x < p.size.x and y < p.size.y and p.solid[y * p.size.x + x] != 0
 
 
 func find(id: StringName) -> Placement:
@@ -160,6 +175,16 @@ func _section(spec: Dictionary, turns: int, flip: bool) -> Placement:
 
 func _add(p: Placement) -> void:
 	p.cell.x = posmod(p.cell.x, _ring)
+	for y in range(-1, p.size.y + 1):
+		for x in range(-1, p.size.x + 1):
+			if _filled(p, x, y):
+				continue
+			var touching := false
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					touching = touching or _filled(p, x + dx, y + dy)
+			if touching:
+				p.around.append(Vector2i(x, y))
 	placements.append(p)
 
 

@@ -13,3 +13,7 @@ mouse_filter = 2
 
 [node name="Seed" type="Label" parent="."]
 theme_override_font_sizes/font_size = 8
+
+[node name="Parts" type="Label" parent="."]
+mouse_filter = 2
+theme_override_font_sizes/font_size = 8

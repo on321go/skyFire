@@ -11,7 +11,7 @@ const STATS_WINDOW_S := 2.0
 @onready var _debug_camera: Camera2D = $DebugCamera
 @onready var _stats: Label = $DebugLayer/Stats
 @onready var _touch: CanvasLayer = $TouchLayer
-@onready var _ship: CrashedShip = $CrashedShip
+@onready var _ship: RechargePoint = $CrashedShip
 
 var _ship_home := Vector2.ZERO     # canonical position
 
@@ -61,7 +61,7 @@ func _on_ring_wrapped(shift_px: float, who: Astronaut) -> void:
 
 func _place_stats() -> void:
 	_stats.visible = OS.is_debug_build()
-	_stats.position = Game.safe_inset() + Vector2(4.0, 14.0)      # under the energy bar
+	_stats.position = Game.safe_inset() + Vector2(4.0, 22.0)      # under the energy bar and the ship-parts count
 
 
 func _on_tile_changed(_cell: Vector2i, _old_id: int, new_id: int, by: int) -> void:

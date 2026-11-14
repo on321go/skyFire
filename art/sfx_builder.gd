@@ -31,6 +31,22 @@ static func chime() -> AudioStreamWAV:
 	return _wav(samples)
 
 
+## Three rising notes: a piece of the ship found. Played lower when one is fully dug out.
+static func fanfare() -> AudioStreamWAV:
+	var notes: PackedFloat32Array = [659.3, 830.6, 987.8]        # E5, G#5, B5
+	var step := 0.11
+	var n := int(RATE * (step * notes.size() + 0.5))
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	for k in notes.size():
+		var start := int(RATE * step * k)
+		for i in range(start, n):
+			var t := float(i - start) / RATE
+			var env := exp(-t * 6.0) * minf(1.0, (i - start) / 40.0)
+			samples[i] += (sin(TAU * notes[k] * t) * 0.3 + sin(TAU * notes[k] * 2.0 * t) * 0.1) * env
+	return _wav(samples)
+
+
 ## Low thud for a tile the laser cannot cut.
 static func dull() -> AudioStreamWAV:
 	var n := int(RATE * 0.14)
