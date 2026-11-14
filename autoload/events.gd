@@ -16,3 +16,7 @@ signal section_uncovered(id: StringName, done: int, total: int)
 ## changes; `id` is empty when the player is not beside a section that still needs digging.
 @warning_ignore("unused_signal")
 signal section_progress(player: int, id: StringName, progress: float)
+## The detector: how strong the signal from the nearest hull section still to dig is for a
+## player, 0 (out of range) to Salvage.SIGNAL_BARS. No direction. -1 when none are left.
+@warning_ignore("unused_signal")
+signal section_signal(player: int, bars: int)

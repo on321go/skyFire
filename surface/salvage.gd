@@ -4,6 +4,9 @@ class_name Salvage extends Node2D
 ##              some of its hull shows. A soft bell; Events.section_found.
 ##   progress:  while a player is that close to a section that is not dug out yet, the HUD
 ##              shows how far along it is. Events.section_progress.
+##   signal:    the detector. How close each player is to the nearest section still to dig,
+##              as 0 to SIGNAL_BARS bars with no direction: a game of warmer and colder.
+##              Events.section_signal.
 ##   uncovered: Tunables.uncover_fraction of the tiles touching its hull are open air.
 ##              Fanfare; Events.section_uncovered; the HUD count goes up and the section
 ##              becomes a recharge point.
@@ -11,11 +14,14 @@ class_name Salvage extends Node2D
 ## decides whether the bell rings again, and is not saved.
 ## Sits before ChunkManager in the scene, so recharge rings draw behind the terrain.
 
+const SIGNAL_BARS := 5
+
 var _found: Dictionary[int, bool] = {}
 var _points: Dictionary[int, RechargePoint] = {}     # section index -> its recharge point, once uncovered
 var _homes: Dictionary[int, float] = {}              # section index -> canonical x of that point
 var _dirty: Dictionary[int, bool] = {}               # sections with a tile changed near them
 var _shown: Dictionary[int, String] = {}             # player id -> the progress last sent for them
+var _bars: Dictionary[int, int] = {}                 # player id -> the signal last sent for them
 var _tick := 0
 var _started := false                                # false during the first check: no sounds for what was already dug out
 var _fanfare := AudioStreamPlayer.new()
@@ -67,8 +73,13 @@ func _check() -> void:
 	for p in Game.players:
 		var cell := WorldCoords.px_to_cell(p.position)
 		var nearest := -1                            # the closest section still to dig that this player is beside
+		var closest := -1                            # tiles to the closest section still to dig, however far
 		for i in range(1, st.placements.size()):
-			if _points.has(i) or st.distance_to(i, cell) > Game.t.find_radius_tiles:
+			if _points.has(i):
+				continue
+			if closest < 0 or st.distance_to(i, cell) < closest:
+				closest = st.distance_to(i, cell)
+			if st.distance_to(i, cell) > Game.t.find_radius_tiles:
 				continue
 			if not _found.has(i) and Game.edits.section_showing(i):
 				_find(i)
@@ -80,6 +91,13 @@ func _check() -> void:
 		if _shown.get(p.player_id, " 0.000") != key:
 			_shown[p.player_id] = key
 			Events.section_progress.emit(p.player_id, id, progress)
+		var bars := -1
+		if closest >= 0:
+			var strength := 1.0 - float(closest) / Game.t.detector_range_tiles
+			bars = 0 if strength <= 0.0 else clampi(ceili(strength * SIGNAL_BARS), 1, SIGNAL_BARS)
+		if _bars.get(p.player_id, -2) != bars:
+			_bars[p.player_id] = bars
+			Events.section_signal.emit(p.player_id, bars)
 
 
 func _find(i: int) -> void:

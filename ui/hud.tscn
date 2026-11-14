@@ -18,3 +18,8 @@ theme_override_font_sizes/font_size = 8
 mouse_filter = 2
 theme_override_constants/line_spacing = -2
 theme_override_font_sizes/font_size = 8
+
+[node name="Signal" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2
