@@ -6,9 +6,13 @@ extends Node
 signal tile_changed(cell: Vector2i, old_id: int, new_id: int, by: int)
 @warning_ignore("unused_signal")
 signal energy_changed(player: int, value: float)
-## A player has come across a buried hull section of the crashed ship (Salvage).
+## A player has come across a hull section of the crashed ship for the first time (Salvage).
 @warning_ignore("unused_signal")
-signal section_found(id: StringName, found: int, total: int)
-## A hull section has been dug out; it is now a recharge point.
+signal section_found(id: StringName)
+## A hull section has been dug out; it is now a recharge point. `done` of `total` so far.
 @warning_ignore("unused_signal")
-signal section_uncovered(id: StringName)
+signal section_uncovered(id: StringName, done: int, total: int)
+## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
+## changes; `id` is empty when the player is not beside a section that still needs digging.
+@warning_ignore("unused_signal")
+signal section_progress(player: int, id: StringName, progress: float)

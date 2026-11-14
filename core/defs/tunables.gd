@@ -25,7 +25,7 @@ class_name Tunables extends Resource
 @export var recharge_glow: float = 30.0      # energy/s standing next to glow crystals
 @export var glow_radius_tiles: int = 2       # how close "next to" is
 @export var recharge_trickle: float = 2.0    # energy/s everywhere, always: you can never be stranded
-@export var find_radius_tiles: int = 8        # a hull section counts as found when a player is this close to a part of it that shows
+@export var find_radius_tiles: int = 8        # beside a hull section: found on first sight, and the HUD shows its progress
 @export var uncover_fraction: float = 0.8    # share of the tiles around a section that must be open before it is dug out
 @export var salvage_check_ticks: int = 10    # how often the hull sections are checked
 @export var recharge_radius_px: float = 150.0   # recharge range around the middle of the crashed ship's base section

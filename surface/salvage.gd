@@ -1,32 +1,39 @@
 class_name Salvage extends Node2D
 ## Watches the crashed ship's buried hull sections (Structures; every placement but the base).
-##   found:     a player comes within Tunables.find_radius_tiles of a section while some of
-##              its hull shows. Events.section_found; the HUD counts these.
-##   uncovered: Tunables.uncover_fraction of the tiles around it are open air.
-##              Events.section_uncovered; the section becomes a recharge point.
-## "Uncovered" is read from the tiles, so it survives a reload by itself. "Found" is only
-## remembered for the session: the save (step 11) must store it.
+##   found:     a player first comes within Tunables.find_radius_tiles of a section while
+##              some of its hull shows. A soft bell; Events.section_found.
+##   progress:  while a player is that close to a section that is not dug out yet, the HUD
+##              shows how far along it is. Events.section_progress.
+##   uncovered: Tunables.uncover_fraction of the tiles touching its hull are open air.
+##              Fanfare; Events.section_uncovered; the HUD count goes up and the section
+##              becomes a recharge point.
+## "Uncovered" is read from the tiles, so it survives a reload by itself. "Found" only
+## decides whether the bell rings again, and is not saved.
 ## Sits before ChunkManager in the scene, so recharge rings draw behind the terrain.
 
 var _found: Dictionary[int, bool] = {}
 var _points: Dictionary[int, RechargePoint] = {}     # section index -> its recharge point, once uncovered
 var _homes: Dictionary[int, float] = {}              # section index -> canonical x of that point
 var _dirty: Dictionary[int, bool] = {}               # sections with a tile changed near them
+var _shown: Dictionary[int, String] = {}             # player id -> the progress last sent for them
 var _tick := 0
-var _sound := AudioStreamPlayer.new()
+var _started := false                                # false during the first check: no sounds for what was already dug out
+var _fanfare := AudioStreamPlayer.new()
+var _bell := AudioStreamPlayer.new()
 
 
 func _ready() -> void:
-	_sound.stream = SfxBuilder.fanfare()
-	_sound.max_polyphony = 2
-	add_child(_sound)
+	_fanfare.stream = SfxBuilder.fanfare()
+	_bell.stream = SfxBuilder.chime()
+	add_child(_fanfare)
+	add_child(_bell)
 	Events.tile_changed.connect(_on_tile_changed)
 	for i in range(1, Game.edits.sampler.structures.placements.size()):
 		_dirty[i] = true                             # first pass: one may already be dug out
 
 
-func found_count() -> int:
-	return _found.size()
+func uncovered_count() -> int:
+	return _points.size()
 
 
 func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
@@ -56,39 +63,46 @@ func _check() -> void:
 			_dirty.erase(i)
 			if Game.edits.section_uncovered(i) >= Game.t.uncover_fraction:
 				_uncover(i)
-		if not _found.has(i) and _player_near(i) and Game.edits.section_showing(i):
-			_find(i)
-
-
-func _player_near(i: int) -> bool:
-	var st := Game.edits.sampler.structures
+	_started = true
 	for p in Game.players:
-		if st.distance_to(i, WorldCoords.px_to_cell(p.position)) <= Game.t.find_radius_tiles:
-			return true
-	return false
+		var cell := WorldCoords.px_to_cell(p.position)
+		var nearest := -1                            # the closest section still to dig that this player is beside
+		for i in range(1, st.placements.size()):
+			if _points.has(i) or st.distance_to(i, cell) > Game.t.find_radius_tiles:
+				continue
+			if not _found.has(i) and Game.edits.section_showing(i):
+				_find(i)
+			if _found.has(i) and (nearest < 0 or st.distance_to(i, cell) < st.distance_to(nearest, cell)):
+				nearest = i
+		var id := &"" if nearest < 0 else st.placements[nearest].id
+		var progress := 0.0 if nearest < 0 else minf(Game.edits.section_uncovered(nearest) / Game.t.uncover_fraction, 1.0)
+		var key := "%s %.3f" % [id, progress]
+		if _shown.get(p.player_id, " 0.000") != key:
+			_shown[p.player_id] = key
+			Events.section_progress.emit(p.player_id, id, progress)
 
 
 func _find(i: int) -> void:
 	_found[i] = true
-	var st := Game.edits.sampler.structures
-	_play(1.0)
-	Events.section_found.emit(st.placements[i].id, _found.size(), st.placements.size() - 1)
+	_play(_bell, 0.8)
+	Events.section_found.emit(Game.edits.sampler.structures.placements[i].id)
 
 
 func _uncover(i: int) -> void:
-	if not _found.has(i):
-		_find(i)
-	var p := Game.edits.sampler.structures.placements[i]
+	_found[i] = true
+	var st := Game.edits.sampler.structures
+	var p := st.placements[i]
 	var point := RechargePoint.new()
 	point.position = WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	_homes[i] = point.position.x
 	_points[i] = point
 	add_child(point)
-	_play(0.75)
-	Events.section_uncovered.emit(p.id)
+	if _started:
+		_play(_fanfare, 1.0)
+	Events.section_uncovered.emit(p.id, _points.size(), st.placements.size() - 1)
 
 
-func _play(pitch: float) -> void:
-	_sound.volume_db = Game.t.sfx_volume_db
-	_sound.pitch_scale = pitch
-	_sound.play()
+func _play(sound: AudioStreamPlayer, pitch: float) -> void:
+	sound.volume_db = Game.t.sfx_volume_db
+	sound.pitch_scale = pitch
+	sound.play()

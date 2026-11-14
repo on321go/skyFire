@@ -19,7 +19,7 @@ static func click() -> AudioStreamWAV:
 	return _wav(samples)
 
 
-## Bright two-partial bell for ore.
+## Bright two-partial bell for ore; played lower when a piece of the ship is first found.
 static func chime() -> AudioStreamWAV:
 	var n := int(RATE * 0.4)
 	var samples := PackedFloat32Array()
@@ -31,7 +31,7 @@ static func chime() -> AudioStreamWAV:
 	return _wav(samples)
 
 
-## Three rising notes: a piece of the ship found. Played lower when one is fully dug out.
+## Three rising notes: a piece of the ship dug out.
 static func fanfare() -> AudioStreamWAV:
 	var notes: PackedFloat32Array = [659.3, 830.6, 987.8]        # E5, G#5, B5
 	var step := 0.11
