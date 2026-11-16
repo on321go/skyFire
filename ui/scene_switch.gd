@@ -15,24 +15,29 @@ var _button := Button.new()
 
 func _ready() -> void:
 	layer = 15                                   # over the touch sticks, under the tuning panel
-	var t := Game.t
 	_button.text = label
 	_button.focus_mode = Control.FOCUS_NONE      # Space and Enter stay with the game
 	_button.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
-	_button.add_theme_font_size_override(&"font_size", FONT_SIZE)
-	_button.add_theme_color_override(&"font_color", t.color_astronaut)
+	dress(_button)
+	_button.pressed.connect(_on_pressed)
+	add_child(_button)
+	Game.scale_changed.connect(_place)
+	_button.resized.connect(_place)
+	_place()
+
+
+## The game's plain button look: blueprint outline, white text. Shared with the launch toy.
+static func dress(button: Button) -> void:
+	var t := Game.t
+	button.add_theme_font_size_override(&"font_size", FONT_SIZE)
+	button.add_theme_color_override(&"font_color", t.color_astronaut)
 	for state: StringName in [&"normal", &"hover", &"pressed"]:
 		var box := StyleBoxFlat.new()
 		box.bg_color = Color(t.color_dim if state != &"normal" else t.color_bg, 0.9)
 		box.border_color = t.color_line
 		box.set_border_width_all(1)
 		box.set_content_margin_all(3.0)
-		_button.add_theme_stylebox_override(state, box)
-	_button.pressed.connect(_on_pressed)
-	add_child(_button)
-	Game.scale_changed.connect(_place)
-	_button.resized.connect(_place)
-	_place()
+		button.add_theme_stylebox_override(state, box)
 
 
 ## Bottom-left, inside the display's safe area (rounded corners, home indicator).

@@ -2,7 +2,8 @@ extends SceneTree
 ## Headless smoke test of the launch toy, run by tools/check.sh: boots space/launch_toy.tscn
 ## and flies the ship through a scripted FlightInput. Build step 4's check: it holds through
 ## ignition, lifts off, tips over and falls back. Build step 5's: with the engine off the
-## ship follows the line drawn for it.
+## ship follows the line drawn for it. Build step 7's: it lands softly and takes off again
+## three times, refuelling between, and is towed home when it runs dry in the air.
 ## Exits non-zero on a failure; check.sh also fails on any script error in the log.
 ## Scripts run with -s compile before autoloads exist, so the scene's nodes are reached
 ## through Node and get() (see tools/smoke.gd).
@@ -21,6 +22,10 @@ var _hit := 0
 var _hit_at := -1
 var _line: Node2D
 var _off_line := 0.0
+var _phase := 0
+var _phase_tick := 0
+var _stage := 0
+var _soft := 0
 var _drawn := PackedVector2Array()
 
 
@@ -88,12 +93,63 @@ func _physics_process(_delta: float) -> bool:
 		_hit_at = _tick
 	if _tick < 3000 and _hit_at < 0:
 		return false
-	_check(_hit_at > 0, "fell back to the ground")
-	_check(_off_line < 4.0, "engine off, the ship stayed within 4 px of its line all the way down (worst %.2f)" % _off_line)
-	_check(_hit != FlightState.Impact.SOFT, "and that was not a soft landing")
-	_check((_ship.get("strip") as Vector2).x > 20.0, "came down to the right of the pad")
-	print("smoke_flight: released at tick %d, top %.0f px, shake on the pad %.1f px, off its line by at most %.2f px, back on the ground at tick %d (%s), %d failures" % [
-		_left_pad_at, _top, _shake_pad, _off_line, _hit_at, ["none", "soft", "too fast", "tipped"][_hit], _fails.size()])
+	if _phase == 0:
+		_check(_hit_at > 0, "fell back to the ground")
+		_check(_hit != FlightState.Impact.SOFT, "and that was not a soft landing")
+		_check((_ship.get("strip") as Vector2).x > 20.0, "came down to the right of the pad")
+		_check(_off_line < 4.0, "engine off, the ship stayed within 4 px of its line all the way down (worst %.2f)" % _off_line)
+		_check(String(_toy.call("_message_text")).ends_with("!"), "the hard landing is announced (%s)" % _toy.call("_message_text"))
+		_check(float(_cam.get("kick")) > 0.0, "and jolts the camera")
+		_inp.land_assist = true
+		_phase = 1
+		_phase_tick = _tick
+	# Build step 7's check: land and take off again three times, softly, refuelling between.
+	if _phase >= 1 and _phase <= 3:
+		var since := _tick - _phase_tick
+		if _stage == 0:                                    # wait on the ground with the engines off until the tank is full
+			_inp.throttle = 0.0
+			if s.landed and s.fuel >= _def.fuel_max:
+				_stage = 1
+			elif since == 60 and s.landed:
+				_check(String(_toy.call("_message_text")).begins_with("REFUELLING"), "refuelling is shown (%s)" % _toy.call("_message_text"))
+		elif _stage == 1:                                  # up
+			_inp.throttle = 1.0
+			if height > 60.0:
+				_stage = 2
+		elif _stage == 2:                                  # and down again at a walking pace, on the throttle
+			var up := s.pos.normalized()
+			var want := _def.mu() / s.pos.length_squared() + 3.0 * (-22.0 - s.vel.dot(up))
+			_inp.throttle = clampf(want * FlightModel.mass(_def, s) / FlightModel.thrust_at(_def, height), 0.0, 1.0)
+			if s.impact != FlightState.Impact.NONE:
+				_check(s.impact == FlightState.Impact.SOFT, "landing %d is soft" % _phase)
+				_soft += 1 if s.impact == FlightState.Impact.SOFT else 0
+				_stage = 0
+				_phase += 1
+				_phase_tick = _tick
+		if since > 3600:
+			_check(false, "landing %d did not finish (stage %d, height %.0f)" % [_phase, _stage, height])
+			_phase = 4
+		return false
+	if _phase == 4:                                        # the tow: run dry in the air
+		_inp.throttle = 1.0
+		if not s.landed and height > 30.0:
+			s.fuel = 0.0
+			_phase = 5
+			_phase_tick = _tick
+		elif _tick - _phase_tick > 900:
+			_check(false, "never got off the ground for the tow test")
+			_phase = 6
+		return false
+	if _phase == 5:
+		if _tick - _phase_tick < 3:
+			return false
+		_check(bool(_toy.call("_needs_tow")) and _toy.call("_message_text") == "OUT OF FUEL", "out of fuel in the air: a tow is offered")
+		_toy.call("_tow_home")
+		s = _ship.get("state")
+		_check(s.landed and s.fuel == _def.fuel_max and absf((_ship.get("strip") as Vector2).x) < 0.01, "the tow puts the ship back on the pad with a full tank")
+		_check(not bool(_toy.call("_needs_tow")), "and the offer goes away")
+	print("smoke_flight: released at tick %d, top %.0f px, shake on the pad %.1f px, off its line by at most %.2f px, hard landing at tick %d (%s), then %d soft landings of 3 and a tow, %d failures" % [
+		_left_pad_at, _top, _shake_pad, _off_line, _hit_at, ["none", "soft", "too fast", "tipped"][_hit], _soft, _fails.size()])
 	for f in _fails:
 		printerr("smoke_flight: FAILED: ", f)
 	quit(mini(_fails.size(), 125))

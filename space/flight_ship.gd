@@ -7,6 +7,10 @@ class_name FlightShip extends Node2D
 ## FlightState.pos is the point under the ship's feet. The hull turns about its middle,
 ## which is `_pivot_up` px above that point.
 
+## The ship met the ground: a FlightState.Impact, and how fast it was going (px/s).
+signal touched(impact: int, speed: float)
+
+const RIGHTING := 0.12         # share of the remaining lean a landed hull loses each tick as it settles upright
 const BELL_PX := 24.0          # how far engine bells and landing legs hang below the hull (HullBuilder)
 
 var def: FlightDef
@@ -20,6 +24,7 @@ var last_impact: int = FlightState.Impact.NONE
 var since_impact_s: float = 0.0
 
 var _pivot_up: float = 0.0
+var _half_wide: float = 0.0
 # Where the hull was at the last physics tick and the one before. It is drawn between the
 # two, so it moves every frame on a screen faster than the 60 Hz the flight is stepped at
 # (a 120 Hz display otherwise shows each position twice: fast motion stutters and doubles).
@@ -36,6 +41,7 @@ func _ready() -> void:
 	var rows := PackedStringArray(spec["rows"])
 	var core := Vector2(rows[0].length(), rows.size()) * HullBuilder.CELL
 	_pivot_up = core.y * 0.5 + BELL_PX
+	_half_wide = core.x * 0.5
 	var nozzles := PackedVector2Array()
 	for r in rows.size():
 		for c in rows[r].length():
@@ -83,6 +89,7 @@ func air() -> float:
 
 func _physics_process(delta: float) -> void:
 	var before := StripMap.to_strip(def, state.pos).x
+	var speed := state.vel.length()
 	FlightModel.step(def, state, input, delta)
 	var now := StripMap.to_strip(def, state.pos)
 	strip = Vector2(strip.x + StripMap.dx(def, before, now.x), now.y)
@@ -90,6 +97,8 @@ func _physics_process(delta: float) -> void:
 	if state.impact != FlightState.Impact.NONE:
 		last_impact = state.impact
 		since_impact_s = 0.0
+		touched.emit(state.impact, speed)
+		_fx.puff(Vector2(strip.x, 0.0), clampf(speed / 120.0, 0.25, 1.0))
 	_place()
 	_fx.update(power(), -strip.y, Vector2(strip.x, 0.0))
 
@@ -104,4 +113,10 @@ func _place() -> void:
 	_from_pos = _to_pos
 	_from_rot = _to_rot
 	_to_rot = StripMap.angle_to_strip(state.pos, state.heading) + PI / 2.0
-	_to_pos = strip + Vector2(0.0, -_pivot_up)
+	if state.landed:
+		# The model stands a landed ship upright at once; the hull is seen to settle there.
+		_to_rot = lerp_angle(_from_rot, _to_rot, RIGHTING)
+	# The model knows the ship as one point, under its feet when upright. The hull turns
+	# about its middle, held high enough that a leaning hull rests on its lowest edge
+	# instead of sinking into the ground.
+	_to_pos = strip + Vector2(0.0, -(_pivot_up * absf(cos(_to_rot)) + _half_wide * absf(sin(_to_rot))))

@@ -17,8 +17,9 @@ spec is `docs/tech-spec-m1.md`.
 | 4. Ship on the pad | Done (2026-11-16). Seen only as still frames from a software renderer (see "Launch toy" below). **Joey has not flown it yet**: motion, shake and feel are unjudged |
 | 5. Trajectory line | Built and flown (2026-11-16): "worked as expected, but I don't really like it". **Switched off and tabled by Joey**; he wants to think of a better way to show it |
 | 6. Zoom and the round view | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "fly to orbit on the Mac; no jump at the handover" |
-| 7. Landing and relaunch | Next |
-| 8 to 10 | Not started |
+| 7. Landing and relaunch | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "land and take off again three times" |
+| 8. Feel | Next. Much of it exists already from his rounds of feedback (shake, flame, ground smoke, re-entry burn, the escape and orbit moments); still missing from the spec's list: a much longer flame column, rumble and engine sound, haptics |
+| 9 to 10 | Not started |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -471,6 +472,32 @@ Three changes, none flown by him yet:
 - **What he wants low orbit to hold, for milestone 6:** "derelict ships, satellites,
   asteroids, space junk and the rest", found by flying round in the 20% view; the planet
   view is for deciding where to go back down.
+
+**Step 7, landing and relaunch (2026-11-16).** Joey on the 4x space engines: "the changes
+are great. Lets proceed."
+- The model already told soft from hard landings, bounced, and refuelled a landed ship
+  with the throttle at zero (step 1). This step is everything round it.
+- **One message line** in the upper middle of the screen (`launch_toy.gd`
+  `_message_text()`), most urgent first: OUT OF FUEL; for two seconds after touching down
+  LANDED, TOO FAST! or TIPPED OVER!; REFUELLING n% while a landed ship fills; and a
+  blinking TOO FAST while the landing assist is on, the ship is under 240 px, descending
+  and above `safe_speed` (40). The debug readout no longer repeats the landing.
+- **Touchdown:** `FlightShip.touched(impact, speed)`; a soft click or a dull thud (the
+  digging game's sounds), a camera jolt on a hard one (`FlightCamera.kick`), and dust thrown
+  both ways (`RocketFx.puff()`).
+- **The hull no longer sinks into the ground when it lands leaning:** it is held high
+  enough to rest on its lowest edge, and a landed hull settles upright over a few ticks
+  instead of snapping (`FlightShip._place()`). The model is unchanged: still one point.
+- **Tow home:** out of fuel and not on the ground shows a TOW HOME button; H or gamepad Y
+  does the same (new Input Map action `tow`). It puts the ship on the pad with a full
+  tank. R (debug) still does that at any time.
+- `tools/smoke_flight.gd` now also lands softly and relaunches three times on a
+  scripted throttle, refuelling between, then runs dry in the air and takes the tow.
+- **Not in this step, and worth knowing:** an engine-off fall always ends as a hard
+  landing (it settles near 65 px/s; soft is under 40), so landing needs the engine; any
+  flat ground is a landing site, the pad is not special; there is no damage.
+- Seen as stills: the hard-landing message with the hull leaning on its edge, REFUELLING,
+  the tow button. Not seen or heard: the settle upright, the jolt, the dust, the sounds.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

@@ -20,6 +20,7 @@ const GROUND_REACH := 96.0                     # px: the exhaust reaches the gro
 var _flames: Array[CPUParticles2D] = []
 var _trails: Array[CPUParticles2D] = []
 var _ground: Array[CPUParticles2D] = []
+var _puffs: Array[CPUParticles2D] = []
 
 
 ## `nozzles`: where each bell's exhaust leaves, in the ship's own space.
@@ -64,6 +65,20 @@ func build(nozzles: PackedVector2Array) -> void:
 		g.emission_rect_extents = Vector2(20.0, 3.0)
 		g.color_ramp = _ramp([Color(puff, 0.0), puff, Color(puff, 0.0)], [0.0, 0.1, 1.0])
 		_ground.append(g)
+	for side: float in [-1.0, 1.0]:
+		var p := _emitter(40, 1.4)                           # dust thrown out by a touchdown
+		p.one_shot = true
+		p.explosiveness = 0.9
+		p.local_coords = false
+		p.direction = Vector2(side, -0.25)
+		p.spread = 22.0
+		p.damping_min = 60.0
+		p.damping_max = 140.0
+		p.gravity = Vector2(0.0, -10.0)
+		p.scale_amount_min = 3.0
+		p.scale_amount_max = 8.0
+		p.color_ramp = _ramp([Color(puff, 0.0), puff, Color(puff, 0.0)], [0.0, 0.1, 1.0])
+		_puffs.append(p)
 	update(0.0, 0.0, Vector2.ZERO)
 
 
@@ -88,6 +103,17 @@ func update(power: float, height: float, ground_at: Vector2) -> void:
 		g.global_position = ground_at + Vector2((i * 2 - 1) * 30.0, -4.0)
 		g.initial_velocity_min = GROUND_SPEED.x * (0.3 + 0.7 * near)
 		g.initial_velocity_max = GROUND_SPEED.y * (0.3 + 0.7 * near)
+
+
+## A burst of dust at a touchdown. `at`: the point on the ground, in world space. `strength` 0 to 1.
+func puff(at: Vector2, strength: float) -> void:
+	for i in _puffs.size():
+		var p := _puffs[i]
+		p.global_rotation = 0.0
+		p.global_position = at + Vector2((i * 2 - 1) * 40.0, -3.0)
+		p.initial_velocity_min = 60.0 * strength
+		p.initial_velocity_max = 260.0 * strength
+		p.restart()
 
 
 func _emitter(amount: int, lifetime: float) -> CPUParticles2D:

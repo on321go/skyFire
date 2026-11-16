@@ -3,6 +3,7 @@ extends Node2D
 ## press F6. Build step 4: the ship on the pad, strip view, keyboard.
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
+##   H      tow home, when the tank is empty in flight (also the button that appears)
 ##   M      the planet view on and off: the whole planet, to see where you are and choose where to go
 ## The dotted trajectory line (build step 5) is switched off; L shows it (debug).
 
@@ -12,6 +13,9 @@ const STATS_WINDOW_S := 2.0
 ## Far out the hull is a few pixels: below this zoom a marker takes its place.
 const MARKER_ZOOM := 0.11
 const MARKER_PX := 4.0
+const MESSAGE_FONT := 12
+const MESSAGE_Y := 0.2         # share of the view's height, from the top
+const KICK_PX := 7.0           # screen px of jolt for the hardest landing
 const MOMENT_GAP_S := 3.0      # an ending that flickers at its edge does not flash and chime again within this
 const ENDING_WORDS: Dictionary[int, String] = {
 	Trajectory.Ending.LANDS: "COMING BACK DOWN", Trajectory.Ending.ORBIT: "IN ORBIT", Trajectory.Ending.ESCAPE: "ESCAPING"}
@@ -32,6 +36,10 @@ var _window_s: float = 0.0
 var _since_moment_s: float = MOMENT_GAP_S
 var _sound_escape := AudioStreamPlayer.new()
 var _sound_orbit := AudioStreamPlayer.new()
+var _sound_thud := AudioStreamPlayer.new()
+var _sound_down := AudioStreamPlayer.new()
+var _message := Label.new()        # the one line in the middle of the screen: landings, warnings, refuelling
+var _tow := Button.new()
 
 
 func _enter_tree() -> void:
@@ -57,8 +65,24 @@ func _ready() -> void:
 	_line.ending_changed.connect(_on_ending_changed)
 	_sound_escape.stream = SfxBuilder.fanfare()
 	_sound_orbit.stream = SfxBuilder.chime()
-	add_child(_sound_escape)
-	add_child(_sound_orbit)
+	_sound_thud.stream = SfxBuilder.dull()
+	_sound_down.stream = SfxBuilder.click()
+	for sound: AudioStreamPlayer in [_sound_escape, _sound_orbit, _sound_thud, _sound_down]:
+		add_child(sound)
+	_ship.touched.connect(_on_touched)
+	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_message.add_theme_font_size_override(&"font_size", MESSAGE_FONT)
+	_message.add_theme_color_override(&"font_color", Game.t.color_astronaut)
+	_message.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
+	_message.add_theme_constant_override(&"outline_size", 4)
+	$DebugLayer.add_child(_message)
+	_tow.text = "TOW HOME  (H)"
+	_tow.focus_mode = Control.FOCUS_NONE
+	SceneSwitch.dress(_tow)
+	_tow.pressed.connect(_tow_home)
+	_tow.resized.connect(_place_info)
+	$DebugLayer.add_child(_tow)
 	_camera.target = _ship
 	_camera.space_at = DEF.atmo_height
 	_camera.planet_radius = DEF.radius()
@@ -87,6 +111,8 @@ func _process(delta: float) -> void:
 	_view.round_view = _camera.far               # the round planet comes with the planet view
 	_marker.queue_redraw()
 	_info.text = _info_text()
+	_message.text = _message_text()
+	_tow.visible = _needs_tow()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -140,8 +166,58 @@ func _draw_marker() -> void:
 			Color(Game.t.color_astronaut, a))
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"tow") and _needs_tow():
+		_tow_home()
+
+
+## A landing: the sound of it, a jolt if it was hard. The ship throws its own dust.
+func _on_touched(impact: int, speed: float) -> void:
+	var hard := impact != FlightState.Impact.SOFT
+	var sound := _sound_thud if hard else _sound_down
+	sound.volume_db = Game.t.sfx_volume_db
+	sound.pitch_scale = 1.0 if hard else 0.6
+	sound.play()
+	if hard:
+		_camera.kick = KICK_PX * clampf(speed / 120.0, 0.3, 1.0)
+
+
+## Out of fuel and not on the ground: nothing the player can do but be fetched.
+func _needs_tow() -> bool:
+	return _ship.state.fuel <= 0.0 and not _ship.state.landed
+
+
+## Back to the launch pad with a full tank (spec section 6; a scrap fee comes with the real game).
+func _tow_home() -> void:
+	_ship.to_pad()
+	_ship.input.throttle = 0.0
+
+
+## The one line the player needs right now, most urgent first; empty most of the time.
+func _message_text() -> String:
+	var s := _ship.state
+	if _needs_tow():
+		return "OUT OF FUEL"
+	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
+		return ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
+	if s.landed:
+		if s.ignition <= 0.0 and s.fuel < DEF.fuel_max:
+			return "REFUELLING %d%%" % roundi(s.fuel / DEF.fuel_max * 100.0)
+		return ""
+	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
+	if _ship.input.land_assist and FlightModel.altitude(DEF, s) < DEF.assist_height and s.vel.dot(s.pos) < 0.0 \
+			and s.vel.length() > DEF.safe_speed and Time.get_ticks_msec() % 600 < 400:
+		return "TOO FAST"
+	return ""
+
+
 func _place_info() -> void:
 	_info.position = Game.safe_inset() + Vector2(3.0, 2.0)
+	var view := get_viewport().get_visible_rect().size
+	_message.position = Vector2(0.0, view.y * MESSAGE_Y)
+	_message.size = Vector2(view.x, 0.0)
+	_tow.size = Vector2.ZERO                     # no bigger than its words
+	_tow.position = Vector2((view.x - _tow.size.x) * 0.5, view.y * MESSAGE_Y + MESSAGE_FONT + 10.0)
 
 
 func _info_text() -> String:
@@ -157,8 +233,6 @@ func _info_text() -> String:
 		status = "RE-ENTRY"
 	if ENDING_WORDS.has(_line.ending):
 		status += "  -  " + ENDING_WORDS[_line.ending]
-	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
-		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
 	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  M planet view  R pad  L line\n%d fps  worst %.0f ms (2s)" % [
 		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
 		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status,

@@ -36,6 +36,8 @@ var far: float = 0.0
 var _far_t: float = 0.0        # the same, before easing
 ## Shake strength in screen pixels; a new random offset every frame. Set by the scene.
 var shake: float = 0.0
+## A one-off jolt in screen pixels (a hard landing); dies away by itself.
+var kick: float = 0.0
 
 
 func _ready() -> void:
@@ -61,4 +63,6 @@ func _process(delta: float) -> void:
 		# top, by exactly as much as puts the planet's middle at the screen's middle at the end.
 		var above := lerpf(-below, get_viewport_rect().size.y * PLANET_FILL * 0.5 * (planet_radius + height) / (planet_radius + maxf(height, space_at + 300.0)), far)
 		position = target.position + Vector2(0.0, above / z)
-	offset = (Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * shake).round() / z if shake > 0.0 else Vector2.ZERO
+	kick = move_toward(kick, 0.0, delta * 30.0)
+	var rattle := shake + kick
+	offset = (Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * rattle).round() / z if rattle > 0.0 else Vector2.ZERO
