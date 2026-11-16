@@ -15,6 +15,11 @@ const DOT_SIZE := 2.0          # screen px
 const CLEAR_OF_SHIP := 46.0    # screen px of line hidden at the ship's end
 const MARK := 9.0              # screen px: half the width of the landing marker
 
+## Off by default (Joey, 2026-11-16, after flying with it: the dotted line "ruins the focus
+## on just flying the ship and exploring space"; tabled until there is a better way to show
+## it). The prediction still runs, so `ending` and `ending_changed` keep working. L in the
+## launch toy turns the dots on to look at them (debug builds).
+var shown: bool = false
 var ship: FlightShip
 var def: FlightDef
 ## The last prediction's ending (Trajectory.Ending), or -1 while the ship stands on the ground.
@@ -63,7 +68,7 @@ func _unroll(p: Trajectory.Prediction) -> void:
 
 
 func _draw() -> void:
-	if _path.size() < 2:
+	if not shown or _path.size() < 2:
 		return
 	var t := Game.t
 	var zoom := get_viewport().canvas_transform.get_scale().x

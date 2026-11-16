@@ -138,6 +138,8 @@ What those give, worked out from the formulas in bible section 7: orbital speed 
 
 ## 5. Trajectory line
 
+**Tabled 2026-11-16.** Built as below and flown; Joey found the dotted line took the focus off flying and exploring, switched it off, and wants a better way to show the same information. The prediction underneath is kept and tested. Everything in this section about how the line looks is on hold.
+
 `core/flight/trajectory.gd` runs the flight model forward with the engine off and returns the path and how it ends.
 
 - Up to 300 steps, recomputed 10 times a second (the bible's budget). The step is 0.25 s, so the line reaches 75 s ahead: more than one low orbit. Changed 2026-11-16 (Joey): 400 steps, 100 s; inside the air the path is flown at the game's own step, because 0.25 s is too coarse for drag; and an orbit that stays above the air is drawn as its exact ellipse instead of being stepped, so it closes whatever its size (a lap just above the air now takes about 168 s).

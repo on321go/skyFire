@@ -15,7 +15,7 @@ spec is `docs/tech-spec-m1.md`.
 | 2. Trajectory | Done (2026-11-16) |
 | 3. Strip map | Done (2026-11-16) |
 | 4. Ship on the pad | Done (2026-11-16). Seen only as still frames from a software renderer (see "Launch toy" below). **Joey has not flown it yet**: motion, shake and feel are unjudged |
-| 5. Trajectory line | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "cut the engine and watch the ship follow the line" |
+| 5. Trajectory line | Built and flown (2026-11-16): "worked as expected, but I don't really like it". **Switched off and tabled by Joey**; he wants to think of a better way to show it |
 | 6. Zoom and the round view | Next. Read "For step 6" notes below first: the sky is now 2,800 px, the toy already zooms 0.5 to 0.3, and the strip view has ridges, clouds and haze |
 | 7 to 10 | Not started |
 
@@ -339,6 +339,17 @@ re-entry, "Lets move on".
   the flash, the sounds.
 - Fixed on the way: the far cloud layer drifted vertically as well, which put faint clouds
   in space; it now drifts sideways only.
+
+**The dotted line is off (Joey, 2026-11-16, after flying step 5):** it "worked as
+expected, but I don't really like it. It ruins the focus on just flying the ship and
+exploring space. Lets toggle it off, and table it for now. I need to think of a better way
+to visually show what we are trying to display with the dotted line." `TrajectoryLine.shown`
+is false by default; **L** shows the dots (debug builds). Nothing was removed: the
+prediction still runs ten times a second, so the readout still says COMING BACK DOWN / IN
+ORBIT / ESCAPING and the escape and orbit flash and sound still fire. He did not ask for
+those to go; ask if they should. **Do not turn the line back on or redesign it unasked.**
+This touches the spec's exit check "Prediction" and the bible's signature moment ("the arc
+snaps open"): both wait on his new idea.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

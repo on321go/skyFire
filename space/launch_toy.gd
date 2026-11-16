@@ -3,7 +3,7 @@ extends Node2D
 ## press F6. Build step 4: the ship on the pad, strip view, keyboard.
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
-## The dotted line is where the ship goes with the engines off (build step 5).
+## The dotted trajectory line (build step 5) is switched off; L shows it (debug).
 
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
@@ -79,9 +79,13 @@ func _process(delta: float) -> void:
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if OS.is_debug_build() and key.pressed and not key.echo and key.physical_keycode == KEY_R:
+	if not OS.is_debug_build() or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_R:
 		_ship.to_pad()
 		_ship.input.throttle = 0.0
+	elif key.physical_keycode == KEY_L:
+		_line.shown = not _line.shown
 
 
 ## The signature moment (spec section 5): the first frame the line stops coming back down.
@@ -125,7 +129,7 @@ func _info_text() -> String:
 		status += "  -  " + ENDING_WORDS[_line.ending]
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
-	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad\n%d fps  worst %.0f ms (2s)" % [
+	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad  L line\n%d fps  worst %.0f ms (2s)" % [
 		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
 		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status,
 		roundi(Engine.get_frames_per_second()), _shown_worst_ms]
