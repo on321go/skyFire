@@ -117,17 +117,19 @@ var land_assist: bool     # assist on
 | `FlightDef` field | Start value | Notes |
 | --- | --- | --- |
 | `flight_gravity` | 30 px/s² at the ground | Not the on-foot 700: see risks |
-| `dry_mass` / `fuel_max` | 10 / 8 | Full ship weighs 18 |
-| `thrust` | 702 | Lift of 1.3 on a full tank, 2.3 when nearly empty |
+| `dry_mass` / `fuel_max` | 10 / 8 | Full ship weighs 18. **Changed 2026-11-16: fuel 14** (see the note under the table) |
+| `thrust` | 702 | Lift of 1.3 on a full tank, 2.3 when nearly empty. **Changed 2026-11-16: 936**, still lift 1.3 |
 | `burn_rate` | 0.2 per second | 40 s of full throttle |
 | `turn_accel` / `max_spin` | 6 rad/s² / 2.5 rad/s | |
-| `atmo_height` | 800 px (50 tiles) | |
+| `atmo_height` | 800 px (50 tiles) | **Changed 2026-11-16: 2,800 px** |
 | `drag` | 0.0083 per px | Falling speed at the ground settles near 60 px/s |
 | `safe_speed` / `safe_tilt` | 40 px/s / 25 degrees | |
 | `bounce` | 0.3 | Fraction of speed kept after a hard landing |
 | `handover_height` | 600 px | Where the picture changes; no effect on physics |
 | `ignite_s` | 1.0 s | Fire and smoke on the pad before the ship is released |
 | `refuel_s` | 3.0 s | A landed ship with the throttle at zero refills in this time |
+
+**Changed after the first flights (Joey, 2026-11-16): the sky is 3.5 times taller.** He asked for reaching space to take "triple or quadrupled" the distance. `atmo_height` is 2,800 px, and so that the ship can still climb it and have fuel left to play with, `fuel_max` is 14 and `thrust` 936 (lift stays 1.3; a full burn is now 70 s). Straight up at full throttle the top of the air comes after about 39 s (it was 17 s) with about 46% of the fuel left. Consequences to settle in step 6: the air is now nearly as deep as the planet's radius (3,096 px), so in the round view it is a very thick shell; and the lowest orbit clear of the air takes about 168 s a lap, not 90. The values live in `data/flight/launch_toy.tres`; the defaults in `flight_def.gd` are still the numbers in this table. The paragraph below describes the original numbers.
 
 What those give, worked out from the formulas in bible section 7: orbital speed at the ground is about 305 px/s, one low orbit takes about 64 s, escape speed is about 431 px/s, and a full tank holds about 2,060 px/s of speed change. That is generous on purpose: nearly seven times orbital speed, so a child cannot run dry on a first flight.
 
@@ -203,7 +205,7 @@ New Input Map actions: `throttle` (analog), `throttle_up`, `throttle_down`, `thr
 **Assists** (both on by default, both switches in the tuning panel):
 
 - **Auto-stabilise.** Releasing the stick stops the rotation.
-- **Landing assist.** Below 15 tiles and descending, it turns the ship upright for you and shows "TOO FAST" when above `safe_speed`.
+- **Landing assist.** Below 15 tiles and descending, it turns the ship upright for you and shows "TOO FAST" when above `safe_speed`. Changed 2026-11-16: only while the ship's sideways speed is under `assist_max_drift` (50 px/s). Faster than that is flying along the ground, which Joey wants ships to be able to do, and the assist leaves the ship alone.
 
 **HUD.** Fuel bar (top-left, where the energy bar is on foot), throttle level beside the slider, altitude and speed as two small numbers, and one line of plain words for the trajectory: "COMING BACK DOWN", "IN ORBIT", "ESCAPING".
 

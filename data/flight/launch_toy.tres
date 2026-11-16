@@ -4,3 +4,6 @@
 
 [resource]
 script = ExtResource("1_flight")
+atmo_height = 2800.0
+fuel_max = 14.0
+thrust = 936.0

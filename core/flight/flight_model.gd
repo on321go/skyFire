@@ -73,7 +73,8 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	# 1. rotation
 	if inp.turn != 0.0:
 		s.spin = clampf(s.spin + inp.turn * d.turn_accel * dt, -d.max_spin, d.max_spin)
-	elif inp.land_assist and alt < d.assist_height and s.vel.dot(up) < 0.0:
+	elif inp.land_assist and alt < d.assist_height and s.vel.dot(up) < 0.0 \
+			and absf(s.vel.dot(Vector2(-up.y, up.x))) < d.assist_max_drift:      # coming down, not flying along
 		s.spin = clampf(angle_difference(s.heading, up.angle()) * 4.0, -d.max_spin, d.max_spin)
 	elif inp.stabilise:
 		s.spin = move_toward(s.spin, 0.0, d.turn_accel * dt)

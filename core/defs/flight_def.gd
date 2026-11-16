@@ -2,6 +2,8 @@ class_name FlightDef extends Resource
 ## The flight numbers of one ship on one planet (tech spec M2, section 4). Milestone 2 has
 ## one instance, data/flight/launch_toy.tres; from milestone 4 the ship's half comes from
 ## ShipStats. Units: base-canvas pixels, seconds, mass units.
+## The defaults here are the spec's starting numbers; launch_toy.tres holds what has been
+## changed since (2026-11-16: a sky 3.5 times taller, with the fuel and thrust to climb it).
 
 @export_group("Planet")
 @export var ring_px: float = 19456.0         # distance round the planet; the radius follows from it
@@ -25,6 +27,7 @@ class_name FlightDef extends Resource
 @export var safe_tilt_deg: float = 25.0      # from upright
 @export var bounce: float = 0.3              # share of speed kept after a hard landing
 @export var assist_height: float = 240.0     # px: landing assist turns the ship upright below this
+@export var assist_max_drift: float = 50.0   # px/s sideways: faster than this is flying along the ground, not landing, and the assist leaves the ship alone
 
 @export_group("Feel")
 @export var shake_px: float = 3.0            # screen px of camera shake at full power on the pad; fades with the air

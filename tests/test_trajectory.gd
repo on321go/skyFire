@@ -14,6 +14,11 @@ func _at(height: float, vel: Vector2) -> FlightState:
 	return s
 
 
+## A height `above` px over the top of the air.
+func _clear(above: float = 200.0) -> float:
+	return _d.atmo_height + above
+
+
 func _orbital(height: float) -> float:
 	return FlightModel.orbital_speed(_d, _d.radius() + height)
 
@@ -28,15 +33,15 @@ func test_comes_back_down() -> void:
 
 
 func test_orbit() -> void:
-	# one lap at this height takes 97 s: give the line the reach to draw all of it
-	var p := Trajectory.predict(_d, _at(1000.0, Vector2(_orbital(1000.0), 0.0)), 400)
+	# one lap just above the air takes about three minutes: give the line the reach to draw all of it
+	var p := Trajectory.predict(_d, _at(_clear(), Vector2(_orbital(_clear()), 0.0)), 800)
 	eq(p.ending, Trajectory.Ending.ORBIT, "orbital speed above the air: orbit")
 	near(p.points[p.points.size() - 1].distance_to(p.points[0]), 0.0, 80.0, "the loop closes")
-	check(p.points.size() < 400, "and the line stops there")
-	eq(Trajectory.predict(_d, _at(1000.0, Vector2(_orbital(1000.0), 0.0))).ending, Trajectory.Ending.ORBIT,
-			"the same orbit at the spec's 75 s reach: still called an orbit")
+	check(p.points.size() < 800, "and the line stops there")
+	eq(Trajectory.predict(_d, _at(_clear(), Vector2(_orbital(_clear()), 0.0))).ending, Trajectory.Ending.ORBIT,
+			"the same orbit at the line's usual reach: still called an orbit")
 	# a long ellipse whose lap is longer than the line reaches is still an orbit
-	var e := _at(1000.0, Vector2(_orbital(1000.0) * 1.3, 0.0))
+	var e := _at(_clear(), Vector2(_orbital(_clear()) * 1.3, 0.0))
 	check(FlightModel.energy(_d, e) < 0.0, "(test set-up: bound)")
 	var long := Trajectory.predict(_d, e)
 	eq(long.ending, Trajectory.Ending.ORBIT, "a lap longer than 75 s: orbit")
@@ -44,20 +49,20 @@ func test_orbit() -> void:
 
 
 func test_escape() -> void:
-	var r := _d.radius() + 1000.0
-	var p := Trajectory.predict(_d, _at(1000.0, Vector2(FlightModel.escape_speed(_d, r) * 1.02, 0.0)))
+	var r := _d.radius() + _clear()
+	var p := Trajectory.predict(_d, _at(_clear(), Vector2(FlightModel.escape_speed(_d, r) * 1.02, 0.0)))
 	eq(p.ending, Trajectory.Ending.ESCAPE, "above escape speed, above the air: escape")
-	check(p.points[p.points.size() - 1].length() > r * 3.0, "the line runs a long way out")
-	var under := Trajectory.predict(_d, _at(1000.0, Vector2(FlightModel.escape_speed(_d, r) * 0.98, 0.0)))
+	check(p.points[p.points.size() - 1].length() > r * 1.5, "the line runs a long way out")
+	var under := Trajectory.predict(_d, _at(_clear(), Vector2(FlightModel.escape_speed(_d, r) * 0.98, 0.0)))
 	eq(under.ending, Trajectory.Ending.ORBIT, "just under escape speed: not escape")
 	# escape speed pointed at the ground is a crash, not an escape
-	var down := Trajectory.predict(_d, _at(1000.0, Vector2(0.0, FlightModel.escape_speed(_d, r) * 1.2)))
+	var down := Trajectory.predict(_d, _at(_clear(), Vector2(0.0, FlightModel.escape_speed(_d, r) * 1.2)))
 	eq(down.ending, Trajectory.Ending.LANDS, "fast but aimed at the ground: lands")
 
 
 func test_straight_up_and_back() -> void:
 	# goes above the air, never round the planet, and is still up there when the line ends
-	var p := Trajectory.predict(_d, _at(900.0, Vector2(0.0, -330.0)))
+	var p := Trajectory.predict(_d, _at(_clear(100.0), Vector2(0.0, -200.0)))
 	eq(p.ending, Trajectory.Ending.LANDS, "straight up without escape speed comes back down")
 	check(not p.lands_in_reach, "but past the end of the line: no marker")
 
@@ -90,12 +95,12 @@ func _miss(s: FlightState, seconds: float) -> float:
 func test_ship_follows_the_line() -> void:
 	# exit check: after 10 s, engine off, the ship is within 4 px of where the line said
 	var cases: Array[FlightState] = [
-		_at(1000.0, Vector2(_orbital(1000.0), 0.0)),      # in orbit
-		_at(900.0, Vector2(250.0, -200.0)),               # climbing out, above the air
+		_at(_clear(), Vector2(_orbital(_clear()), 0.0)),      # in orbit
+		_at(_clear(100.0), Vector2(200.0, -150.0)),               # climbing out, above the air
 		_at(500.0, Vector2(150.0, -120.0)),               # climbing through the air
 		_at(700.0, Vector2(40.0, 0.0)),                   # falling through the air
 		_at(60.0, Vector2(120.0, -150.0)),                # just off the pad, thick air
-		_at(790.0, Vector2(_orbital(790.0), -6.0)),       # skimming in and out of the top of the air
+		_at(_d.atmo_height - 10.0, Vector2(_orbital(_d.atmo_height), -6.0)),       # skimming in and out of the top of the air
 	]
 	for i in cases.size():
 		var miss := _miss(cases[i], 10.0)

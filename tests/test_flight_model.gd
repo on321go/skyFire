@@ -27,6 +27,9 @@ func test_numbers_from_the_spec() -> void:
 	near(FlightModel.orbital_speed(_d, _d.radius()), 304.8, 0.1, "orbital speed at the ground")
 	near(FlightModel.escape_speed(_d, _d.radius()), 431.0, 0.1, "escape speed at the ground")
 	near(_d.thrust / ((_d.dry_mass + _d.fuel_max) * _d.flight_gravity), 1.3, 0.001, "lift on a full tank")
+	# the sky was made taller after the spec (Joey, 2026-11-16); check the ship can still use it
+	var top_speed := FlightModel.orbital_speed(_d, _d.radius() + _d.atmo_height)
+	check(_d.thrust / _d.burn_rate * log((_d.dry_mass + _d.fuel_max) / _d.dry_mass) > 6.0 * top_speed, "a full tank holds several times orbital speed")
 
 
 func test_deterministic() -> void:
@@ -44,7 +47,7 @@ func test_deterministic() -> void:
 
 
 func test_orbit_holds() -> void:
-	var s := _in_orbit(1000.0)                          # above the atmosphere
+	var s := _in_orbit(_d.atmo_height + 200.0)                          # above the atmosphere
 	var r0 := s.pos.length()
 	var e0 := FlightModel.energy(_d, s)
 	var period := TAU * sqrt(r0 * r0 * r0 / _d.mu())
@@ -63,7 +66,7 @@ func test_orbit_holds() -> void:
 
 
 func test_thrust_and_fuel() -> void:
-	var s := _in_orbit(1000.0)
+	var s := _in_orbit(_d.atmo_height + 200.0)
 	s.vel = Vector2.ZERO
 	s.fuel = _d.fuel_max
 	s.heading = 0.0                                     # nose along +x; gravity is along y here
@@ -170,6 +173,19 @@ func test_low_throttle_stays_lit_on_the_pad() -> void:
 	for k in 30:
 		FlightModel.step(_d, s, inp, DT)
 	check(not s.landed and FlightModel.altitude(_d, s) > 0.0, "more throttle: it lifts at once, no second ignition hold")
+
+
+func test_land_assist_leaves_low_flying_alone() -> void:
+	# flying along the ground, nose well over, sinking a little: that is travel, not a landing
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + 150.0))
+	s.vel = Vector2(90.0, 5.0)
+	s.heading = s.pos.angle() + 1.2
+	var inp := FlightInput.new()
+	inp.throttle = 0.6
+	for k in 60:
+		FlightModel.step(_d, s, inp, DT)
+	check(FlightModel.tilt(s) > 1.1, "the assist does not stand a ship up while it flies along (tilt %.2f)" % FlightModel.tilt(s))
 
 
 func test_land_assist_turns_upright() -> void:

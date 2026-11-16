@@ -216,6 +216,34 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
 - `tools/shot_toy.gd` writes real rendered frames to `debug_out/toy_<tick>.png` (see
   "Setting up a new assistant session": pictures are possible after all).
 
+**Changes after Joey's flights, 2026-11-16 (third round; he has not flown these yet).** His
+words: the previous build "was much better"; make reaching space "triple or quadrupled the
+current length"; "more of a parallax effect on the background, and more unique clouds you
+fly through"; and flying parallel to the ground "my ship auto turns up".
+- **Taller sky:** `atmo_height` 800 to 2,800, `fuel_max` 8 to 14, `thrust` 702 to 936 (lift
+  still 1.3), in `data/flight/launch_toy.tres`; the spec's section 4 has a note. Measured
+  straight up at full throttle: top of the air at about 39 s (was 17 s) with 46% fuel left.
+  Raising the sky alone (fuel 8) left 9% at the top, not enough to do anything in space.
+  Tests that meant "above the air" now ask the def for its height. **For step 6:** the air
+  is nearly as deep as the planet's radius, and a lap just above it takes about 168 s, so
+  the round view and the "whole planet at low orbit" zoom need rethinking with Joey;
+  `handover_height` (600) is untouched.
+- **Parallax:** the ridges now also sink slower than the ground as the ship climbs (far
+  0.8, near 0.92 of the climb), each on a solid body down to the ground; a moon that drifts
+  at 6% of the ship's motion; a far layer of small faint clouds at 45%.
+- **Clouds:** seven bands up to 2,700 px in three kinds (puffs, tall stacked towers between
+  850 and 1,350 px, thin streaks above 1,700 px), 14 generated pictures, 20 to 50% of each
+  band drawn see-through in front of the ship. Building them costs a moment when the toy
+  opens (not timed on the Mac).
+- **Landing assist:** only while sideways speed is under `assist_max_drift` (50 px/s), so
+  a ship flying along the ground is no longer stood upright. `test_flight_model.gd` covers it.
+- **Asked for, deliberately later:** "rocks, space junk, asteroids, and other elements that
+  make flying in space recognizable" (milestone 6 has asteroids and derelicts; a
+  decorative version could come with step 6's round view), and ships as transport round
+  the planet to reach other biomes (milestone 5, hops). Note for that: drag caps
+  full-throttle speed near the ground at roughly 35 to 70 px/s, so fast travel means
+  going high, or a drag retune.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:
