@@ -1,13 +1,14 @@
 class_name TunableOverrides
-## The tuning panel's saved changes: a JSON file holding only the Tunables values that differ
+## The tuning panel's saved changes: a JSON file holding only the values that differ
 ## from the project's defaults ({"run_speed": 110.0, ...}), so a default changed in the
 ## project later still reaches a tester who never touched that number.
-## Values in, values out: no scene or autoload access.
+## Works on any Resource of exported numbers and switches: Tunables for the digging game,
+## FlightDef for the launch toy. Values in, values out: no scene or autoload access.
 
 
 ## The numbers and switches the panel can edit, in declaration order:
 ## [{"name": String, "type": TYPE_FLOAT | TYPE_INT | TYPE_BOOL, "group": String}].
-static func props(t: Tunables) -> Array[Dictionary]:
+static func props(t: Resource) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var group := ""
 	for p in t.get_property_list():
@@ -21,7 +22,7 @@ static func props(t: Tunables) -> Array[Dictionary]:
 
 
 ## The values of `t` that differ from `defaults`.
-static func diff(t: Tunables, defaults: Tunables) -> Dictionary:
+static func diff(t: Resource, defaults: Resource) -> Dictionary:
 	var out := {}
 	for p in props(t):
 		var name: String = p["name"]
@@ -32,7 +33,7 @@ static func diff(t: Tunables, defaults: Tunables) -> Dictionary:
 
 ## Sets the listed values on `t`. Names it does not know and values of the wrong kind are
 ## skipped (the file may come from an older build). Returns how many were applied.
-static func apply(t: Tunables, values: Dictionary) -> int:
+static func apply(t: Resource, values: Dictionary) -> int:
 	var applied := 0
 	for p in props(t):
 		var name: String = p["name"]
@@ -56,7 +57,7 @@ static func apply(t: Tunables, values: Dictionary) -> int:
 
 
 ## Copies every editable value from `from` onto `t`.
-static func copy(t: Tunables, from: Tunables) -> void:
+static func copy(t: Resource, from: Resource) -> void:
 	for p in props(t):
 		t.set(p["name"], from.get(p["name"]))
 

@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## The tuning panel (tech spec section 8): every Tunables number as a slider and every
-## switch as a checkbox, applied live, for sitting with the testers.
+## switch as a checkbox, applied live, for sitting with the testers. In the launch toy the
+## same panel edits the flight numbers (FlightDef) instead: see `target`.
 ##   Open or close: the `debug_panel` action (F3, T, gamepad Select) or a three-finger tap.
 ##   Save:     writes what differs from the project's defaults to OVERRIDE_PATH; Game loads
 ##             it at start-up.
@@ -11,6 +12,16 @@ extends CanvasLayer
 ## (astronaut_look, spawn_offset): use New game after changing them.
 
 const OVERRIDE_PATH := "user://tunables_override.json"
+
+## What the panel edits, the untouched copy it compares with and resets to, and the file
+## Save writes. Left alone, it is the digging game's Tunables. The launch toy points it at
+## its FlightDef before the panel is ready.
+var target: Resource
+var defaults: Resource
+var override_path := OVERRIDE_PATH
+## The third button. False: "New game" wipes the save slot and restarts the scene. True:
+## "Restart" only restarts the scene (for values that are read when it starts).
+var restart_only: bool = false
 const WIDTH_FRACTION := 0.5
 const FONT_SIZE := 8
 
@@ -24,6 +35,9 @@ var _touches: Dictionary[int, bool] = {}
 func _ready() -> void:
 	layer = 20
 	visible = false
+	if target == null:
+		target = Game.t
+		defaults = Game.t_defaults
 	_build()
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
@@ -55,6 +69,8 @@ func _toggle() -> void:
 
 
 func _layout() -> void:
+	if not is_inside_tree():
+		return                                   # a size change while the scene is being restarted
 	var view := get_viewport().get_visible_rect().size
 	var inset := Game.safe_inset()
 	_root.position = inset
@@ -79,7 +95,7 @@ func _build() -> void:
 	_root.add_child(column)
 	var buttons := HBoxContainer.new()
 	column.add_child(buttons)
-	for b: Array in [["Save", _on_save], ["Reset", _on_reset], ["New game", _on_new_game], ["Close", _toggle]]:
+	for b: Array in [["Save", _on_save], ["Reset", _on_reset], ["Restart" if restart_only else "New game", _on_new_game], ["Close", _toggle]]:
 		var button := Button.new()
 		button.text = b[0]
 		button.focus_mode = Control.FOCUS_NONE
@@ -94,7 +110,7 @@ func _build() -> void:
 	rows.add_theme_constant_override(&"separation", 0)
 	scroll.add_child(rows)
 	var group := ""
-	for p in TunableOverrides.props(t):
+	for p in TunableOverrides.props(target):
 		var name: String = p["name"]
 		if p["group"] != group:
 			group = p["group"]
@@ -121,7 +137,7 @@ func _build() -> void:
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.focus_mode = Control.FOCUS_NONE
-		_set_range(slider, Game.t_defaults.get(name), p["type"] == TYPE_INT)
+		_set_range(slider, defaults.get(name), p["type"] == TYPE_INT)
 		slider.value_changed.connect(_on_changed.bind(name, group))
 		row.add_child(slider)
 		_sliders[name] = slider
@@ -157,22 +173,22 @@ func _set_range(slider: Range, default: float, whole: bool) -> void:
 ## Controls from the current values, without firing their change signals.
 func _refresh() -> void:
 	for name: String in _sliders:
-		_sliders[name].set_value_no_signal(Game.t.get(name))
+		_sliders[name].set_value_no_signal(target.get(name))
 		_show_value(name)
 	for name: String in _checks:
-		_checks[name].set_pressed_no_signal(Game.t.get(name))
+		_checks[name].set_pressed_no_signal(target.get(name))
 
 
 func _show_value(name: String) -> void:
-	var v: Variant = Game.t.get(name)
+	var v: Variant = target.get(name)
 	var label := _values[name]
 	label.text = str(v) if v is int else String.num(v, 3)
-	label.add_theme_color_override(&"font_color", Game.t.color_astronaut if v != Game.t_defaults.get(name) else Game.t.color_line)
+	label.add_theme_color_override(&"font_color", Game.t.color_astronaut if v != defaults.get(name) else Game.t.color_line)
 
 
 func _on_changed(value: Variant, name: String, group: String) -> void:
-	var is_whole := typeof(Game.t.get(name)) == TYPE_INT
-	Game.t.set(name, roundi(value) if is_whole else value)
+	var is_whole := typeof(target.get(name)) == TYPE_INT
+	target.set(name, roundi(value) if is_whole else value)
 	if _values.has(name):
 		_show_value(name)
 	if group == "Touch" or group == "Camera and scaling":      # these are laid out, not read every tick
@@ -181,19 +197,20 @@ func _on_changed(value: Variant, name: String, group: String) -> void:
 
 
 func _on_save() -> void:
-	var err := TunableOverrides.write(OVERRIDE_PATH, TunableOverrides.diff(Game.t, Game.t_defaults))
+	var err := TunableOverrides.write(override_path, TunableOverrides.diff(target, defaults))
 	if err != OK:
-		push_error("[tuning] could not write %s: %s" % [OVERRIDE_PATH, error_string(err)])
+		push_error("[tuning] could not write %s: %s" % [override_path, error_string(err)])
 
 
 func _on_reset() -> void:
-	TunableOverrides.copy(Game.t, Game.t_defaults)
-	TunableOverrides.write(OVERRIDE_PATH, {})
+	TunableOverrides.copy(target, defaults)
+	TunableOverrides.write(override_path, {})
 	_refresh()
 	Game.apply_scale()
 	Game.scale_changed.emit()
 
 
 func _on_new_game() -> void:
-	Save.wipe()
+	if not restart_only:
+		Save.wipe()
 	get_tree().reload_current_scene()

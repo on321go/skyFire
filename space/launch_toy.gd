@@ -12,6 +12,12 @@ extends Node2D
 
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
+## The tuning panel's saved flight numbers: only what differs from the project's.
+const OVERRIDE_PATH := "user://flight_override.json"
+
+## The project's own flight numbers, as they were before any saved or live change (what the
+## panel's Reset goes back to). Taken once: DEF is shared and outlives a restart of the scene.
+static var _def_defaults: FlightDef
 const STATS_WINDOW_S := 2.0
 ## Far out the hull is a few pixels: below this zoom a marker takes its place.
 const MARKER_ZOOM := 0.11
@@ -64,6 +70,16 @@ func _enter_tree() -> void:
 	# expected this). Sizes and positions are unchanged; only this scene is affected.
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	# Before the children's _ready: they build themselves from the flight numbers.
+	if _def_defaults == null:
+		_def_defaults = DEF.duplicate() as FlightDef
+		if Game.saves_enabled:                   # never in headless checks: they fly the project's numbers
+			TunableOverrides.apply(DEF, TunableOverrides.read(OVERRIDE_PATH))
+	# The tuning panel (T, F3, gamepad Select, or a three-finger tap) edits the flight numbers here.
+	var panel := get_node(^"TuningPanel")
+	panel.set(&"target", DEF)
+	panel.set(&"defaults", _def_defaults)
+	panel.set(&"override_path", OVERRIDE_PATH)
+	panel.set(&"restart_only", true)
 	(get_node(^"PlanetView") as PlanetView).def = DEF
 	(get_node(^"Ship") as FlightShip).def = DEF
 
@@ -75,6 +91,7 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
+	_input_source.def = DEF
 	add_child(_input_source)
 	_line.ship = _ship
 	_line.def = DEF
@@ -267,7 +284,7 @@ func _message_text() -> String:
 	if s.landed:
 		return refuelling
 	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
-	if _ship.input.land_assist and FlightModel.altitude(DEF, s) < DEF.assist_height and s.vel.dot(s.pos) < 0.0 \
+	if DEF.assist_landing and FlightModel.altitude(DEF, s) < DEF.assist_height and s.vel.dot(s.pos) < 0.0 \
 			and s.vel.length() > DEF.safe_speed and Time.get_ticks_msec() % 600 < 400:
 		return "TOO FAST"
 	return ""

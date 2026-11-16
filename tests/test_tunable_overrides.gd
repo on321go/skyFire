@@ -15,6 +15,27 @@ func test_props() -> void:
 	eq(groups["laser_range"], "Laser", "group of laser_range")
 
 
+func test_flight_numbers_too() -> void:
+	# the same code serves the launch toy's FlightDef
+	var names: Array[String] = []
+	var groups := {}
+	for p in TunableOverrides.props(FlightDef.new()):
+		names.append(p["name"])
+		groups[p["name"]] = p["group"]
+	check(names.has("thrust") and names.has("flight_gravity") and names.has("space_thrust") and names.has("reentry_pull"), "flight numbers are listed")
+	check(names.has("assist_stabilise") and names.has("assist_landing"), "and the two assist switches")
+	eq(groups["thrust"], "Ship", "group of thrust")
+	eq(groups["assist_landing"], "Assists", "group of the assists")
+	var defaults := FlightDef.new()
+	var d := FlightDef.new()
+	d.thrust = 900.0
+	d.assist_landing = false
+	eq(TunableOverrides.diff(d, defaults), {"thrust": 900.0, "assist_landing": false}, "two changes")
+	var back := FlightDef.new()
+	eq(TunableOverrides.apply(back, TunableOverrides.diff(d, defaults)), 2, "applied to another")
+	check(back.thrust == 900.0 and not back.assist_landing, "both arrived")
+
+
 func test_diff_apply_round_trip() -> void:
 	var defaults := Tunables.new()
 	var t := Tunables.new()

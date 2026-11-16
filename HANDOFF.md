@@ -20,7 +20,7 @@ spec is `docs/tech-spec-m1.md`.
 | 7. Landing and relaunch | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "land and take off again three times" |
 | 8. Feel | Done (2026-11-16), seen as stills, **never heard**. The step's check is Joey's alone: "Joey says it feels like a rocket" |
 | 9. Touch and HUD | Built (2026-11-16), **never on a device**: touches were only simulated. The step's real check is Joey's iPhone and iPad builds |
-| 10. Tuning and playtest | Next: flight numbers in the tuning panel (and the two assist switches), then sit with the testers. The "Launch toy" button already exists |
+| 10. Tuning and playtest | Panel built (2026-11-16). **The playtest with the testers is the milestone's exit and has not been run** |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -124,10 +124,14 @@ flight milestone (`docs/roadmap.md`, "Where we are").
 five decisions in its section 11; he added the lift-off requirements now in its section 6:
 zoom-out starts the instant the ship leaves the pad, an ignition hold of about a second
 with fire and smoke, heavy screen shake, the jetpack's flame and trail "magnified a lot").
-Build steps are the spec's section 9. **Steps 1 to 4 are done** (2026-11-16 session: steps
-2, 3 and 4): see "Launch toy" below. Joey asked to stop at step 4 to fly the ship on the
-pad. **Next: his verdict on step 4, then step 5, the trajectory line**, with the
-decision recorded under "Launch toy: questions for Joey".
+Build steps are the spec's section 9. **All ten steps are built** (2026-11-16, one long
+session: steps 2 to 10, flown by Joey on the Mac after almost every change and on the
+iPhone from step 9). The milestone is not closed: its exit is the playtest and the device
+checks in "Milestone 2 exit checks" below. **The toy has moved a long way from the spec**
+on Joey's direction as he flew it; the spec carries dated notes, and "Launch toy" below is
+the record, newest decisions last.
+**Start the next session by asking Joey how the playtest went**, then the open items in
+"Milestone 2 exit checks".
 Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
 Joey asked for a "resource and component meter... or maybe the scanner can handle those":
 proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
@@ -608,6 +612,44 @@ used. This new control is big and distracting."
   1.5 s while the right thumb pushed the throttle to full; left thumb down turned it nose
   down; lifting both left the throttle where it was and both sticks hidden. **Not on a
   device.** The spec's own risk table suggested "point where I push" steering; this is it.
+
+**Step 10, tuning (2026-11-16).** Joey on the redone touch controls: "This is much
+[better], we can continue."
+- The tuning panel now also serves the launch toy: `ui/tuning_panel.gd` edits whatever
+  `target` it is given (default: the digging game's `Tunables`, unchanged). In the toy it
+  is pointed at the `FlightDef`: 29 sliders and the two assist switches, in the def's
+  groups (Planet, Re-entry, Ship, Landing, Assists, Feel). Open it the same way: **T**, F3,
+  gamepad Select, or a three-finger tap. `TunableOverrides` takes any `Resource`.
+- **Save** writes only what differs from the project's numbers to
+  `user://flight_override.json`, loaded the next time the toy opens. **Reset** goes back to
+  the project's numbers and deletes the file. The third button is **Restart** here (it
+  restarts the toy and never touches the digging save): needed after changing `ring_px` or
+  `atmo_height`, which the planet's picture and clouds are built from when the toy opens.
+- **Assist switches:** `FlightDef.assist_stabilise` and `assist_landing` (both on);
+  `FlightInputSource` copies them into the ship's controls every tick.
+- Slider ranges are the panel's usual guess, zero to three times each number. `handover_
+  height` is listed but does nothing any more.
+- The "Launch toy" button of this step has existed since step 4 (`SceneSwitch`).
+- **First time the panel has been seen at all** (one still, in the toy): the layout is
+  readable, buttons across the top, sliders with values on the right. Its look in the
+  digging game and on a phone is still unseen.
+- Fixed on the way: the panel raised an error if the window changed size while the scene
+  was restarting.
+
+### Milestone 2 exit checks (spec section 1)
+
+| Check | State |
+| --- | --- |
+| Fun gate: the tester relaunches after landing without being asked | **Not run.** Joey's to do with the testers |
+| Lift-off feels like a real rocket leaving (Joey's call) | "the rumble and animations of the lift off are really great!" (round 3), before the longer flame; he removed the generated engine sound and will supply one (`res://audio/engine_loop.ogg`) |
+| A first-time player reaches orbit height within three tries, assists on | Not run |
+| Prediction: engine off, the ship follows the drawn line within 4 px after 10 s | Met in tests and in the scene (0.21 px), but **the line is switched off** by Joey; it comes back as hop guidance in milestone 5 |
+| Handover: no jump in position, speed or line | By construction (one coordinate space); Joey flew it and reported no jump. The whole-planet view is now a toggle, by his choice |
+| 60 fps on the oldest test iPhone at every zoom | Not measured. The readout shows fps and worst frame in debug builds |
+| `tools/check.sh` passes, including the flight tests | Passes on Linux 4.7.2; **not run on the Mac this session** |
+
+Also open: the iPad has still never run either half of the game; haptics are off by
+default and untested; no gamepad has been tried; the engine sound file is not there yet.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

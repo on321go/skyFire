@@ -49,6 +49,10 @@ class_name FlightDef extends Resource
 @export var assist_height: float = 240.0     # px: landing assist turns the ship upright below this
 @export var assist_max_drift: float = 50.0   # px/s sideways: faster than this is flying along the ground, not landing, and the assist leaves the ship alone
 
+@export_group("Assists")
+@export var assist_stabilise: bool = true    # releasing the stick stops the rotation
+@export var assist_landing: bool = true      # low and coming down slowly, the ship is turned upright; and the TOO FAST warning
+
 @export_group("Feel")
 @export var shake_px: float = 3.0            # screen px of camera shake at full power on the pad; fades with the air
 

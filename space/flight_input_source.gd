@@ -10,6 +10,8 @@ class_name FlightInputSource extends Node
 const THROTTLE_RATE := 1.5     # per second while W or S is held: zero to full in two thirds of a second
 
 var input: FlightInput
+## Where the two assist switches live (the tuning panel edits them). Set by the scene.
+var def: FlightDef
 var enabled: bool = true
 
 var _on_trigger: bool = false      # the gamepad's trigger had the throttle last tick
@@ -22,6 +24,9 @@ func _init() -> void:
 func _physics_process(delta: float) -> void:
 	if input == null or not enabled:
 		return
+	if def != null:
+		input.stabilise = def.assist_stabilise
+		input.land_assist = def.assist_landing
 	input.turn = Input.get_axis(&"move_left", &"move_right")
 	input.aim = Input.get_vector(&"nose_left", &"nose_right", &"nose_up", &"nose_down")
 	var throttle := input.throttle + Input.get_axis(&"throttle_down", &"throttle_up") * THROTTLE_RATE * delta
