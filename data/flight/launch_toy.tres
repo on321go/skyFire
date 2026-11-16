@@ -9,5 +9,5 @@ atmo_height = 2800.0
 air_falloff = 3.0
 fuel_max = 24.0
 thrust = 1326.0
-space_thrust = 2.5
+space_thrust = 4.0
 space_burn = 0.4

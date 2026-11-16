@@ -460,15 +460,17 @@ Three changes, none flown by him yet:
   the air (`FlightModel.thrust_at()`, `burn_at()`, `space_share()`). Measured: cancelling
   460 px/s of orbital speed takes about 3.8 s (it was 8.5 s). This is a deliberate step
   away from one-engine physics; the defaults of 1 and 1 restore it.
+  **Flown at 2.5 and raised to 4.0 the same day** (Joey: "This works very nice ... I still
+  think space could be more responsive ... maybe a 3.5 or 4 x change from the original
+  would be better"): cancelling 460 px/s now takes about 2.4 s. He also confirmed the M
+  toggle "works very well" at every phase, and withdrew the "no gravity" remark: **gravity
+  stays on everywhere**.
 - **More fuel** ("I need my ship to start out with more fuel"): `fuel_max` 14 to 24,
   `thrust` 936 to 1,326 so lift on the pad stays 1.3. Straight up, space comes at about
   36 s with about 72% left, which then lasts about 215 s of full throttle in space.
 - **What he wants low orbit to hold, for milestone 6:** "derelict ships, satellites,
   asteroids, space junk and the rest", found by flying round in the 20% view; the planet
   view is for deciding where to go back down.
-- Still true gravity everywhere: he said "since there is no gravity" in space, but the
-  model's gravity only weakens with distance, and orbits depend on it. Not changed, and
-  said to him.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
