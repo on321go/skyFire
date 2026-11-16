@@ -60,38 +60,6 @@ static func dull() -> AudioStreamWAV:
 	return _wav(samples)
 
 
-## A rocket engine: a low, rough roar that loops without a seam. Played louder and higher
-## as the engines build (the launch toy sets volume and pitch from engine power).
-static func rumble() -> AudioStreamWAV:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31
-	var n := int(RATE * 2.0)
-	var fade := int(RATE * 0.25)
-	var raw := PackedFloat32Array()
-	raw.resize(n + fade)
-	var low := 0.0
-	var lower := 0.0
-	for i in n + fade:
-		var white := rng.randf_range(-1.0, 1.0)
-		low = lerpf(low, white, 0.08)                         # roar
-		lower = lerpf(lower, white, 0.012)                    # the weight under it
-		var throb := 0.75 + 0.25 * sin(TAU * 11.0 * i / RATE)
-		raw[i] = (low * 1.6 + lower * 5.0) * throb + sin(TAU * 46.0 * i / RATE) * 0.22
-	# Blend the tail into the head, so the end of the loop runs straight into its start.
-	var samples := PackedFloat32Array()
-	samples.resize(n)
-	for i in n:
-		samples[i] = raw[i]
-		if i < fade:
-			var k := float(i) / fade
-			samples[i] = raw[i] * k + raw[n + i] * (1.0 - k)
-	var wav := _wav(samples)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = n
-	return wav
-
-
 static func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
 	var bytes := PackedByteArray()
 	bytes.resize(samples.size() * 2)

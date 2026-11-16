@@ -539,6 +539,21 @@ address the longer sky later, this still works as is."
   sections fits what exists (the crashed Anvil is already four sections, dug up one at a
   time) and belongs with repair in milestone 4. In the roadmap.
 
+**After flying step 8 (Joey, 2026-11-16):** "I [like] all the other changes", with two
+fixes:
+- **"Lets remove the engine noise. I will download a good one to use."** `SfxBuilder.
+  rumble()` is gone. `launch_toy.gd` plays `res://audio/engine_loop.ogg` if that file
+  exists (volume and pitch from engine power, quieter in space, cut dead with the
+  engines) and is silent if not. This will be the project's first imported asset; the
+  "no imported art" rule was about pictures, and it is his call.
+- **The ship and screen bounced when turning during take-off.** Caused in step 7: the
+  hull's middle was placed by its lean at every height (so a leaning hull rests on its
+  edge), which moved the hull, and the camera with it, up to 34 px as it turned. Now the
+  middle is a fixed height above the model's point and the edge rule only applies when the
+  hull would otherwise dip into the ground. He has not confirmed the fix.
+- He could not try any of the toy on an iPhone: there are no touch controls for the ship
+  until step 9.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

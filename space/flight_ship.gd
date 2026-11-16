@@ -122,6 +122,8 @@ func _place() -> void:
 		# The model stands a landed ship upright at once; the hull is seen to settle there.
 		_to_rot = lerp_angle(_from_rot, _to_rot, RIGHTING)
 	# The model knows the ship as one point, under its feet when upright. The hull turns
-	# about its middle, held high enough that a leaning hull rests on its lowest edge
-	# instead of sinking into the ground.
-	_to_pos = strip + Vector2(0.0, -(_pivot_up * absf(cos(_to_rot)) + _half_wide * absf(sin(_to_rot))))
+	# about its middle, a fixed height above that point, so turning in flight moves nothing
+	# but the hull's angle. Only when that would push a leaning hull's lowest edge into the
+	# ground is the hull held up to rest on that edge instead.
+	var resting := _pivot_up * absf(cos(_to_rot)) + _half_wide * absf(sin(_to_rot))
+	_to_pos = Vector2(strip.x, -maxf(_pivot_up - strip.y, resting))
