@@ -499,6 +499,22 @@ are great. Lets proceed."
 - Seen as stills: the hard-landing message with the hull leaning on its edge, REFUELLING,
   the tow button. Not seen or heard: the settle upright, the jolt, the dust, the sounds.
 
+**After flying step 7 (Joey, 2026-11-16): the air was eating speed.** "This was ok but it
+really highlight[s] how strange sky flying is": level at about 320 px/s, then nose down at
+full throttle and "I rapidly slowed down to about 120"; the same coming in at 800. "With
+rockets engaged and flying nose down towards the surface I should not slow down like that,
+unless we communicate to the user [something] is stopping the ship." That was drag: the
+same in every direction, and thick low down (the model gave 108 px/s at the ground for both
+of his cases). **Now the nose matters:** `FlightDef.streamline` (0.3 in the `.tres`; 1 is
+the spec) is the share of drag left when the nose leads exactly; sideways-on or tail-first
+gets all of it (`FlightModel.nose_drag()`), so a ship coming down on its engines to land,
+or falling with the engine off, is braked as before. This is the nose-first drag he
+declined in the fourth round in favour of the re-entry pull; both now exist.
+**Side effect he should weigh: the climb is quicker** (see the numbers given to him),
+against his wish for a longer flight; the two fixes on offer are a taller sky or less
+thrust at lift-off. Not built: showing the player that air is braking the ship (his
+"unless we communicate"); a wind-streak effect was offered.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

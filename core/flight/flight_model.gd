@@ -52,6 +52,16 @@ static func reentry_heat(d: FlightDef, s: FlightState) -> float:
 	return edge * clampf(inverse_lerp(d.reentry_glow_speed, d.reentry_glow_full, s.vel.length()), 0.0, 1.0)
 
 
+## The share of the full drag the ship feels for the way it is pointing: `streamline` when
+## the nose leads exactly, 1 when it is sideways-on or going backwards.
+static func nose_drag(d: FlightDef, s: FlightState) -> float:
+	var speed := s.vel.length()
+	if speed <= 0.0:
+		return 1.0
+	var lead := maxf(s.vel.dot(Vector2.from_angle(s.heading)) / speed, 0.0)      # 1: nose straight into the wind
+	return lerpf(1.0, d.streamline, lead * lead)
+
+
 ## 0 in the air, 1 in space, changing over the last space_blend px below the top of the air.
 static func space_share(d: FlightDef, alt: float) -> float:
 	return smoothstep(d.atmo_height - d.space_blend, d.atmo_height, alt)
@@ -133,7 +143,7 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	acc -= up * (d.mu() / (r * r) + reentry_pull(d, s))
 	# 4. drag in the atmosphere
 	if alt < d.atmo_height:
-		acc -= s.vel * (d.drag * air_density(d, alt) * s.vel.length())
+		acc -= s.vel * (d.drag * nose_drag(d, s) * air_density(d, alt) * s.vel.length())
 	# 5. velocity, then position
 	s.vel += acc * dt
 	s.pos += s.vel * dt

@@ -6,6 +6,7 @@
 script = ExtResource("1_flight")
 ring_px = 58368.0
 atmo_height = 2800.0
+streamline = 0.3
 air_falloff = 3.0
 fuel_max = 24.0
 thrust = 1326.0

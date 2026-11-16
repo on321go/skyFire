@@ -93,6 +93,33 @@ func test_engines_in_space() -> void:
 	check(_d.space_thrust >= 1.0 and _d.space_burn <= 0.5, "the toy's ship: stronger in space, and at most half the burn (Joey, 2026-11-16)")
 
 
+func test_nose_first_slips_through_the_air() -> void:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + 500.0))
+	s.vel = Vector2(0.0, 200.0)                         # straight down
+	s.heading = s.pos.angle() + PI                      # nose down too
+	near(FlightModel.nose_drag(_d, s), _d.streamline, 0.0001, "nose into the wind: only the streamlined share of the drag")
+	s.heading = s.pos.angle()                           # tail-first, the way a ship lands
+	near(FlightModel.nose_drag(_d, s), 1.0, 0.0001, "tail-first: all of it")
+	s.heading = s.pos.angle() + PI / 2.0
+	near(FlightModel.nose_drag(_d, s), 1.0, 0.0001, "sideways-on: all of it")
+	# flown: a full-throttle dive keeps far more of its speed nose-first than tail-first
+	var speeds: Array[float] = []
+	for turn: float in [PI, 0.0]:
+		var f := FlightState.new()
+		f.pos = Vector2(0.0, -(_d.radius() + 1600.0))
+		f.vel = Vector2(0.0, 320.0)
+		f.heading = f.pos.angle() + turn
+		f.fuel = _d.fuel_max
+		var inp := _coast()
+		inp.throttle = 1.0 if turn == PI else 0.0       # nose down under power; tail down coasting
+		while FlightModel.altitude(_d, f) > 300.0:
+			FlightModel.step(_d, f, inp, DT)
+		speeds.append(f.vel.length())
+	check(speeds[0] > 200.0, "diving under power from 320 px/s, still above 200 at 300 px up (%.0f)" % speeds[0])
+	check(speeds[1] < 100.0, "the same fall tail-first with the engine off is braked hard (%.0f)" % speeds[1])
+
+
 func test_deterministic() -> void:
 	var a := FlightModel.on_pad(_d)
 	var b := FlightModel.on_pad(_d)

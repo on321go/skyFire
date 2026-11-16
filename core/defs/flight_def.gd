@@ -11,6 +11,10 @@ class_name FlightDef extends Resource
 @export var atmo_height: float = 800.0       # px: air, and so drag, below this
 @export var air_falloff: float = 1.0         # how fast the air thins with height: density = (1 - height / atmo_height) ^ this. 1 is a straight line; higher keeps the thick air near the ground
 @export var drag: float = 0.0083             # per px: falling speed at the ground settles near sqrt(gravity / drag)
+## How much of the drag is left when the ship flies nose-first: 1 is none taken off (the
+## spec: drag does not care which way the ship points). Sideways-on or tail-first always
+## gets the full drag, so a ship coming down on its engines to land is still braked by the air.
+@export var streamline: float = 1.0
 @export var handover_height: float = 600.0   # px: where the picture changes from strip to circle; no effect on physics
 
 @export_group("Re-entry")

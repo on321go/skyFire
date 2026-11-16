@@ -198,12 +198,12 @@ func _message_text() -> String:
 	var s := _ship.state
 	if _needs_tow():
 		return "OUT OF FUEL"
+	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / DEF.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < DEF.fuel_max else ""
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
-		return ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
+		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
+		return landing if refuelling == "" else landing + "  -  " + refuelling
 	if s.landed:
-		if s.ignition <= 0.0 and s.fuel < DEF.fuel_max:
-			return "REFUELLING %d%%" % roundi(s.fuel / DEF.fuel_max * 100.0)
-		return ""
+		return refuelling
 	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
 	if _ship.input.land_assist and FlightModel.altitude(DEF, s) < DEF.assist_height and s.vel.dot(s.pos) < 0.0 \
 			and s.vel.length() > DEF.safe_speed and Time.get_ticks_msec() % 600 < 400:

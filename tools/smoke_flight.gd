@@ -26,6 +26,8 @@ var _phase := 0
 var _phase_tick := 0
 var _stage := 0
 var _soft := 0
+var _saw_refuel := false
+var _refuel_checked := false
 var _drawn := PackedVector2Array()
 
 
@@ -110,8 +112,10 @@ func _physics_process(_delta: float) -> bool:
 			_inp.throttle = 0.0
 			if s.landed and s.fuel >= _def.fuel_max:
 				_stage = 1
-			elif since == 60 and s.landed:
-				_check(String(_toy.call("_message_text")).begins_with("REFUELLING"), "refuelling is shown (%s)" % _toy.call("_message_text"))
+			elif s.landed:
+				if since == 1 and _phase == 1:
+					s.fuel = _def.fuel_max * 0.3           # as if back from a long flight
+				_saw_refuel = _saw_refuel or "REFUELLING" in String(_toy.call("_message_text"))
 		elif _stage == 1:                                  # up
 			_inp.throttle = 1.0
 			if height > 60.0:
@@ -130,6 +134,9 @@ func _physics_process(_delta: float) -> bool:
 			_check(false, "landing %d did not finish (stage %d, height %.0f)" % [_phase, _stage, height])
 			_phase = 4
 		return false
+	if _phase == 4 and not _refuel_checked:
+		_refuel_checked = true
+		_check(_saw_refuel, "refuelling is shown while a landed ship fills")
 	if _phase == 4:                                        # the tow: run dry in the air
 		_inp.throttle = 1.0
 		if not s.landed and height > 30.0:
