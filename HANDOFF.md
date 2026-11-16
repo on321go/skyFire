@@ -351,6 +351,25 @@ those to go; ask if they should. **Do not turn the line back on or redesign it u
 This touches the spec's exit check "Prediction" and the bible's signature moment ("the arc
 snaps open"): both wait on his new idea.
 
+**Space zoom (Joey, 2026-11-16):** a second pull-back to 0.2 over the 500 px above the top
+of the air (`FlightCamera.ZOOM_SPACE`, `ZOOM_SPACE_OVER`). In the still the hull keeps
+its shape but thin lines begin to drop out, and the one-pixel stars are faint at that
+zoom: space is very empty until it has things in it.
+
+**Open design question, blocking step 6: planet size against the taller sky.** Joey
+(2026-11-16): "make the planet larger with larger biomes to compensate the larger
+atmosphere/sky, Or we can just make the planet look bigger as if the core is a placeholder
+size and not dig-able ... Maybe the further we get away from planets the smaller planets
+get. Not sure how best to handle 2D planetary travel and discovery. We probably need to
+figure that out." The assistant's recommendation, given to him and awaiting his answer:
+make the planet really bigger (ring x3: radius about 9,300 px, air 30% of it), tried first
+in the toy alone by changing `ring_px` in `launch_toy.tres` with thrust and fuel retuned,
+and only carried into the digging world (`PlanetDef`, regenerates every save) at
+milestone 5 if it flies well. Faking the size (a flight planet bigger than the dig ring)
+was advised against: one px along the ground would mean different distances on foot and
+in flight, which shows the moment ships are used to travel between biomes. Travel between
+planets is milestone 6 and needs its own scale; not to be solved inside milestone 2.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

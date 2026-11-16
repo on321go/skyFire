@@ -55,6 +55,7 @@ func _ready() -> void:
 	add_child(_sound_escape)
 	add_child(_sound_orbit)
 	_camera.target = _ship
+	_camera.space_at = DEF.atmo_height
 	_camera.make_current()
 	Game.scale_changed.connect(_place_info)
 	_place_info()
