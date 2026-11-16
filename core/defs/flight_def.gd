@@ -26,6 +26,9 @@ class_name FlightDef extends Resource
 @export var bounce: float = 0.3              # share of speed kept after a hard landing
 @export var assist_height: float = 240.0     # px: landing assist turns the ship upright below this
 
+@export_group("Feel")
+@export var shake_px: float = 3.0            # screen px of camera shake at full power on the pad; fades with the air
+
 
 func radius() -> float:
 	return ring_px / TAU

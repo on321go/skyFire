@@ -1,5 +1,6 @@
 #!/bin/sh
-# Headless check: import, compile every script, run tests, boot the game, play smoke test.
+# Headless check: import, compile every script, run tests, boot the game, play smoke test,
+# launch toy smoke test.
 # Exits non-zero on any failure.
 # Usage: tools/check.sh            (uses $GODOT, else a Godot*.app on macOS, else `godot` on PATH)
 set -e
@@ -27,4 +28,8 @@ if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then cat "$LOG"; exit 1; fi
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke:" "$LOG"
+# Launch toy smoke: ignition hold, lift-off, tip over, fall back.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_flight:" "$LOG"
 echo "check.sh: OK"

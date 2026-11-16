@@ -1,0 +1,61 @@
+extends Node2D
+## The launch toy (milestone 2): one ship, one planet, nothing else. Open this scene and
+## press F6. Build step 4: the ship on the pad, strip view, keyboard.
+##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
+##   A / D  turn                                                 R  back to the pad (debug)
+
+const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
+const IMPACT_SHOWN_S := 2.0
+
+@onready var _view: PlanetView = $PlanetView
+@onready var _ship: FlightShip = $Ship
+@onready var _camera: FlightCamera = $Camera
+@onready var _info: Label = $DebugLayer/Info
+
+var _input_source := FlightInputSource.new()
+
+
+func _enter_tree() -> void:
+	# Before the children's _ready: they build themselves from the flight numbers.
+	(get_node(^"PlanetView") as PlanetView).def = DEF
+	(get_node(^"Ship") as FlightShip).def = DEF
+
+
+func _ready() -> void:
+	_input_source.input = _ship.input
+	add_child(_input_source)
+	_camera.target = _ship
+	_camera.make_current()
+	Game.scale_changed.connect(_place_info)
+	_place_info()
+
+
+func _process(_delta: float) -> void:
+	# Strongest on the pad at full power, fading as the air thins, none in space.
+	_camera.shake = DEF.shake_px * _ship.power() * _ship.air()
+	_info.text = _info_text()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if OS.is_debug_build() and key.pressed and not key.echo and key.physical_keycode == KEY_R:
+		_ship.to_pad()
+		_ship.input.throttle = 0.0
+
+
+func _place_info() -> void:
+	_info.position = Game.safe_inset() + Vector2(3.0, 2.0)
+
+
+func _info_text() -> String:
+	var s := _ship.state
+	var status := "FLYING"
+	if s.landed:
+		status = "ON THE GROUND" if s.ignition <= 0.0 else ("ENGINES LIT" if s.ignition >= 1.0 else "IGNITION %d%%" % roundi(s.ignition * 100.0))
+	elif s.fuel <= 0.0:
+		status = "OUT OF FUEL"
+	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
+		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
+	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad" % [
+		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
+		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status]
