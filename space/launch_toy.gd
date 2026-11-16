@@ -16,9 +16,17 @@ var _input_source := FlightInputSource.new()
 
 
 func _enter_tree() -> void:
+	# The toy zooms, so it is drawn at the screen's own resolution: at the digging game's
+	# 480 x 270 a ship shrunk to 40% loses whole lines of its drawing (tech spec M2 section 6
+	# expected this). Sizes and positions are unchanged; only this scene is affected.
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	# Before the children's _ready: they build themselves from the flight numbers.
 	(get_node(^"PlanetView") as PlanetView).def = DEF
 	(get_node(^"Ship") as FlightShip).def = DEF
+
+
+func _exit_tree() -> void:
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
 
 
 func _ready() -> void:
@@ -33,6 +41,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	# Strongest on the pad at full power, fading as the air thins, none in space.
 	_camera.shake = DEF.shake_px * _ship.power() * _ship.air()
+	_camera.height = -_ship.strip.y
 	_info.text = _info_text()
 
 

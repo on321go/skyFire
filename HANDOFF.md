@@ -181,8 +181,20 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
 - `space/planet_view.gd` (`PlanetView`): strip view only. Stars (drifting at a quarter of
   the ship's speed), ground line and dither, launch pad. The ground is a child node drawn
   over the ship so flames stop at it.
-- `space/flight_camera.gd`: zoom 1, rides with the ship, shake = `FlightDef.shake_px` (3)
-  x engine power x air density, a new random whole-pixel offset each frame.
+- `space/flight_camera.gd`: rides with the ship, shake = `FlightDef.shake_px` (3) x engine
+  power x air density, a new random offset each frame. **Lift-off zoom (Joey, 2026-11-16,
+  after his first flight: "This is awesome", but zoom out once it lifts off so the player
+  sees the surroundings, ship at about 40% of its pad size):** zoom 1 on the pad through
+  ignition, easing to 0.4 over the first ship-length of climb (`ZOOM_AIR`, `ZOOM_FULL_AT`,
+  `ZOOM_EASE` at the top of the file), and back in as it comes down. This is the bottom
+  end of step 6's altitude zoom, built early. He mentioned a reference image of a
+  zoomed-out ship from an earlier conversation; it is not in `docs/reference/` and could
+  not be recovered, so 40% is his fallback number.
+- **The toy is drawn at the screen's resolution, not on the 480 x 270 canvas**
+  (`launch_toy.gd` switches the window to `canvas_items` stretch on entry and back to
+  `viewport` on exit). At 480 x 270 the ship at 40% lost whole lines of its drawing (seen in
+  stills); at full resolution it is clean, and a turned hull is much smoother. On the pad
+  it looks the same as before. Spec section 6 allowed for this ("a full-resolution layer").
 - `tools/smoke_flight.gd` is a **sixth `check.sh` stage**: boots the toy headless and flies
   step 4's check by script (held through ignition, released at 1.0 s, climbs, tipped by the
   stick, engine cut, falls back hard, right of the pad).
@@ -207,8 +219,8 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
 3. **Flame trench.** The Anvil's bells end level with its feet, so on flat ground the
    ignition flame would be entirely underground and invisible. The pad has a pit under
    the bells (`PlanetView.TRENCH`) where the flame shows. Not in the spec.
-4. **"Fixed camera"** is read as fixed zoom, riding with the ship. A camera fixed in place
-   at on-foot zoom loses the ship within seconds.
+4. **"Fixed camera"** was read as riding with the ship; since 2026-11-16 it also zooms out
+   at lift-off (see `flight_camera.gd` above), ahead of step 6.
 5. **`shake_px` lives in `FlightDef`** ("Feel" group), with the other flight numbers that
    step 10 puts in the panel.
 6. **Flight model fix:** with too little throttle to lift (under about 77% on a full
@@ -229,7 +241,9 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
    10, but if it feels dead on the first flight the dials are `thrust` and
    `flight_gravity` in `data/flight/launch_toy.tres`.
 
-**Seen and not seen (step 4).** Seen as still frames (480 x 270, software renderer, in
+**Seen and not seen (step 4).** Joey flew it on the Mac 2026-11-16 before the zoom was
+added ("This is awesome"); the zoom and full-resolution drawing he has not seen. Seen by
+the assistant as still frames (software renderer, in
 `debug_out/toy_*.png`): the ship on the pad, the readout, flames in the trench during
 ignition, ground smoke, the climb, the ship tilted 38 degrees with its flames following.
 Not seen by anyone: anything moving. Shake strength, how the flame builds, smoke
