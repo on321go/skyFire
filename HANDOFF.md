@@ -585,6 +585,30 @@ could not fly on a phone at all without it.
   left thumb is on the stick (buttons take the first finger only), and the spec's own
   listed risk that turning and throttling together is too much for an 8 year old.
 
+**Touch controls redone after the first iPhone flight (Joey, 2026-11-16).** The left
+stick "feel[s] off": he wants the direction pushed to be the direction the ship points
+("Up and slightly to the right is a slight right angle ... Point down and the ship rotates
+the nose down. Right points the ship right"). And "lets lose the throttle on the right.
+Just use the joy stick to bump the thrust up or down. Then let it disappear if not being
+used. This new control is big and distracting."
+- **Left stick points the nose.** `FlightInput.aim` (a direction as the player sees it;
+  zero means not pointing) and `FlightDef.aim_gain` (6): `FlightModel.step()` turns the
+  ship to face it, "up" always meaning away from the planet, and it beats the landing
+  assist. The stick sends new actions `nose_left/right/up/down`. The keyboard's A / D and a
+  gamepad's left stick still turn at a rate, as before.
+- **Right stick is the throttle:** up raises it, down lowers it (the `throttle_up` /
+  `throttle_down` actions W and S use, at up to 1.5 a second), and it stays where it is
+  left. Both sticks appear under the thumb and vanish when let go.
+- **The slider is gone** (`ui/throttle_slider.gd` deleted). The HUD always shows THRUST %.
+  PLANET is a small button in the top-right corner. With touch controls showing, the debug
+  line drops the keyboard hints.
+- Two actions exist only because the engine's joystick will not take an empty action name:
+  `stick_spare_a` / `stick_spare_b` (the throttle stick's sideways).
+- Checked by simulated touches: left thumb right put the nose 90 degrees right of up within
+  1.5 s while the right thumb pushed the throttle to full; left thumb down turned it nose
+  down; lifting both left the throttle where it was and both sticks hidden. **Not on a
+  device.** The spec's own risk table suggested "point where I push" steering; this is it.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

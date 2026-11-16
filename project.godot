@@ -134,6 +134,30 @@ planet_view={
 , Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":"","device":-1,"button_index":2,"pressure":0.0,"pressed":false,"script":null)
 ]
 }
+nose_left={
+"deadzone": 0.2,
+"events": []
+}
+nose_right={
+"deadzone": 0.2,
+"events": []
+}
+nose_up={
+"deadzone": 0.2,
+"events": []
+}
+nose_down={
+"deadzone": 0.2,
+"events": []
+}
+stick_spare_a={
+"deadzone": 0.2,
+"events": []
+}
+stick_spare_b={
+"deadzone": 0.2,
+"events": []
+}
 
 [rendering]
 

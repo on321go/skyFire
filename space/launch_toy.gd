@@ -4,7 +4,8 @@ extends Node2D
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
 ##   H      tow home, when the tank is empty in flight (also the button that appears)
-## Touch: a turn stick under the left thumb, a throttle slider at the right edge, a PLANET button.
+## Touch: the left stick points the nose where the thumb pushes; the right stick up or down
+## raises or lowers the throttle; a PLANET button top-right.
 ## Gamepad: left stick turns, right trigger is the throttle, X the planet view, Y the tow.
 ##   M      the planet view on and off: the whole planet, to see where you are and choose where to go
 ## The dotted trajectory line (build step 5) is switched off; L shows it (debug).
@@ -102,7 +103,6 @@ func _ready() -> void:
 	_tow.pressed.connect(_tow_home)
 	_tow.resized.connect(_place_info)
 	$DebugLayer.add_child(_tow)
-	_touch.set(&"input", _ship.input)
 	_touch.connect(&"planet_view_pressed", _toggle_planet_view)
 	_info.visible = OS.is_debug_build()
 	_camera.target = _ship
@@ -139,7 +139,6 @@ func _process(delta: float) -> void:
 	_hud.set(&"height", FlightModel.altitude(DEF, s))
 	_hud.set(&"speed", s.vel.length())
 	_hud.set(&"throttle", _ship.input.throttle)
-	_hud.set(&"show_throttle", not _touch.visible)
 	_hud.set(&"status", _status_text())
 	_message.text = _message_text()
 	_tow.visible = _needs_tow()
@@ -304,5 +303,6 @@ func _status_text() -> String:
 
 ## Debug builds only: the keys, and the frame rate.
 func _info_text() -> String:
-	return "W/S throttle  X cut  A/D turn  M planet view  H tow  R pad  L line\n%d fps  worst %.0f ms (2s)  tilt %d" % [
+	var keys := "" if _touch.visible else "W/S throttle  X cut  A/D turn  M planet view  H tow  R pad  L line\n"
+	return keys + "%d fps  worst %.0f ms (2s)  tilt %d" % [
 		roundi(Engine.get_frames_per_second()), _shown_worst_ms, roundi(rad_to_deg(FlightModel.tilt(_ship.state)))]

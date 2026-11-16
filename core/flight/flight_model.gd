@@ -125,7 +125,11 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 		s.from_space = true
 
 	# 1. rotation
-	if inp.turn != 0.0:
+	if inp.aim != Vector2.ZERO:
+		# Point the nose where the player points: "up" for them is away from the planet.
+		var want := up.angle() + inp.aim.angle() + PI / 2.0
+		s.spin = clampf(angle_difference(s.heading, want) * d.aim_gain, -d.max_spin, d.max_spin)
+	elif inp.turn != 0.0:
 		s.spin = clampf(s.spin + inp.turn * d.turn_accel * dt, -d.max_spin, d.max_spin)
 	elif inp.land_assist and alt < d.assist_height and s.vel.dot(up) < 0.0 \
 			and absf(s.vel.dot(Vector2(-up.y, up.x))) < d.assist_max_drift:      # coming down, not flying along

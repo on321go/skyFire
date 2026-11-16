@@ -120,6 +120,46 @@ func test_nose_first_slips_through_the_air() -> void:
 	check(speeds[1] < 100.0, "the same fall tail-first with the engine off is braked hard (%.0f)" % speeds[1])
 
 
+func test_pointing_the_nose() -> void:
+	# high enough, and climbing, that the landing assist has no say
+	for c: Array in [[Vector2(0.0, -1.0), 0.0, "up"], [Vector2(1.0, 0.0), PI / 2.0, "right"], [Vector2(0.0, 1.0), PI, "down"],
+			[Vector2(-1.0, 0.0), -PI / 2.0, "left"], [Vector2(0.26, -0.97), 0.262, "up and a little right"]]:
+		var s := FlightState.new()
+		s.pos = Vector2(0.0, -(_d.radius() + 900.0))
+		s.vel = Vector2(0.0, -50.0)
+		s.heading = s.pos.angle() + 0.4
+		var inp := FlightInput.new()
+		inp.aim = c[0]
+		for k in 120:
+			FlightModel.step(_d, s, inp, DT)
+		near(angle_difference(s.pos.angle() + float(c[1]), s.heading), 0.0, 0.03, "pointing %s: the nose is there within two seconds" % c[2])
+		inp.aim = Vector2.ZERO
+		var held := s.heading
+		for k in 60:
+			FlightModel.step(_d, s, inp, DT)
+		near(angle_difference(held, s.heading), 0.0, 0.03, "and stays there when the thumb lifts")
+	# round the far side of the planet, "up" is still away from the ground
+	var far := FlightState.new()
+	far.pos = Vector2(0.0, _d.radius() + 900.0)
+	far.vel = Vector2(0.0, 50.0)
+	far.heading = 1.0
+	var up_inp := FlightInput.new()
+	up_inp.aim = Vector2(0.0, -1.0)
+	for k in 180:
+		FlightModel.step(_d, far, up_inp, DT)
+	check(FlightModel.tilt(far) < 0.03, "pointing up means away from the planet, wherever round it the ship is")
+	# pointing beats the landing assist
+	var low := FlightState.new()
+	low.pos = Vector2(0.0, -(_d.radius() + 150.0))
+	low.vel = Vector2(0.0, 10.0)
+	low.heading = low.pos.angle()
+	var side := FlightInput.new()
+	side.aim = Vector2(1.0, 0.0)
+	for k in 90:
+		FlightModel.step(_d, low, side, DT)
+	check(FlightModel.tilt(low) > 1.4, "low and sinking, the player's pointing still wins over the assist")
+
+
 func test_deterministic() -> void:
 	var a := FlightModel.on_pad(_d)
 	var b := FlightModel.on_pad(_d)

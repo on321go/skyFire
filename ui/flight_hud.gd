@@ -11,9 +11,8 @@ const LOW_FUEL := 0.2
 var fuel: float = 1.0
 var height: float = 0.0
 var speed: float = 0.0
-## 0 to 1; shown as a number only where there is no slider to show it.
+## 0 to 1.
 var throttle: float = 0.0
-var show_throttle: bool = true
 var status := ""
 
 @onready var _bar: Control = $Bar
@@ -41,10 +40,8 @@ func bottom() -> float:
 
 func _process(_delta: float) -> void:
 	_bar.queue_redraw()
-	var line := "HEIGHT %d   SPEED %d" % [roundi(height), roundi(speed)]
-	if show_throttle:
-		line += "   THRUST %d%%" % roundi(throttle * 100.0)
-	_text.text = "FUEL %d%%\n%s\n%s" % [roundi(fuel * 100.0), line, status]
+	_text.text = "FUEL %d%%   THRUST %d%%\nHEIGHT %d   SPEED %d\n%s" % [
+		roundi(fuel * 100.0), roundi(throttle * 100.0), roundi(height), roundi(speed), status]
 
 
 func _draw_bar() -> void:

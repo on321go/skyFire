@@ -38,6 +38,7 @@ class_name FlightDef extends Resource
 @export var space_blend: float = 400.0       # px below the top of the air over which the change comes in
 @export var turn_accel: float = 6.0          # rad/s^2
 @export var max_spin: float = 2.5            # rad/s
+@export var aim_gain: float = 6.0            # pointing the nose: rad/s of turn per radian still to go
 @export var ignite_s: float = 1.0            # fire and smoke on the pad before the ship is released
 @export var refuel_s: float = 3.0            # landed with the throttle at zero: a full refill takes this long
 

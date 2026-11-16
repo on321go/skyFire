@@ -1,7 +1,6 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=2 format=3]
 
 [ext_resource type="Script" path="res://ui/flight_touch.gd" id="1"]
-[ext_resource type="Script" path="res://ui/throttle_slider.gd" id="2"]
 
 [node name="FlightTouch" type="CanvasLayer"]
 layer = 10
@@ -14,12 +13,15 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 mouse_filter = 2
 
-[node name="TurnStick" type="VirtualJoystick" parent="Root"]
+[node name="NoseStick" type="VirtualJoystick" parent="Root"]
 layout_mode = 1
 anchor_right = 0.4
 anchor_bottom = 1.0
 
-[node name="Throttle" type="Control" parent="Root"]
-script = ExtResource("2")
+[node name="ThrottleStick" type="VirtualJoystick" parent="Root"]
+layout_mode = 1
+anchor_left = 0.6
+anchor_right = 1.0
+anchor_bottom = 1.0
 
 [node name="Planet" type="Button" parent="Root"]
