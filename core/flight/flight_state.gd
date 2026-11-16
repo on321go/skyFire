@@ -10,6 +10,7 @@ var spin: float = 0.0         # radians per second
 var fuel: float = 0.0         # mass units left
 var landed: bool = false
 var ignition: float = 0.0     # 0 to 1: engines spooling up on the pad before release
+var from_space: bool = false  # has been above the air since it last stood on the ground: what it does next in the air is a re-entry
 var impact: int = Impact.NONE # set for the one step in which the ship met the ground
 
 
@@ -22,5 +23,6 @@ func copy() -> FlightState:
 	s.fuel = fuel
 	s.landed = landed
 	s.ignition = ignition
+	s.from_space = from_space
 	s.impact = impact
 	return s

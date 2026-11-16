@@ -268,6 +268,31 @@ perfect", though he "would still probably make the flight longer to get to orbit
   brakes). Not built because it changes two agreed things: the line would depend on how the
   player holds the ship while in the air, and a streamlined climb is shorter again.
 
+**Fifth round, 2026-11-16: re-entry (Joey has not flown it yet).** His design, instead of
+stronger gravity or nose-first drag: "an initial [acceleration] when they hit the
+atmosphere that speeds a descending ship up ... a faster descent a player can mitigate
+with engine use", plus "a reentry animation that shows the atmosphere ... burning around
+the ship".
+- **The pull** is in the flight model, so the trajectory line includes it:
+  `FlightModel.reentry_pull()`. A ship that has been above the air since it last landed
+  (`FlightState.from_space`, cleared on landing) and is descending gets extra acceleration
+  toward the planet through the top `reentry_band` (700 px) of the air: `reentry_pull`
+  (90 px/s^2) at the top edge, fading to nothing at the bottom of the band. Nothing on the
+  way up, and nothing for a hop that never reached space. Measured engine-off from rest at
+  the top: about 23 s to the ground (35 s without it, 49 s before today), peaking near
+  270 px/s, still braked to about 65 px/s near the ground by the thick low air.
+  `reentry_pull = 0` switches it off. `air_falloff` 3 stays.
+- **The burn:** `space/reentry_fx.gd` (`ReentryFx`, a node before the ship so the hull
+  draws over it): flickering white arcs and a glow on the side the ship is travelling
+  toward, sparks torn back past the hull, and shake at 1.6x the engine's.
+  `FlightModel.reentry_heat()` drives it: on while a ship from space is in the air,
+  descending and faster than `reentry_glow_speed` (110 px/s), full at `reentry_glow_full`
+  (260). The readout says RE-ENTRY. Palette only (white and blue), so it is a cold burn;
+  a warm colour would be a new palette entry, Joey's call.
+- Seen as stills only (`tools/shot_toy.gd -- --start=2900 --fall`). The two open questions
+  from the fourth round (stronger gravity, nose-first drag) are answered by this design:
+  neither is wanted for now.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

@@ -13,6 +13,14 @@ class_name FlightDef extends Resource
 @export var drag: float = 0.0083             # per px: falling speed at the ground settles near sqrt(gravity / drag)
 @export var handover_height: float = 600.0   # px: where the picture changes from strip to circle; no effect on physics
 
+@export_group("Re-entry")
+## A ship coming down out of space is pulled into the air (Joey, 2026-11-16: "a big push from
+## reentering the atmosphere", a faster descent the player can fight with the engines).
+@export var reentry_band: float = 700.0      # px below the top of the air over which the pull acts; strongest at the top, gone at the bottom
+@export var reentry_pull: float = 90.0       # px/s^2 toward the planet at the top of the band; 0 switches the pull off
+@export var reentry_glow_speed: float = 110.0   # px/s: slower than this in the air, a ship back from space no longer glows
+@export var reentry_glow_full: float = 260.0    # px/s: at this speed the glow is at its strongest
+
 @export_group("Ship")
 @export var dry_mass: float = 10.0
 @export var fuel_max: float = 8.0

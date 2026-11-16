@@ -32,6 +32,26 @@ static func air_density(d: FlightDef, alt: float) -> float:
 	return pow(1.0 - maxf(alt, 0.0) / d.atmo_height, d.air_falloff)
 
 
+## The extra pull toward the planet on a ship coming down out of space, px/s^2: strongest as
+## it crosses into the air, fading to nothing reentry_band lower. Only while it is descending,
+## and only for a ship that has been in space since it last landed.
+static func reentry_pull(d: FlightDef, s: FlightState) -> float:
+	var depth := d.atmo_height - altitude(d, s)              # how far below the top of the air
+	if not s.from_space or depth <= 0.0 or depth >= d.reentry_band or s.vel.dot(s.pos) >= 0.0:
+		return 0.0
+	return d.reentry_pull * (1.0 - depth / d.reentry_band)
+
+
+## 0 to 1: how hard a ship back from space is burning through the air, for the glow and the
+## shake. It lasts while the ship is in the air, coming down, and still fast.
+static func reentry_heat(d: FlightDef, s: FlightState) -> float:
+	var alt := altitude(d, s)
+	if not s.from_space or s.landed or alt >= d.atmo_height or s.vel.dot(s.pos) >= 0.0:
+		return 0.0
+	var edge := clampf((d.atmo_height - alt) / 120.0, 0.0, 1.0)      # it builds over the first stretch of air
+	return edge * clampf(inverse_lerp(d.reentry_glow_speed, d.reentry_glow_full, s.vel.length()), 0.0, 1.0)
+
+
 ## Speed of a circular orbit at distance r from the centre.
 static func orbital_speed(d: FlightDef, r: float) -> float:
 	return sqrt(d.mu() / r)
@@ -76,6 +96,8 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	var r := s.pos.length()
 	var up := s.pos / r
 	var alt := r - d.radius()
+	if alt >= d.atmo_height:
+		s.from_space = true
 
 	# 1. rotation
 	if inp.turn != 0.0:
@@ -92,8 +114,8 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	if throttle > 0.0:
 		acc += Vector2.from_angle(s.heading) * (throttle * d.thrust / mass(d, s))
 		s.fuel = maxf(s.fuel - throttle * d.burn_rate * dt, 0.0)
-	# 3. gravity toward the centre, weakening with distance
-	acc -= up * (d.mu() / (r * r))
+	# 3. gravity toward the centre, weakening with distance, and the pull of re-entry
+	acc -= up * (d.mu() / (r * r) + reentry_pull(d, s))
 	# 4. drag in the atmosphere
 	if alt < d.atmo_height:
 		acc -= s.vel * (d.drag * air_density(d, alt) * s.vel.length())
@@ -122,6 +144,7 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 
 static func _rest(s: FlightState, up: Vector2) -> void:
 	s.landed = true
+	s.from_space = false
 	s.vel = Vector2.ZERO
 	s.spin = 0.0
 	s.heading = up.angle()

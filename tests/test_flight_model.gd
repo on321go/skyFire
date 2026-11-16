@@ -40,6 +40,44 @@ func test_air_thins_with_height() -> void:
 	check(FlightModel.air_density(_d, 400.0) > FlightModel.air_density(_d, 800.0), "thinner higher up")
 
 
+func _falling_at(height: float, from_space: bool) -> FlightState:
+	var s := FlightState.new()
+	s.pos = Vector2(0.0, -(_d.radius() + height))
+	s.vel = Vector2(0.0, 150.0)                         # toward the planet
+	s.heading = s.pos.angle()
+	s.from_space = from_space
+	return s
+
+
+func test_reentry_pull() -> void:
+	var just_in := _d.atmo_height - 10.0
+	near(FlightModel.reentry_pull(_d, _falling_at(just_in, true)), _d.reentry_pull * (1.0 - 10.0 / _d.reentry_band), 0.01,
+			"back from space and coming down: pulled in, hardest at the top of the air")
+	eq(FlightModel.reentry_pull(_d, _falling_at(just_in, false)), 0.0, "a hop that never reached space gets no pull")
+	eq(FlightModel.reentry_pull(_d, _falling_at(_d.atmo_height - _d.reentry_band - 1.0, true)), 0.0, "none below the band")
+	eq(FlightModel.reentry_pull(_d, _falling_at(_d.atmo_height + 50.0, true)), 0.0, "none still in space")
+	var rising := _falling_at(just_in, true)
+	rising.vel = Vector2(0.0, -150.0)
+	eq(FlightModel.reentry_pull(_d, rising), 0.0, "none on the way up")
+	# flown: the same fall with and without the pull
+	var with := _falling_at(_d.atmo_height + 5.0, false)
+	var without := with.copy()
+	var off: FlightDef = _d.duplicate()
+	off.reentry_pull = 0.0
+	for k in 240:
+		FlightModel.step(_d, with, _coast(), DT)
+		FlightModel.step(off, without, _coast(), DT)
+	check(with.from_space, "being above the air marks the ship as coming from space")
+	check(with.vel.length() > without.vel.length() + 60.0, "four seconds in, the pull has it much faster (%.0f against %.0f px/s)" % [with.vel.length(), without.vel.length()])
+	check(FlightModel.reentry_heat(_d, with) > 0.5, "and it is glowing")
+	eq(FlightModel.reentry_heat(_d, _falling_at(just_in - 200.0, false)), 0.0, "no glow for a ship that was never in space")
+	# the mark is cleared by landing
+	var s := _arriving(20.0, 0.0)
+	s.from_space = true
+	FlightModel.step(_d, s, _coast(), DT)
+	check(s.landed and not s.from_space, "landing ends the re-entry")
+
+
 func test_deterministic() -> void:
 	var a := FlightModel.on_pad(_d)
 	var b := FlightModel.on_pad(_d)

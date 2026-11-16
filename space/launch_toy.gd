@@ -9,6 +9,7 @@ const IMPACT_SHOWN_S := 2.0
 
 @onready var _view: PlanetView = $PlanetView
 @onready var _ship: FlightShip = $Ship
+@onready var _reentry: ReentryFx = $Reentry
 @onready var _camera: FlightCamera = $Camera
 @onready var _info: Label = $DebugLayer/Info
 
@@ -40,7 +41,10 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	# Strongest on the pad at full power, fading as the air thins, none in space.
-	_camera.shake = DEF.shake_px * _ship.power() * _ship.air()
+	# Re-entry shakes harder than the engines do.
+	var heat := FlightModel.reentry_heat(DEF, _ship.state)
+	_camera.shake = maxf(DEF.shake_px * _ship.power() * _ship.air(), DEF.shake_px * 1.6 * heat)
+	_reentry.update(_ship.position, StripMap.vel_to_strip(DEF, _ship.state.pos, _ship.state.vel), heat)
 	_camera.height = -_ship.strip.y
 	_info.text = _info_text()
 
@@ -65,6 +69,8 @@ func _info_text() -> String:
 		status = "OUT OF FUEL"
 	elif FlightModel.altitude(DEF, s) > DEF.atmo_height:
 		status = "IN SPACE"
+	elif FlightModel.reentry_heat(DEF, s) > 0.03:
+		status = "RE-ENTRY"
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
 	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad" % [
