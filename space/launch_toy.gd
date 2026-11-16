@@ -3,16 +3,12 @@ extends Node2D
 ## press F6. Build step 4: the ship on the pad, strip view, keyboard.
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
+##   M      the planet view on and off: the whole planet, to see where you are and choose where to go
 ## The dotted trajectory line (build step 5) is switched off; L shows it (debug).
 
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
 const STATS_WINDOW_S := 2.0
-## The picture goes over from the flat strip to the round planet between these heights
-## above the top of the air (the spec's handover, moved up: the strip now has scenery all the
-## way to space).
-const ROUND_FROM := 100.0
-const ROUND_TO := 1700.0
 ## Far out the hull is a few pixels: below this zoom a marker takes its place.
 const MARKER_ZOOM := 0.11
 const MARKER_PX := 4.0
@@ -88,14 +84,18 @@ func _process(delta: float) -> void:
 	_reentry.update(_ship.position, StripMap.vel_to_strip(DEF, _ship.state.pos, _ship.state.vel), heat)
 	_camera.height = -_ship.strip.y
 	_view.ship_x = _ship.position.x
-	_view.round_view = smoothstep(DEF.atmo_height + ROUND_FROM, DEF.atmo_height + ROUND_TO, -_ship.strip.y)
+	_view.round_view = _camera.far               # the round planet comes with the planet view
 	_marker.queue_redraw()
 	_info.text = _info_text()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
-	if not OS.is_debug_build() or not key.pressed or key.echo:
+	if not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_M:
+		_camera.planet_view = not _camera.planet_view
+	if not OS.is_debug_build():
 		return
 	if key.physical_keycode == KEY_R:
 		_ship.to_pad()
@@ -159,7 +159,7 @@ func _info_text() -> String:
 		status += "  -  " + ENDING_WORDS[_line.ending]
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
-	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad  L line\n%d fps  worst %.0f ms (2s)" % [
+	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  M planet view  R pad  L line\n%d fps  worst %.0f ms (2s)" % [
 		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
 		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status,
 		roundi(Engine.get_frames_per_second()), _shown_worst_ms]

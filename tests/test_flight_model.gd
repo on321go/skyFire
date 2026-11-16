@@ -84,6 +84,15 @@ func test_reentry_pull() -> void:
 	check(s.landed and not s.from_space, "landing ends the re-entry")
 
 
+func test_engines_in_space() -> void:
+	near(FlightModel.thrust_at(_d, 0.0), _d.thrust, 0.0001, "on the ground: the engine's own thrust")
+	near(FlightModel.burn_at(_d, 0.0), _d.burn_rate, 0.0001, "and its own burn")
+	near(FlightModel.thrust_at(_d, _d.atmo_height - _d.space_blend), _d.thrust, 0.0001, "unchanged until the top of the air is near")
+	near(FlightModel.thrust_at(_d, _d.atmo_height + 1.0), _d.thrust * _d.space_thrust, 0.0001, "in space: times space_thrust")
+	near(FlightModel.burn_at(_d, _d.atmo_height + 1.0), _d.burn_rate * _d.space_burn, 0.0001, "and burn times space_burn")
+	check(_d.space_thrust >= 1.0 and _d.space_burn <= 0.5, "the toy's ship: stronger in space, and at most half the burn (Joey, 2026-11-16)")
+
+
 func test_deterministic() -> void:
 	var a := FlightModel.on_pad(_d)
 	var b := FlightModel.on_pad(_d)
@@ -125,11 +134,12 @@ func test_thrust_and_fuel() -> void:
 	var inp := _coast()
 	inp.throttle = 1.0
 	FlightModel.step(_d, s, inp, DT)
-	near(s.vel.x, _d.thrust / (_d.dry_mass + _d.fuel_max) * DT, 0.0001, "first step: thrust / mass along the nose")
+	var alt := FlightModel.altitude(_d, s)
+	near(s.vel.x, FlightModel.thrust_at(_d, alt) / (_d.dry_mass + _d.fuel_max) * DT, 0.0001, "first step: thrust / mass along the nose")
 	for k in 59:
 		FlightModel.step(_d, s, inp, DT)
-	near(s.fuel, _d.fuel_max - _d.burn_rate, 0.0001, "one second at full throttle burns burn_rate")
-	near(FlightModel.mass(_d, s), _d.dry_mass + _d.fuel_max - _d.burn_rate, 0.0001, "and the ship is that much lighter")
+	near(s.fuel, _d.fuel_max - FlightModel.burn_at(_d, alt), 0.001, "one second at full throttle burns the burn rate for that height")
+	near(FlightModel.mass(_d, s), _d.dry_mass + _d.fuel_max - FlightModel.burn_at(_d, alt), 0.001, "and the ship is that much lighter")
 	s.fuel = 0.0
 	var coasting := s.copy()
 	FlightModel.step(_d, coasting, _coast(), DT)

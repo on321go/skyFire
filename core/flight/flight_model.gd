@@ -52,6 +52,21 @@ static func reentry_heat(d: FlightDef, s: FlightState) -> float:
 	return edge * clampf(inverse_lerp(d.reentry_glow_speed, d.reentry_glow_full, s.vel.length()), 0.0, 1.0)
 
 
+## 0 in the air, 1 in space, changing over the last space_blend px below the top of the air.
+static func space_share(d: FlightDef, alt: float) -> float:
+	return smoothstep(d.atmo_height - d.space_blend, d.atmo_height, alt)
+
+
+## Full-throttle thrust at a height: the engine's own, times space_thrust once in space.
+static func thrust_at(d: FlightDef, alt: float) -> float:
+	return d.thrust * lerpf(1.0, d.space_thrust, space_share(d, alt))
+
+
+## Fuel burnt per second at full throttle at a height.
+static func burn_at(d: FlightDef, alt: float) -> float:
+	return d.burn_rate * lerpf(1.0, d.space_burn, space_share(d, alt))
+
+
 ## Speed of a circular orbit at distance r from the centre.
 static func orbital_speed(d: FlightDef, r: float) -> float:
 	return sqrt(d.mu() / r)
@@ -112,8 +127,8 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	# 2. thrust along the heading; fuel burns, so the ship gets lighter
 	var acc := Vector2.ZERO
 	if throttle > 0.0:
-		acc += Vector2.from_angle(s.heading) * (throttle * d.thrust / mass(d, s))
-		s.fuel = maxf(s.fuel - throttle * d.burn_rate * dt, 0.0)
+		acc += Vector2.from_angle(s.heading) * (throttle * thrust_at(d, alt) / mass(d, s))
+		s.fuel = maxf(s.fuel - throttle * burn_at(d, alt) * dt, 0.0)
 	# 3. gravity toward the centre, weakening with distance, and the pull of re-entry
 	acc -= up * (d.mu() / (r * r) + reentry_pull(d, s))
 	# 4. drag in the atmosphere

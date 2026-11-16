@@ -26,6 +26,12 @@ class_name FlightDef extends Resource
 @export var fuel_max: float = 8.0
 @export var thrust: float = 702.0            # lift 1.3 on a full tank
 @export var burn_rate: float = 0.2           # fuel per second at full throttle
+## Above the air the engines are stronger and thriftier (Joey, 2026-11-16: space flight
+## "should be faster and more responsive", and should use half the fuel or less). 1 and 1
+## are plain physics: the same engine everywhere.
+@export var space_thrust: float = 1.0        # thrust is multiplied by this in space
+@export var space_burn: float = 1.0          # and fuel burn by this
+@export var space_blend: float = 400.0       # px below the top of the air over which the change comes in
 @export var turn_accel: float = 6.0          # rad/s^2
 @export var max_spin: float = 2.5            # rad/s
 @export var ignite_s: float = 1.0            # fire and smoke on the pad before the ship is released

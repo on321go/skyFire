@@ -59,7 +59,7 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | Travel round the planet is a "hop": up above the air, coast, re-enter | 5 |
 | A signal in the sky that the ship is high enough to start flying sideways, and a tutorial on hops | 5, and onboarding in 9 |
 | A map where the player picks a destination marker, which shows the trajectory to fly for the hop (the use for the dotted line, now switched off) | 5 |
-| Rocks, space junk and asteroids, so space reads as space | 6 (a decorative version could come sooner) |
+| Low orbit is where derelict ships, satellites, asteroids and space junk are found, flying round in the close view; the toggled planet view is for choosing where to go back down | 6 (a decorative version could come sooner) |
 | Travel between planets needs its own scale (a system map) | 6 |
 | The planet three times round with bigger biomes: flown in the launch toy; carrying it into the digging world resets every save | Decide at 5 |
 

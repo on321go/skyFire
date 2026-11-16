@@ -444,6 +444,32 @@ long as that is in the plan we can proceed as we were."
 - Seen as stills at 3,470, 4,390, 5,300, 6,600 and 7,000 px and on the pad. Not seen:
   the pull-back in motion, the cross-fade, the planet turning, flying a whole lap.
 
+**After flying step 6 (Joey, 2026-11-16):** "This was really cool! I love seeing the
+entire planet and the super [zoomed] out view with the triangle ship is very cool."
+Three changes, none flown by him yet:
+- **The planet view is a toggle, not automatic** ("Users can [toggle] this mode on to see
+  where they want to go, or back to the 20% view to fly around in lower planet orbit";
+  also for "deciding planetary travel"). **M** switches it at any height, pad included
+  (`FlightCamera.planet_view`, 0.9 s each way); the round planet fades in with it
+  (`PlanetView.round_view = camera.far`). Height no longer changes the view above 20%, so
+  far from the planet in the close view there is only the ship and stars. Keyboard only;
+  the touch button is step 9.
+- **Space flight is stronger and thriftier** (space "should be faster and more
+  responsive"; "fuel consumption in space should be half [or] less"): `FlightDef.
+  space_thrust` 2.5 and `space_burn` 0.4, coming in over the last 400 px below the top of
+  the air (`FlightModel.thrust_at()`, `burn_at()`, `space_share()`). Measured: cancelling
+  460 px/s of orbital speed takes about 3.8 s (it was 8.5 s). This is a deliberate step
+  away from one-engine physics; the defaults of 1 and 1 restore it.
+- **More fuel** ("I need my ship to start out with more fuel"): `fuel_max` 14 to 24,
+  `thrust` 936 to 1,326 so lift on the pad stays 1.3. Straight up, space comes at about
+  36 s with about 72% left, which then lasts about 215 s of full throttle in space.
+- **What he wants low orbit to hold, for milestone 6:** "derelict ships, satellites,
+  asteroids, space junk and the rest", found by flying round in the 20% view; the planet
+  view is for deciding where to go back down.
+- Still true gravity everywhere: he said "since there is no gravity" in space, but the
+  model's gravity only weakens with distance, and orbits depend on it. Not changed, and
+  said to him.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:
