@@ -1,11 +1,24 @@
 # Sky-Fire — HANDOFF
 
-Living status doc. Read this first in any new session, then `docs/tech-spec-m1.md` section 10.
+Living status doc. Read this first in any new session, then `docs/roadmap.md` and
+`docs/tech-spec-m2.md` (milestone 2, being built; its build steps are section 9). Milestone 1's
+spec is `docs/tech-spec-m1.md`.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
 
-Milestone 1 (Dig Toy), build steps from tech spec section 10.
+### Milestone 2 (Launch Toy), build steps from `docs/tech-spec-m2.md` section 9
+
+| Step | State |
+| --- | --- |
+| 1. Flight model | Done (2026-11-14) |
+| 2. Trajectory | Done (2026-11-16) |
+| 3. Strip map | Done (2026-11-16) |
+| 4. Ship on the pad | Done (2026-11-16). Seen only as still frames from a software renderer (see "Launch toy" below). **Joey has not flown it yet**: motion, shake and feel are unjudged |
+| 5. Trajectory line | Next |
+| 6 to 10 | Not started |
+
+### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
 | Step | State |
 | --- | --- |
@@ -107,9 +120,10 @@ flight milestone (`docs/roadmap.md`, "Where we are").
 five decisions in its section 11; he added the lift-off requirements now in its section 6:
 zoom-out starts the instant the ship leaves the pad, an ignition hold of about a second
 with fire and smoke, heavy screen shake, the jetpack's flame and trail "magnified a lot").
-Build steps are the spec's section 9. **Step 1 (flight model) is done**: `core/flight/`,
-`core/defs/flight_def.gd`, `data/flight/launch_toy.tres`, `tests/test_flight_model.gd`.
-Next: step 2, the trajectory.
+Build steps are the spec's section 9. **Steps 1 to 4 are done** (2026-11-16 session: steps
+2, 3 and 4): see "Launch toy" below. Joey asked to stop at step 4 to fly the ship on the
+pad. **Next: his verdict on step 4, then step 5, the trajectory line**, after the two
+questions in "Launch toy: open questions for Joey" are answered.
 Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
 Joey asked for a "resource and component meter... or maybe the scanner can handle those":
 proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
@@ -137,6 +151,89 @@ The crashed ship as buried modules is done for this slice (section below). Candi
 
 Ship and part design (see "Ship art direction"), including reconciling player-placed exterior
 components with design bible section 6.
+
+## Launch toy (milestone 2, steps 1 to 4 built)
+
+**Run it:** open `space/launch_toy.tscn` in the editor and press F6 (the main scene is still
+the digging game; the "Launch toy" button is step 10). W / S throttle up and down (it stays
+where it is left), X cuts the engines, A / D turn, R puts the ship back on the pad (debug
+builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
+
+- `core/flight/` (pure, tested): `FlightModel.step()`, `Trajectory.predict()`, `StripMap`.
+  `core/defs/flight_def.gd` + `data/flight/launch_toy.tres` hold every number.
+- `space/launch_toy.tscn/.gd`: the scene. A four-line debug readout top-left (throttle,
+  fuel, height, speed, tilt, state, keys) stands in for the flight HUD of step 9.
+- `space/flight_ship.gd` (`FlightShip`): owns the `FlightState`, steps it each physics tick,
+  draws the whole D Anvil. `FlightState.pos` is the point under the feet; the hull turns
+  about its middle. `strip` is its strip position with a continuous x (never wraps), so the
+  camera and smoke never jump at the seam. `power()` and `air()` feed flame and shake.
+- `space/flight_input_source.gd`: keyboard into `FlightInput` (new Input Map actions
+  `throttle_up`, `throttle_down`, `throttle_cut`; the spec's `throttle` analog and `tow`
+  are not added yet).
+- `space/rocket_fx.gd` (`RocketFx`, not in the spec's file list): first-version exhaust. A
+  flame under each of the three bells (about 110 px at full power), a smoke trail left in
+  the air, and smoke rolling out along the ground both ways while within 6 tiles of it.
+  All sizes are constants at the top of the file. Step 8 is the full version.
+- `space/planet_view.gd` (`PlanetView`): strip view only. Stars (drifting at a quarter of
+  the ship's speed), ground line and dither, launch pad. The ground is a child node drawn
+  over the ship so flames stop at it.
+- `space/flight_camera.gd`: zoom 1, rides with the ship, shake = `FlightDef.shake_px` (3)
+  x engine power x air density, a new random whole-pixel offset each frame.
+- `tools/smoke_flight.gd` is a **sixth `check.sh` stage**: boots the toy headless and flies
+  step 4's check by script (held through ignition, released at 1.0 s, climbs, tipped by the
+  stick, engine cut, falls back hard, right of the pad).
+- `tools/shot_toy.gd` writes real rendered frames to `debug_out/toy_<tick>.png` (see
+  "Setting up a new assistant session": pictures are possible after all).
+
+**Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
+
+1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:
+   drag is strong, and the line missed the ship by 61 px after 10 s (exit check: 4 px). Now
+   the prediction flies at the game's own 1/60 s step while in the air (so the line there is
+   exactly the ship's path) and 0.25 s above it, with the velocity shifted half a step at each
+   change-over (without that shift the line drifts 35 px in 10 s even in vacuum). Measured:
+   0.00 to 0.17 px after 10 s in six cases. Cost about 0.5 ms a prediction above the air;
+   the worst case, 75 s spent entirely in the air, would be about 7 ms, but nothing with
+   the engine off stays in the air that long.
+2. **Endings the spec does not cover.** Escape needs the ship above the air and heading
+   outward as well as fast enough (escape speed aimed at the ground is a crash). A path
+   that neither lands, laps nor escapes within the line's reach is settled by the orbit's
+   lowest point: above the ground is ORBIT, otherwise LANDS with `lands_in_reach` false
+   (no marker to draw).
+3. **Flame trench.** The Anvil's bells end level with its feet, so on flat ground the
+   ignition flame would be entirely underground and invisible. The pad has a pit under
+   the bells (`PlanetView.TRENCH`) where the flame shows. Not in the spec.
+4. **"Fixed camera"** is read as fixed zoom, riding with the ship. A camera fixed in place
+   at on-foot zoom loses the ship within seconds.
+5. **`shake_px` lives in `FlightDef`** ("Feel" group), with the other flight numbers that
+   step 10 puts in the panel.
+6. **Flight model fix:** with too little throttle to lift (under about 77% on a full
+   tank) the ship used to finish ignition, be released, drop straight back and re-ignite
+   once a second. It now stays lit on the pad, burning fuel, and lifts when it can.
+
+**Launch toy: open questions for Joey**
+
+1. **The line cannot show a closed orbit.** Spec section 5 says 75 s of line is "more than
+   one low orbit". That is true only at ground level (64 s). The lowest orbit that stays
+   out of the air (800 px up) takes 90 s, so with the spec's numbers the loop never closes
+   on screen; the ending is still called ORBIT correctly. Options for step 5: lengthen the
+   line (400 steps reaches 100 s and costs a third more), or draw a bound orbit above the
+   air as its exact ellipse instead of stepping it. Recommended: the ellipse.
+2. **Lift-off is slow for a ship this size.** Lift 1.3 under gravity 30 is 9 px/s^2: the
+   Anvil is 185 px tall and takes about 6 s after release to climb its own height, and at
+   zoom 1 it fills most of the screen. That is the spec ("it strains") and tuning is step
+   10, but if it feels dead on the first flight the dials are `thrust` and
+   `flight_gravity` in `data/flight/launch_toy.tres`.
+
+**Seen and not seen (step 4).** Seen as still frames (480 x 270, software renderer, in
+`debug_out/toy_*.png`): the ship on the pad, the readout, flames in the trench during
+ignition, ground smoke, the climb, the ship tilted 38 degrees with its flames following.
+Not seen by anyone: anything moving. Shake strength, how the flame builds, smoke
+behaviour over time, whether particles stutter, keyboard feel, the Mac's own renderer.
+Known rough edges: the turned hull is jagged (rotated pixel art at canvas resolution);
+smoke is plain squares; the landing assist stands the ship back up as soon as it sinks
+below 240 px, so "tips over" needs the stick held or more height; on a hard landing the
+hull can dip into the ground or hover, because the ship has no shape, only a point.
 
 ## Tuning panel (step 12, built 2026-11-13, layout check pending)
 
@@ -270,10 +367,11 @@ tools/check.sh                      # uses /Applications/Godot.app/Contents/MacO
 GODOT=/path/to/godot tools/check.sh # any other 4.7 binary
 ```
 
-Five stages, non-zero exit on any failure: `--import`; `tools/compile_all.gd` (loads every
+Six stages, non-zero exit on any failure: `--import`; `tools/compile_all.gd` (loads every
 `.gd`, catches parse and strict-typing errors); `tests/run_tests.gd`; a 30-frame headless boot
 of the main scene; `tools/smoke.gd` (scripted dig, jetpack and chunk reload, then every drawn
-cell compared with world state). The last two also fail on any script error in the log.
+cell compared with world state); `tools/smoke_flight.gd` (the launch toy: ignition hold,
+lift-off, tip over, fall back). The last three also fail on any script error in the log.
 
 Writing a test: `tests/test_<name>.gd`, `extends "res://tests/suite.gd"`, methods named
 `test_*() -> void`, assert with `check()`, `eq()`, `near()`. Tests run in `SceneTree._init()`,
@@ -649,8 +747,14 @@ The full density-field world (open-sky floating islands) is still a later option
   GitHub releases into the shell's home (outside the project) and run
   `GODOT=<that binary> tools/check.sh`. Git cannot commit in the project folder until file
   deletion is allowed there (it removes its own lock files): ask for it once, before the
-  first commit. Headless Godot cannot render: use `tools/dump_view.gd` and the concept-sheet
-  tools for pictures, and say plainly what has not been seen on screen.
+  first commit. Commits carry Joey's name: the shell has no git identity, so set
+  `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` / `GIT_COMMITTER_*` in the environment from
+  `git log -1 --format='%an %ae'` (do not write git config). Headless Godot cannot render,
+  **but the shell has `xvfb-run` and Mesa's software GL (found 2026-11-16)**, so a scene can
+  be rendered for real and saved: see the command at the top of `tools/shot_toy.gd` (about
+  10 s for a few frames). Nothing like it exists for the digging scene yet;
+  `tools/dump_view.gd` still covers that. Stills show layout and art, never motion or feel:
+  say plainly what has not been seen moving.
 - Checks from the assistant's side run on the official 4.7.2-stable **Linux arm64** build, not
   the Mac binary. Run `tools/check.sh` on the Mac once per step as the real gate.
 - `.uid` files next to scripts are committed on purpose (Godot 4.4+ convention).
