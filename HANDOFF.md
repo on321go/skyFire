@@ -388,6 +388,21 @@ as a shell 30% of the radius deep.
   this size: `Vector2` is single precision, one step of x at 58,000 is 0.004 px. The test
   asks for 0.005.
 
+**Open: flying round the planet (Joey, 2026-11-16, after the 3x planet):** reaching
+space "was fine. Flying around the planet was rough and slow." His two ideas: speeds go
+up above a certain height so flying gets easier and faster, or separate ships for planet
+travel and for space travel. Nothing built. Measured with a perfect scripted pilot holding a
+height at full throttle for 30 s: 93 px/s at 150 px (10.5 min round the planet), 169 at
+1,000, 277 at 1,500, 570 at 2,000, 998 at 2,500; coasting just above the air, 461 px/s for
+no fuel, half way round in 83 s. So the fast lane he describes already exists in the
+physics; what is hard is holding a height by hand on one engine with lift 1.3, and
+knowing where an arc comes down. The assistant's advice, awaiting his answer: travel is a
+hop up and over (the bible's milestone 5 "hops"), which needs a landing-spot indicator,
+and that is the same information as the tabled dotted line, so a small planet map with
+a ship dot and a landing dot may be the "better way" he is looking for; ship types
+(wings for air, engines and tanks for space) belong to the Constructor in milestone 4 and
+do not conflict.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:
