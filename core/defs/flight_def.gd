@@ -9,6 +9,7 @@ class_name FlightDef extends Resource
 @export var ring_px: float = 19456.0         # distance round the planet; the radius follows from it
 @export var flight_gravity: float = 30.0     # px/s^2 at the ground (not the on-foot gravity)
 @export var atmo_height: float = 800.0       # px: air, and so drag, below this
+@export var air_falloff: float = 1.0         # how fast the air thins with height: density = (1 - height / atmo_height) ^ this. 1 is a straight line; higher keeps the thick air near the ground
 @export var drag: float = 0.0083             # per px: falling speed at the ground settles near sqrt(gravity / drag)
 @export var handover_height: float = 600.0   # px: where the picture changes from strip to circle; no effect on physics
 

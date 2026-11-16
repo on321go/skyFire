@@ -32,6 +32,14 @@ func test_numbers_from_the_spec() -> void:
 	check(_d.thrust / _d.burn_rate * log((_d.dry_mass + _d.fuel_max) / _d.dry_mass) > 6.0 * top_speed, "a full tank holds several times orbital speed")
 
 
+func test_air_thins_with_height() -> void:
+	near(FlightModel.air_density(_d, 0.0), 1.0, 0.0001, "full density at the ground")
+	eq(FlightModel.air_density(_d, _d.atmo_height), 0.0, "none at the top of the air")
+	eq(FlightModel.air_density(_d, _d.atmo_height * 2.0), 0.0, "none in space")
+	near(FlightModel.air_density(_d, _d.atmo_height * 0.5), pow(0.5, _d.air_falloff), 0.0001, "half way up follows air_falloff")
+	check(FlightModel.air_density(_d, 400.0) > FlightModel.air_density(_d, 800.0), "thinner higher up")
+
+
 func test_deterministic() -> void:
 	var a := FlightModel.on_pad(_d)
 	var b := FlightModel.on_pad(_d)

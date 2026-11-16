@@ -67,7 +67,7 @@ func power() -> float:
 
 ## Air density where the ship is: 1 at the ground, 0 above the atmosphere.
 func air() -> float:
-	return clampf(1.0 - FlightModel.altitude(def, state) / def.atmo_height, 0.0, 1.0)
+	return FlightModel.air_density(def, FlightModel.altitude(def, state))
 
 
 func _physics_process(delta: float) -> void:

@@ -25,6 +25,13 @@ static func altitude(d: FlightDef, s: FlightState) -> float:
 	return s.pos.length() - d.radius()
 
 
+## Air density at a height above the ground: 1 at the ground, 0 at the top of the air and above.
+static func air_density(d: FlightDef, alt: float) -> float:
+	if alt >= d.atmo_height:
+		return 0.0
+	return pow(1.0 - maxf(alt, 0.0) / d.atmo_height, d.air_falloff)
+
+
 ## Speed of a circular orbit at distance r from the centre.
 static func orbital_speed(d: FlightDef, r: float) -> float:
 	return sqrt(d.mu() / r)
@@ -89,8 +96,7 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	acc -= up * (d.mu() / (r * r))
 	# 4. drag in the atmosphere
 	if alt < d.atmo_height:
-		var density := 1.0 - maxf(alt, 0.0) / d.atmo_height
-		acc -= s.vel * (d.drag * density * s.vel.length())
+		acc -= s.vel * (d.drag * air_density(d, alt) * s.vel.length())
 	# 5. velocity, then position
 	s.vel += acc * dt
 	s.pos += s.vel * dt

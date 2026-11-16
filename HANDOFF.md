@@ -244,6 +244,30 @@ fly through"; and flying parallel to the ground "my ship auto turns up".
   full-throttle speed near the ground at roughly 35 to 70 px/s, so fast travel means
   going high, or a drag retune.
 
+**Fourth round, 2026-11-16** (Joey on the third: "This was great! Much much better the
+clouds, and background scene is much more realistic now"; flight length "for now its
+perfect", though he "would still probably make the flight longer to get to orbit").
+- **Moon blurred and doubled at speed in space: fixed.** `PlanetView._view()` rounded the
+  view to whole pixels, and everything that drifts was placed from its middle, so at
+  speed those things shivered by up to 1.4 world px a frame (measured). The view now
+  comes unrounded from the transform the frame is drawn with; measured difference 0.00.
+  Joey has not confirmed it on the Mac. If any doubling remains, the next suspect is
+  physics at 60 Hz on a 120 Hz display (the ship and camera move every other frame).
+- **Engine-off descent too slow: partly addressed.** New `FlightDef.air_falloff` (3 in
+  the `.tres`; 1 is the spec's straight line) and `FlightModel.air_density()`. A dead fall
+  from the top of the air: 35 s instead of 49 s, peaking at 136 px/s instead of 76, still
+  braked to about 67 px/s near the ground. Side effect: the climb to space is quicker, 31 s
+  instead of 39 s, which is the opposite of the longer flight he would like.
+  **The real limit is gravity, not air:** it is 30 px/s^2 at the ground and only about 8
+  at the top of the air (inverse square on a small planet), so even with no air at all
+  that fall takes about 20 s. Falling "faster and faster" needs `flight_gravity` raised,
+  which shortens launches (time goes as the square root of radius over gravity). Open
+  for Joey, with the question of nose-first drag below.
+- **Asked for, not built:** falling faster "if I pointed down at the planet". That is
+  drag that depends on which way the ship faces (nose-first slips through, broadside
+  brakes). Not built because it changes two agreed things: the line would depend on how the
+  player holds the ship while in the air, and a streamlined climb is shorter again.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

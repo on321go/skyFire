@@ -108,7 +108,7 @@ var land_assist: bool     # assist on
 1. Rotation. `turn` accelerates `spin`; with `stabilise` on and the stick released, `spin` is braked to zero.
 2. Thrust. `throttle * thrust / mass` along the heading, if there is fuel. Fuel burns at `throttle * burn_rate`; mass is `dry_mass + fuel`, so the ship gets livelier as the tank empties.
 3. Gravity. `flight_gravity * (R / r)^2` toward the centre.
-4. Drag. Below `atmo_height`, opposing the velocity, proportional to speed squared and to air density, which falls in a straight line from 1 at the ground to 0 at `atmo_height`.
+4. Drag. Below `atmo_height`, opposing the velocity, proportional to speed squared and to air density, which falls in a straight line from 1 at the ground to 0 at `atmo_height`. Changed 2026-11-16: density is (1 - height / `atmo_height`) to the power `air_falloff`, set to 3 in `launch_toy.tres`, so the thick air is near the ground and a ship falling from space picks up speed before it is braked (Joey: an engine-off descent "was very slow").
 5. Velocity, then position, are updated in that order (velocity first is what makes it stable over an orbit).
 6. Ground. If the new altitude is below zero: a landing if the speed is under `safe_speed` and the ship is within `safe_tilt` of upright, otherwise a bounce that keeps a fraction of the speed.
 

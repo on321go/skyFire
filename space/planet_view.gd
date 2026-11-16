@@ -92,13 +92,15 @@ func _process(_delta: float) -> void:
 	_front.queue_redraw()
 
 
-## What the current camera shows, in world space, with a margin for the shake.
+## What is on screen this frame, in world space, with a margin. Taken from the transform the
+## frame is actually drawn with, and never rounded: everything that drifts (moon, stars,
+## ridges, far clouds) is placed from this rectangle's middle, and a middle rounded to whole
+## pixels made those things shiver by a pixel every frame at speed, which showed as a blurred,
+## doubled moon in space (Joey, 2026-11-16).
 func _view() -> Rect2:
-	var cam := get_viewport().get_camera_2d()
-	if cam == null:
-		return Rect2()
-	var size := get_viewport_rect().size / cam.zoom
-	return Rect2((cam.get_screen_center_position() - size * 0.5).floor(), size).grow(16.0)
+	var size := get_viewport_rect().size
+	var to_world := get_viewport().canvas_transform.affine_inverse()
+	return Rect2(to_world * Vector2.ZERO, to_world.basis_xform(size)).grow(16.0)
 
 
 func _draw() -> void:
@@ -107,7 +109,7 @@ func _draw() -> void:
 		return
 	var t := Game.t
 	var sky := Rect2(view.position, Vector2(view.size.x, minf(view.end.y, 0.0) - view.position.y))
-	draw_texture_rect_region(ArtProvider.texture(ArtProvider.BG_STARS), sky, Rect2((sky.position * STAR_DRIFT).floor(), sky.size))
+	draw_texture_rect_region(ArtProvider.texture(ArtProvider.BG_STARS), sky, Rect2(sky.position * STAR_DRIFT, sky.size))
 	var cam := view.get_center()
 	_draw_moon(cam + MOON_AT * (view.size.y - 32.0) / get_viewport_rect().size.y - (cam - Vector2(0.0, VIEW_Y_ON_PAD)) * MOON_DRIFT)
 	# The air: thick and blue at the ground, thinning to nothing, with a pale band at its top edge.
