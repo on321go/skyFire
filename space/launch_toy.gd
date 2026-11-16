@@ -6,6 +6,7 @@ extends Node2D
 
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
+const STATS_WINDOW_S := 2.0
 
 @onready var _view: PlanetView = $PlanetView
 @onready var _ship: FlightShip = $Ship
@@ -14,6 +15,9 @@ const IMPACT_SHOWN_S := 2.0
 @onready var _info: Label = $DebugLayer/Info
 
 var _input_source := FlightInputSource.new()
+var _worst_ms: float = 0.0
+var _shown_worst_ms: float = 0.0
+var _window_s: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -31,6 +35,7 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
 	add_child(_input_source)
 	_camera.target = _ship
@@ -39,7 +44,13 @@ func _ready() -> void:
 	_place_info()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_worst_ms = maxf(_worst_ms, delta * 1000.0)
+	_window_s += delta
+	if _window_s >= STATS_WINDOW_S:
+		_shown_worst_ms = _worst_ms
+		_worst_ms = 0.0
+		_window_s = 0.0
 	# Strongest on the pad at full power, fading as the air thins, none in space.
 	# Re-entry shakes harder than the engines do.
 	var heat := FlightModel.reentry_heat(DEF, _ship.state)
@@ -73,6 +84,7 @@ func _info_text() -> String:
 		status = "RE-ENTRY"
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
-	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad" % [
+	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad\n%d fps  worst %.0f ms (2s)" % [
 		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
-		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status]
+		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status,
+		roundi(Engine.get_frames_per_second()), _shown_worst_ms]

@@ -13,6 +13,10 @@ const STREAK_AMOUNT := 150
 const STREAK_LIFE_S := 0.45
 
 var _heat: float = 0.0
+## Counts down the first frames, in which the burn is drawn once at an invisible strength.
+## A graphics driver builds what it needs for an effect the first time that effect is drawn,
+## which can stall a frame or more; better at the start on the pad than at the moment of re-entry.
+var _warm: int = 4
 var _dir := Vector2.DOWN       # the way the ship is moving on screen
 var _streaks: CPUParticles2D
 
@@ -44,12 +48,17 @@ func _ready() -> void:
 func update(at: Vector2, motion: Vector2, heat: float) -> void:
 	position = at
 	_heat = heat
+	if _warm > 0:
+		_warm -= 1
+		_heat = maxf(heat, 0.04)
+		heat = _heat
 	if motion.length() > 1.0:
 		_dir = motion.normalized()
 	_streaks.emitting = heat > 0.03
 	_streaks.position = _dir * (BOW_RADIUS * 0.8)
 	_streaks.rotation = (-_dir).angle()
-	_streaks.modulate.a = clampf(heat * 1.5, 0.0, 1.0)
+	_streaks.modulate.a = clampf(heat * 1.5, 0.0, 1.0) if _warm == 0 else 0.004
+	modulate.a = 1.0 if _warm == 0 else 0.004
 	queue_redraw()
 
 

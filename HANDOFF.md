@@ -293,6 +293,26 @@ the ship".
   from the fourth round (stronger gravity, nose-first drag) are answered by this design:
   neither is wanted for now.
 
+**Sixth round, 2026-11-16: "a big lag" on re-entry** (Joey: "now we are really looking
+great!", then a big lag as the burn started on a fast re-entry; none on a second, slower
+try). **Cause not established.** Measured under the software renderer through a fast
+re-entry: script time flat, 35 draw calls and about 1,200 primitives with the burn on (26 and
+about 670 without), no spike tied to the effect. So the burn is cheap, and two suspects
+remain, both addressed without knowing which it was:
+- **Motion stepped at 60 Hz on a faster display.** The ship (and so the camera) moved only
+  on physics ticks; at re-entry speeds that is 8 px a step, shown twice each on a 120 Hz
+  screen: stutter and doubling that grows with speed, which fits "none at slower speeds"
+  and probably the doubled moon as well. `FlightShip` now draws between its last two ticks
+  (`_process`, `Engine.get_physics_interpolation_fraction()`), so it moves every frame
+  (checked: 241 of 241 frames at 120 fps). `launch_toy.gd` runs after it
+  (`process_priority`). Costs one tick (16 ms) of delay on the picture.
+- **A first-use stall in the graphics driver** (fits "none the second time"). `ReentryFx`
+  draws itself at an invisible strength for the first four frames after the toy opens.
+- The readout has a last line, `120 fps  worst 9 ms (2s)`. **If it lags again, ask Joey
+  for those two numbers**: a high worst-frame means a real stall; normal numbers mean it is
+  the shake (re-entry shakes at 1.6x the engines, a new random offset every frame) or
+  motion judder being read as lag.
+
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
 1. **Trajectory step.** The spec's 0.25 s prediction step is far too coarse inside the air:

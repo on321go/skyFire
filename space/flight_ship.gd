@@ -20,6 +20,13 @@ var last_impact: int = FlightState.Impact.NONE
 var since_impact_s: float = 0.0
 
 var _pivot_up: float = 0.0
+# Where the hull was at the last physics tick and the one before. It is drawn between the
+# two, so it moves every frame on a screen faster than the 60 Hz the flight is stepped at
+# (a 120 Hz display otherwise shows each position twice: fast motion stutters and doubles).
+var _from_pos := Vector2.ZERO
+var _to_pos := Vector2.ZERO
+var _from_rot: float = 0.0
+var _to_rot: float = 0.0
 var _fx: RocketFx
 
 
@@ -52,6 +59,10 @@ func to_pad() -> void:
 	strip = Vector2.ZERO
 	last_impact = FlightState.Impact.NONE
 	_place()
+	_from_pos = _to_pos                          # a jump, not a move: nothing to draw in between
+	_from_rot = _to_rot
+	position = _to_pos
+	rotation = _to_rot
 
 
 ## 0 to 1: how hard the engines are burning, for flame, smoke and shake. On the pad it
@@ -83,6 +94,14 @@ func _physics_process(delta: float) -> void:
 	_fx.update(power(), -strip.y, Vector2(strip.x, 0.0))
 
 
+func _process(_delta: float) -> void:
+	var f := Engine.get_physics_interpolation_fraction()
+	position = _from_pos.lerp(_to_pos, f)
+	rotation = lerp_angle(_from_rot, _to_rot, f)
+
+
 func _place() -> void:
-	rotation = StripMap.angle_to_strip(state.pos, state.heading) + PI / 2.0
-	position = strip + Vector2(0.0, -_pivot_up)
+	_from_pos = _to_pos
+	_from_rot = _to_rot
+	_to_rot = StripMap.angle_to_strip(state.pos, state.heading) + PI / 2.0
+	_to_pos = strip + Vector2(0.0, -_pivot_up)
