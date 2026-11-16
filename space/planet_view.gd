@@ -155,7 +155,8 @@ func _draw_clouds(on: Node2D, view: Rect2, b: int, front: bool) -> void:
 	var cell: float = band[2]
 	var s: float = band[4]
 	var drift: float = band[6]
-	var shift := view.get_center() * (1.0 - drift)       # a distant band slides along with the camera
+	# A distant band slides along with the camera, sideways only: its clouds keep their heights.
+	var shift := Vector2(view.get_center().x * (1.0 - drift), 0.0)
 	var tint := Color(1.0, 1.0, 1.0, 0.5) if front else (Color(1.0, 1.0, 1.0, 0.45) if drift < 1.0 else Color.WHITE)
 	var slots: Array = _clouds[b]
 	for slot in range(floori((view.position.x - shift.x) / cell) - 1, floori((view.end.x - shift.x) / cell) + 1):

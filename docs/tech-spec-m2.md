@@ -140,7 +140,7 @@ What those give, worked out from the formulas in bible section 7: orbital speed 
 
 `core/flight/trajectory.gd` runs the flight model forward with the engine off and returns the path and how it ends.
 
-- Up to 300 steps, recomputed 10 times a second (the bible's budget). The step is 0.25 s, so the line reaches 75 s ahead: more than one low orbit.
+- Up to 300 steps, recomputed 10 times a second (the bible's budget). The step is 0.25 s, so the line reaches 75 s ahead: more than one low orbit. Changed 2026-11-16 (Joey): 400 steps, 100 s; inside the air the path is flown at the game's own step, because 0.25 s is too coarse for drag; and an orbit that stays above the air is drawn as its exact ellipse instead of being stepped, so it closes whatever its size (a lap just above the air now takes about 168 s).
 - **Endings.**
 
 | Ending | Rule | Shown as |

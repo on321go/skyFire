@@ -3,13 +3,19 @@ extends Node2D
 ## press F6. Build step 4: the ship on the pad, strip view, keyboard.
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
+## The dotted line is where the ship goes with the engines off (build step 5).
 
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
 const STATS_WINDOW_S := 2.0
+const MOMENT_GAP_S := 3.0      # an ending that flickers at its edge does not flash and chime again within this
+const ENDING_WORDS: Dictionary[int, String] = {
+	Trajectory.Ending.LANDS: "COMING BACK DOWN", Trajectory.Ending.ORBIT: "IN ORBIT", Trajectory.Ending.ESCAPE: "ESCAPING"}
 
 @onready var _view: PlanetView = $PlanetView
 @onready var _ship: FlightShip = $Ship
+@onready var _line: TrajectoryLine = $Line
+@onready var _flash: ColorRect = $DebugLayer/Flash
 @onready var _reentry: ReentryFx = $Reentry
 @onready var _camera: FlightCamera = $Camera
 @onready var _info: Label = $DebugLayer/Info
@@ -18,6 +24,9 @@ var _input_source := FlightInputSource.new()
 var _worst_ms: float = 0.0
 var _shown_worst_ms: float = 0.0
 var _window_s: float = 0.0
+var _since_moment_s: float = MOMENT_GAP_S
+var _sound_escape := AudioStreamPlayer.new()
+var _sound_orbit := AudioStreamPlayer.new()
 
 
 func _enter_tree() -> void:
@@ -38,6 +47,13 @@ func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
 	add_child(_input_source)
+	_line.ship = _ship
+	_line.def = DEF
+	_line.ending_changed.connect(_on_ending_changed)
+	_sound_escape.stream = SfxBuilder.fanfare()
+	_sound_orbit.stream = SfxBuilder.chime()
+	add_child(_sound_escape)
+	add_child(_sound_orbit)
 	_camera.target = _ship
 	_camera.make_current()
 	Game.scale_changed.connect(_place_info)
@@ -45,6 +61,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	_since_moment_s += delta
 	_worst_ms = maxf(_worst_ms, delta * 1000.0)
 	_window_s += delta
 	if _window_s >= STATS_WINDOW_S:
@@ -67,6 +84,28 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_ship.input.throttle = 0.0
 
 
+## The signature moment (spec section 5): the first frame the line stops coming back down.
+## Escape: the line snaps open, a rising call and a flash. Reaching orbit: a smaller version.
+func _on_ending_changed(ending: int, was: int) -> void:
+	if was == -1 or _since_moment_s < MOMENT_GAP_S:
+		return                                   # lift-off itself is not a moment; nor is a flicker
+	var sound: AudioStreamPlayer
+	var strength := 0.0
+	if ending == Trajectory.Ending.ESCAPE:
+		sound = _sound_escape
+		strength = 0.45
+	elif ending == Trajectory.Ending.ORBIT and was == Trajectory.Ending.LANDS:
+		sound = _sound_orbit
+		strength = 0.2
+	else:
+		return
+	_since_moment_s = 0.0
+	sound.volume_db = Game.t.sfx_volume_db
+	sound.play()
+	_flash.color = Color(Game.t.color_astronaut, strength)
+	create_tween().tween_property(_flash, ^"color:a", 0.0, 0.5)
+
+
 func _place_info() -> void:
 	_info.position = Game.safe_inset() + Vector2(3.0, 2.0)
 
@@ -82,6 +121,8 @@ func _info_text() -> String:
 		status = "IN SPACE"
 	elif FlightModel.reentry_heat(DEF, s) > 0.03:
 		status = "RE-ENTRY"
+	if ENDING_WORDS.has(_line.ending):
+		status += "  -  " + ENDING_WORDS[_line.ending]
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
 	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad\n%d fps  worst %.0f ms (2s)" % [

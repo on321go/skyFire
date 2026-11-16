@@ -33,19 +33,60 @@ func test_comes_back_down() -> void:
 
 
 func test_orbit() -> void:
-	# one lap just above the air takes about three minutes: give the line the reach to draw all of it
-	var p := Trajectory.predict(_d, _at(_clear(), Vector2(_orbital(_clear()), 0.0)), 800)
+	var s := _at(_clear(), Vector2(_orbital(_clear()), 0.0))
+	var p := Trajectory.predict(_d, s)
 	eq(p.ending, Trajectory.Ending.ORBIT, "orbital speed above the air: orbit")
-	near(p.points[p.points.size() - 1].distance_to(p.points[0]), 0.0, 80.0, "the loop closes")
-	check(p.points.size() < 800, "and the line stops there")
-	eq(Trajectory.predict(_d, _at(_clear(), Vector2(_orbital(_clear()), 0.0))).ending, Trajectory.Ending.ORBIT,
-			"the same orbit at the line's usual reach: still called an orbit")
-	# a long ellipse whose lap is longer than the line reaches is still an orbit
+	check(p.closed, "drawn as a closed loop")
+	near(p.points[p.points.size() - 1].distance_to(p.points[0]), 0.0, 0.5, "the loop closes exactly")
+	near(p.points[0].distance_to(s.pos), 0.0, 0.5, "and starts at the ship")
+	for q in p.points:
+		check(absf(q.length() - s.pos.length()) < 2.0, "a circular orbit is drawn as a circle (%.1f)" % q.length())
+	check(p.points[1].x > p.points[0].x, "the loop runs the way the ship is going")
+	var back := Trajectory.predict(_d, _at(_clear(), Vector2(-_orbital(_clear()), 0.0)))
+	check(back.points[1].x < back.points[0].x, "and the other way for a ship going the other way")
+	# a long ellipse: a lap far longer than the line could ever step, still drawn whole
 	var e := _at(_clear(), Vector2(_orbital(_clear()) * 1.3, 0.0))
 	check(FlightModel.energy(_d, e) < 0.0, "(test set-up: bound)")
 	var long := Trajectory.predict(_d, e)
-	eq(long.ending, Trajectory.Ending.ORBIT, "a lap longer than 75 s: orbit")
-	eq(long.points.size(), Trajectory.STEPS + 1, "drawn to the end of its reach")
+	eq(long.ending, Trajectory.Ending.ORBIT, "a long ellipse: orbit")
+	check(long.closed, "closed")
+	var far := 0.0
+	var near_r := INF
+	for q in long.points:
+		far = maxf(far, q.length())
+		near_r = minf(near_r, q.length())
+	near(near_r, e.pos.length(), 1.0, "its lowest point is where the ship is now (it is moving level, too fast)")
+	check(far > e.pos.length() * 2.0, "and it swings far out (%.0f px from the centre)" % far)
+
+
+func test_orbit_that_dips_into_the_air_is_stepped() -> void:
+	# lowest point inside the air: drag will change it every lap, so it is not an exact ellipse
+	var s := _at(_clear(), Vector2(_orbital(_clear()) * 0.93, 0.0))
+	check(Trajectory.periapsis(_d, s) < _d.radius() + _d.atmo_height and Trajectory.periapsis(_d, s) > _d.radius(), "(test set-up: dips into the air, misses the ground)")
+	var p := Trajectory.predict(_d, s)
+	check(not p.closed, "not drawn as a closed ellipse")
+
+
+func test_ellipse_is_the_path_the_ship_flies() -> void:
+	# fly a real lap of a lopsided orbit at the game's step: the ship never leaves the drawn loop
+	var s := _at(_clear(), Vector2(_orbital(_clear()) * 1.12, 20.0))
+	var p := Trajectory.predict(_d, s)
+	check(p.closed, "(test set-up: a closed orbit)")
+	var inp := Trajectory.coast_input()
+	var worst := 0.0
+	for k in 60 * 120:
+		FlightModel.step(_d, s, inp, DT)
+		if k % 30 == 0:
+			worst = maxf(worst, _off_line(p.points, s.pos))
+	check(worst < 4.0, "two minutes round a closed orbit, never more than 4 px off the loop (worst %.2f)" % worst)
+
+
+## Distance from a point to the nearest part of a line drawn through `points`.
+func _off_line(points: PackedVector2Array, at: Vector2) -> float:
+	var best := INF
+	for i in points.size() - 1:
+		best = minf(best, Geometry2D.get_closest_point_to_segment(at, points[i], points[i + 1]).distance_to(at))
+	return best
 
 
 func test_escape() -> void:
@@ -55,6 +96,7 @@ func test_escape() -> void:
 	check(p.points[p.points.size() - 1].length() > r * 1.5, "the line runs a long way out")
 	var under := Trajectory.predict(_d, _at(_clear(), Vector2(FlightModel.escape_speed(_d, r) * 0.98, 0.0)))
 	eq(under.ending, Trajectory.Ending.ORBIT, "just under escape speed: not escape")
+	check(under.closed, "but a very long closed orbit")
 	# escape speed pointed at the ground is a crash, not an escape
 	var down := Trajectory.predict(_d, _at(_clear(), Vector2(0.0, FlightModel.escape_speed(_d, r) * 1.2)))
 	eq(down.ending, Trajectory.Ending.LANDS, "fast but aimed at the ground: lands")
@@ -89,6 +131,8 @@ func _miss(s: FlightState, seconds: float) -> float:
 		FlightModel.step(_d, s, inp, DT)
 		if s.impact != FlightState.Impact.NONE:
 			return s.pos.distance_to(p.lands_at)       # down before the time was up: compare landing spots
+	if p.closed:
+		return _off_line(p.points, s.pos)              # an ellipse is not spaced by time
 	return s.pos.distance_to(p.points[roundi(seconds / Trajectory.STEP_S)])
 
 

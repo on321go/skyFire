@@ -15,8 +15,9 @@ spec is `docs/tech-spec-m1.md`.
 | 2. Trajectory | Done (2026-11-16) |
 | 3. Strip map | Done (2026-11-16) |
 | 4. Ship on the pad | Done (2026-11-16). Seen only as still frames from a software renderer (see "Launch toy" below). **Joey has not flown it yet**: motion, shake and feel are unjudged |
-| 5. Trajectory line | Next |
-| 6 to 10 | Not started |
+| 5. Trajectory line | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "cut the engine and watch the ship follow the line" |
+| 6. Zoom and the round view | Next. Read "For step 6" notes below first: the sky is now 2,800 px, the toy already zooms 0.5 to 0.3, and the strip view has ridges, clouds and haze |
+| 7 to 10 | Not started |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -312,6 +313,32 @@ remain, both addressed without knowing which it was:
   for those two numbers**: a high worst-frame means a real stall; normal numbers mean it is
   the shake (re-entry shakes at 1.6x the engines, a new random offset every frame) or
   motion judder being read as lag.
+
+**Step 5, the trajectory line (2026-11-16).** Joey on the sixth round: no lag on a faster
+re-entry, "Lets move on".
+- `Trajectory`: 400 steps (100 s). A bound orbit that is above the air and never dips
+  back into it is no longer stepped: `Trajectory.ellipse()` returns its exact loop (192
+  points, from the ship, in its direction of travel) and the prediction is `closed`. This
+  also applies part-way along a stepped path, the moment it becomes such an orbit.
+  Orbits that dip into the air are still stepped, since drag changes them.
+- `space/trajectory_line.gd` (`TrajectoryLine`, node `Line`, before the ship): predicts ten
+  times a second, unrolls the path onto the strip with a continuous x, draws dots 9 screen
+  px apart (line colour when it comes back down, white for orbit and escape) and a
+  marker where it lands. Emits `ending_changed`. The line leaves from the point under the
+  ship's feet (`FlightState.pos`), not the hull's middle.
+- The moment (`launch_toy.gd`): on the change to ESCAPE, the fanfare and a white flash;
+  from coming-down to ORBIT, the chime and a fainter flash; not again within 3 s. Both
+  sounds are the digging game's, reused. The readout's status line ends with COMING BACK
+  DOWN, IN ORBIT or ESCAPING.
+- Checked: `test_trajectory.gd` flies two minutes round a lopsided closed orbit and stays
+  within 4 px of the drawn loop; `tools/smoke_flight.gd` cuts the engine in the real scene
+  and the ship stays within 0.20 px of the line drawn for it until it lands.
+- **Known limits until step 6:** in the strip view an orbit is a long line running off the
+  side of the screen, not a loop: "the loop closes" can only be seen in the round view.
+  Not seen: the dots in motion (whether they crawl or jump as the line is recomputed),
+  the flash, the sounds.
+- Fixed on the way: the far cloud layer drifted vertically as well, which put faint clouds
+  in space; it now drifts sideways only.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

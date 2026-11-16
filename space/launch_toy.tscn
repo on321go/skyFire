@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://space/launch_toy.gd" id="1"]
 [ext_resource type="Script" path="res://space/planet_view.gd" id="2"]
@@ -6,12 +6,16 @@
 [ext_resource type="Script" path="res://space/flight_camera.gd" id="4"]
 [ext_resource type="Script" path="res://ui/scene_switch.gd" id="5"]
 [ext_resource type="Script" path="res://space/reentry_fx.gd" id="6"]
+[ext_resource type="Script" path="res://space/trajectory_line.gd" id="7"]
 
 [node name="LaunchToy" type="Node2D"]
 script = ExtResource("1")
 
 [node name="PlanetView" type="Node2D" parent="."]
 script = ExtResource("2")
+
+[node name="Line" type="Node2D" parent="."]
+script = ExtResource("7")
 
 [node name="Reentry" type="Node2D" parent="."]
 script = ExtResource("6")
@@ -23,6 +27,13 @@ script = ExtResource("3")
 script = ExtResource("4")
 
 [node name="DebugLayer" type="CanvasLayer" parent="."]
+
+[node name="Flash" type="ColorRect" parent="DebugLayer"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(1, 1, 1, 0)
 
 [node name="Info" type="Label" parent="DebugLayer"]
 offset_left = 3.0

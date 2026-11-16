@@ -6,7 +6,8 @@ extends SceneTree
 ## Flies full throttle from tick 30, pushes the stick right for ticks 420 to 439, and writes
 ## debug_out/toy_<tick>.png for each tick listed in --at. With --start=H the ship begins
 ## H px above the pad, already climbing, to look at the sky at a height without flying there;
-## add --fall to start it coming down with the engines off instead (re-entry).
+## add --fall to start it coming down with the engines off instead (re-entry), or
+## --vel=x,y to start it coasting at that velocity (px/s, y negative is up).
 ## A still frame shows layout and art, not motion, shake or timing: those need a person.
 var _toy: Node2D
 var _tick := 0
@@ -14,8 +15,13 @@ var _shots := {}
 var _want := -1
 var _start := 0.0
 var _fall := false
+var _vel := Vector2(60.0, -90.0)
+var _coast := false
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--vel="):
+			_vel = Vector2(a.get_slice("=", 1).get_slice(",", 0).to_float(), a.get_slice("=", 1).get_slice(",", 1).to_float())
+			_coast = true
 		if a == "--fall":
 			_fall = true
 		if a.begins_with("--start="):
@@ -33,9 +39,9 @@ func _physics_process(_d: float) -> bool:
 	if _start > 0.0 and _tick == 2:
 		var s: FlightState = _toy.get_node("Ship").get("state")
 		s.pos = Vector2(0.0, -(s.pos.length() + _start))
-		s.vel = Vector2(70.0, 120.0) if _fall else Vector2(60.0, -90.0)
+		s.vel = Vector2(70.0, 120.0) if _fall else _vel
 		s.landed = false
-	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall else 0.0
+	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall and not _coast else 0.0
 	inp.turn = 1.0 if _tick >= 420 and _tick < 440 else 0.0
 	if _shots.has(_tick):
 		_want = _tick

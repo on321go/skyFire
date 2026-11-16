@@ -1,7 +1,8 @@
 extends SceneTree
 ## Headless smoke test of the launch toy, run by tools/check.sh: boots space/launch_toy.tscn
 ## and flies the ship through a scripted FlightInput. Build step 4's check: it holds through
-## ignition, lifts off, tips over and falls back.
+## ignition, lifts off, tips over and falls back. Build step 5's: with the engine off the
+## ship follows the line drawn for it.
 ## Exits non-zero on a failure; check.sh also fails on any script error in the log.
 ## Scripts run with -s compile before autoloads exist, so the scene's nodes are reached
 ## through Node and get() (see tools/smoke.gd).
@@ -18,6 +19,9 @@ var _shake_pad := 0.0
 var _left_pad_at := -1
 var _hit := 0
 var _hit_at := -1
+var _line: Node2D
+var _off_line := 0.0
+var _drawn := PackedVector2Array()
 
 
 func _initialize() -> void:
@@ -25,6 +29,7 @@ func _initialize() -> void:
 	root.add_child(_toy)
 	_ship = _toy.get_node("Ship")
 	_cam = _toy.get_node("Camera")
+	_line = _toy.get_node("Line")
 	if _toy.get_script() == null or _ship.get_script() == null or _cam.get_script() == null:
 		printerr("smoke_flight: scene scripts failed to load")
 		quit(1)
@@ -68,16 +73,27 @@ func _physics_process(_delta: float) -> bool:
 		_check(FlightModel.tilt(s) > deg_to_rad(40.0), "tipped over by the stick (tilt %.0f deg)" % rad_to_deg(FlightModel.tilt(s)))
 		_inp.throttle = 0.0                                # and let it fall
 		_check(float(_ship.call("power")) == 0.0, "engines off: no flame")
+	if _tick == 345:
+		# Build step 5's check: engine off, the ship follows the line drawn for it.
+		_drawn = (_line.get("_path") as PackedVector2Array).duplicate()
+		_check(_drawn.size() > 2 and _line.get("ending") == Trajectory.Ending.LANDS, "a line is drawn, and it comes back down")
+	if _tick > 345 and _hit_at < 0 and _tick % 5 == 0 and _drawn.size() > 2:
+		var feet: Vector2 = _ship.get("strip")
+		var off := INF
+		for i in _drawn.size() - 1:
+			off = minf(off, Geometry2D.get_closest_point_to_segment(feet, _drawn[i], _drawn[i + 1]).distance_to(feet))
+		_off_line = maxf(_off_line, off)
 	if _tick > 330 and _hit_at < 0 and s.impact != FlightState.Impact.NONE:
 		_hit = s.impact
 		_hit_at = _tick
 	if _tick < 3000 and _hit_at < 0:
 		return false
 	_check(_hit_at > 0, "fell back to the ground")
+	_check(_off_line < 4.0, "engine off, the ship stayed within 4 px of its line all the way down (worst %.2f)" % _off_line)
 	_check(_hit != FlightState.Impact.SOFT, "and that was not a soft landing")
 	_check((_ship.get("strip") as Vector2).x > 20.0, "came down to the right of the pad")
-	print("smoke_flight: released at tick %d, top %.0f px, shake on the pad %.1f px, back on the ground at tick %d (%s), %d failures" % [
-		_left_pad_at, _top, _shake_pad, _hit_at, ["none", "soft", "too fast", "tipped"][_hit], _fails.size()])
+	print("smoke_flight: released at tick %d, top %.0f px, shake on the pad %.1f px, off its line by at most %.2f px, back on the ground at tick %d (%s), %d failures" % [
+		_left_pad_at, _top, _shake_pad, _off_line, _hit_at, ["none", "soft", "too fast", "tipped"][_hit], _fails.size()])
 	for f in _fails:
 		printerr("smoke_flight: FAILED: ", f)
 	quit(mini(_fails.size(), 125))
