@@ -155,6 +155,23 @@ func test_ignition_hold_and_lift_off() -> void:
 	check(t.fuel > 1.0, "and it refuels while it sits")
 
 
+func test_low_throttle_stays_lit_on_the_pad() -> void:
+	# half throttle cannot lift a full ship (lift 0.65): the engines stay lit, they do not
+	# release, drop back and re-ignite once a second
+	var s := FlightModel.on_pad(_d)
+	var inp := FlightInput.new()
+	inp.throttle = 0.5
+	for k in 240:
+		FlightModel.step(_d, s, inp, DT)
+		if k >= 60:
+			check(s.landed and s.ignition == 1.0, "tick %d: held on the pad with the engines lit" % k)
+	check(s.fuel < _d.fuel_max, "burning fuel while it stands")
+	inp.throttle = 1.0
+	for k in 30:
+		FlightModel.step(_d, s, inp, DT)
+	check(not s.landed and FlightModel.altitude(_d, s) > 0.0, "more throttle: it lifts at once, no second ignition hold")
+
+
 func test_land_assist_turns_upright() -> void:
 	var s := FlightState.new()
 	s.pos = Vector2(0.0, -(_d.radius() + 150.0))

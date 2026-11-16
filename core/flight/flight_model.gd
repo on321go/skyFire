@@ -58,7 +58,11 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 			s.fuel = minf(s.fuel + d.fuel_max * dt / d.refuel_s, d.fuel_max)
 		if s.ignition < 1.0:
 			return
-		s.landed = false                           # released, at full thrust
+		if throttle * d.thrust / mass(d, s) <= d.mu() / s.pos.length_squared():
+			# lit, but not enough throttle to lift its weight: it stands there burning
+			s.fuel = maxf(s.fuel - throttle * d.burn_rate * dt, 0.0)
+			return
+		s.landed = false                           # released
 	else:
 		s.ignition = 1.0 if throttle > 0.0 else 0.0
 
