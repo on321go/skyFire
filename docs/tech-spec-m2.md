@@ -160,6 +160,8 @@ What those give, worked out from the formulas in bible section 7: orbital speed 
 
 **Ship.** `flight_ship.gd` owns a `FlightState`, steps it in `_physics_process` from its `FlightInput`, and draws the D Anvil (`ShipSpecs.anvil()` through `HullBuilder`), rotated to the heading. Engine flame and smoke reuse the jetpack's particle approach, scaled by throttle. Dust kicks up from the ground while thrusting within a few tiles of it.
 
+**Built differently (2026-11-16), see HANDOFF "Step 6":** the handover is above the air, not at 600 px, because the strip view now has scenery all the way to space; the round planet is drawn in the strip's own coordinates with the ship's "up" always up the screen, so there is no change of coordinates at all; and the camera follows Joey's 50% / 30% / 20% before the long pull-back to the whole planet.
+
 **Two views of the same state** (`planet_view.gd`).
 
 | View | Used | What is drawn |

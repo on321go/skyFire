@@ -16,8 +16,9 @@ spec is `docs/tech-spec-m1.md`.
 | 3. Strip map | Done (2026-11-16) |
 | 4. Ship on the pad | Done (2026-11-16). Seen only as still frames from a software renderer (see "Launch toy" below). **Joey has not flown it yet**: motion, shake and feel are unjudged |
 | 5. Trajectory line | Built and flown (2026-11-16): "worked as expected, but I don't really like it". **Switched off and tabled by Joey**; he wants to think of a better way to show it |
-| 6. Zoom and the round view | Next. Read "For step 6" notes below first: the sky is now 2,800 px, the toy already zooms 0.5 to 0.3, and the strip view has ridges, clouds and haze |
-| 7 to 10 | Not started |
+| 6. Zoom and the round view | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "fly to orbit on the Mac; no jump at the handover" |
+| 7. Landing and relaunch | Next |
+| 8 to 10 | Not started |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -402,6 +403,46 @@ and that is the same information as the tabled dotted line, so a small planet ma
 a ship dot and a landing dot may be the "better way" he is looking for; ship types
 (wings for air, engines and tanks for space) belong to the Constructor in milestone 4 and
 do not conflict.
+
+**Decided by Joey, 2026-11-16, for later milestones (all "good ideas we should use"; do
+not build ahead):**
+- **Smaller ships built for flying round the planet are "a keeper"**, alongside ships for
+  space: ship types come from the Constructor (milestone 4).
+- **A visual signal in the sky that the ship has reached a good height to start flying
+  left and right**, to be designed, **with a tutorial on "hops"** (milestone 5, and
+  onboarding in 9).
+- **A map on which the player selects a destination marker, which then shows the
+  trajectory to take for a hop.** This is the use for the dotted trajectory line that is
+  switched off: as guidance toward a chosen place, not drawn all the time (milestone 5).
+
+**Step 6, zoom and the round view (2026-11-16).** Joey: "We dont have to skip ahead, as
+long as that is in the plan we can proceed as we were."
+- **One picture space, not two.** The round planet is drawn in the strip's own
+  coordinates, as a circle whose top touches the ground line directly under the ship
+  (`PlanetView._planet`, centre at `(ship_x, radius)`). The ship, camera, particles and
+  line never change coordinates, so there is nothing to jump at the handover; near the ship
+  the two pictures coincide and the round one curves away to the sides. The ship's "up"
+  is always up the screen, so the planet turns under the ship as it flies round.
+- **Cross-fade** by height: the strip's scenery (haze, ridges, clouds, ground, pad) fades
+  out and the planet fades in between 100 and 1,700 px above the top of the air
+  (`launch_toy.gd` `ROUND_FROM`, `ROUND_TO`; `PlanetView.round_view`). **`FlightDef.
+  handover_height` (600) is no longer used by anything**: the spec's handover was below the
+  air; with scenery all the way to space it had to move above it.
+- **The planet:** a disc and the air as a shell (two meshes built once), 110 mountains on
+  the rim and 150 cloud streaks in the shell so it can be seen to turn, and a white beacon
+  at the launch pad. Line weights are in screen pixels.
+- **Camera** (`flight_camera.gd`): after Joey's 0.5 / 0.3 / 0.2, one long pull-back from 400
+  to 3,600 px above the top of the air until the planet and the ship's height above it fill
+  82% of the view's height, the ship rising from mid-screen to near the top as the
+  planet's middle comes to the screen's middle. Zoom is blended and eased as a ratio.
+  Below 11% zoom an arrowhead of fixed size stands in for the hull, with a tick for thrust.
+  Stars and the moon stop shrinking below 30% zoom.
+- **A choice Joey should know about:** a low orbit (up to about 400 px above the air) stays
+  in his close 20% view, where the planet is only the edge of the air at the bottom of the
+  screen; the whole planet appears only higher up. The spec wanted the whole planet at
+  low orbit. Both cannot be true; the heights are the two constants above.
+- Seen as stills at 3,470, 4,390, 5,300, 6,600 and 7,000 px and on the pad. Not seen:
+  the pull-back in motion, the cross-fade, the planet turning, flying a whole lap.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

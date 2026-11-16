@@ -1,9 +1,16 @@
 class_name PlanetView extends Node2D
-## What the planet looks like from the ship (tech spec M2, section 6). Build step 4 version:
-## the strip view only. The round view and the cross-fade arrive in build step 6.
-## Redrawn every frame for whatever the current camera shows.
+## What the planet looks like from the ship (tech spec M2, section 6): two pictures of the
+## same world, cross-faded by `round_view`. Redrawn every frame for whatever the camera shows.
 ##
-## Back to front: stars; the air (a blue haze, thickest at the ground, gone at
+## Low down, the strip: the round world drawn unrolled and flat, with its scenery (below).
+## From space, the round planet: a disc with mountains on its rim, the air as a shell round it,
+## and a beacon at the launch pad. It is drawn in the same space as the strip, as a circle
+## whose top touches the ground line directly under the ship, so the ship, the camera and
+## everything else never change coordinates: near the ship the two pictures coincide, and
+## further out the round one curves away. The planet turns under the ship as it flies round.
+##
+## The strip's scenery, back to front:
+## stars; the air (a blue haze, thickest at the ground, gone at
 ## FlightDef.atmo_height, with a pale band at its top edge: above that band is space); two
 ## mountain ridgelines on the horizon; clouds at fixed heights; [the ship]; a few clouds in
 ## front; the ground with the launch pad and its flame trench.
@@ -41,13 +48,30 @@ const CLOUD_BANDS: Array[Array] = [
 	[2300.0, 2700.0, 1216.0, 0.75, 2.4, Kind.STREAK, 1.0, 0.2],
 ]
 const CLOUD_SHAPES: Array[int] = [6, 4, 4]   # how many different pictures of each kind
+## Stars and the moon are drawn no smaller than they look at this zoom, however far the
+## camera pulls back: they are a backdrop, not part of the planet's scale.
+const SKY_ZOOM_FLOOR := 0.3
+## The round planet.
+const RIM_POINTS := 360
+const PEAKS := 110             # mountains round the rim, so the planet can be seen to turn
+const SPECKS := 150            # short streaks of cloud in the shell of air
 
 var def: FlightDef
+## The strip x the ship is over: the round planet is centred under it. Set by the scene.
+var ship_x: float = 0.0
+## 0: the flat strip and its scenery. 1: the round planet. Set by the scene, from the height.
+var round_view: float = 0.0
 
 var _dither: ImageTexture
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
 var _clouds: Array[Array] = []     # per band, per slot: [] or [x in the slot, height, shape, front]
+var _planet := Node2D.new()    # the round planet, behind the strip's scenery
+var _back := Node2D.new()      # the strip's sky scenery: haze, ridges, clouds
 var _front := Node2D.new()     # the ground: drawn over the ship's flames, which stop at it
+var _shell_mesh: ArrayMesh         # the round planet's air, about its centre
+var _disc_mesh: ArrayMesh          # the round planet's body
+var _peaks: Array[Vector3] = []    # x: angle round the planet from the pad, y: half width (px along the ground), z: height
+var _specks: Array[Vector3] = []   # x: angle, y: height above the ground, z: length (px)
 
 
 func _ready() -> void:
@@ -81,6 +105,16 @@ func _ready() -> void:
 			slots.append([rng.randf() * cell * 0.6, rng.randf_range(band[0], band[1]), rng.randi() % CLOUD_SHAPES[band[5]],
 					rng.randf() < float(band[7])] if rng.randf() < float(band[3]) else [])
 		_clouds.append(slots)
+	for i in PEAKS:
+		_peaks.append(Vector3(rng.randf() * TAU, rng.randf_range(160.0, 420.0), rng.randf_range(150.0, 420.0)))
+	for i in SPECKS:
+		_specks.append(Vector3(rng.randf() * TAU, rng.randf_range(250.0, def.atmo_height * 0.9), rng.randf_range(200.0, 700.0)))
+	_build_planet_meshes()
+	_planet.draw.connect(_draw_planet)
+	add_child(_planet)
+	_back.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_back.draw.connect(_draw_back)
+	add_child(_back)
 	_front.z_index = 1
 	_front.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
 	_front.draw.connect(_draw_ground)
@@ -89,6 +123,14 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	queue_redraw()
+	_planet.visible = round_view > 0.0
+	_planet.modulate.a = round_view
+	_back.visible = round_view < 1.0
+	_back.modulate.a = 1.0 - round_view
+	_front.visible = round_view < 1.0
+	_front.modulate.a = 1.0 - round_view
+	_planet.queue_redraw()
+	_back.queue_redraw()
 	_front.queue_redraw()
 
 
@@ -105,21 +147,27 @@ func _view() -> Rect2:
 
 func _draw() -> void:
 	var view := _view()
+	var zoom := get_viewport().canvas_transform.get_scale().x
+	var big := maxf(1.0, SKY_ZOOM_FLOOR / zoom)
+	draw_texture_rect_region(ArtProvider.texture(ArtProvider.BG_STARS), view, Rect2(view.position * STAR_DRIFT / big, view.size / big))
+	var cam := view.get_center()
+	_draw_moon(cam + MOON_AT * (view.size.y - 32.0) / get_viewport_rect().size.y - (cam - Vector2(0.0, VIEW_Y_ON_PAD)) * MOON_DRIFT, MOON_R * big)
+
+
+func _draw_back() -> void:
+	var view := _view()
 	if view.position.y >= 0.0:
 		return
 	var t := Game.t
-	var sky := Rect2(view.position, Vector2(view.size.x, minf(view.end.y, 0.0) - view.position.y))
-	draw_texture_rect_region(ArtProvider.texture(ArtProvider.BG_STARS), sky, Rect2(sky.position * STAR_DRIFT, sky.size))
 	var cam := view.get_center()
-	_draw_moon(cam + MOON_AT * (view.size.y - 32.0) / get_viewport_rect().size.y - (cam - Vector2(0.0, VIEW_Y_ON_PAD)) * MOON_DRIFT)
 	# The air: thick and blue at the ground, thinning to nothing, with a pale band at its top edge.
 	var top := -def.atmo_height
 	var air := Color(t.color_dim, HAZE)
-	_band(view, 0.0, top * 0.45, air, Color(t.color_dim, HAZE * 0.3))
-	_band(view, top * 0.45, top, Color(t.color_dim, HAZE * 0.3), Color(t.color_line, 0.16))
-	_band(view, top, top - EDGE_BAND, Color(t.color_line, 0.16), Color(t.color_line, 0.0))
-	draw_rect(Rect2(view.position.x, top - 1.0, view.size.x, 2.0), Color(t.color_line, 0.35))
-	_draw_clouds(self, view, 0, false)                   # the far layer, behind the mountains
+	_band(_back, view, 0.0, top * 0.45, air, Color(t.color_dim, HAZE * 0.3))
+	_band(_back, view, top * 0.45, top, Color(t.color_dim, HAZE * 0.3), Color(t.color_line, 0.16))
+	_band(_back, view, top, top - EDGE_BAND, Color(t.color_line, 0.16), Color(t.color_line, 0.0))
+	_back.draw_rect(Rect2(view.position.x, top - 1.0, view.size.x, 2.0), Color(t.color_line, 0.35))
+	_draw_clouds(_back, view, 0, false)                   # the far layer, behind the mountains
 	# Ridgelines on the horizon, the far one first. Each stands on a solid body down to the ground.
 	var climbed := maxf(VIEW_Y_ON_PAD - cam.y, 0.0)
 	for ridge in RIDGES:
@@ -128,25 +176,117 @@ func _draw() -> void:
 		var lift := climbed * (1.0 - float(ridge[3]))
 		var dst := Rect2(view.position.x, -lift - tex.get_height() * s, view.size.x, tex.get_height() * s)
 		if dst.position.y < view.end.y:
-			draw_texture_rect_region(tex, dst, Rect2((view.position.x - cam.x * (1.0 - float(ridge[2]))) / s, 0.0, view.size.x / s, tex.get_height()))
-			draw_rect(Rect2(view.position.x, -lift, view.size.x, lift), t.color_bg)
+			_back.draw_texture_rect_region(tex, dst, Rect2((view.position.x - cam.x * (1.0 - float(ridge[2]))) / s, 0.0, view.size.x / s, tex.get_height()))
+			_back.draw_rect(Rect2(view.position.x, -lift, view.size.x, lift), t.color_bg)
 	for b in range(1, CLOUD_BANDS.size()):
-		_draw_clouds(self, view, b, false)
+		_draw_clouds(_back, view, b, false)
 
 
 ## A strip of sky right across the view from height y0 to y1, shading from one colour to the other.
-func _band(view: Rect2, y0: float, y1: float, c0: Color, c1: Color) -> void:
+func _band(on: Node2D, view: Rect2, y0: float, y1: float, c0: Color, c1: Color) -> void:
 	var l := view.position.x
 	var r := view.end.x
-	draw_polygon(PackedVector2Array([Vector2(l, y0), Vector2(r, y0), Vector2(r, y1), Vector2(l, y1)]), PackedColorArray([c0, c0, c1, c1]))
+	on.draw_polygon(PackedVector2Array([Vector2(l, y0), Vector2(r, y0), Vector2(r, y1), Vector2(l, y1)]), PackedColorArray([c0, c0, c1, c1]))
 
 
-func _draw_moon(at: Vector2) -> void:
+func _draw_moon(at: Vector2, radius: float) -> void:
 	var t := Game.t
-	draw_circle(at, MOON_R, t.color_bg.lerp(t.color_dim, 0.55))
-	draw_arc(at, MOON_R, 0.0, TAU, 48, t.color_line, 2.0)
+	draw_circle(at, radius, t.color_bg.lerp(t.color_dim, 0.55))
+	draw_arc(at, radius, 0.0, TAU, 48, t.color_line, radius / 32.0)
 	for c: Vector3 in [Vector3(-0.35, -0.3, 0.2), Vector3(0.3, 0.15, 0.28), Vector3(-0.15, 0.5, 0.12), Vector3(0.45, -0.5, 0.1)]:
-		draw_arc(at + Vector2(c.x, c.y) * MOON_R, c.z * MOON_R, 0.0, TAU, 20, t.color_dim.lightened(0.15), 1.5)
+		draw_arc(at + Vector2(c.x, c.y) * radius, c.z * radius, 0.0, TAU, 20, t.color_dim.lightened(0.15), radius / 43.0)
+
+
+## A point of the round planet: `angle` round it from the launch pad, `alt` px above the ground.
+func _on_planet(angle: float, alt: float) -> Vector2:
+	var a := angle - ship_x / def.radius()               # measured from straight under the ship
+	return Vector2(ship_x, def.radius()) + Vector2(sin(a), -cos(a)) * (def.radius() + alt)
+
+
+## The round planet's two big shapes, built once: drawing them as hundreds of separate
+## polygons every frame is slow for no gain.
+func _build_planet_meshes() -> void:
+	var t := Game.t
+	var radius := def.radius()
+	var top := def.atmo_height
+	var heights: Array[float] = [0.0, top * 0.45, top, top + EDGE_BAND]
+	var colors: Array[Color] = [Color(t.color_dim, HAZE), Color(t.color_dim, HAZE * 0.3), Color(t.color_line, 0.16), Color(t.color_line, 0.0)]
+	var verts := PackedVector2Array()
+	var cols := PackedColorArray()
+	var index := PackedInt32Array()
+	for i in RIM_POINTS + 1:
+		var dir := Vector2.from_angle(TAU * i / RIM_POINTS)
+		for k in heights.size():
+			verts.append(dir * (radius + heights[k]))
+			cols.append(colors[k])
+	var per := heights.size()
+	for i in RIM_POINTS:
+		for k in per - 1:
+			var a := i * per + k
+			index.append_array(PackedInt32Array([a, a + per, a + per + 1, a, a + per + 1, a + 1]))
+	_shell_mesh = _mesh(verts, cols, index)
+	var ground := t.color_bg.lerp(t.color_dim, 0.22)
+	verts = PackedVector2Array([Vector2.ZERO])
+	cols = PackedColorArray([ground])
+	index = PackedInt32Array()
+	for i in RIM_POINTS + 1:
+		verts.append(Vector2.from_angle(TAU * i / RIM_POINTS) * radius)
+		cols.append(ground)
+	for i in RIM_POINTS:
+		index.append_array(PackedInt32Array([0, i + 1, i + 2]))
+	_disc_mesh = _mesh(verts, cols, index)
+
+
+func _mesh(verts: PackedVector2Array, cols: PackedColorArray, index: PackedInt32Array) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_COLOR] = cols
+	arrays[Mesh.ARRAY_INDEX] = index
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## The round planet: the air as a shell, the disc, mountains on the rim, the pad's beacon.
+func _draw_planet() -> void:
+	var t := Game.t
+	var view := _view()
+	# One pixel of the actual screen, in world px: lines keep their weight however far out the camera is.
+	var px := 1.0 / (get_viewport().canvas_transform.get_scale().x * get_viewport().get_stretch_transform().get_scale().x)
+	var radius := def.radius()
+	var centre := Vector2(ship_x, radius)
+	var top := def.atmo_height
+	var reach := view.grow(TAU * (radius + top) / RIM_POINTS)
+	# The air: one ready-made mesh, the same three bands as the flat picture
+	_planet.draw_set_transform(centre)
+	_planet.draw_mesh(_shell_mesh, null)
+	_planet.draw_set_transform(Vector2.ZERO)
+	_planet.draw_arc(centre, radius + top, 0.0, TAU, RIM_POINTS, Color(t.color_line, 0.35), 2.0 * px)
+	for s in _specks:
+		var at := _on_planet(s.x, s.y)
+		if reach.has_point(at):
+			var mid := (at - centre).angle()
+			var half := s.z * 0.5 / (radius + s.y)
+			_planet.draw_arc(centre, radius + s.y, mid - half, mid + half, 6, Color(t.color_line, 0.45), maxf(3.0 * px, 6.0))
+	# Mountains, then the disc over their roots
+	var ground := t.color_bg.lerp(t.color_dim, 0.22)
+	for p in _peaks:
+		var tip := _on_planet(p.x, p.z)
+		if not reach.grow(p.y).has_point(tip):
+			continue
+		var tri := PackedVector2Array([_on_planet(p.x - p.y / radius, -20.0), tip, _on_planet(p.x + p.y / radius, -20.0)])
+		_planet.draw_colored_polygon(tri, ground)
+		_planet.draw_polyline(tri, t.color_line, maxf(2.0 * px, 2.0))
+	_planet.draw_set_transform(centre)
+	_planet.draw_mesh(_disc_mesh, null)
+	_planet.draw_set_transform(Vector2.ZERO)
+	_planet.draw_arc(centre, radius, 0.0, TAU, RIM_POINTS, t.color_line, maxf(3.0 * px, 2.0))
+	# The launch pad: a beacon that stays the same size on screen
+	var pad := _on_planet(0.0, 0.0)
+	var up := (pad - centre).normalized()
+	_planet.draw_line(pad, pad + up * 30.0 * px, t.color_astronaut, 4.0 * px)
+	_planet.draw_arc(pad + up * 40.0 * px, 10.0 * px, 0.0, TAU, 16, t.color_astronaut, 4.0 * px)
 
 
 ## The clouds of one band that are in view, either the ones behind the ship or the ones in front.

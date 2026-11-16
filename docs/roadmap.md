@@ -27,7 +27,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | # | Milestone | What it adds | Built | Tech spec |
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
-| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Steps 1 to 5 of 10 (flight model, trajectory, strip map, ship on the pad, trajectory line) | Yes (`tech-spec-m2.md`) |
+| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Steps 1 to 6 of 10 (flight model, trajectory, strip map, ship on the pad, trajectory line (switched off), zoom and the round planet) | Yes (`tech-spec-m2.md`) |
 | 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below) | No |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
@@ -50,6 +50,18 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | Moving hulls and big parts (Sky Crane) | 5 |
 | Other planets, space | 6 |
 | Cutting hulls apart and welding them into new ships (Shipyard) | 8 |
+
+## Decided during milestone 2, for later milestones (Joey, 2026-11-16)
+
+| Idea | Lands in |
+| --- | --- |
+| Smaller ships built for flying round the planet, as well as ships for space | 4 (ship types from the Constructor) |
+| Travel round the planet is a "hop": up above the air, coast, re-enter | 5 |
+| A signal in the sky that the ship is high enough to start flying sideways, and a tutorial on hops | 5, and onboarding in 9 |
+| A map where the player picks a destination marker, which shows the trajectory to fly for the hop (the use for the dotted line, now switched off) | 5 |
+| Rocks, space junk and asteroids, so space reads as space | 6 (a decorative version could come sooner) |
+| Travel between planets needs its own scale (a system map) | 6 |
+| The planet three times round with bigger biomes: flown in the launch toy; carrying it into the digging world resets every save | Decide at 5 |
 
 ## Built ahead of its milestone
 

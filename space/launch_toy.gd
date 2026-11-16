@@ -8,6 +8,14 @@ extends Node2D
 const DEF: FlightDef = preload("res://data/flight/launch_toy.tres")
 const IMPACT_SHOWN_S := 2.0
 const STATS_WINDOW_S := 2.0
+## The picture goes over from the flat strip to the round planet between these heights
+## above the top of the air (the spec's handover, moved up: the strip now has scenery all the
+## way to space).
+const ROUND_FROM := 100.0
+const ROUND_TO := 1700.0
+## Far out the hull is a few pixels: below this zoom a marker takes its place.
+const MARKER_ZOOM := 0.11
+const MARKER_PX := 4.0
 const MOMENT_GAP_S := 3.0      # an ending that flickers at its edge does not flash and chime again within this
 const ENDING_WORDS: Dictionary[int, String] = {
 	Trajectory.Ending.LANDS: "COMING BACK DOWN", Trajectory.Ending.ORBIT: "IN ORBIT", Trajectory.Ending.ESCAPE: "ESCAPING"}
@@ -21,6 +29,7 @@ const ENDING_WORDS: Dictionary[int, String] = {
 @onready var _info: Label = $DebugLayer/Info
 
 var _input_source := FlightInputSource.new()
+var _marker := Node2D.new()
 var _worst_ms: float = 0.0
 var _shown_worst_ms: float = 0.0
 var _window_s: float = 0.0
@@ -56,6 +65,9 @@ func _ready() -> void:
 	add_child(_sound_orbit)
 	_camera.target = _ship
 	_camera.space_at = DEF.atmo_height
+	_camera.planet_radius = DEF.radius()
+	_marker.draw.connect(_draw_marker)
+	add_child(_marker)
 	_camera.make_current()
 	Game.scale_changed.connect(_place_info)
 	_place_info()
@@ -75,6 +87,9 @@ func _process(delta: float) -> void:
 	_camera.shake = maxf(DEF.shake_px * _ship.power() * _ship.air(), DEF.shake_px * 1.6 * heat)
 	_reentry.update(_ship.position, StripMap.vel_to_strip(DEF, _ship.state.pos, _ship.state.vel), heat)
 	_camera.height = -_ship.strip.y
+	_view.ship_x = _ship.position.x
+	_view.round_view = smoothstep(DEF.atmo_height + ROUND_FROM, DEF.atmo_height + ROUND_TO, -_ship.strip.y)
+	_marker.queue_redraw()
 	_info.text = _info_text()
 
 
@@ -109,6 +124,20 @@ func _on_ending_changed(ending: int, was: int) -> void:
 	sound.play()
 	_flash.color = Color(Game.t.color_astronaut, strength)
 	create_tween().tween_property(_flash, ^"color:a", 0.0, 0.5)
+
+
+## The ship as a small arrowhead of fixed size on screen, once the hull is too small to see.
+func _draw_marker() -> void:
+	var zoom := _camera.zoom.x
+	if zoom >= MARKER_ZOOM:
+		return
+	var a := 1.0 - smoothstep(MARKER_ZOOM * 0.5, MARKER_ZOOM, zoom)
+	var s := MARKER_PX / zoom
+	var t := Transform2D(_ship.rotation, _ship.position)
+	if _ship.power() > 0.01:
+		_marker.draw_line(t * Vector2(0.0, s * 0.6), t * Vector2(0.0, s * (1.0 + 1.6 * _ship.power())), Color(Game.t.color_line, a), s * 0.5)
+	_marker.draw_colored_polygon(PackedVector2Array([t * Vector2(0.0, -s * 1.5), t * Vector2(s, s), t * Vector2(0.0, s * 0.4), t * Vector2(-s, s)]),
+			Color(Game.t.color_astronaut, a))
 
 
 func _place_info() -> void:
