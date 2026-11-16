@@ -122,8 +122,8 @@ zoom-out starts the instant the ship leaves the pad, an ignition hold of about a
 with fire and smoke, heavy screen shake, the jetpack's flame and trail "magnified a lot").
 Build steps are the spec's section 9. **Steps 1 to 4 are done** (2026-11-16 session: steps
 2, 3 and 4): see "Launch toy" below. Joey asked to stop at step 4 to fly the ship on the
-pad. **Next: his verdict on step 4, then step 5, the trajectory line**, after the two
-questions in "Launch toy: open questions for Joey" are answered.
+pad. **Next: his verdict on step 4, then step 5, the trajectory line**, with the
+decision recorded under "Launch toy: questions for Joey".
 Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
 Joey asked for a "resource and component meter... or maybe the scanner can handle those":
 proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
@@ -154,8 +154,12 @@ components with design bible section 6.
 
 ## Launch toy (milestone 2, steps 1 to 4 built)
 
-**Run it:** open `space/launch_toy.tscn` in the editor and press F6 (the main scene is still
-the digging game; the "Launch toy" button is step 10). W / S throttle up and down (it stays
+**Run it:** run the game and press the **LAUNCH TOY** button in the bottom-left corner;
+**BACK TO DIGGING** returns (`ui/scene_switch.gd`, `SceneSwitch`, one in each scene, added
+2026-11-16 because Joey could not start the scene from the editor: on a Mac "Run Current
+Scene" is Cmd+R, not F6). The digging game is saved before it is left and comes back where
+it was. This replaces the tuning-panel button of spec decision 5 and step 10. The button
+sits in the corner of the move stick's touch zone: **not tried on a phone**. W / S throttle up and down (it stays
 where it is left), X cuts the engines, A / D turn, R puts the ship back on the pad (debug
 builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
 
@@ -211,14 +215,14 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
    tank) the ship used to finish ignition, be released, drop straight back and re-ignite
    once a second. It now stays lit on the pad, burning fuel, and lifts when it can.
 
-**Launch toy: open questions for Joey**
+**Launch toy: questions for Joey** (1 is answered, 2 waits for his first flight)
 
 1. **The line cannot show a closed orbit.** Spec section 5 says 75 s of line is "more than
    one low orbit". That is true only at ground level (64 s). The lowest orbit that stays
    out of the air (800 px up) takes 90 s, so with the spec's numbers the loop never closes
-   on screen; the ending is still called ORBIT correctly. Options for step 5: lengthen the
-   line (400 steps reaches 100 s and costs a third more), or draw a bound orbit above the
-   air as its exact ellipse instead of stepping it. Recommended: the ellipse.
+   on screen; the ending is still called ORBIT correctly. **Decided by Joey 2026-11-16: do
+   both in step 5.** Lengthen the line to 100 s (400 steps), and draw a bound orbit that
+   stays above the air as its exact ellipse instead of stepping it.
 2. **Lift-off is slow for a ship this size.** Lift 1.3 under gravity 30 is 9 px/s^2: the
    Anvil is 185 px tall and takes about 6 s after release to climb its own height, and at
    zoom 1 it fills most of the screen. That is the spec ("it strains") and tuning is step

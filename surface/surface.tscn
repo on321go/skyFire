@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://surface/surface.gd" id="1"]
 [ext_resource type="Script" path="res://surface/chunk_manager.gd" id="2"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://surface/fx/ore_twinkle.gd" id="10"]
 [ext_resource type="Script" path="res://surface/salvage.gd" id="11"]
 [ext_resource type="PackedScene" path="res://ui/tuning_panel.tscn" id="12"]
+[ext_resource type="Script" path="res://ui/scene_switch.gd" id="13"]
 
 [node name="Surface" type="Node2D"]
 script = ExtResource("1")
@@ -58,3 +59,8 @@ theme_override_font_sizes/font_size = 8
 [node name="Hud" parent="." instance=ExtResource("8")]
 
 [node name="TuningPanel" parent="." instance=ExtResource("12")]
+
+[node name="SceneSwitch" type="CanvasLayer" parent="."]
+script = ExtResource("13")
+target_scene = "res://space/launch_toy.tscn"
+label = "LAUNCH TOY"
