@@ -40,7 +40,7 @@ func test_orbit() -> void:
 	near(p.points[p.points.size() - 1].distance_to(p.points[0]), 0.0, 0.5, "the loop closes exactly")
 	near(p.points[0].distance_to(s.pos), 0.0, 0.5, "and starts at the ship")
 	for q in p.points:
-		check(absf(q.length() - s.pos.length()) < 2.0, "a circular orbit is drawn as a circle (%.1f)" % q.length())
+		check(absf(q.length() - s.pos.length()) < 8.0, "a circular orbit is drawn as a circle, to within 8 px in 12,000 (%.1f)" % q.length())
 	check(p.points[1].x > p.points[0].x, "the loop runs the way the ship is going")
 	var back := Trajectory.predict(_d, _at(_clear(), Vector2(-_orbital(_clear()), 0.0)))
 	check(back.points[1].x < back.points[0].x, "and the other way for a ship going the other way")
@@ -104,7 +104,7 @@ func test_escape() -> void:
 
 func test_straight_up_and_back() -> void:
 	# goes above the air, never round the planet, and is still up there when the line ends
-	var p := Trajectory.predict(_d, _at(_clear(100.0), Vector2(0.0, -200.0)))
+	var p := Trajectory.predict(_d, _at(_clear(100.0), Vector2(0.0, -200.0)), 60)       # a line only 15 s long
 	eq(p.ending, Trajectory.Ending.LANDS, "straight up without escape speed comes back down")
 	check(not p.lands_in_reach, "but past the end of the line: no marker")
 

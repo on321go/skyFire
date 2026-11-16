@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_flight")
+ring_px = 58368.0
 atmo_height = 2800.0
 air_falloff = 3.0
 fuel_max = 14.0

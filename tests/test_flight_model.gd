@@ -22,10 +22,16 @@ func _in_orbit(height: float) -> FlightState:
 	return s
 
 
-func test_numbers_from_the_spec() -> void:
-	near(_d.radius(), 3096.5, 0.1, "radius")
-	near(FlightModel.orbital_speed(_d, _d.radius()), 304.8, 0.1, "orbital speed at the ground")
-	near(FlightModel.escape_speed(_d, _d.radius()), 431.0, 0.1, "escape speed at the ground")
+func test_numbers() -> void:
+	# the spec's planet, from the defaults in flight_def.gd
+	var spec := FlightDef.new()
+	near(spec.radius(), 3096.5, 0.1, "the spec's radius")
+	near(FlightModel.orbital_speed(spec, spec.radius()), 304.8, 0.1, "the spec's orbital speed at the ground")
+	near(FlightModel.escape_speed(spec, spec.radius()), 431.0, 0.1, "the spec's escape speed at the ground")
+	# the toy's planet: three times round (Joey, 2026-11-16)
+	near(_d.radius(), 9289.5, 0.1, "radius")
+	near(FlightModel.orbital_speed(_d, _d.radius()), 527.9, 0.1, "orbital speed at the ground")
+	near(FlightModel.escape_speed(_d, _d.radius()), 746.6, 0.1, "escape speed at the ground")
 	near(_d.thrust / ((_d.dry_mass + _d.fuel_max) * _d.flight_gravity), 1.3, 0.001, "lift on a full tank")
 	# the sky was made taller after the spec (Joey, 2026-11-16); check the ship can still use it
 	var top_speed := FlightModel.orbital_speed(_d, _d.radius() + _d.atmo_height)

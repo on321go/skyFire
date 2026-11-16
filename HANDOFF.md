@@ -356,7 +356,7 @@ of the air (`FlightCamera.ZOOM_SPACE`, `ZOOM_SPACE_OVER`). In the still the hull
 its shape but thin lines begin to drop out, and the one-pixel stars are faint at that
 zoom: space is very empty until it has things in it.
 
-**Open design question, blocking step 6: planet size against the taller sky.** Joey
+**Design question, answered the same day (see "three times round" below): planet size against the taller sky.** Joey
 (2026-11-16): "make the planet larger with larger biomes to compensate the larger
 atmosphere/sky, Or we can just make the planet look bigger as if the core is a placeholder
 size and not dig-able ... Maybe the further we get away from planets the smaller planets
@@ -369,6 +369,24 @@ milestone 5 if it flies well. Faking the size (a flight planet bigger than the d
 was advised against: one px along the ground would mean different distances on foot and
 in flight, which shows the moment ships are used to travel between biomes. Travel between
 planets is milestone 6 and needs its own scale; not to be solved inside milestone 2.
+
+**The toy's planet is three times round (Joey, 2026-11-16: "3x sounds good to me").**
+`ring_px = 58368` in `data/flight/launch_toy.tres` only; radius about 9,290 px, so the air is
+30% of it. **The digging world is untouched** (`PlanetDef`, 19,456 px): carrying it over is
+a milestone 5 decision, and it regenerates every save. Thrust and fuel did not need
+changing: a crude scripted ascent (straight up to 1,200 px, leaning over to flat by the
+top of the air) reaches a closed orbit in about 41 s with about 43% of the fuel left.
+Orbital speed just above the air is about 463 px/s (it was 221), a lap about 164 s.
+The planet's size cannot be seen in the strip view; it shows as needing twice the sideways
+speed to stay up. **This answers the step 6 blocker**: the round view can now draw the air
+as a shell 30% of the radius deep.
+- Found on the way: `StripMap.to_strip()` used `wrapf`, which snaps a value
+  "approximately" at the top of its range to the bottom; within about half a pixel of the
+  seam that put a point onto x = 0. Now `fposmod`. Worth remembering anywhere else
+  `wrapf` is used on a ring.
+- The spec's "a thousandth of a pixel" for the strip round trip is not reachable on a ring
+  this size: `Vector2` is single precision, one step of x at 58,000 is 0.004 px. The test
+  asks for 0.005.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

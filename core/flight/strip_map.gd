@@ -19,8 +19,13 @@ static func to_circle(d: FlightDef, strip: Vector2) -> Vector2:
 
 
 static func to_strip(d: FlightDef, circle: Vector2) -> Vector2:
-	var x := wrapf(circle.angle() - PAD_ANGLE, 0.0, TAU) * d.radius()
-	return Vector2(x if x < d.ring_px else 0.0, d.radius() - circle.length())
+	# fposmod, not wrapf: wrapf snaps anything "approximately" at the top of its range back to
+	# the bottom, which moved a point within half a pixel of the seam onto the pad.
+	var x := fposmod(circle.angle() - PAD_ANGLE, TAU) * d.radius()
+	var out := Vector2(x, d.radius() - circle.length())
+	if out.x >= d.ring_px:                     # after rounding into the Vector2: the seam itself is x = 0
+		out.x = 0.0
+	return out
 
 
 ## A velocity at strip position `strip`, as a velocity round the planet.

@@ -79,6 +79,7 @@ The strip-to-circle functions still exist (`strip_map.gd`), because the view nee
 | Quantity | Value | Where it comes from |
 | --- | --- | --- |
 | Planet radius `R` | 3,096 px (about 194 tiles) | The ring is 19,456 px round; `R` is that divided by 2π, so the strip and the circle agree |
+| | **Changed 2026-11-16: about 9,290 px** | Joey made the toy's planet three times round (`ring_px` 58,368 in `launch_toy.tres`) to suit the taller sky. The digging world is still 19,456 px; whether it follows is a milestone 5 decision |
 | Launch pad | Angle 0, altitude 0 | |
 
 **State and controls.**
