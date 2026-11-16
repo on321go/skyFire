@@ -181,12 +181,27 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
 - `space/planet_view.gd` (`PlanetView`): strip view only. Stars (drifting at a quarter of
   the ship's speed), ground line and dither, launch pad. The ground is a child node drawn
   over the ship so flames stop at it.
+  **Height and speed references (Joey, 2026-11-16: "we need better references for flying
+  and how high you are. Lets add clouds, and a background that we can see as we climb. Then
+  ... some kind of atmosphere we fly through that can clue us into when we achieve space
+  travel"):** the digging game's two ridgelines on the horizon, drawn 3x and 2x and sliding
+  at 0.35 and 0.6 of the ship's speed; outline clouds fixed in the world in three height
+  bands (230 to 330, 430 to 540, 640 to 740 px; a quarter of them drawn see-through in
+  front of the ship), generated in code, the same every lap of the ring; a blue haze,
+  thickest at the ground and gone at `atmo_height` (800 px), ending in a pale band with a
+  thin line: above the line is space, the sky is plain navy and the readout says IN
+  SPACE. That line is also where drag and shake reach zero, so the picture and the physics
+  agree. All the numbers are constants at the top of the file. In step 6 these become the
+  strip half of the cross-fade to the round view.
 - `space/flight_camera.gd`: rides with the ship, shake = `FlightDef.shake_px` (3) x engine
   power x air density, a new random offset each frame. **Lift-off zoom (Joey, 2026-11-16,
   after his first flight: "This is awesome", but zoom out once it lifts off so the player
-  sees the surroundings, ship at about 40% of its pad size):** zoom 1 on the pad through
-  ignition, easing to 0.4 over the first ship-length of climb (`ZOOM_AIR`, `ZOOM_FULL_AT`,
-  `ZOOM_EASE` at the top of the file), and back in as it comes down. This is the bottom
+  sees the surroundings; after flying that at 1.0 and 0.4 he set the numbers: "start the
+  ship view at 50% once the player gets in. Then on lift off we go to 30%", because the
+  Anvil is one of the smaller ships):** zoom 0.5 on the pad through ignition, easing to 0.3
+  over the first ship-length of climb (`ZOOM_PAD`, `ZOOM_AIR`, `ZOOM_FULL_AT`, `ZOOM_EASE`
+  at the top of the file), and back in as it comes down. The ship sits low on screen on the
+  pad and near the middle in flight (`SHIP_BELOW_*`). This is the bottom
   end of step 6's altitude zoom, built early. He mentioned a reference image of a
   zoomed-out ship from an earlier conversation; it is not in `docs/reference/` and could
   not be recovered, so 40% is his fallback number.
@@ -242,7 +257,8 @@ builds; the real "Tow home" is step 7). No touch or gamepad yet (step 9).
    `flight_gravity` in `data/flight/launch_toy.tres`.
 
 **Seen and not seen (step 4).** Joey flew it on the Mac 2026-11-16 before the zoom was
-added ("This is awesome"); the zoom and full-resolution drawing he has not seen. Seen by
+added ("This is awesome") and again with it ("the rumble and animations of the lift off
+are really great!"); the 50% / 30% zoom, ridges, clouds and haze he has not seen yet. Seen by
 the assistant as still frames (software renderer, in
 `debug_out/toy_*.png`): the ship on the pad, the readout, flames in the trench during
 ignition, ground smoke, the climb, the ship tilted 38 degrees with its flames following.

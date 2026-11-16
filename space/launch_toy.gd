@@ -63,6 +63,8 @@ func _info_text() -> String:
 		status = "ON THE GROUND" if s.ignition <= 0.0 else ("ENGINES LIT" if s.ignition >= 1.0 else "IGNITION %d%%" % roundi(s.ignition * 100.0))
 	elif s.fuel <= 0.0:
 		status = "OUT OF FUEL"
+	elif FlightModel.altitude(DEF, s) > DEF.atmo_height:
+		status = "IN SPACE"
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		status += ["", "  -  SOFT LANDING", "  -  TOO FAST", "  -  TIPPED OVER"][_ship.last_impact]
 	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  R pad" % [

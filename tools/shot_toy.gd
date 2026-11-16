@@ -4,14 +4,18 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
 ##       --resolution 1920x1080 --fixed-fps 60 -s res://tools/shot_toy.gd -- --at=10,60,88,200,400
 ## Flies full throttle from tick 30, pushes the stick right for ticks 420 to 439, and writes
-## debug_out/toy_<tick>.png (the 480 x 270 canvas) for each tick listed in --at.
+## debug_out/toy_<tick>.png for each tick listed in --at. With --start=H the ship begins
+## H px above the pad, already climbing, to look at the sky at a height without flying there.
 ## A still frame shows layout and art, not motion, shake or timing: those need a person.
 var _toy: Node2D
 var _tick := 0
 var _shots := {}
 var _want := -1
+var _start := 0.0
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--start="):
+			_start = a.get_slice("=", 1).to_float()
 		if a.begins_with("--at="):
 			for v in a.get_slice("=", 1).split(","):
 				_shots[v.to_int()] = true
@@ -22,7 +26,12 @@ func _physics_process(_d: float) -> bool:
 	_tick += 1
 	(_toy.get("_input_source") as Node).set("enabled", false)
 	var inp: FlightInput = _toy.get_node("Ship").get("input")
-	inp.throttle = 1.0 if _tick >= 30 else 0.0
+	if _start > 0.0 and _tick == 2:
+		var s: FlightState = _toy.get_node("Ship").get("state")
+		s.pos = Vector2(0.0, -(s.pos.length() + _start))
+		s.vel = Vector2(60.0, -90.0)
+		s.landed = false
+	inp.throttle = 1.0 if _tick >= 30 or _start > 0.0 else 0.0
 	inp.turn = 1.0 if _tick >= 420 and _tick < 440 else 0.0
 	if _shots.has(_tick):
 		_want = _tick
