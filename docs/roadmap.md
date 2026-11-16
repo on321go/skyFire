@@ -27,7 +27,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | # | Milestone | What it adds | Built | Tech spec |
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
-| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Steps 1 to 7 of 10 (flight model, trajectory, strip map, ship on the pad, trajectory line (switched off), zoom and the round planet, landing and relaunch) | Yes (`tech-spec-m2.md`) |
+| 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | Steps 1 to 8 of 10 (flight model, trajectory, strip map, ship on the pad, trajectory line (switched off), zoom and the round planet, landing and relaunch, lift-off feel) | Yes (`tech-spec-m2.md`) |
 | 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below) | No |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
@@ -61,6 +61,8 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | A map where the player picks a destination marker, which shows the trajectory to fly for the hop (the use for the dotted line, now switched off) | 5 |
 | Low orbit is where derelict ships, satellites, asteroids and space junk are found, flying round in the close view; the toggled planet view is for choosing where to go back down | 6 (a decorative version could come sooner) |
 | Travel between planets needs its own scale (a system map) | 6 |
+| A ship that lands too fast breaks up into its hull sections ("That might be cool"); the bible's version is damage to one or two modules | 4, with repair |
+| A taller sky, to make the climb to space longer again | Any time: one number, plus cloud bands |
 | The planet three times round with bigger biomes: flown in the launch toy; carrying it into the digging world resets every save | Decide at 5 |
 
 ## Built ahead of its milestone

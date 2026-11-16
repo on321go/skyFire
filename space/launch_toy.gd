@@ -15,6 +15,11 @@ const MARKER_ZOOM := 0.11
 const MARKER_PX := 4.0
 const MESSAGE_FONT := 12
 const MESSAGE_Y := 0.2         # share of the view's height, from the top
+const RELEASE_KICK_PX := 6.0   # the beat of extra shake as the ship is let go
+const ENGINE_DB := Vector2(-26.0, 2.0)       # the engine's roar, quietest to loudest, before the game's volume
+const ENGINE_PITCH := Vector2(0.7, 1.15)
+const ENGINE_SPACE_DB := -7.0                # in space the roar is heard only through the hull
+const HAPTIC_EVERY_S := 0.12                 # phones: a buzz this often while the engines build on the pad
 const KICK_PX := 7.0           # screen px of jolt for the hardest landing
 const MOMENT_GAP_S := 3.0      # an ending that flickers at its edge does not flash and chime again within this
 const ENDING_WORDS: Dictionary[int, String] = {
@@ -38,6 +43,8 @@ var _sound_escape := AudioStreamPlayer.new()
 var _sound_orbit := AudioStreamPlayer.new()
 var _sound_thud := AudioStreamPlayer.new()
 var _sound_down := AudioStreamPlayer.new()
+var _sound_engine := AudioStreamPlayer.new()
+var _since_haptic_s: float = 0.0
 var _message := Label.new()        # the one line in the middle of the screen: landings, warnings, refuelling
 var _tow := Button.new()
 
@@ -69,7 +76,10 @@ func _ready() -> void:
 	_sound_down.stream = SfxBuilder.click()
 	for sound: AudioStreamPlayer in [_sound_escape, _sound_orbit, _sound_thud, _sound_down]:
 		add_child(sound)
+	_sound_engine.stream = SfxBuilder.rumble()
+	add_child(_sound_engine)
 	_ship.touched.connect(_on_touched)
+	_ship.lifted_off.connect(_on_lifted_off)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_message.add_theme_font_size_override(&"font_size", MESSAGE_FONT)
@@ -110,6 +120,7 @@ func _process(delta: float) -> void:
 	_view.ship_x = _ship.position.x
 	_view.round_view = _camera.far               # the round planet comes with the planet view
 	_marker.queue_redraw()
+	_engine_sound(delta)
 	_info.text = _info_text()
 	_message.text = _message_text()
 	_tow.visible = _needs_tow()
@@ -171,6 +182,32 @@ func _unhandled_input(event: InputEvent) -> void:
 		_tow_home()
 
 
+## The roar: louder and higher as the engines build, cut dead the moment they stop (in space
+## that silence is the point: design bible section 7, "Engine cut-off"). Phones buzz with it
+## while the ship is held on the pad.
+func _engine_sound(delta: float) -> void:
+	var power := _ship.power()
+	if power <= 0.01:
+		_sound_engine.stop()
+		return
+	var in_space := FlightModel.space_share(DEF, FlightModel.altitude(DEF, _ship.state))
+	_sound_engine.volume_db = lerpf(ENGINE_DB.x, ENGINE_DB.y, power) + ENGINE_SPACE_DB * in_space + Game.t.sfx_volume_db
+	_sound_engine.pitch_scale = lerpf(ENGINE_PITCH.x, ENGINE_PITCH.y, power)
+	if not _sound_engine.playing:
+		_sound_engine.play()
+	_since_haptic_s += delta
+	if Game.t.haptics and _ship.state.landed and _since_haptic_s >= HAPTIC_EVERY_S:
+		_since_haptic_s = 0.0
+		Input.vibrate_handheld(roundi(20.0 + 60.0 * power))
+
+
+## Released: the shake peaks for a beat, and a phone gives one long buzz.
+func _on_lifted_off() -> void:
+	_camera.kick = RELEASE_KICK_PX
+	if Game.t.haptics:
+		Input.vibrate_handheld(450)
+
+
 ## A landing: the sound of it, a jolt if it was hard. The ship throws its own dust.
 func _on_touched(impact: int, speed: float) -> void:
 	var hard := impact != FlightState.Impact.SOFT
@@ -180,6 +217,8 @@ func _on_touched(impact: int, speed: float) -> void:
 	sound.play()
 	if hard:
 		_camera.kick = KICK_PX * clampf(speed / 120.0, 0.3, 1.0)
+		if Game.t.haptics:
+			Input.vibrate_handheld(150)
 
 
 ## Out of fuel and not on the ground: nothing the player can do but be fetched.

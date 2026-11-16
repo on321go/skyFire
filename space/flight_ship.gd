@@ -9,6 +9,8 @@ class_name FlightShip extends Node2D
 
 ## The ship met the ground: a FlightState.Impact, and how fast it was going (px/s).
 signal touched(impact: int, speed: float)
+## The ship was released from the ground at the end of the ignition hold.
+signal lifted_off
 
 const RIGHTING := 0.12         # share of the remaining lean a landed hull loses each tick as it settles upright
 const BELL_PX := 24.0          # how far engine bells and landing legs hang below the hull (HullBuilder)
@@ -90,7 +92,10 @@ func air() -> float:
 func _physics_process(delta: float) -> void:
 	var before := StripMap.to_strip(def, state.pos).x
 	var speed := state.vel.length()
+	var was_landed := state.landed
 	FlightModel.step(def, state, input, delta)
+	if was_landed and not state.landed:
+		lifted_off.emit()
 	var now := StripMap.to_strip(def, state.pos)
 	strip = Vector2(strip.x + StripMap.dx(def, before, now.x), now.y)
 	since_impact_s += delta
@@ -100,7 +105,7 @@ func _physics_process(delta: float) -> void:
 		touched.emit(state.impact, speed)
 		_fx.puff(Vector2(strip.x, 0.0), clampf(speed / 120.0, 0.25, 1.0))
 	_place()
-	_fx.update(power(), -strip.y, Vector2(strip.x, 0.0))
+	_fx.update(power(), -strip.y, Vector2(strip.x, 0.0), air())
 
 
 func _process(_delta: float) -> void:

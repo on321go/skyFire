@@ -18,8 +18,9 @@ spec is `docs/tech-spec-m1.md`.
 | 5. Trajectory line | Built and flown (2026-11-16): "worked as expected, but I don't really like it". **Switched off and tabled by Joey**; he wants to think of a better way to show it |
 | 6. Zoom and the round view | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "fly to orbit on the Mac; no jump at the handover" |
 | 7. Landing and relaunch | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "land and take off again three times" |
-| 8. Feel | Next. Much of it exists already from his rounds of feedback (shake, flame, ground smoke, re-entry burn, the escape and orbit moments); still missing from the spec's list: a much longer flame column, rumble and engine sound, haptics |
-| 9 to 10 | Not started |
+| 8. Feel | Done (2026-11-16), seen as stills, **never heard**. The step's check is Joey's alone: "Joey says it feels like a rocket" |
+| 9. Touch and HUD | Next: stick, throttle slider, flight HUD, assists, a button for the planet view; iPhone and iPad builds |
+| 10. Tuning and playtest | Not started |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -514,6 +515,29 @@ declined in the fourth round in favour of the re-entry pull; both now exist.
 against his wish for a longer flight; the two fixes on offer are a taller sky or less
 thrust at lift-off. Not built: showing the player that air is braking the ship (his
 "unless we communicate"); a wind-streak effect was offered.
+
+**Step 8, feel (2026-11-16).** Joey on the nose-first drag: "this works better. We can
+address the longer sky later, this still works as is."
+- **Flame column:** about 450 px at full power, two and a half ship-lengths (it was 110),
+  widening as it leaves the bell, 280 particles a bell (`RocketFx` constants).
+- **Smoke** hangs only where there is air: the trail thins with height and is gone in
+  space (it used to trail in vacuum); it starts where the flame burns out.
+- **Engine roar:** `SfxBuilder.rumble()`, a two-second seamless loop of low noise with a
+  throb, played by `launch_toy.gd` with volume and pitch following engine power, 7 dB
+  quieter in space, and stopped dead the moment the engines are cut. It rises through the
+  ignition hold because power does. **Nobody has heard it**: it was written blind, and the
+  loudness (`ENGINE_DB`) is a guess.
+- **Release:** `FlightShip.lifted_off`; a beat of extra shake (`RELEASE_KICK_PX`).
+- **Haptics** (phones, behind the existing `Tunables.haptics`, which is **off by
+  default**): a buzz every 0.12 s that strengthens through ignition, one long buzz at
+  release, one on a hard landing. Untested on any device.
+- Already there from earlier rounds: shake by power and air, ground smoke, touchdown dust,
+  the re-entry burn, the escape and orbit flash and sound.
+- **Idea recorded, not built (Joey):** "Are we gonna have the ship break up if it lands too
+  fast? That might be cool." The spec's decision 4 is no damage in this milestone; the
+  bible has a hard landing damage one or two modules. A ship that comes apart into its hull
+  sections fits what exists (the crashed Anvil is already four sections, dug up one at a
+  time) and belongs with repair in milestone 4. In the roadmap.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 
