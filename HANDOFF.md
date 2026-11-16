@@ -19,8 +19,8 @@ spec is `docs/tech-spec-m1.md`.
 | 6. Zoom and the round view | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "fly to orbit on the Mac; no jump at the handover" |
 | 7. Landing and relaunch | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "land and take off again three times" |
 | 8. Feel | Done (2026-11-16), seen as stills, **never heard**. The step's check is Joey's alone: "Joey says it feels like a rocket" |
-| 9. Touch and HUD | Next: stick, throttle slider, flight HUD, assists, a button for the planet view; iPhone and iPad builds |
-| 10. Tuning and playtest | Not started |
+| 9. Touch and HUD | Built (2026-11-16), **never on a device**: touches were only simulated. The step's real check is Joey's iPhone and iPad builds |
+| 10. Tuning and playtest | Next: flight numbers in the tuning panel (and the two assist switches), then sit with the testers. The "Launch toy" button already exists |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -553,6 +553,37 @@ fixes:
   hull would otherwise dip into the ground. He has not confirmed the fix.
 - He could not try any of the toy on an iPhone: there are no touch controls for the ship
   until step 9.
+
+**Step 9, touch and HUD (2026-11-16)**, built straight after the fixes above because Joey
+could not fly on a phone at all without it.
+- `ui/flight_touch.tscn/.gd` (node `Touch`): a turn stick for the left thumb (the engine's
+  `VirtualJoystick`, dynamic, left 40% of the screen, the same `move_left` / `move_right`
+  actions as the keyboard), a throttle slider at the right edge, and a PLANET button over
+  it. Sizes in millimetres (`SLIDER_MM` 11 x 42, the stick from `Tunables.joystick_mm`),
+  inside the display's safe area. Hidden with no touchscreen or with a gamepad connected;
+  `Tunables.debug_touch_on_desktop` shows it on the Mac, driven by the mouse.
+- `ui/throttle_slider.gd` (`ThrottleSlider`): follows fingers itself by touch index, so it
+  works while the other thumb is on the stick; stays where it is left; letting go within
+  6% of the bottom is engines off. It writes `FlightInput.throttle`, the same number W and
+  S move, and draws whatever that number is.
+- `ui/flight_hud.tscn/.gd` (node `Hud`): fuel bar top-left (white under 20%), FUEL %,
+  HEIGHT and SPEED, and the status words (ON THE GROUND, IGNITION, FLYING, IN SPACE,
+  RE-ENTRY, OUT OF FUEL, with COMING BACK DOWN / IN ORBIT / ESCAPING). THRUST % is shown
+  only where there is no slider. The debug readout is now two lines under it (keys, frame
+  rate, tilt) and only in debug builds.
+- **Gamepad:** left stick turns; right trigger is the throttle while held, letting go is
+  engines off (new action `throttle`); X is the planet view (new action `planet_view`,
+  also M); Y is the tow. No gamepad was connected to anything: untested.
+- **Assist switches are not built:** the spec puts them in the tuning panel, step 10. Both
+  assists are on.
+- **Checked by simulated touches** under the software renderer: with a "thumb" dragging
+  the stick and a second on the slider at three quarters, throttle read 0.75 and turn
+  0.90 together; lifting both left the throttle at 0.75 and the turn at 0; the PLANET
+  button toggled the view. Layout seen in one still on a desktop-sized canvas.
+- **Not known until a phone runs it:** whether the sizes suit a thumb, whether the slider
+  sits clear of the notch and home indicator, whether a tap on PLANET registers while the
+  left thumb is on the stick (buttons take the first finger only), and the spec's own
+  listed risk that turning and throttling together is too much for an 8 year old.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
 

@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://space/launch_toy.gd" id="1"]
 [ext_resource type="Script" path="res://space/planet_view.gd" id="2"]
@@ -7,6 +7,8 @@
 [ext_resource type="Script" path="res://ui/scene_switch.gd" id="5"]
 [ext_resource type="Script" path="res://space/reentry_fx.gd" id="6"]
 [ext_resource type="Script" path="res://space/trajectory_line.gd" id="7"]
+[ext_resource type="PackedScene" path="res://ui/flight_touch.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://ui/flight_hud.tscn" id="9"]
 
 [node name="LaunchToy" type="Node2D"]
 script = ExtResource("1")
@@ -46,6 +48,10 @@ theme_override_colors/font_outline_color = Color(0.059, 0.078, 0.141, 1)
 theme_override_constants/outline_size = 3
 theme_override_constants/line_spacing = -2
 theme_override_font_sizes/font_size = 8
+
+[node name="Hud" parent="." instance=ExtResource("9")]
+
+[node name="Touch" parent="." instance=ExtResource("8")]
 
 [node name="SceneSwitch" type="CanvasLayer" parent="."]
 script = ExtResource("5")

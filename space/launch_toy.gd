@@ -4,6 +4,8 @@ extends Node2D
 ##   W / S  throttle up / down (it stays where you leave it)     X  cut the engines
 ##   A / D  turn                                                 R  back to the pad (debug)
 ##   H      tow home, when the tank is empty in flight (also the button that appears)
+## Touch: a turn stick under the left thumb, a throttle slider at the right edge, a PLANET button.
+## Gamepad: left stick turns, right trigger is the throttle, X the planet view, Y the tow.
 ##   M      the planet view on and off: the whole planet, to see where you are and choose where to go
 ## The dotted trajectory line (build step 5) is switched off; L shows it (debug).
 
@@ -36,6 +38,8 @@ const ENDING_WORDS: Dictionary[int, String] = {
 @onready var _reentry: ReentryFx = $Reentry
 @onready var _camera: FlightCamera = $Camera
 @onready var _info: Label = $DebugLayer/Info
+@onready var _hud: CanvasLayer = $Hud
+@onready var _touch: CanvasLayer = $Touch
 
 var _input_source := FlightInputSource.new()
 var _marker := Node2D.new()
@@ -98,6 +102,9 @@ func _ready() -> void:
 	_tow.pressed.connect(_tow_home)
 	_tow.resized.connect(_place_info)
 	$DebugLayer.add_child(_tow)
+	_touch.set(&"input", _ship.input)
+	_touch.connect(&"planet_view_pressed", _toggle_planet_view)
+	_info.visible = OS.is_debug_build()
 	_camera.target = _ship
 	_camera.space_at = DEF.atmo_height
 	_camera.planet_radius = DEF.radius()
@@ -127,6 +134,13 @@ func _process(delta: float) -> void:
 	_marker.queue_redraw()
 	_engine_sound(delta)
 	_info.text = _info_text()
+	var s := _ship.state
+	_hud.set(&"fuel", s.fuel / DEF.fuel_max)
+	_hud.set(&"height", FlightModel.altitude(DEF, s))
+	_hud.set(&"speed", s.vel.length())
+	_hud.set(&"throttle", _ship.input.throttle)
+	_hud.set(&"show_throttle", not _touch.visible)
+	_hud.set(&"status", _status_text())
 	_message.text = _message_text()
 	_tow.visible = _needs_tow()
 
@@ -135,8 +149,6 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
 		return
-	if key.physical_keycode == KEY_M:
-		_camera.planet_view = not _camera.planet_view
 	if not OS.is_debug_build():
 		return
 	if key.physical_keycode == KEY_R:
@@ -185,6 +197,12 @@ func _draw_marker() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"tow") and _needs_tow():
 		_tow_home()
+	elif event.is_action_pressed(&"planet_view"):
+		_toggle_planet_view()
+
+
+func _toggle_planet_view() -> void:
+	_camera.planet_view = not _camera.planet_view
 
 
 ## The engine: louder and higher as it builds, cut dead the moment it stops (in space that
@@ -257,7 +275,9 @@ func _message_text() -> String:
 
 
 func _place_info() -> void:
-	_info.position = Game.safe_inset() + Vector2(3.0, 2.0)
+	if not is_inside_tree():
+		return
+	_info.position = Vector2(Game.safe_inset().x + 4.0, float(_hud.call(&"bottom")))
 	var view := get_viewport().get_visible_rect().size
 	_message.position = Vector2(0.0, view.y * MESSAGE_Y)
 	_message.size = Vector2(view.x, 0.0)
@@ -265,7 +285,8 @@ func _place_info() -> void:
 	_tow.position = Vector2((view.x - _tow.size.x) * 0.5, view.y * MESSAGE_Y + MESSAGE_FONT + 10.0)
 
 
-func _info_text() -> String:
+## What the ship is doing, in plain words, for the HUD.
+func _status_text() -> String:
 	var s := _ship.state
 	var status := "FLYING"
 	if s.landed:
@@ -278,7 +299,10 @@ func _info_text() -> String:
 		status = "RE-ENTRY"
 	if ENDING_WORDS.has(_line.ending):
 		status += "  -  " + ENDING_WORDS[_line.ending]
-	return "THROTTLE %3d%%   FUEL %3d%%\nHEIGHT %d   SPEED %d   TILT %d\n%s\nW/S throttle  X cut  A/D turn  M planet view  R pad  L line\n%d fps  worst %.0f ms (2s)" % [
-		roundi(_ship.input.throttle * 100.0), roundi(s.fuel / DEF.fuel_max * 100.0),
-		roundi(FlightModel.altitude(DEF, s)), roundi(s.vel.length()), roundi(rad_to_deg(FlightModel.tilt(s))), status,
-		roundi(Engine.get_frames_per_second()), _shown_worst_ms]
+	return status
+
+
+## Debug builds only: the keys, and the frame rate.
+func _info_text() -> String:
+	return "W/S throttle  X cut  A/D turn  M planet view  H tow  R pad  L line\n%d fps  worst %.0f ms (2s)  tilt %d" % [
+		roundi(Engine.get_frames_per_second()), _shown_worst_ms, roundi(rad_to_deg(FlightModel.tilt(_ship.state)))]
