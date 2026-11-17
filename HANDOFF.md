@@ -662,6 +662,18 @@ blunt one with large tanks is the space ship, which is his "ships for planet tra
 made of numbers; wings as lift are a fourth, later. Nothing built; all of it can be tried
 now with the toy's tuning panel (`drag`, `thrust`, `dry_mass`).
 
+**Joey tried both in the panel, and the advice above was wrong about the fun
+(2026-11-17).** Drag at 0.002: "didnt think flying at lower levels was fun". Thrust at
+3,000 (lift about 2.9 on the pad, from 1.3): "lower level flying was much better". The
+assistant had measured top speed; what he feels is control: with thrust well above the
+ship's weight it can lean hard and still hold its height, speed up and stop quickly,
+while low drag only makes a weak ship fast and slippery. **So thrust for weight is the
+stat that makes low flying fun; drag is secondary.** The cost stands: at 3,000 the climb
+to space is about 13 s, not 27. The project's numbers were not changed (his were panel
+changes); whether 3,000 becomes the default, and what happens to the long take-off (a
+taller sky, or the slow dramatic launch belonging to big heavy ships while small ones are
+nimble), is his to decide.
+
 ### Milestone 2 exit checks (spec section 1)
 
 | Check | State |
