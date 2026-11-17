@@ -132,6 +132,10 @@ on Joey's direction as he flew it; the spec carries dated notes, and "Launch toy
 the record, newest decisions last.
 **Start the next session by asking Joey how the playtest went**, then the open items in
 "Milestone 2 exit checks".
+Offered and not done: a concept sheet of four biome skylines in two planet palettes with
+the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
+milestone 2 closes, the next piece of work is a technical spec, agreed before anything is
+built: milestone 3 (loot) by the bible's order, unless Joey chooses otherwise.
 Also 2026-11-14: the laser beam now leaves a gun the astronaut holds (look check pending).
 Joey asked for a "resource and component meter... or maybe the scanner can handle those":
 proposed answer is that the HUD detector becomes the bible's Scanner in milestone 3 (one
