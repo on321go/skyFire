@@ -32,7 +32,10 @@ func test_numbers() -> void:
 	near(_d.radius(), 9289.5, 0.1, "radius")
 	near(FlightModel.orbital_speed(_d, _d.radius()), 527.9, 0.1, "orbital speed at the ground")
 	near(FlightModel.escape_speed(_d, _d.radius()), 746.6, 0.1, "escape speed at the ground")
-	near(_d.thrust / ((_d.dry_mass + _d.fuel_max) * _d.flight_gravity), 1.3, 0.001, "lift on a full tank")
+	var spec_lift := spec.thrust / ((spec.dry_mass + spec.fuel_max) * spec.flight_gravity)
+	near(spec_lift, 1.3, 0.001, "the spec's lift on a full tank")
+	# the toy's ship has far more engine for its weight: that is what made flying low fun (Joey, 2026-11-17)
+	check(_d.thrust / ((_d.dry_mass + _d.fuel_max) * _d.flight_gravity) > 2.5, "the toy's lift on a full tank")
 	# the sky was made taller after the spec (Joey, 2026-11-16); check the ship can still use it
 	var top_speed := FlightModel.orbital_speed(_d, _d.radius() + _d.atmo_height)
 	check(_d.thrust / _d.burn_rate * log((_d.dry_mass + _d.fuel_max) / _d.dry_mass) > 6.0 * top_speed, "a full tank holds several times orbital speed")
@@ -288,11 +291,11 @@ func test_ignition_hold_and_lift_off() -> void:
 
 
 func test_low_throttle_stays_lit_on_the_pad() -> void:
-	# half throttle cannot lift a full ship (lift 0.65): the engines stay lit, they do not
-	# release, drop back and re-ignite once a second
+	# a throttle too low to lift a full ship (two thirds of its weight): the engines stay
+	# lit, they do not release, drop back and re-ignite once a second
 	var s := FlightModel.on_pad(_d)
 	var inp := FlightInput.new()
-	inp.throttle = 0.5
+	inp.throttle = 0.65 * (_d.dry_mass + _d.fuel_max) * _d.flight_gravity / _d.thrust
 	for k in 240:
 		FlightModel.step(_d, s, inp, DT)
 		if k >= 60:

@@ -120,7 +120,7 @@ var land_assist: bool     # assist on
 | --- | --- | --- |
 | `flight_gravity` | 30 px/s² at the ground | Not the on-foot 700: see risks |
 | `dry_mass` / `fuel_max` | 10 / 8 | Full ship weighs 18. **Changed 2026-11-16: fuel 14** (see the note under the table) |
-| `thrust` | 702 | Lift of 1.3 on a full tank, 2.3 when nearly empty. **Changed 2026-11-16: 936**, still lift 1.3 |
+| `thrust` | 702 | Lift of 1.3 on a full tank, 2.3 when nearly empty. **Changed 2026-11-16: 936**, still lift 1.3. **Changed 2026-11-17: 3,200** (lift about 3.1): Joey found that manoeuvring low down is only fun with far more engine than weight, and chose that over the slow take-off |
 | `burn_rate` | 0.2 per second | 40 s of full throttle |
 | `turn_accel` / `max_spin` | 6 rad/s² / 2.5 rad/s | |
 | `atmo_height` | 800 px (50 tiles) | **Changed 2026-11-16: 2,800 px** |

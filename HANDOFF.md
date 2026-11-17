@@ -674,6 +674,24 @@ changes); whether 3,000 becomes the default, and what happens to the long take-o
 taller sky, or the slow dramatic launch belonging to big heavy ships while small ones are
 nimble), is his to decide.
 
+**Thrust is now 3,200 in the project (Joey, 2026-11-17).** He flew it again at 3,200:
+"Lift off still felt good, but the ability to maneuver was so much more fun that even if
+lift off suffered I would change it. So, thrust seems to win the day ... 3200 felt great
+all around." `thrust = 3200` in `data/flight/launch_toy.tres` (lift about 3.1 on a full
+tank; space in about 12 s straight up). The long take-off is given up for this ship, by
+his choice.
+**What this decides for milestone 4 (his words and the advice he was given):** "I am ok
+with starter engines being at the 1200 level and [upgrades] pushing much more as you find
+them." So engine power is the main upgrade path and how a ship feels is its progression:
+a starter ship strains off the pad and wallows; found engines make it nimble. The three
+stats become: **thrust for weight as the headline gauge** (about 1.2 for a starter, about 3
+for a ship that is fun low down); **weight** as the price of every module, tank and cargo,
+pulling that gauge down; **drag demoted** to a property of the hull's size, not something
+the player tunes, since his own trial showed it does not make flying fun. Fuel (range) is
+the other thing a player manages. To check when engines become parts: thrust in space is
+multiplied by `space_thrust` (4), so a strong engine is four times as strong again up
+there, which may be too much once upgrades stack.
+
 ### Milestone 2 exit checks (spec section 1)
 
 | Check | State |
