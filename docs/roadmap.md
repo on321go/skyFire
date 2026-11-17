@@ -63,6 +63,7 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | Travel between planets needs its own scale (a system map) | 6 |
 | A ship that lands too fast breaks up into its hull sections ("That might be cool"); the bible's version is damage to one or two modules | 4, with repair |
 | A taller sky, to make the climb to space longer again | Any time: one number, plus cloud bands |
+| How biomes and planets are told apart (Joey asked 2026-11-17: new art in the same colours, or new colours per biome?). Advice given, not yet decided: shape tells biomes apart (the bible's skyline per biome, plus ground pattern and decoration); each planet gets its own muted colour family; strong colours stay reserved for loot rarity, which the bible makes the one thing a young player reads by colour | 5 (biomes), 6 (planets) |
 | Engine power is the main ship upgrade: starter engines near 1,200 thrust (the ship strains and wallows), found engines pushing toward 3,200 and more (nimble, fun low down). Thrust for weight is the headline gauge; weight is the price of every module; drag belongs to the hull, not the player | 4 (Constructor and its gauges) |
 | The planet three times round with bigger biomes: flown in the launch toy; carrying it into the digging world resets every save | Decide at 5 |
 
