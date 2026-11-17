@@ -636,6 +636,32 @@ used. This new control is big and distracting."
 - Fixed on the way: the panel raised an error if the window changed size while the scene
   was restarting.
 
+**Ship stats against drag and gravity (Joey, 2026-11-17, asked before ending):** could
+module weight and engine power offset drag and gravity, so low flying is more fun? He feels
+it "is not very fun, all because I wanted a longer take [off] period". Measured, full
+throttle holding a height for 30 s, and straight up to space:
+
+| Ship | At 300 px | At 1,000 px | Space in |
+| --- | --- | --- | --- |
+| As it is (lift 1.3 on the pad) | 153 px/s | 277 px/s | 27 s |
+| Half the weight, or engines twice as strong (lift 2.6) | 257 | 434 | 14 s |
+| Engines four times as strong | 376 | 615 | 10 s |
+| Half the drag (a slimmer hull) | 223 | 421 | 24 s |
+| A quarter of the drag | 339 | 589 | 23 s |
+| Twice the engines and a quarter of the drag | 531 | 783 | 12 s |
+
+Two findings given to him. Weight and engine power are one lever (thrust for the ship's
+weight), and it buys low speed only by its square root while cutting the take-off in
+half: it undoes the long launch he wanted. **Drag is the lever that does not**: a slim hull
+more than doubles low-level speed and leaves the launch almost unchanged. In the model drag
+does not depend on mass at all (`FlightDef.drag` is per unit of mass), so a heavy ship is
+not better at pushing through air; if he wants that, drag has to be divided by mass. The
+advice: at milestone 4 give a ship three flight stats from its modules, weight, engine
+thrust and drag (shape and size), so a small slim ship is the planet flyer and a big
+blunt one with large tanks is the space ship, which is his "ships for planet travel" idea
+made of numbers; wings as lift are a fourth, later. Nothing built; all of it can be tried
+now with the toy's tuning panel (`drag`, `thrust`, `dry_mass`).
+
 ### Milestone 2 exit checks (spec section 1)
 
 | Check | State |
