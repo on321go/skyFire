@@ -2,10 +2,11 @@ class_name ComponentDef extends Resource
 ## One kind of suit component: one per slot, in data/loot/<type>.tres. What a found part does
 ## is its slot's bonus times its rarity's power (Rarity.POWER); an empty slot is the bare suit.
 ## The numbers are read by SuitStats (step 2), nowhere else.
-##   laser    bonus: cut speed.            Tier comes from the rarity, not from here.
+##   laser    bonus: cut speed.            bonus_b: beam range. Tier comes from the rarity, not from here.
 ##   jetpack  bonus: fly speed and climb.
 ##   boots    bonus: jump height.          bonus_b: run speed.
 ##   battery  bonus: energy capacity.
+##   shield   bonus: the share of a hit's energy cost it soaks up.
 ##   scanner  bonus: glint range and the hull-section detector's range.
 ##   pack     bonus: component slots (a count, rounded).   bonus_b: per stack (a count).
 

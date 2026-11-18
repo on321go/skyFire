@@ -86,12 +86,15 @@ These five are the first hues in the game beyond the blueprint palette. They liv
 
 | Slot | Bonus at power 1.0 | Also | Perk (purple and orange) |
 | --- | --- | --- | --- |
-| Laser | Cut speed +30% | **Tier: grey 1, green 2, blue 3, purple and orange 4** | Wide beam: also damages the two tiles beside the one hit |
+| Laser | Cut speed +30% | Beam range +15%. **Tier: grey 1, green 2, blue 3, purple and orange 4** | Wide beam: also damages the two tiles beside the one hit |
 | Jetpack | Fly speed and climb +20% | | Hovering costs no energy |
 | Boots | Jump height +15% | Run speed +10% | Double jump |
 | Battery | Energy capacity +40% | | Mining ore and crystal gives energy |
+| Shield (added 2026-11-18) | Soaks up 25% of a hit's energy cost (never more than 80%) | | Stuns what touches it |
 | Scanner | Glint range +40% | Detector range +40% | Glints off screen show as coloured arrows at the screen edge |
 | Pack | +4 component slots, +10 per stack | | Pulls pickups in from three times as far |
+
+**Changed 2026-11-18 (Joey, after step 2):** a seventh slot, the **shield**, "so we have protection from attacks"; and the laser's colour lengthens the beam as well as speeding the cut (the bible's "beam range"). The only attack in this milestone is the Zapper (section 8), so **shields are left out of what the ground holds until step 10 builds it**: a part that does nothing must not turn up. The shield slot is also the natural home for the heat and cold protection of decision 8, when hazards are designed. Boots stay as specced; Joey doubts jumping will matter beside the hover jetpack and will judge it in play. Wherever this spec says six slots, read seven.
 
 So an orange battery is +100% capacity and an orange laser cuts 75% faster. All of these are numbers in the component `.tres` files and in the panel.
 
@@ -115,7 +118,7 @@ So an orange battery is +100% capacity and an orange laser cuts 75% faster. All 
 | Below 250 | 250 to bedrock | 90 tiles | | 25 | 40 | 30 | 5 |
 
   First guesses. A tunnel two tiles tall clears roughly 20 to 30 tiles in 10 s in dirt, so this is a component every one to two minutes of steady digging, with ore and ice filling the gaps to reach the bible's "something every 20 to 40 seconds".
-- The type is an even roll over the six slots.
+- The type is an even roll over the slots (the shield joins the roll at step 10).
 - **Showpieces.** So the fun gate does not depend on luck, each world places three fixed finds near the start, the way the hull sections are placed (`Structures`): a green within 25 tiles of the base, a blue in a cave wall 30 to 60 tiles out, a **purple** in a cavern wall 60 to 100 tiles out and no deeper than the caves reach without tier 2. They are ordinary buried components at chosen cells.
 
 **The bible's orange rule is bent here:** it says legendary parts come only from core vaults and alien salvage. This table lets one appear, rarely, below 250. See decision 7.

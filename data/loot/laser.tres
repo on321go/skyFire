@@ -7,5 +7,6 @@ script = ExtResource("1")
 type = &"laser"
 title = "LASER"
 bonus = 0.3
+bonus_b = 0.15
 perk = &"wide_beam"
 perk_text = "WIDE BEAM"

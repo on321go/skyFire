@@ -42,7 +42,7 @@ func test_item() -> void:
 
 
 func test_components() -> void:
-	eq(Item.TYPES.size(), 6, "six suit slots")
+	eq(Item.TYPES.size(), 7, "seven suit slots")
 	var perks: Dictionary[StringName, bool] = {}
 	for type in Item.TYPES:
 		var def := load("res://data/loot/%s.tres" % type) as ComponentDef

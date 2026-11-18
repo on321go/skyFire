@@ -2,8 +2,9 @@ class_name Item extends RefCounted
 ## A component the player can find, carry and wear. It is a value, not an object: two green
 ## jetpacks are the same thing (tech spec M3 section 3).
 
-## The six suit slots, in the order the hub shows them. A component's type is its slot.
-const TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"scanner", &"pack"]
+## The seven suit slots, in the order the hub shows them. A component's type is its slot.
+## (Six in the design bible; Joey added the shield, 2026-11-18.)
+const TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"shield", &"scanner", &"pack"]
 
 var type: StringName
 var rarity: int

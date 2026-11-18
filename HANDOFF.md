@@ -64,6 +64,25 @@ until steps 3 to 5.
   20. They will appear in the tuning panel, which nobody has looked at since.
 - `tests/test_pack.gd`, `tests/test_suit_stats.gd`.
 
+**After step 2 (Joey, 2026-11-18): a shield, and laser range.** "We should probably add
+a shield component to the list, so we have protection from attacks. Laser I assume will
+impact length and power?"; and boots "for jumping" may not be "a big deal ... Unless the
+user runs out of power. Maybe it will be needed."
+- **Seven slots:** `shield` added to `Item.TYPES` (after battery), `data/loot/shield.tres`,
+  a shield pictogram. It soaks up a share of a hit's energy cost: `SuitStats.hit_scale` is
+  what is left (grey 0.75, purple 0.5, orange 0.375, never under `HIT_SCALE_MIN` 0.2). Perk
+  `stun_back`: what touches it is stunned. **The numbers and the perk are the assistant's
+  choices, not his.**
+- **The only attack is the Zapper (step 10), so a shield does nothing until then. Step 4's
+  `LootGen` must leave shields out of the roll until step 10 adds them** (spec section 3
+  and 4 say so).
+- **Laser range:** `laser.tres` `bonus_b` 0.15, `SuitStats.laser_range` (grey +15%, orange
+  +37.5% of `Tunables.laser_range`). The spec had speed and tier only; he assumed range
+  and the bible lists it.
+- **Boots unchanged**, his doubt recorded. Offered and not done: make run speed the
+  boots' headline number, since running is used all the time and jumping is not.
+- The spec's section 3 carries a dated note. The bible still says six slots.
+
 ### Milestone 2 (Launch Toy): closed 2026-11-17. Build steps from `docs/tech-spec-m2.md` section 9
 
 | Step | State |

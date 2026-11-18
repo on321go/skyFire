@@ -15,6 +15,8 @@ func test_bare_suit_is_todays_numbers() -> void:
 	var s := SuitStats.from(_t, Suit.new(), _defs)
 	eq(s.laser_power, _t.laser_power, "laser power")
 	eq(s.laser_tier, _t.laser_tier, "laser tier")
+	eq(s.laser_range, _t.laser_range, "laser range")
+	eq(s.hit_scale, 1.0, "hits cost what they cost")
 	eq(s.jet_fly_speed, _t.jet_fly_speed, "jet fly speed")
 	eq(s.jet_max_rise, _t.jet_max_rise, "jet climb")
 	eq(s.jump_velocity, _t.jump_velocity, "jump")
@@ -38,6 +40,18 @@ func test_bonus_scales_with_power() -> void:
 	near(_wearing(&"scanner", Rarity.RARE).detector_range_tiles, _t.detector_range_tiles * 1.64, 0.001, "and the detector")
 	for r in Rarity.COUNT - 1:
 		check(_wearing(&"boots", r + 1).jump_velocity > _wearing(&"boots", r).jump_velocity, "boots jump rises at %d" % r)
+
+
+func test_laser_range() -> void:
+	near(_wearing(&"laser", Rarity.COMMON).laser_range, _t.laser_range * 1.15, 0.001, "grey laser +15% range")
+	near(_wearing(&"laser", Rarity.LEGENDARY).laser_range, _t.laser_range * 1.375, 0.001, "orange laser +37.5% range")
+
+
+func test_shield() -> void:
+	near(_wearing(&"shield", Rarity.COMMON).hit_scale, 0.75, 0.0001, "grey shield soaks up a quarter")
+	near(_wearing(&"shield", Rarity.EPIC).hit_scale, 0.5, 0.0001, "purple half")
+	near(_wearing(&"shield", Rarity.LEGENDARY).hit_scale, 0.375, 0.0001, "orange five eighths")
+	near(_wearing(&"laser", Rarity.LEGENDARY).hit_scale, 1.0, 0.0001, "other parts do not shield")
 
 
 func test_boots() -> void:
