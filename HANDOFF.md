@@ -15,8 +15,8 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | --- | --- |
 | 1. Definitions and icons | Done (2026-11-18). Joey on the sheet: "The colors look fine to me, but I will know for sure when I see them in the game"; the scanner pictogram "is identifiable", to be adjusted if the kids do not think so. **So the colours are provisional until step 4 puts glints in the game** |
 | 2. Pack, suit, stats | Done (2026-11-18): pure models and tests; nothing in the game reads them yet |
-| 3. Resource pickups | Built (2026-11-18), seen as stills only. **Joey has not played it**: his check is "dig ore, walk over it, the count goes up" |
-| 4. Buried components | Not started |
+| 3. Resource pickups | Built (2026-11-18), seen as stills only. **Joey has not played it** (he read the report and said continue): his check is "dig ore, walk over it, the count goes up" |
+| 4. Buried components | Built (2026-11-18), seen as stills only. **Joey has not played it.** This is where the fun-gate question (does a purple glint make him change direction) can first be watched, and where he judges the five colours for real |
 | 5. Hub | Not started |
 | 6. Save version 2 | Not started |
 | 7. Depth gate | Not started |
@@ -101,6 +101,45 @@ until steps 3 to 5.
   4 s. Seen in a still. `Save.wipe()` clears it. **Not saved until step 6; and the pack
   itself is lost on a trip to the launch toy and back until then** (the scene reloads).
   The player starts inside the base's radius, so ore dug at the start goes straight in.
+
+**Step 4, buried components (2026-11-18).**
+- `core/loot/loot_gen.gd` (`LootGen`): `roll(table, seed, cell, tile_id)` is the pure roll,
+  an integer hash (no noise, no floats), so loot is the same on every platform;
+  `at(cell)` is the generated world's component at a cell; `maybe(cell)` is a quick
+  filter for scanning. Only dirt, rock and hard rock hold components (hard rock at or
+  below row 250 is the deep layer). `DROP_TYPES` leaves the shield out until step 10.
+  `core/loot/loot_table.gd` (`LootTable`) + `data/loot/loot_table.tres` hold the spec's
+  rates and mixes. `Game.loot`, `Game.loot_at(cell)` (null once the tile has been
+  changed: `WorldEdits.is_edited`). **Nothing about buried loot is saved, and the world's
+  tiles and golden hashes are untouched.**
+- **Showpieces** (`LootGen.showpieces`, placed once per world): a green jetpack 8 to 25
+  tiles from the base and 2 to 6 down; a blue battery 30 to 60 out in a wall beside open
+  air, 8 to 30 down; a **purple laser** 60 to 100 out in a wall beside open air, 20 to 60
+  down. Always in dirt or rock, never hard rock. Which part each is was the assistant's
+  choice. Seed 1: green at (1191, 19), 19 tiles left of the base; blue at (27, 11), right,
+  across the seam, inside the mountain; purple at (87, 56).
+- `surface/loot_glints.gd` (`LootGlints`): ten times a second the cells round each player
+  are checked; a buried part within `scanner_radius_tiles * (1 + 0.5 * rarity)` shows as a
+  twinkling cross in its colour on a cleared patch (3 to 5 px; purple and orange 5 to 7).
+  Measured: 0.3 ms a look.
+- `Pickups` frees the part when its own tile breaks (`drop_item`), drawn as an 8 px box
+  in its colour (`ItemIconBuilder.pickup_image`). Collected into `pack.items`:
+  `Events.item_collected`, blip pitched by rarity, chime from blue up, camera nudge
+  (and haptic if on) for purple and orange. HUD: the part's icon, pips and name, top
+  middle, for 2 s. A full pack leaves it on the ground.
+- **The pack's parts can only be collected so far: nothing shows them or wears them until
+  the hub (step 5).**
+- `tests/test_loot_gen.gd` (rates and mixes over 200,000 cells a layer, showpieces for
+  twelve seeds, the recorded platform fingerprint `2f84c827`); `tools/smoke.gd` breaks
+  the green showpiece's tile and expects one component pickup; `shot_surface.gd` gained
+  `--cell` and `--dig`.
+- **Not done from the spec's file list:** `dump_planet.gd --loot`.
+- **Seen as stills:** a green and a grey glint in dirt near the first showpiece, the
+  purple one in rock, the green part lying in its dug-out tile. **Not seen or heard:** the
+  twinkle, a glint coming into range as the player walks, the pickup sounds, the found
+  banner, anything on a phone. **Concerns to check in play:** a glint is small (3 to 5 px
+  of a 16 px tile); a common glint is grey and reads much like the white ore twinkle
+  already in the ground; blue against the blueprint is still unjudged in motion.
 
 **After step 2 (Joey, 2026-11-18): a shield, and laser range.** "We should probably add
 a shield component to the list, so we have protection from attacks. Laser I assume will
@@ -247,8 +286,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays step 3 (resource pickups) and answers the full-stack question recorded
-under it; then step 4, buried components.**
+table at the top. **Next: Joey plays steps 3 and 4 (pickups, glints, the three showpieces); then step 5,
+the hub, which is the first time a found part can be looked at or worn.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

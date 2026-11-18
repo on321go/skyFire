@@ -15,10 +15,12 @@ const TAKE_DIST := 7.0            # px from the player's middle at which it is c
 const WAKE_DIST := 1.5            # tiles: a tile changing this close sets a resting pickup falling again
 const FULL_REPEAT_S := 6.0        # PACK FULL is said at most this often
 const BOB_PX := 1.0
+const CHIME_FROM := Rarity.RARE   # blue and better get the chime as well as the blip
 
 var list: Array[Pickup] = []
 var _full_in: Dictionary[int, float] = {}
 var _blip: AudioStreamPlayer
+var _chime: AudioStreamPlayer
 
 
 func _ready() -> void:
@@ -28,6 +30,9 @@ func _ready() -> void:
 	_blip.stream = SfxBuilder.click()
 	_blip.max_polyphony = 4
 	add_child(_blip)
+	_chime = AudioStreamPlayer.new()
+	_chime.stream = SfxBuilder.chime()
+	add_child(_chime)
 
 
 func _on_resources_stored(_player: int) -> void:
@@ -47,6 +52,16 @@ func drop_resource(kind: StringName, count: int, at: Vector2) -> Pickup:
 	return p
 
 
+## Drops a component at a world position, with a hop.
+func drop_item(item: Item, at: Vector2) -> Pickup:
+	var p := Pickup.new()
+	p.item = item
+	p.pos = at
+	p.vel = Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
+	list.append(p)
+	return p
+
+
 func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, _by: int) -> void:
 	var centre := WorldCoords.cell_center_px(cell)
 	for p in list:                                   # the ground may have gone from under it
@@ -57,6 +72,11 @@ func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, _by: int) -> voi
 	var def := Game.tile_def(old_id)
 	if def.drops != &"":
 		drop_resource(def.drops, def.drop_count, centre)
+	# A buried component: the generated world held one here and this is its own tile going.
+	if old_id == Game.edits.sampler.tile(cell):
+		var buried := Game.loot.at(cell)
+		if buried != null:
+			drop_item(buried, centre)
 
 
 func _physics_process(delta: float) -> void:
@@ -113,15 +133,23 @@ func _fits(p: Pickup, player: Astronaut) -> bool:
 
 
 func _take(p: Pickup, player: Astronaut) -> void:
+	_blip.pitch_scale = 2.2
 	if p.item != null:
 		player.pack.add_item(p.item)
+		Events.item_collected.emit(player.player_id, p.item)
+		_blip.pitch_scale = 1.6 + 0.2 * p.item.rarity
+		if p.item.rarity >= CHIME_FROM:
+			_chime.volume_db = Game.t.sfx_volume_db
+			_chime.pitch_scale = 1.0 + 0.15 * (p.item.rarity - CHIME_FROM)
+			_chime.play()
+		if p.item.rarity >= Rarity.EPIC and Game.t.haptics:
+			Input.vibrate_handheld(Game.t.haptic_ms * 4)
 	else:
 		var left := player.pack.add_resource(p.resource, p.count)
 		Events.resource_collected.emit(player.player_id, p.resource, player.pack.resource(p.resource))
 		if left > 0:                                 # only part of it fitted: the rest stays on the ground
 			drop_resource(p.resource, left, p.pos)
 	_blip.volume_db = Game.t.sfx_volume_db
-	_blip.pitch_scale = 2.2
 	_blip.play()
 
 
@@ -165,9 +193,9 @@ func _draw() -> void:
 	for p in list:
 		# The copy nearest the view: it may be across the seam.
 		var at := Vector2(p.pos.x + roundf((centre.x - p.pos.x) / ring) * ring, p.pos.y)
-		if absf(at.x - centre.x) > reach.x or absf(at.y - centre.y) > reach.y or p.item != null:
+		if absf(at.x - centre.x) > reach.x or absf(at.y - centre.y) > reach.y:
 			continue
 		if p.resting:
 			at.y -= BOB_PX * (0.5 + 0.5 * sin(now * 4.0 + p.pos.x))
-		var icon := ArtProvider.resource_icon(p.resource)
+		var icon := ArtProvider.resource_icon(p.resource) if p.item == null else ArtProvider.item_pickup(p.item.rarity)
 		draw_texture(icon, (at - icon.get_size() * 0.5).round())

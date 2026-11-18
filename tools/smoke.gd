@@ -42,6 +42,20 @@ func _physics_process(_delta: float) -> bool:
 	if _tick == 31 or _tick == 32:           # a pickup: an ore tile over the astronaut's head, then broken
 		var over := WorldCoords.px_to_cell(_a.position) + Vector2i(0, -3)
 		_game.call("set_tile", over, WorldGen.Tile.ORE if _tick == 31 else WorldGen.Tile.AIR, -1 if _tick == 31 else 0)
+	if _tick == 33:                          # a buried component: break the green showpiece's tile, a pickup must appear
+		var gen := _game.get("loot") as LootGen
+		for cell: Vector2i in gen.showpieces:
+			if gen.showpieces[cell].rarity == Rarity.UNCOMMON:
+				_game.call("set_tile", cell, WorldGen.Tile.AIR, 0)
+		var parts := 0
+		for p: Pickup in _surf.get_node("Pickups").get("list"):
+			if p.item != null:
+				parts += 1
+		print("smoke: %d component pickup from the green showpiece" % parts)
+		if parts != 1 or _game.call("loot_at", gen.showpieces.keys()[0]) != null and gen.showpieces[gen.showpieces.keys()[0]].rarity == Rarity.UNCOMMON:
+			printerr("smoke: breaking the showpiece's tile did not free exactly one component")
+			quit(1)
+			return true
 	if _tick < 270:                         # tunnel left through whatever is there
 		_inp.move.x = -1.0
 		_inp.aim = Vector2(-1.0, 0.12)

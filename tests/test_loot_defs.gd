@@ -55,4 +55,4 @@ func test_components() -> void:
 		check(def.perk != &"" and def.perk_text != "", "%s has a perk" % type)
 		check(not perks.has(def.perk), "%s perk is its own" % type)
 		perks[def.perk] = true
-	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size(), "no stray files in data/loot")
+	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + 1, "no stray files in data/loot (the components and loot_table.tres)")

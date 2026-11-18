@@ -27,6 +27,9 @@ const PACK_FLASH_S := 0.6       # a count shows white this long after it goes up
 const PACK_FULL_S := 2.0        # how long PACK FULL shows
 const STORED_S := 4.0           # how long the ship's totals show after unloading into it
 var _stored_s: float = 0.0
+const FOUND_S := 2.0            # a component just picked up shows this long, top middle
+var _found: Item
+var _found_s: float = 0.0
 var _counts: Dictionary[StringName, int] = {}
 var _count_flash: Dictionary[StringName, float] = {}
 var _full_s: float = 0.0
@@ -36,6 +39,7 @@ var _full_s: float = 0.0
 @onready var _parts: Label = $Parts
 @onready var _signal: Control = $Signal
 @onready var _pack: Control = $Pack
+@onready var _found_box: Control = $Found
 
 
 func _ready() -> void:
@@ -48,6 +52,9 @@ func _ready() -> void:
 	Events.resource_collected.connect(_on_resource_collected)
 	Events.pack_full.connect(_on_pack_full)
 	Events.resources_stored.connect(_on_resources_stored)
+	Events.item_collected.connect(_on_item_collected)
+	_found_box.draw.connect(_draw_found)
+	get_viewport().size_changed.connect(_layout)
 	_pack.draw.connect(_draw_pack)
 	_bar.draw.connect(_draw_bar)
 	_parts.add_theme_color_override(&"font_color", Game.t.color_line)
@@ -67,6 +74,7 @@ func _layout() -> void:
 	_parts.position = at + Vector2(0.0, BAR_SIZE.y - 1.0)
 	_signal.position = _parts.position + SIGNAL_AT
 	_pack.position = at + PACK_AT
+	_found_box.position = Vector2(roundf(get_viewport().get_visible_rect().size.x * 0.5) - 30.0, at.y)
 
 
 func _show_parts() -> void:
@@ -118,6 +126,25 @@ func _on_resource_collected(player: int, kind: StringName, total: int) -> void:
 	_pack.queue_redraw()
 
 
+func _on_item_collected(player: int, item: Item) -> void:
+	if player != player_id:
+		return
+	_found = item
+	_found_s = FOUND_S
+	_found_box.queue_redraw()
+
+
+## The component just picked up: its icon and pips, and its name in its rarity's colour.
+func _draw_found() -> void:
+	if _found == null or _found_s <= 0.0:
+		return
+	var c := Rarity.color(Game.t, _found.rarity)
+	_found_box.draw_texture(ArtProvider.item_icon(_found), Vector2.ZERO)
+	for i in Rarity.pips(_found.rarity):
+		_found_box.draw_rect(Rect2(2.0 + i * 3.0, ItemIconBuilder.SIZE + 2.0, 2.0, 2.0), c)
+	_found_box.draw_string(ThemeDB.fallback_font, Vector2(ItemIconBuilder.SIZE + 4.0, 12.0), String(_found.type).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, c)
+
+
 func _on_resources_stored(player: int) -> void:
 	if player != player_id:
 		return
@@ -137,6 +164,10 @@ func _process(delta: float) -> void:
 	var live := _full_s > 0.0 or _stored_s > 0.0
 	_full_s = maxf(0.0, _full_s - delta)
 	_stored_s = maxf(0.0, _stored_s - delta)
+	if _found_s > 0.0:
+		_found_s = maxf(0.0, _found_s - delta)
+		if _found_s == 0.0:
+			_found_box.queue_redraw()
 	for kind: StringName in _count_flash:
 		live = live or _count_flash[kind] > 0.0
 		_count_flash[kind] = maxf(0.0, _count_flash[kind] - delta)

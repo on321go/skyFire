@@ -1,0 +1,16 @@
+class_name LootTable extends Resource
+## How often the ground holds a component and how rare it is, by layer (tech spec M3
+## section 4). The instance is data/loot/loot_table.tres. First guesses, for the panel.
+
+@export_group("One component per this many tiles")
+@export var one_in_dirt: int = 220
+@export var one_in_rock: int = 160
+@export var one_in_hard: int = 110
+@export var one_in_deep: int = 90
+@export var deep_from: int = 250             # hard rock at or below this row counts as the deep layer
+
+@export_group("Rarity weights: common, uncommon, rare, epic, legendary")
+@export var mix_dirt: PackedInt32Array = [75, 22, 3, 0, 0]
+@export var mix_rock: PackedInt32Array = [45, 35, 17, 3, 0]
+@export var mix_hard: PackedInt32Array = [15, 35, 35, 14, 1]
+@export var mix_deep: PackedInt32Array = [0, 25, 40, 30, 5]

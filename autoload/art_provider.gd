@@ -145,6 +145,24 @@ func astronaut_arm(look: int) -> Texture2D:
 	return _textures[_arm_id(look)]
 
 
+## A component's icon (ItemIconBuilder.SIZE square), built the first time it is asked for.
+func item_icon(item: Item) -> Texture2D:
+	var id := StringName("item_%s_%d" % [item.type, item.rarity])
+	if not _textures.has(id):
+		_textures[id] = ImageTexture.create_from_image(
+			ItemIconBuilder.build_image(item.type, Rarity.color(Game.t, item.rarity), Game.t.color_astronaut, Game.t.color_bg))
+	return _textures[id]
+
+
+## A component as it lies on the ground (ItemIconBuilder.PICKUP_SIZE square).
+func item_pickup(rarity: int) -> Texture2D:
+	var id := StringName("item_pickup_%d" % rarity)
+	if not _textures.has(id):
+		_textures[id] = ImageTexture.create_from_image(
+			ItemIconBuilder.pickup_image(Rarity.color(Game.t, rarity), Game.t.color_astronaut, Game.t.color_bg))
+	return _textures[id]
+
+
 ## A resource as a pickup and on the HUD (ItemIconBuilder.RESOURCE_SIZE square).
 func resource_icon(kind: StringName) -> Texture2D:
 	return _textures[_resource_id(kind)]

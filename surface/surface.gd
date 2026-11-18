@@ -45,6 +45,7 @@ func _ready() -> void:
 	Game.players.append(_astronaut)
 	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
 	Events.tile_changed.connect(_on_tile_changed)
+	Events.item_collected.connect(_on_item_collected)
 	Game.scale_changed.connect(_place_stats)
 	_place_stats()
 	_camera.target = _astronaut
@@ -71,6 +72,13 @@ func _place_stats() -> void:
 func _on_tile_changed(_cell: Vector2i, _old_id: int, new_id: int, by: int) -> void:
 	var followed := _camera.target as Astronaut
 	if new_id == WorldGen.Tile.AIR and followed != null and by == followed.player_id:
+		_camera.nudge()
+
+
+## A purple or orange find gets the camera's kick as well as its sounds.
+func _on_item_collected(player: int, item: Item) -> void:
+	var followed := _camera.target as Astronaut
+	if item.rarity >= Rarity.EPIC and followed != null and player == followed.player_id:
 		_camera.nudge()
 
 

@@ -48,6 +48,14 @@ var recharge_points: Array[Node2D] = []
 ## and it has no limit (Joey, 2026-11-18). Not saved until M3 step 6.
 var stored: Dictionary[StringName, int] = {}
 
+## Which ground tiles hold a component, as the world was generated (LootGen).
+var loot_table: LootTable = preload("res://data/loot/loot_table.tres")
+var loot: LootGen:
+	get:
+		if loot == null:
+			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table)
+		return loot
+
 var edits: WorldEdits:
 	get:
 		if edits == null:
@@ -117,6 +125,14 @@ func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
 	if old != id:
 		Events.tile_changed.emit(WorldCoords.wrap_cell(cell, planet.ring_tiles()), old, id, by_player)
 	return old
+
+
+## The component still buried at a cell, or null: a buried part exists exactly as long as
+## its tile has not been broken.
+func loot_at(cell: Vector2i) -> Item:
+	if edits.is_edited(cell):
+		return null
+	return loot.at(cell)
 
 
 ## First non-sky row at column x in the generated world (ignores edits).

@@ -22,6 +22,11 @@ func tile(cell: Vector2i) -> int:
 	return edited if edited >= 0 else sampler.tile(c)
 
 
+## True once a cell has been changed from what the world generated there.
+func is_edited(cell: Vector2i) -> bool:
+	return _lookup.has(WorldCoords.wrap_cell(cell, _ring))
+
+
 ## Whether the hull tile at `cell` is drawn as hull or still hidden as the ground it lies in.
 ## It shows once open air is within Structures.REVEAL_TILES of it, so a section comes into
 ## view as the dirt beside it is cleared. Derived from the tiles: nothing extra to save.
