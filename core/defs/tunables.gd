@@ -48,7 +48,12 @@ class_name Tunables extends Resource
 @export var haptic_ms: int = 10
 
 @export_group("Loot")
-@export var scanner_radius_tiles: float = 5.0   # a bare suit sees a common glint from this far, through rock
+@export var scanner_radius_tiles: float = 5.0   # a bare suit's scan lights a common part from this far, through rock; rarer ones from further
+@export var scan_passive_tiles: float = 3.0  # parts this close always show, scanner on or off
+@export var scan_active_s: float = 20.0      # how long the scanner stays on after it is pressed
+@export var scan_pulse_s: float = 2.5        # a pulse goes out this often while it is on
+@export var scan_lit_s: float = 6.0          # a part a pulse has passed stays lit this long
+@export var scan_speed_tiles: float = 18.0   # how fast a pulse's ring travels, tiles a second
 @export var pack_slots: int = 12             # components a bare suit carries
 @export var pack_stack: int = 100            # of each resource (the bible's 20 filled in minutes; Joey, 2026-11-18)
 @export var fuse_common: int = 3              # this many grey parts of a kind fuse into a green one

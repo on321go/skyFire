@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. Saves are switched off for the run.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
 var _tick := 0
@@ -19,6 +19,7 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _scan := -1                  # --scan=T: press the scanner at tick T
 var _wear := -1                  # --laser=R: wear a laser of that rarity (0 to 4)
 var _fire := Vector2.ZERO        # --fire=X,Y: hold the beam that way from tick 60
 var _hold := Vector2i(0, -99999)
@@ -37,6 +38,8 @@ func _initialize() -> void:
 			_wear = a.get_slice("=", 1).to_int()
 		if a.begins_with("--fire="):
 			_fire = Vector2(a.get_slice("=", 1).get_slice(",", 0).to_float(), a.get_slice("=", 1).get_slice(",", 1).to_float())
+		if a.begins_with("--scan="):
+			_scan = a.get_slice("=", 1).to_int()
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -64,6 +67,7 @@ func _physics_process(_d: float) -> bool:
 		(a.get("suit") as Suit).equip(Item.make(&"laser", _wear))
 	if _fire != Vector2.ZERO and _tick >= 60:
 		inp.aim = _fire
+	inp.interact_pressed = _tick == _scan
 	if _hub and _tick == 60:
 		var pack: Pack = a.get("pack")
 		var suit: Suit = a.get("suit")

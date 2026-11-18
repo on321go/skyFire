@@ -19,6 +19,7 @@ var run_speed: float
 var energy_max: float
 var hit_scale: float              # what is left of a hit's energy cost: 1 with no shield
 var scanner_radius_tiles: float
+var scan_active_s: float
 var detector_range_tiles: float
 var pack_slots: int
 var pack_stack: int
@@ -56,6 +57,7 @@ static func from(t: Tunables, suit: Suit, defs: Dictionary[StringName, Component
 	s.hit_scale = maxf(1.0 - _bonus(suit, defs, &"shield"), HIT_SCALE_MIN)
 	var scan := 1.0 + _bonus(suit, defs, &"scanner")
 	s.scanner_radius_tiles = t.scanner_radius_tiles * scan
+	s.scan_active_s = t.scan_active_s * (1.0 + _bonus(suit, defs, &"scanner", true))
 	s.detector_range_tiles = t.detector_range_tiles * scan
 	s.pack_slots = t.pack_slots + roundi(_bonus(suit, defs, &"pack"))
 	s.pack_stack = t.pack_stack + roundi(_bonus(suit, defs, &"pack", true))

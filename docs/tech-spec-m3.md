@@ -135,6 +135,8 @@ So an orange battery is +100% capacity and an orange laser cuts 75% faster. All 
 
 That one rule is the scanner, the colour chase and the fun gate together: a purple glint appears at the edge of the view long before a grey one would. Purple and orange glints are larger and pulse; every glint has the colour, so pips are for the pack, not the ground. The node checks the cells round each player a few times a second; nothing is stored.
 
+**Changed 2026-11-18 (Joey's scanner pulse; particulars in HANDOFF):** only parts within 3 tiles show by themselves. A SCAN button switches the scanner on for 20 s; while it runs a visible pulse goes out every 2.5 s and lights each part it passes for 6 s, out to the ranges in the table above. The scanner part lengthens both range and running time.
+
 **This differs from the bible,** which has glints faint and uncoloured until the scanner is upgraded. With that rule there is no purple glint for a tester to notice. Decision 2.
 
 **Pickups** (`surface/pickup.gd`). A broken loot or resource tile throws its pickup out with a small hop and a sound pitched by rarity. Pickups fall, rest on the ground, and are kept in one list (`Pickups`) with ring-wrapped positions, drawn at the copy nearest the player and frozen while their chunk is not live. Within `pickup_radius` (1.5 tiles) they slide to the player and are collected: no tap. Blue and better get the bigger chime; purple and orange also get the camera nudge and, with haptics on, a buzz.

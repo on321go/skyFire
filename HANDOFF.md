@@ -121,6 +121,37 @@ pulse.**
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
 
+**The scanner pulse is built (2026-11-18).** Joey on the ladder: "this is great! I love
+how you can find a purple unit close to the surface but not get it because it is encased
+[in] the color you need. It works perfect. Lets do the pulse next." (So the ladder's
+particulars are accepted as built.)
+- **What changed for the player:** glints no longer simply show within range. Parts within
+  `scan_passive_tiles` (3) always show. Everything further needs the scanner: **a SCAN
+  button, bottom-right** (`ui/scan_button.gd`, at least 13 x 9 mm; E on the keyboard, X on
+  a gamepad: it presses the `interact` action, unused until now). A press switches the
+  scanner on for `scan_active_s` (20 s; the button counts down). While it runs a pulse
+  goes out from the astronaut every `scan_pulse_s` (2.5 s): a white ring with a fainter
+  blue one behind it, travelling at `scan_speed_tiles` (18 a second), with a soft falling
+  ping. Each part the ring passes lights up for `scan_lit_s` (6 s), so while he stands
+  still they stay lit, and they fade over their last second once pulses stop reaching
+  them. The ranges are as before: `scanner_radius_tiles` (5) for a common part, half as
+  far again for each rarity above, 12.5 for purple, 15 for orange. Then it must be
+  pressed again. No energy cost and no wait before pressing again: his words were "let
+  it pulse for a while and [need] activation after a certain amount of time".
+- `Astronaut.scan_left`, `Events.scan_started`; `surface/loot_glints.gd` rewritten
+  (`Pulse`, passive cells, lit cells); `SfxBuilder.ping()`. All six numbers are in the
+  panel's Loot group.
+- **The scanner part** now also lengthens the scan (`scanner.tres` `bonus_b` 0.25:
+  `SuitStats.scan_active_s`, a purple scanner runs half as long again), as well as range.
+- This replaces the spec's decision 2 (glints always showing) and the passive half of
+  decision 9; the hull-section detector's bars are unchanged and need no press.
+- **Seen as stills:** the SCAN button; the ring at two sizes round the astronaut; a green
+  and a grey part lit behind it; the button reading 20. **Not seen or heard:** the ring
+  moving, parts fading, the ping, the countdown running, a thumb on the button (it sits in
+  the aim stick's half of the screen, like PACK).
+- **To watch with the kids:** whether they press it without being told. Until they do, a
+  purple glint ten tiles away is invisible, and the fun gate's question depends on it.
+
 **The hardness ladder is built (2026-11-18).** Joey's idea of earlier the same day (below,
 "A hardness ladder"); after step 8 he said "We can continue" to the assistant's
 recommendation to do it next. **How it is cut up is the assistant's design; he has not
@@ -481,8 +512,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays the hardness ladder and says whether its particulars are right; then the
-scanner pulse or step 9 (perks), his choice.**
+table at the top. **Next: Joey plays the scanner pulse; then step 9 (perks), step 10 (the Zapper, which is
+also when shields start turning up) and step 11 (tuning and the playtest).**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

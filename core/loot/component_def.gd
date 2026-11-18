@@ -7,7 +7,7 @@ class_name ComponentDef extends Resource
 ##   boots    bonus: jump height.          bonus_b: run speed.
 ##   battery  bonus: energy capacity.
 ##   shield   bonus: the share of a hit's energy cost it soaks up.
-##   scanner  bonus: glint range and the hull-section detector's range.
+##   scanner  bonus: scan range and the hull-section detector's range.   bonus_b: how long a scan stays on.
 ##   pack     bonus: component slots (a count, rounded).   bonus_b: per stack (a count).
 
 @export var type: StringName               # one of Item.TYPES; matches the file name

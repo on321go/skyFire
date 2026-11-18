@@ -31,6 +31,19 @@ static func chime() -> AudioStreamWAV:
 	return _wav(samples)
 
 
+## The scanner's pulse: a soft falling tone.
+static func ping() -> AudioStreamWAV:
+	var n := int(RATE * 0.35)
+	var samples := PackedFloat32Array()
+	samples.resize(n)
+	var phase := 0.0
+	for i in n:
+		var t := float(i) / n
+		phase += TAU * lerpf(880.0, 520.0, t) / RATE
+		samples[i] = sin(phase) * 0.35 * pow(1.0 - t, 2.0) * minf(1.0, i / 60.0)
+	return _wav(samples)
+
+
 ## Three rising notes: a piece of the ship dug out.
 static func fanfare() -> AudioStreamWAV:
 	var notes: PackedFloat32Array = [659.3, 830.6, 987.8]        # E5, G#5, B5

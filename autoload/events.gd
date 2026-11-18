@@ -27,6 +27,9 @@ signal resource_collected(player: int, kind: StringName, total: int)
 ## laser that could. Not fired every tick, and not for ground nothing cuts.
 @warning_ignore("unused_signal")
 signal laser_refused(player: int, rarity: int)
+## A player switched their scanner on; it runs for `seconds`.
+@warning_ignore("unused_signal")
+signal scan_started(player: int, seconds: float)
 ## A player picked up a component; it is in their pack.
 @warning_ignore("unused_signal")
 signal item_collected(player: int, item: Item)

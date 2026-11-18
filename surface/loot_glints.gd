@@ -1,63 +1,162 @@
 class_name LootGlints extends Node2D
-## Buried components seen through the ground (tech spec M3 section 5): a twinkling cross in
-## the part's rarity colour over its tile, shown while it is within scanner range of a
-## player, and rarer parts shine further:
-##     range = scanner radius * (1 + RARER_REACH * rarity)
-## so with a bare suit a common part shows from 5 tiles and a purple one from 12.5.
-## Nothing is stored: the cells round each player are looked at a few times a second.
+## Buried components seen through the ground (tech spec M3 section 5, changed 2026-11-18
+## to Joey's scanner pulse): a twinkling cross in the part's rarity colour over its tile.
+##  - Parts within Tunables.scan_passive_tiles always show.
+##  - The scanner is switched on with a press (Astronaut.scan_left) and runs for a while.
+##    While it runs a pulse goes out from the player every Tunables.scan_pulse_s: a ring
+##    that travels outward and lights each part it passes for Tunables.scan_lit_s. Rarer
+##    parts are lit from further:
+##        range = scanner radius * (1 + RARER_REACH * rarity)
+##    so a bare suit's pulse lights a common part out to 5 tiles and a purple one to 12.5.
+##    When the scanner stops, what it lit fades and it must be pressed again.
+## Nothing is stored.
 
-const SCAN_EVERY := 6             # physics ticks between looks
+const PASSIVE_EVERY := 6          # physics ticks between looks at the cells close by
 const RARER_REACH := 0.5
 const TWINKLE_HZ := 1.6
+const FADE_S := 1.0               # a lit part dims over its last second
+const RING_SEGMENTS := 96
+const RING_TRAIL_PX := 5.0        # the fainter ring follows this far behind
 
-var _seen: Dictionary[Vector2i, Item] = {}      # canonical cell -> the part buried there
+## A pulse on its way out: where it started, how old it is, and the parts it will light
+## with the distance (tiles) at which the ring reaches each.
+class Pulse extends RefCounted:
+	var origin: Vector2
+	var age: float = 0.0
+	var reach: float                 # tiles: the ring stops here
+	var hits: Array[Dictionary] = []   # { cell, item, dist }
+
+var _near: Dictionary[Vector2i, Item] = {}      # canonical cell -> part, always shown
+var _lit: Dictionary[Vector2i, Item] = {}       # lit by a pulse
+var _lit_until: Dictionary[Vector2i, float] = {}
+var _pulses: Array[Pulse] = []
+var _next_pulse: Dictionary[int, float] = {}    # player id -> seconds until their next pulse
+var _clock: float = 0.0
 var _in: int = 0
+var _ping: AudioStreamPlayer
 
 
-func _physics_process(_delta: float) -> void:
-	_in -= 1
-	if _in > 0:
-		return
-	_in = SCAN_EVERY
-	_seen.clear()
+func _ready() -> void:
+	Events.tile_changed.connect(_on_tile_changed)
+	Events.scan_started.connect(func(player: int, _s: float) -> void: _next_pulse[player] = 0.0)
+	_ping = AudioStreamPlayer.new()
+	_ping.stream = SfxBuilder.ping()
+	_ping.max_polyphony = 2
+	add_child(_ping)
+
+
+## A tile broke: a part that was in it is not buried any more.
+func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
+	var c := WorldCoords.wrap_cell(cell, Game.planet.ring_tiles())
+	_near.erase(c)
+	_lit.erase(c)
+	_lit_until.erase(c)
+
+
+func _physics_process(delta: float) -> void:
+	var t := Game.t
+	_clock += delta
+	# 1. the scanner: a pulse from each player whose scanner is on
 	for player in Game.players:
-		var radius := player.stats.scanner_radius_tiles
-		var reach := ceili(radius * (1.0 + RARER_REACH * (Rarity.COUNT - 1)))
-		var here := WorldCoords.px_to_cell(player.position)
-		for dy in range(-reach, reach + 1):
-			for dx in range(-reach, reach + 1):
-				var cell := here + Vector2i(dx, dy)
-				if not Game.loot.showpieces.has(WorldCoords.wrap_cell(cell, Game.planet.ring_tiles())) and not Game.loot.maybe(cell):
-					continue
-				var item := Game.loot_at(cell)
-				if item != null and Vector2(dx, dy).length() <= radius * (1.0 + RARER_REACH * item.rarity):
-					_seen[WorldCoords.wrap_cell(cell, Game.planet.ring_tiles())] = item
+		if player.scan_left <= 0.0:
+			continue
+		var wait: float = _next_pulse.get(player.player_id, 0.0) - delta
+		if wait <= 0.0:
+			wait = t.scan_pulse_s
+			_emit(player)
+		_next_pulse[player.player_id] = wait
+	# 2. pulses travel; the ring lights what it passes
+	for pulse in _pulses:
+		pulse.age += delta
+		var r := pulse.age * t.scan_speed_tiles
+		while not pulse.hits.is_empty() and float(pulse.hits[0]["dist"]) <= r:
+			var hit: Dictionary = pulse.hits.pop_front()
+			var cell: Vector2i = hit["cell"]
+			if Game.loot_at(cell) != null:
+				_lit[cell] = hit["item"]
+				_lit_until[cell] = _clock + t.scan_lit_s
+	_pulses = _pulses.filter(func(p: Pulse) -> bool: return p.age * t.scan_speed_tiles <= p.reach)
+	for cell: Vector2i in _lit_until.keys():
+		if _lit_until[cell] <= _clock:
+			_lit.erase(cell)
+			_lit_until.erase(cell)
+	# 3. the cells close by, a few times a second
+	_in -= 1
+	if _in <= 0:
+		_in = PASSIVE_EVERY
+		_near.clear()
+		for player in Game.players:
+			for hit in _parts_round(player.position, t.scan_passive_tiles, 0.0):
+				_near[hit["cell"]] = hit["item"]
 	queue_redraw()
 
 
-func _process(_delta: float) -> void:
-	if not _seen.is_empty():
-		queue_redraw()                 # the twinkle
+func _emit(player: Astronaut) -> void:
+	var pulse := Pulse.new()
+	pulse.origin = player.position
+	var radius := player.stats.scanner_radius_tiles
+	pulse.reach = radius * (1.0 + RARER_REACH * (Rarity.COUNT - 1))
+	pulse.hits = _parts_round(player.position, radius, RARER_REACH)
+	pulse.hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"]))
+	_pulses.append(pulse)
+	_ping.volume_db = Game.t.sfx_volume_db - 6.0
+	_ping.play()
+
+
+## Every buried part within reach of a point: `radius` tiles for a common part, further
+## for rarer ones by `rarer`. Each is { cell (canonical), item, dist (tiles) }.
+func _parts_round(at: Vector2, radius: float, rarer: float) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	var ring := Game.planet.ring_tiles()
+	var here := WorldCoords.px_to_cell(at)
+	var reach := ceili(radius * (1.0 + rarer * (Rarity.COUNT - 1)))
+	for dy in range(-reach, reach + 1):
+		for dx in range(-reach, reach + 1):
+			var cell := WorldCoords.wrap_cell(here + Vector2i(dx, dy), ring)
+			if not Game.loot.showpieces.has(cell) and not Game.loot.maybe(cell):
+				continue
+			var item := Game.loot_at(cell)
+			var dist := Vector2(dx, dy).length()
+			if item != null and dist <= radius * (1.0 + rarer * item.rarity):
+				out.append({"cell": cell, "item": item, "dist": dist})
+	return out
 
 
 func _draw() -> void:
 	var cam := get_viewport().get_camera_2d()
 	if cam == null:
 		return
+	var t := Game.t
 	var ring := float(Game.planet.ring_px())
 	var centre := cam.get_screen_center_position()
 	var now := Time.get_ticks_msec() / 1000.0
-	for cell: Vector2i in _seen:
-		var item := _seen[cell]
-		var at := WorldCoords.cell_center_px(cell)
-		at.x += roundf((centre.x - at.x) / ring) * ring          # the copy nearest the view
-		at = at.floor()
-		var c := Rarity.color(Game.t, item.rarity)
-		var big := Rarity.has_perk(item.rarity)
-		# Each glint keeps its own time, so a field of them does not blink in step.
-		var beat := 0.5 + 0.5 * sin(TAU * TWINKLE_HZ * now + cell.x * 1.7 + cell.y * 2.3)
-		var arm := (3.0 if beat > 0.5 else 2.0) if big else (2.0 if beat > 0.5 else 1.0)
-		draw_rect(Rect2(at - Vector2(arm + 1.0, arm + 1.0), Vector2(arm * 2.0 + 3.0, arm * 2.0 + 3.0)), Game.t.color_bg)
-		draw_rect(Rect2(at - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), c)
-		draw_rect(Rect2(at - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), c)
-		draw_rect(Rect2(at, Vector2.ONE), Game.t.color_astronaut)
+	# the pulses: a ring that fades as it goes, with a fainter one just behind it
+	for pulse in _pulses:
+		var r := pulse.age * t.scan_speed_tiles
+		var strength := clampf(1.0 - r / pulse.reach, 0.0, 1.0)
+		var origin := Vector2(pulse.origin.x + roundf((centre.x - pulse.origin.x) / ring) * ring, pulse.origin.y)
+		var r_px := r * WorldCoords.TILE_PX
+		draw_arc(origin, r_px, 0.0, TAU, RING_SEGMENTS, Color(t.color_astronaut, 0.2 + 0.8 * strength), 1.0)
+		if r_px > RING_TRAIL_PX:
+			draw_arc(origin, r_px - RING_TRAIL_PX, 0.0, TAU, RING_SEGMENTS, Color(t.color_line, 0.5 * strength), 1.0)
+	# the parts
+	for cell: Vector2i in _near:
+		_glint(cell, _near[cell], 1.0, centre, ring, now)
+	for cell: Vector2i in _lit:
+		if not _near.has(cell):
+			_glint(cell, _lit[cell], clampf((_lit_until[cell] - _clock) / FADE_S, 0.0, 1.0), centre, ring, now)
+
+
+func _glint(cell: Vector2i, item: Item, strength: float, centre: Vector2, ring: float, now: float) -> void:
+	var at := WorldCoords.cell_center_px(cell)
+	at.x += roundf((centre.x - at.x) / ring) * ring          # the copy nearest the view
+	at = at.floor()
+	var c := Color(Rarity.color(Game.t, item.rarity), strength)
+	var big := Rarity.has_perk(item.rarity)
+	# Each glint keeps its own time, so a field of them does not blink in step.
+	var beat := 0.5 + 0.5 * sin(TAU * TWINKLE_HZ * now + cell.x * 1.7 + cell.y * 2.3)
+	var arm := (3.0 if beat > 0.5 else 2.0) if big else (2.0 if beat > 0.5 else 1.0)
+	draw_rect(Rect2(at - Vector2(arm + 1.0, arm + 1.0), Vector2(arm * 2.0 + 3.0, arm * 2.0 + 3.0)), Color(Game.t.color_bg, strength))
+	draw_rect(Rect2(at - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), c)
+	draw_rect(Rect2(at - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), c)
+	draw_rect(Rect2(at, Vector2.ONE), Color(Game.t.color_astronaut, strength))

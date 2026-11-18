@@ -23,6 +23,7 @@ func test_bare_suit_is_todays_numbers() -> void:
 	eq(s.run_speed, _t.run_speed, "run")
 	eq(s.energy_max, _t.energy_max, "energy")
 	eq(s.scanner_radius_tiles, _t.scanner_radius_tiles, "scanner")
+	eq(s.scan_active_s, _t.scan_active_s, "scan time")
 	eq(s.detector_range_tiles, float(_t.detector_range_tiles), "detector")
 	eq(s.pack_slots, 12, "pack slots")
 	eq(s.pack_stack, _t.pack_stack, "pack stack")
@@ -38,6 +39,7 @@ func test_bonus_scales_with_power() -> void:
 	near(_wearing(&"jetpack", Rarity.UNCOMMON).jet_max_rise, _t.jet_max_rise * 1.25, 0.001, "and climb")
 	near(_wearing(&"scanner", Rarity.RARE).scanner_radius_tiles, _t.scanner_radius_tiles * 1.64, 0.001, "blue scanner +64%")
 	near(_wearing(&"scanner", Rarity.RARE).detector_range_tiles, _t.detector_range_tiles * 1.64, 0.001, "and the detector")
+	near(_wearing(&"scanner", Rarity.EPIC).scan_active_s, _t.scan_active_s * 1.5, 0.001, "a purple scanner stays on half as long again")
 	for r in Rarity.COUNT - 1:
 		check(_wearing(&"boots", r + 1).jump_velocity > _wearing(&"boots", r).jump_velocity, "boots jump rises at %d" % r)
 

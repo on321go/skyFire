@@ -7,6 +7,7 @@ script = ExtResource("1")
 type = &"scanner"
 title = "SCANNER"
 bonus = 0.4
+bonus_b = 0.25
 effect = "SEES %d%% FURTHER"
 perk = &"edge_arrows"
 perk_text = "POINTS TO FAR GLINTS"

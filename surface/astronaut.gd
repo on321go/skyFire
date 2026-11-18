@@ -21,6 +21,7 @@ var suit := Suit.new()             # what this player is wearing
 var stats: SuitStats
 var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
+var scan_left: float = 0.0         # seconds the scanner stays on; pressed with the interact action (Joey, 2026-11-18)
 var at_ship: bool = false          # within reach of a recharge point this tick: the ship's store can be used
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
@@ -142,6 +143,11 @@ func _physics_process(delta: float) -> void:
 	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
 	if firing:
 		_spend(t.laser_drain * delta)
+	# scanner: a press switches it on for a while; it cannot be topped up while it runs
+	scan_left = maxf(0.0, scan_left - delta)
+	if input.interact_pressed and scan_left == 0.0:
+		scan_left = stats.scan_active_s
+		Events.scan_started.emit(player_id, scan_left)
 	# 7. recharge: fast beside a recharge point, then sunlight or glow crystals, and a
 	#    trickle everywhere so nobody is ever stranded underground
 	_scan(t)
