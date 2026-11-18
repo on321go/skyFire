@@ -156,6 +156,16 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**After he played round two (Joey, 2026-11-18):** "This is good. I didn't notice a push
+back, you can see it is being damaged and it slows, but I would like a little push back
+too. And I need more of them throughout the map."
+- **Push:** `zapper_beam_push` 40 to 120 px/s. At 40 it was less than the Zapper's own
+  55, so it only slowed. Measured now: it comes on at 55 px/s and under the beam goes back
+  at 65 px/s until it is stunned.
+- **More, everywhere:** `zapper_count` 8 to 50, and `CreaturePosts` now spreads them
+  round the whole ring, not within 220 tiles of the base (still 28 tiles apart, 30 from
+  the base, 20 to 110 tiles down). Seed 1 has 52 with the two guards; found in 4 ms.
+
 **Step 10, the Zapper (2026-11-18).** Joey on the pulse: "this worked well. The scan pulse
 is cool and I will see what the play test with the kids reveals later today. Lets do step
 10".

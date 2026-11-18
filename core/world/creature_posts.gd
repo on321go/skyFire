@@ -2,14 +2,14 @@ class_name CreaturePosts
 ## Where the Zappers live (tech spec M3 section 8): a pure function of the world, like the
 ## hull sections and the showpieces. A post is open cave: air with air all round it, well
 ## below the surface. One guards each of the blue and the purple showpiece, if there is
-## open cave beside it; the rest are spread through the caves near the start, apart from
-## each other and away from the base.
+## open cave beside it; the rest are spread through the caves all round the planet (Joey,
+## 2026-11-18: "more of them throughout the map"), apart from each other and away from the
+## base.
 
-const TRIES := 4000
+const TRIES := 20000
 const NEAR_SHOWPIECE := 6         # tiles: how close to a showpiece its guard's post must be
 const MIN_DEPTH := 20             # tiles below the surface
 const MAX_DEPTH := 110
-const REACH := 220                # tiles either side of the base
 const KEEP_FROM_BASE := 30
 const APART := 28                 # tiles between posts
 
@@ -44,7 +44,7 @@ static func find(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, 
 		if posts.size() >= count + guarded.size():
 			break
 		var h := LootGen._hash(world_seed, Vector2i(i, 31), 9)
-		var x := home + (h % (REACH * 2 + 1)) - REACH
+		var x := home + (h % ring) - ring / 2          # anywhere round the ring
 		if absi(x - home) < KEEP_FROM_BASE:
 			continue
 		var y := sampler.surface_y(x) + MIN_DEPTH + (h >> 10) % (MAX_DEPTH - MIN_DEPTH + 1)

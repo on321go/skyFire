@@ -62,7 +62,7 @@ class_name Tunables extends Resource
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
 @export_group("Creatures")
-@export var zapper_count: int = 8             # how many live in the caves near the start, besides the two guarding showpieces; 0 for none at all
+@export var zapper_count: int = 50            # how many live in the caves all round the planet, besides the two guarding showpieces; 0 for none at all
 @export var zapper_speed: float = 55.0        # px/s when it comes for you: slower than running
 @export var zapper_sight_tiles: float = 10.0  # it comes for a player this close, if nothing is in the way
 @export var zapper_leash_tiles: float = 12.0  # and gives up this far from its post
@@ -70,7 +70,7 @@ class_name Tunables extends Resource
 @export var zapper_knock: float = 190.0       # px/s the astronaut is thrown back
 @export var zapper_stun_beam_s: float = 0.5   # this long under the laser stuns it
 @export var zapper_stun_s: float = 10.0       # and it stays stunned this long
-@export var zapper_beam_push: float = 40.0    # px/s the beam pushes it back
+@export var zapper_beam_push: float = 120.0   # px/s the beam pushes it back: more than its own speed, so it is driven off
 @export var zapper_pop_beam_s: float = 2.5    # this long under the laser in all and it pops
 @export var zapper_gel: int = 2               # gel a popped one leaves
 @export var zapper_respawn_s: float = 120.0   # a popped one is back at its post after this long
