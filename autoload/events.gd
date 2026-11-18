@@ -36,6 +36,9 @@ signal player_hit(player: int, energy: float)
 ## A player's laser stunned a creature.
 @warning_ignore("unused_signal")
 signal creature_stunned(player: int)
+## A player's laser popped a creature; it left something behind and will be back later.
+@warning_ignore("unused_signal")
+signal creature_popped(player: int)
 ## A player picked up a component; it is in their pack.
 @warning_ignore("unused_signal")
 signal item_collected(player: int, item: Item)

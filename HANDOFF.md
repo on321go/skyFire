@@ -121,6 +121,41 @@ pulse.**
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
 
+**Zappers, round two: Joey's expansion, first half built (2026-11-18).** His words:
+"these creatures are so cool. I want to enhance them and make more! ... when you shoot
+them with the beam it should push them back and show a sign of damage like when the
+player gets hit ... they should just fall and lay flat on the ground if they are stunned
+... have them die if they are shot enough, and maybe turn into a resource ... attack in
+packs and drain your resources ... surprise attack in packs of 3 or more." The assistant
+pointed out that killing and taking resources reverse the bible (the laser only stuns;
+creatures cost energy, never progress; nothing is ever lost) and offered milder forms;
+he agreed to the split: **"Lets do the [split], its sounds good for testing."**
+- **Built now, for today's playtest:**
+  - The beam **pushes** a Zapper back along the beam (`zapper_beam_push`, 40 px/s) and it
+    **flickers white and shudders** while lit (`ArtProvider.ZAPPER_HIT`).
+  - **The astronaut blinks** for 0.6 s after a hit (`Astronaut.HURT_BLINK_S`): the sign of
+    damage he took the player to have.
+  - A stunned Zapper **falls and lies flat on the ground** (a sixth frame, `FLAT`) until
+    it wakes.
+  - **It pops** after `zapper_pop_beam_s` (2.5 s) under the beam in all (time off the
+    beam is slowly forgotten): a burst, **`zapper_gel` (2) gel** left where it was, and it
+    is **back at its post after `zapper_respawn_s` (120 s)**. `Events.creature_popped`.
+  - **Gel is a fourth resource** (`Pack.RESOURCES`): on the HUD's pack line, in the hub,
+    unloaded and saved like the others. Nothing to spend it on yet.
+- **Agreed, not built, waiting for how the kids take a single Zapper:**
+  - **Packs of three or more, as an ambush.** Offered: a pack hangs dim and still on a
+    cave ceiling like part of the rock and drops when the player passes under.
+  - **Thieves.** A Zapper that touches the player takes some of the pack's resources and
+    carries them; stunning or popping it drops them back, so nothing is lost for good.
+    Resources only, never parts. What is in the ship cannot be taken.
+- **The bible now disagrees** on two rows of its section 16 (on-foot weapons: none;
+  creatures befriended, not beaten). To be written into it when the design settles.
+- **Checked by a scripted run:** pushed 10 px in a quarter of a second of beam; stunned at
+  half a second, fell and came to rest; popped; came back at its post. **Seen as stills:**
+  under the beam, flat on the ground, the burst with two gel drops, one gel left after the
+  astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
+  A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
+
 **Step 10, the Zapper (2026-11-18).** Joey on the pulse: "this worked well. The scan pulse
 is cool and I will see what the play test with the kids reveals later today. Lets do step
 10".

@@ -1,11 +1,12 @@
 class_name CreatureBuilder
 ## Creatures drawn in code. One so far: the Zapper (tech spec M3 section 8), a small cave
 ## floater, 13 x 13 a frame: drifting (two frames, its tendrils swaying), coming for you
-## (two frames, wide-eyed, a spark between its tendrils), and stunned (curled up and dim).
+## (two frames, wide-eyed, a spark between its tendrils), stunned (curled up and dim, as it
+## falls) and flat on the ground.
 
 const SIZE := 13
-enum Frame { DRIFT_A, DRIFT_B, CHASE_A, CHASE_B, STUNNED }
-const FRAMES := 5
+enum Frame { DRIFT_A, DRIFT_B, CHASE_A, CHASE_B, STUNNED, FLAT }
+const FRAMES := 6
 
 # '#' line colour, 'o' bright, 'd' dim, '.' clear, ' ' the body's fill (background colour)
 const ZAPPER: Array = [
@@ -83,6 +84,21 @@ const ZAPPER: Array = [
 		"..dd     dd..",
 		"....ddddd....",
 		".............",
+	],
+	[                # stunned and fallen: flat on the ground, eyes shut, tendrils splayed
+		".............",
+		".............",
+		".............",
+		".............",
+		".............",
+		".............",
+		".............",
+		".............",
+		"...ddddddd...",
+		".dd       dd.",
+		"d  dd   dd  d",
+		"d           d",
+		"dd.d.d.d.d.dd",
 	],
 ]
 

@@ -6,6 +6,7 @@ const HALF_W := 5.0
 const HALF_H := 10.0
 const RUN_ANIM_MIN_SPEED := 5.0   # px/s below which the idle frame shows
 const MUZZLE := Vector2(0.0, -2.0)
+const HURT_BLINK_S := 0.6         # the astronaut blinks this long after something hits him
 
 ## Emitted in the tick the player crosses the ring seam, after position was shifted by shift_px.
 signal ring_wrapped(shift_px: float)
@@ -45,6 +46,7 @@ var _anim_t: float = 0.0
 var _sun_in: int = 0
 var _in_sun: bool = false
 var _near_glow: bool = false
+var _hurt_s: float = 0.0           # blinking after a hit
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _arm: Sprite2D = $Arm
@@ -67,6 +69,9 @@ func _ready() -> void:
 	refresh_stats()
 	set_energy(stats.energy_max)
 	Events.tile_changed.connect(_on_tile_changed)
+	Events.player_hit.connect(func(player: int, _energy: float) -> void:
+		if player == player_id:
+			_hurt_s = HURT_BLINK_S)
 
 
 func refresh_stats() -> void:
@@ -170,6 +175,8 @@ func _physics_process(delta: float) -> void:
 	set_energy(energy + rate * delta)
 	# 8. animation
 	_animate(delta, t)
+	_hurt_s = maxf(0.0, _hurt_s - delta)
+	modulate.a = 0.3 if _hurt_s > 0.0 and int(_hurt_s * 16.0) % 2 == 0 else 1.0
 
 
 ## Home: whatever the pack holds, resources and parts, goes into the ship.

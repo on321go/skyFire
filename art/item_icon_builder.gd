@@ -137,6 +137,14 @@ const RESOURCES: Dictionary[StringName, PackedStringArray] = {
 		".#.#..",
 		"..#...",
 	],
+	&"gel": [        # a drop with a shine on it
+		"..#...",
+		".###..",
+		".#o##.",
+		"#####.",
+		"#####.",
+		".###..",
+	],
 	&"crystal": [    # a bright gem
 		".oo...",
 		"oooo..",

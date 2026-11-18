@@ -70,6 +70,10 @@ class_name Tunables extends Resource
 @export var zapper_knock: float = 190.0       # px/s the astronaut is thrown back
 @export var zapper_stun_beam_s: float = 0.5   # this long under the laser stuns it
 @export var zapper_stun_s: float = 10.0       # and it stays stunned this long
+@export var zapper_beam_push: float = 40.0    # px/s the beam pushes it back
+@export var zapper_pop_beam_s: float = 2.5    # this long under the laser in all and it pops
+@export var zapper_gel: int = 2               # gel a popped one leaves
+@export var zapper_respawn_s: float = 120.0   # a popped one is back at its post after this long
 
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks

@@ -10,6 +10,7 @@ const BG_FAR := &"bg_far"
 const BG_NEAR := &"bg_near"
 const GLINT := &"glint"
 const ZAPPER := &"zapper"
+const ZAPPER_HIT := &"zapper_hit"     # the same frames all in white: flashed while the beam is on it
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
@@ -51,6 +52,7 @@ func _ready() -> void:
 	_textures[BG_NEAR] = ImageTexture.create_from_image(
 		BackgroundBuilder.ridge(BG_WIDTH, 80, 22, 34, 76, 14, 28, 64, t.color_line.darkened(0.25), t.color_dim, t.color_bg))
 	_textures[GLINT] = ImageTexture.create_from_image(TileAtlasBuilder.glint_image(t.color_astronaut))
+	_textures[ZAPPER_HIT] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:
 		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))

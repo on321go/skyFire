@@ -4,7 +4,7 @@ class_name Pack extends RefCounted
 ## what does not fit is handed back to the caller, and a pack made smaller keeps what it
 ## holds and simply takes nothing more until there is room.
 
-const RESOURCES: Array[StringName] = [&"ore", &"ice", &"crystal"]
+const RESOURCES: Array[StringName] = [&"ore", &"ice", &"crystal", &"gel"]    # gel is what a popped Zapper leaves
 
 var slots: int = 12            # components
 var stack: int = 20            # of each resource
