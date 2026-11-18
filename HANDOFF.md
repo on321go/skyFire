@@ -1,13 +1,24 @@
 # Sky-Fire — HANDOFF
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md` and
-`docs/tech-spec-m2.md` (milestone 2, being built; its build steps are section 9). Milestone 1's
-spec is `docs/tech-spec-m1.md`.
+`docs/tech-spec-m3.md` (milestone 3, loot: **a draft Joey has not yet agreed**; nothing in it
+is built). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+`docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
 
-### Milestone 2 (Launch Toy), build steps from `docs/tech-spec-m2.md` section 9
+### Milestone 3 (Loot)
+
+**Spec drafted 2026-11-17, waiting for Joey** (`docs/tech-spec-m3.md`; its section 11 is
+ten decisions, each with a recommendation). **Do not build any of it until he agrees.**
+A mock-up of the five rarity colours is in `debug_out/rarity_swatches.png` (made with a
+throwaway Python script, not the game's renderer; not in git). Seen in it by the
+assistant: green, purple and orange are unmistakable on navy; rare blue is the weakest,
+readable beside the line blue but close; grey is near the astronaut's white. The spec's
+build step 1 is the real sheet, drawn by the game, for Joey to judge.
+
+### Milestone 2 (Launch Toy): closed 2026-11-17. Build steps from `docs/tech-spec-m2.md` section 9
 
 | Step | State |
 | --- | --- |
@@ -130,8 +141,10 @@ iPhone from step 9). The milestone is not closed: its exit is the playtest and t
 checks in "Milestone 2 exit checks" below. **The toy has moved a long way from the spec**
 on Joey's direction as he flew it; the spec carries dated notes, and "Launch toy" below is
 the record, newest decisions last.
-**Start the next session by asking Joey how the playtest went**, then the open items in
-"Milestone 2 exit checks".
+**Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
+and Joey's agreement to close with the leftovers carried forward (listed under the exit
+checks table). **Start the next session by asking Joey for his answers to the ten
+decisions in `docs/tech-spec-m3.md` section 11**; when the spec is agreed, build step 1.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is
@@ -717,14 +730,17 @@ confirmed fixed.
 
 | Check | State |
 | --- | --- |
-| Fun gate: the tester relaunches after landing without being asked | Playtest 2026-11-17: "They really like landing and taking off". Joey asked to confirm this counts as relaunching unasked |
-| Lift-off feels like a real rocket leaving (Joey's call) | "the rumble and animations of the lift off are really great!" (round 3), before the longer flame; he removed the generated engine sound and will supply one (`res://audio/engine_loop.ogg`) |
-| A first-time player reaches orbit height within three tries, assists on | Both testers reached space and came back (2026-11-17); tries not counted |
+| Fun gate: the tester relaunches after landing without being asked | **Passed 2026-11-17**: "The kids loved flying"; "They really like landing and taking off" |
+| Lift-off feels like a real rocket leaving (Joey's call) | "the rumble and animations of the lift off are really great!" (round 3), before the longer flame; at thrust 3,200 (2026-11-17): "Lift off still felt good". **Passed.** He removed the generated engine sound and will supply one (`res://audio/engine_loop.ogg`) |
+| A first-time player reaches orbit height within three tries, assists on | **Passed**: both testers reached space and came back (2026-11-17); tries not counted |
 | Prediction: engine off, the ship follows the drawn line within 4 px after 10 s | Met in tests and in the scene (0.21 px), but **the line is switched off** by Joey; it comes back as hop guidance in milestone 5 |
 | Handover: no jump in position, speed or line | By construction (one coordinate space); Joey flew it and reported no jump. The whole-planet view is now a toggle, by his choice |
 | 60 fps on the oldest test iPhone at every zoom | No numbers; Joey "didn't notice any issues" on the iPhone (2026-11-17) |
 | `tools/check.sh` passes, including the flight tests | Passes on Linux 4.7.2 (2026-11-17); **not run on the Mac since 2026-11-16** |
 
+**Closed by Joey 2026-11-17 with these carried forward:** `tools/check.sh` on the Mac
+(not run since 2026-11-16); frame-rate numbers on the oldest iPhone; the new one-push
+throttle cut on a device; his watch on how the kids handle space and re-entry.
 Also open: the iPad has still never run either half of the game (Joey: after this milestone); haptics are off by
 default and untested; no gamepad has been tried; the engine sound file is not there yet.
 
