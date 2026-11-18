@@ -28,6 +28,10 @@ var _beam_on: bool = false
 var _beam_end := Vector2.ZERO                      # local
 var _flicker: bool = false
 var _fx := LaserFx.new()
+## The beam this tick, in world pixels, for things that are not tiles (creatures).
+var beam_live: bool = false
+var beam_start := Vector2.ZERO
+var beam_stop := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -67,6 +71,9 @@ func update(delta: float, origin: Vector2, aim: Vector2, firing: bool) -> void:
 		if r["hit"]:
 			state = _cut(delta, r["cell"], t)
 	_fx.show_hit(delta, state, point, dir)
+	beam_live = firing
+	beam_start = origin
+	beam_stop = point
 	_place_cracks()
 	queue_redraw()
 

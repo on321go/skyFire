@@ -8,8 +8,9 @@ class_name LootGen extends RefCounted
 ## Each world also has three showpieces near the start, so the first finds do not depend
 ## on luck: a green close by, a blue in a cave wall, a purple in a cavern wall further out.
 
-## What the ground can hold. The shield stays out until something can attack (step 10).
-const DROP_TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"scanner", &"pack"]
+## What the ground can hold: every kind of part. (The shield joined at step 10, when the
+## Zapper gave it something to block; that reshuffled which kind each buried part is.)
+const DROP_TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"shield", &"scanner", &"pack"]
 const SHOWPIECE_TRIES := 6000
 const DRAW := 1000000            # the "is there one here" draw is a number below this
 

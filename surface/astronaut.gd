@@ -52,6 +52,11 @@ var _near_glow: bool = false
 @onready var _laser: Laser = $Laser
 
 
+## This player's laser (creatures ask it where the beam is).
+func laser() -> Laser:
+	return _laser
+
+
 func _ready() -> void:
 	_sprite.hframes = AstronautSpriteBuilder.FRAME_COUNT
 	_arm.centered = false

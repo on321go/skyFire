@@ -52,6 +52,10 @@ func _ready() -> void:
 	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.item_collected.connect(_on_item_collected)
+	Events.player_hit.connect(func(player: int, _energy: float) -> void:
+		var followed := _camera.target as Astronaut
+		if followed != null and player == followed.player_id:
+			_camera.nudge())
 	_hub.toggled.connect(_on_hub_toggled)
 	_hub.drop_requested.connect(func(item: Item) -> void: ($Pickups as Pickups).put_down(item, _astronaut.position))
 	Game.scale_changed.connect(_place_stats)

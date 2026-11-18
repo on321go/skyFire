@@ -21,8 +21,8 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
 | 7. Depth gate | Done (2026-11-18); Joey played on past it without comment on the outline or banner |
 | 8. Fusing | Done (2026-11-18). Joey: "I fused 3 grey into one green and it worked great" |
-| 9. Perks | Not started |
-| 10. Zapper and stun | Not started |
+| 9. Perks | Not started. **Joey chose step 10 before it** (2026-11-18). Until it is built purple and orange parts are only stronger, and the hub's card leaves the perk line off |
+| 10. Zapper and stun | Built (2026-11-18), seen as stills and a scripted run. **Joey has not met one.** He judges it with the kids (decision 6: it can be cut) |
 | 11. Tuning and playtest | Not started |
 
 **Step 1 (2026-11-18).** Nothing in the running game uses any of it yet.
@@ -120,6 +120,44 @@ pulse.**
   again; the scanner part then has range, how long it stays lit and how soon it can be
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
+
+**Step 10, the Zapper (2026-11-18).** Joey on the pulse: "this worked well. The scan pulse
+is cool and I will see what the play test with the kids reveals later today. Lets do step
+10".
+- **Where they are:** `core/world/creature_posts.gd` (`CreaturePosts.find`), a pure
+  function of the world. A post is open cave (air with air all round) at least 20 tiles
+  under the surface. **One guards the blue showpiece and one the purple**, at the nearest
+  open cave within 6 tiles; `Tunables.zapper_count` (8) more are spread through the caves
+  within 220 tiles of the base, at least 28 tiles apart and 30 from the base. Seed 1 has
+  ten. **`zapper_count` 0 means none at all**, guards included. The spec had every one
+  guarding a blue or better part; only the two guards do.
+- **What it does** (`surface/creatures.gd`, `Creatures`, one node for all of them): bobs
+  at its post; when a player is within `zapper_sight_tiles` (10) with no solid tile
+  between, it drifts toward them through open air at `zapper_speed` (55 px/s; running is
+  90), sliding along walls, and gives up `zapper_leash_tiles` (12) from its post. **A
+  touch costs `zapper_hit_energy` (60) times the suit's `hit_scale`** (a shield's whole
+  job), throws the astronaut back (`zapper_knock`) and the Zapper backs off for 1.6 s.
+  **`zapper_stun_beam_s` (0.5 s) of laser stuns it** for `zapper_stun_s` (10 s): curled
+  up, dim, still, harmless. Nothing is killed, nothing drops, nothing is saved: they are
+  at their posts on every load. They do nothing while every player is 40 tiles away.
+  `Events.player_hit`, `Events.creature_stunned`; the camera kicks on a hit. All eight
+  numbers are in the panel's Creatures group.
+- **Art:** `art/creature_builder.gd`, 13 x 13: a dome with two eyes and swaying
+  tendrils; wide-eyed with a spark between its tendrils when it comes for you; curled up
+  and dim when stunned.
+- **Shields now turn up in the ground** (`LootGen.DROP_TYPES` has all seven kinds). That
+  reshuffled which kind each buried part is, everywhere; nothing saved is affected. The
+  recorded loot fingerprint is now `1a1ffa78`. **The shield's perk (stuns what touches it)
+  waits for step 9 with the other perks.**
+- `Laser` exposes its beam (`beam_live`, `beam_start`, `beam_stop`); `Astronaut.laser()`.
+- `tests/test_creature_posts.gd`.
+- **Checked by a scripted run:** a touch took 600 energy to 540 and the Zapper turned for
+  home; a second of laser stunned it; wearing a purple shield a touch cost 30. **Seen as
+  stills:** one at its post, one coming for the astronaut, one stunned under the beam.
+  **Not seen or heard:** it moving, the chase, the shove (measured at only about 20 px:
+  the astronaut's own ground control kills it almost at once; `zapper_knock` is the
+  number), the sounds (the dull tone played high for a hit, the chime played low for a
+  stun: both borrowed and unheard).
 
 **The scanner pulse is built (2026-11-18).** Joey on the ladder: "this is great! I love
 how you can find a purple unit close to the surface but not get it because it is encased
@@ -512,8 +550,10 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays the scanner pulse; then step 9 (perks), step 10 (the Zapper, which is
-also when shields start turning up) and step 11 (tuning and the playtest).**
+table at the top. **Next: the playtest with the kids (Joey, 2026-11-18: "later today"); ask how it went and
+what they made of SCAN, the locked parts and the Zapper. Then step 9 (perks) and step 11
+(the tuning panel's loot numbers, of which only the `Tunables` ones are in it so far: the
+`LootTable` rates are not).**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

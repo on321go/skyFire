@@ -1,0 +1,37 @@
+extends "res://tests/suite.gd"
+## Where the Zappers live: open cave, apart from each other, the same every time.
+
+const SEEDS: PackedInt32Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 123456]
+
+var _planet := load("res://data/planets/home.tres") as PlanetDef
+var _table := load("res://data/loot/loot_table.tres") as LootTable
+
+
+func test_posts() -> void:
+	var fewest := 99
+	for world_seed in SEEDS:
+		var sampler := WorldGen.Sampler.new(_planet, world_seed)
+		var loot := LootGen.new(_planet, world_seed, sampler, _table)
+		var posts := CreaturePosts.find(_planet, world_seed, sampler, loot, 8)
+		eq(posts, CreaturePosts.find(_planet, world_seed, sampler, loot, 8), "seed %d: the same twice" % world_seed)
+		fewest = mini(fewest, posts.size())
+		check(posts.size() <= 10, "seed %d: at most eight and two guards (%d)" % [world_seed, posts.size()])
+		var base := sampler.structures.find(&"base")
+		var home := base.cell.x + base.size.x / 2
+		var ring := _planet.ring_tiles()
+		for cell in posts:
+			var open := true
+			for dy in range(-1, 2):
+				for dx in range(-1, 2):
+					open = open and sampler.tile(cell + Vector2i(dx, dy)) == WorldGen.Tile.AIR
+			check(open, "seed %d: post %s is open cave" % [world_seed, cell])
+			check(cell.y >= sampler.surface_y(cell.x) + 4, "seed %d: post %s is under the ground" % [world_seed, cell])
+			var dist := absi(posmod(cell.x - home + ring / 2, ring) - ring / 2)
+			check(dist <= CreaturePosts.REACH + CreaturePosts.NEAR_SHOWPIECE, "seed %d: post %s is near the start" % [world_seed, cell])
+	check(fewest >= 4, "every seed has some (fewest %d)" % fewest)
+
+
+func test_none_when_switched_off() -> void:
+	var sampler := WorldGen.Sampler.new(_planet, 1)
+	var loot := LootGen.new(_planet, 1, sampler, _table)
+	eq(CreaturePosts.find(_planet, 1, sampler, loot, 0).size(), 0, "a count of 0 means no Zappers at all")

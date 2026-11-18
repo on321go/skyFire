@@ -30,6 +30,12 @@ signal laser_refused(player: int, rarity: int)
 ## A player switched their scanner on; it runs for `seconds`.
 @warning_ignore("unused_signal")
 signal scan_started(player: int, seconds: float)
+## A creature touched a player and it cost them `energy` (after any shield).
+@warning_ignore("unused_signal")
+signal player_hit(player: int, energy: float)
+## A player's laser stunned a creature.
+@warning_ignore("unused_signal")
+signal creature_stunned(player: int)
 ## A player picked up a component; it is in their pack.
 @warning_ignore("unused_signal")
 signal item_collected(player: int, item: Item)

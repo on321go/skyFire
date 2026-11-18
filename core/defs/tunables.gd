@@ -61,6 +61,16 @@ class_name Tunables extends Resource
 @export var fuse_rare: int = 8                # blue into purple; nothing fuses into orange
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
+@export_group("Creatures")
+@export var zapper_count: int = 8             # how many live in the caves near the start, besides the two guarding showpieces; 0 for none at all
+@export var zapper_speed: float = 55.0        # px/s when it comes for you: slower than running
+@export var zapper_sight_tiles: float = 10.0  # it comes for a player this close, if nothing is in the way
+@export var zapper_leash_tiles: float = 12.0  # and gives up this far from its post
+@export var zapper_hit_energy: float = 60.0   # suit energy a touch costs, before a shield
+@export var zapper_knock: float = 190.0       # px/s the astronaut is thrown back
+@export var zapper_stun_beam_s: float = 0.5   # this long under the laser stuns it
+@export var zapper_stun_s: float = 10.0       # and it stays stunned this long
+
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles

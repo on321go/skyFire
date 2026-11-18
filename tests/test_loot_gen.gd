@@ -52,7 +52,6 @@ func test_rates_and_mix() -> void:
 			else:
 				near(float(got[r]) / found, mix[r] / 100.0, 0.05, "%s: share of %s" % [layer[4], Rarity.NAMES[r]])
 		eq(types.size(), LootGen.DROP_TYPES.size(), "%s: every type turns up" % layer[4])
-		check(not types.has(&"shield"), "%s: no shields until something attacks" % layer[4])
 
 
 func test_showpieces() -> void:
@@ -103,4 +102,4 @@ func test_recorded_hash() -> void:
 	eq(text.md5_text().left(8), RECORDED, "seed 1's loot fingerprint")
 
 
-const RECORDED := "2f84c827"
+const RECORDED := "1a1ffa78"
