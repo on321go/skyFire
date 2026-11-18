@@ -127,6 +127,7 @@ func test_version_1_migrates() -> void:
 func test_loot_round_trip() -> void:
 	_clean()
 	var pack := Pack.new()
+	pack.set_capacity(12, 100)
 	pack.add_resource(&"ore", 40)
 	pack.add_item(Item.make(&"scanner", Rarity.RARE))
 	var suit := Suit.new()
