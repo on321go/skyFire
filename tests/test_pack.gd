@@ -48,39 +48,11 @@ func test_equip() -> void:
 	eq(pack.items[0].rarity, Rarity.COMMON, "the grey one came back")
 	check(suit.item(&"boots") == null, "other slots untouched")
 	check(not pack.equip(5, suit), "a bad index is refused")
+	pack.add_item(Item.make(&"boots", Rarity.COMMON))
+	eq(pack.take_items().size(), 2, "unloading hands over every part")
+	eq(pack.items.size(), 0, "and leaves none")
 	eq(suit.unequip(&"laser").rarity, Rarity.RARE, "unequip hands it back")
 	check(suit.item(&"laser") == null, "and the slot is empty")
-
-
-func test_fuse() -> void:
-	var suit := Suit.new()
-	var grey := Item.make(&"jetpack", Rarity.COMMON)
-	var pack := _pack_of(&"jetpack", Rarity.COMMON, 2)
-	check(not pack.can_fuse(grey, suit), "two are not enough")
-	check(pack.fuse(grey, suit) == null, "and nothing happens")
-	eq(pack.items.size(), 2, "both still there")
-	pack.add_item(Item.make(&"jetpack", Rarity.UNCOMMON))
-	pack.add_item(Item.make(&"boots", Rarity.COMMON))
-	check(not pack.can_fuse(grey, suit), "another colour or type does not count")
-	pack.add_item(Item.make(&"jetpack", Rarity.COMMON))
-	pack.add_item(Item.make(&"jetpack", Rarity.COMMON))
-	var made := pack.fuse(grey, suit)
-	check(made != null and made.type == &"jetpack" and made.rarity == Rarity.UNCOMMON, "three greys make a green")
-	eq(pack.count_of(grey, suit), 1, "exactly three were used")
-	eq(pack.count_of(Item.make(&"jetpack", Rarity.UNCOMMON), suit), 2, "the new green is in the pack")
-	eq(pack.count_of(Item.make(&"boots", Rarity.COMMON), suit), 1, "the boots were left alone")
-
-
-func test_fuse_with_the_worn_one() -> void:
-	var suit := Suit.new()
-	var blue := Item.make(&"battery", Rarity.RARE)
-	suit.equip(Item.make(&"battery", Rarity.RARE))
-	var pack := _pack_of(&"battery", Rarity.RARE, 2)
-	check(pack.can_fuse(blue, suit), "two in the pack and the one worn make three")
-	var made := pack.fuse(blue, suit)
-	eq(made.rarity, Rarity.EPIC, "a purple")
-	eq(pack.items.size(), 0, "the pack's two are gone")
-	check(made.same_as(suit.item(&"battery")), "and the purple is worn in its place")
 
 
 ## Through the save's form and through JSON, which hands numbers back as floats.
@@ -115,11 +87,3 @@ func test_save_form() -> void:
 	eq(pack2.resource(&"ore"), 0, "and an unknown resource")
 	pack2.load_data({})
 	eq(pack2.items.size(), 0, "an empty save is an empty pack")
-
-
-func test_orange_does_not_fuse() -> void:
-	var suit := Suit.new()
-	var pack := _pack_of(&"laser", Rarity.LEGENDARY, 3)
-	check(not pack.can_fuse(Item.make(&"laser", Rarity.LEGENDARY), suit), "orange is the top")
-	check(pack.fuse(Item.make(&"laser", Rarity.LEGENDARY), suit) == null, "nothing made")
-	eq(pack.items.size(), 3, "nothing lost")

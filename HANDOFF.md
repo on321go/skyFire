@@ -20,7 +20,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 5. Hub | Done (2026-11-18). Joey played it: "This is great! The size changes worked well, the pack is awesome." Resources on the ground stay 6 px unless the kids ask |
 | 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
 | 7. Depth gate | Built (2026-11-18), seen as stills only. **Joey has not played it.** His check: a green laser cuts hard rock; and whether the outline and the banner tell him what he needs without asking |
-| 8. Fusing | Not started |
+| 8. Fusing | Built (2026-11-18), seen as stills only. **Joey has not played it.** His check: three greys become a green at the ship |
 | 9. Perks | Not started |
 | 10. Zapper and stun | Not started |
 | 11. Tuning and playtest | Not started |
@@ -120,6 +120,36 @@ pulse.**
   again; the scanner part then has range, how long it stays lit and how soon it can be
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
+
+**Step 8, fusing and the ship's store of parts (2026-11-18).** Joey: three to the next
+colour "seems really easy. And I think we should cut upgrades at epic. Legendary has to be
+something that is found and is super rare. I would do 10 to reach the next level and
+every level adds another 10". The assistant's numbers (10 / 20 / 30 is about 60 parts dug
+for the first green and 6,000 greys behind one purple, and does not fit in a pack of 12)
+and its counter-offer; he chose **"3, 5, 8 is fine. We can always increase later."**
+- **Costs:** 3 greys make a green, 5 greens a blue, 8 blues a purple. **Nothing fuses into
+  legendary.** `Tunables.fuse_common` / `fuse_uncommon` / `fuse_rare` (Loot group, so they
+  are in the panel), `Tunables.fuse_costs()`.
+- **Parts are stored in the ship** (his numbers needed it, and it is a reason to go home):
+  `core/loot/part_store.gd` (`PartStore`: a count per kind and colour, no limit, `take`,
+  `fuse_cost`, `can_fuse`, `fuse`), `Game.ship_parts`. **At any recharge point the pack's
+  parts are unloaded into it with the resources** (`Astronaut._unload`, `Astronaut.
+  at_ship`). Saved as `ship_parts` in `meta.json`; the save's version is still 2 (the key
+  is simply absent in saves from earlier today).
+- **Hub:** under the pack, IN THE SHIP: a pictogram for each of the seven kinds and under
+  each a count in every colour. Tap a count for its card: how many there are and what
+  fusing costs ("3 IN THE SHIP. 3 FUSE INTO 1 UNCOMMON", or that legendary cannot be made).
+  **At the ship** the card has EQUIP (the part comes out of the store; what was worn goes
+  into it) and, when there are enough, FUSE n. Away from the ship the store can only be
+  looked at and says so.
+- The step 2 fuse model in `Pack` (three, counting the worn one) is removed with its
+  tests; `tests/test_part_store.gd` replaces them.
+- **A consequence to watch:** near the ship the pack is always empty, because it unloads
+  the moment you arrive; a part found there goes straight into the store, and is worn from
+  the store's card, not the pack's.
+- **Seen as two stills:** the store away from the ship; at the ship with EQUIP and FUSE 3.
+  **Not seen or tried:** a tap on a count (the counts are 24 x 11 px, about 6.5 x 3 mm on
+  a phone: small); the fuse itself by hand; a gamepad.
 
 **Step 7, the depth gate (2026-11-18).** Joey chose step 7 as specced ("Step 7 is fine
 with me") and added the outline: "give a slight outline to the [soil] that cannot be
@@ -405,8 +435,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays step 7; then he chooses between step 8 (fusing), the scanner pulse and
-the hardness ladder.**
+table at the top. **Next: Joey plays steps 7 and 8; then he chooses between the hardness ladder, the scanner
+pulse and step 9 (perks).**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

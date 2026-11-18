@@ -55,6 +55,7 @@ func load_slot(n: int) -> bool:
 	_players = meta.get("players", [])
 	_ground = meta.get("ground", [])
 	Game.stored.clear()
+	Game.ship_parts.load_data(meta.get("ship_parts", {}))
 	var stored: Dictionary = meta.get("stored", {})
 	for kind in Pack.RESOURCES:
 		if int(stored.get(String(kind), 0)) > 0:
@@ -100,6 +101,7 @@ func save_now() -> void:
 		ground = pickups.to_data()
 	var meta := {
 		"stored": stored,
+		"ship_parts": Game.ship_parts.to_data(),
 		"ground": ground,
 		"seed": Game.world_seed,
 		"planet": String(Game.planet.id),
@@ -120,6 +122,7 @@ func save_now() -> void:
 ## Debug: forget the slot and everything dug, so the next scene load is a new game.
 func wipe() -> void:
 	Game.stored.clear()
+	Game.ship_parts.load_data({})
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []

@@ -154,6 +154,8 @@ That one rule is the scanner, the colour chase and the fun gate together: a purp
 - **Tap a component** for its card: icon, name, pips, one line of what it does in plain words ("CUTS HARD ROCK", "+50% ENERGY"), and up to two buttons: **EQUIP** (swaps with whatever is in the slot; the old part goes to the pack) and **FUSE** (shown when the pack and suit together hold three of that type and colour).
 - No dragging in this milestone. Tap, then one button, is easier for small thumbs and for a gamepad; drag belongs to the Constructor.
 
+**Changed 2026-11-18 (Joey):** fusing costs more at each step, 3 greys, 5 greens, 8 blues, and stops at purple: legendary is only ever found. Parts are stored in the ship (packs unload into it there, with the resources) and fusing and wearing from the store happen at the ship. The paragraph below is the original.
+
 **Fusing.** Three of the same type and colour become one of the next colour, with a flash. Orange does not fuse. The bible lists this under milestone 4; it is here because without it a pack of twelve fills with duplicates that have no use. Decision 3.
 
 **HUD.** Under the energy bar: the three resource counts, and a brief "+1" beside them when one is picked up. A new component shows its icon and name for two seconds. The hull-section count and detector stay as they are.

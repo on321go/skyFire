@@ -1,7 +1,11 @@
 class_name Hub extends CanvasLayer
 ## The hub (tech spec M3 section 6): one button, top-right, opens a full-screen panel with
 ## what the astronaut is wearing on the left and what the pack holds on the right. Tap a
-## part for its card; EQUIP wears it, and whatever was in that slot goes back to the pack.
+## part for its card; EQUIP wears it, and whatever was in that slot goes back where the
+## new part came from. Under the pack is the ship's store: a count for every kind of part
+## in every colour. Packs are unloaded into it at the ship, and there its parts can be
+## worn or fused (several of a kind and colour into one of the next colour; nothing fuses
+## into legendary). Away from the ship it can only be looked at.
 ## No dragging. The world keeps running; Surface stops the astronaut's input while it is open.
 ## Keyboard Tab and gamepad Start open and close it; arrows or the d-pad step through the
 ## parts, and accept (Enter, gamepad A) equips.
@@ -15,6 +19,8 @@ const SUIT_W := 168.0                    # width of the suit side
 const SLOT := 22.0                       # a suit slot's frame
 const CELL := Vector2(24.0, 27.0)        # a pack cell: icon, pips, a gap
 const CARD_H := 62.0
+const SHIP_CELL := Vector2(24.0, 11.0)   # a count in the ship's store
+const SHIP_HEAD := 20.0                  # the row of pictograms over the counts
 const MAN_SCALE := 4
 const TIER_TEXT: PackedStringArray = ["", "", "CUTS HARD ROCK", "CUTS HARD ROCK AND CRYSTAL", "CUTS HARD ROCK AND CRYSTAL"]
 ## Where each slot sits round the astronaut, as offsets from the middle of the suit side.
@@ -31,6 +37,8 @@ var _button := Button.new()
 var _panel := Control.new()
 var _equip := Button.new()
 var _back := Button.new()
+var _fuse := Button.new()
+var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
 var _sel_pack: int = -1              # an index into the pack when a carried part is selected
 var _empty: Dictionary[StringName, Texture2D] = {}
@@ -52,7 +60,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_button, _equip, _back]:
+	for b: Button in [_button, _equip, _back, _fuse]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 	_button.pressed.connect(toggle)
@@ -62,10 +70,13 @@ func _ready() -> void:
 	_equip.pressed.connect(_on_equip)
 	add_child(_button)
 	_panel.add_child(_equip)
+	_fuse.pressed.connect(_on_fuse)
+	_panel.add_child(_fuse)
 	_panel.add_child(_back)
 	for type in Item.TYPES:                      # an empty slot shows its pictogram faintly
 		_empty[type] = ImageTexture.create_from_image(ItemIconBuilder.build_image(type, Game.t.color_dim, Game.t.color_dim, Game.t.color_bg))
 	Events.item_collected.connect(func(_p: int, _i: Item) -> void: _refresh())
+	Events.resources_stored.connect(func(_p: int) -> void: _refresh())
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
 	_button.resized.connect(_layout)
@@ -87,6 +98,7 @@ func toggle() -> void:
 	Game.pointer_over_ui = is_open
 	_sel_worn = &""
 	_sel_pack = -1
+	_sel_ship = Vector2i(-1, -1)
 	_refresh()
 	toggled.emit(is_open)
 
@@ -118,7 +130,13 @@ func _step(by: int) -> void:
 	for type in Item.TYPES:
 		if p.suit.item(type) != null:
 			worn.append(type)
-	var count := worn.size() + p.pack.items.size()
+	var held: Array[Vector2i] = []                # the kinds the ship holds any of
+	for r in Rarity.COUNT:
+		for ti in Item.TYPES.size():
+			if Game.ship_parts.count(Item.make(Item.TYPES[ti], r)) > 0:
+				held.append(Vector2i(ti, r))
+	var carried := p.pack.items.size()
+	var count := worn.size() + carried + held.size()
 	if count == 0:
 		return
 	var at := -1 if by > 0 else 0
@@ -126,9 +144,12 @@ func _step(by: int) -> void:
 		at = worn.find(_sel_worn)
 	elif _sel_pack >= 0:
 		at = worn.size() + _sel_pack
+	elif _sel_ship.x >= 0:
+		at = worn.size() + carried + held.find(_sel_ship)
 	at = posmod(at + by, count)
 	_sel_worn = worn[at] if at < worn.size() else &""
-	_sel_pack = -1 if at < worn.size() else at - worn.size()
+	_sel_pack = at - worn.size() if at >= worn.size() and at < worn.size() + carried else -1
+	_sel_ship = held[at - worn.size() - carried] if at >= worn.size() + carried else Vector2i(-1, -1)
 	_refresh()
 
 
@@ -140,11 +161,33 @@ func _selected() -> Item:
 		return p.suit.item(_sel_worn)
 	if _sel_pack >= 0 and _sel_pack < p.pack.items.size():
 		return p.pack.items[_sel_pack]
+	if _sel_ship.x >= 0:
+		return Item.make(Item.TYPES[_sel_ship.x], _sel_ship.y)
 	return null
+
+
+## The selected kind in the ship's store, if the player is at the ship and it holds one.
+func _ship_part() -> Item:
+	var p := _player()
+	if p == null or _sel_ship.x < 0 or not p.at_ship:
+		return null
+	var item := Item.make(Item.TYPES[_sel_ship.x], _sel_ship.y)
+	return item if Game.ship_parts.count(item) > 0 else null
 
 
 func _on_equip() -> void:
 	var p := _player()
+	var from_ship := _ship_part()
+	if p != null and from_ship != null and Game.ship_parts.take(from_ship):
+		var old := p.suit.equip(from_ship)       # what was worn goes into the ship's store
+		if old != null:
+			Game.ship_parts.add(old)
+		p.refresh_stats()
+		Save.request_save()
+		_sel_ship = Vector2i(-1, -1)
+		_sel_worn = from_ship.type
+		_refresh()
+		return
 	if p == null or _sel_pack < 0 or _sel_pack >= p.pack.items.size():
 		return
 	var type := p.pack.items[_sel_pack].type
@@ -156,10 +199,26 @@ func _on_equip() -> void:
 		_refresh()
 
 
+func _on_fuse() -> void:
+	var item := _ship_part()
+	if item == null:
+		return
+	var made := Game.ship_parts.fuse(item, Game.t.fuse_costs())
+	if made != null:
+		Save.request_save()
+		_sel_ship = Vector2i(_sel_ship.x, made.rarity)      # follow the new part
+		_refresh()
+
+
 func _refresh() -> void:
 	var p := _player()
 	_button.text = "PACK" if p == null or p.pack.items.is_empty() else "PACK %d" % p.pack.items.size()
-	_equip.visible = _sel_pack >= 0 and _selected() != null
+	var from_ship := _ship_part()
+	_equip.visible = (_sel_pack >= 0 and _selected() != null) or from_ship != null
+	_fuse.visible = from_ship != null and Game.ship_parts.can_fuse(from_ship, Game.t.fuse_costs())
+	if _fuse.visible:
+		_fuse.text = "FUSE %d" % PartStore.fuse_cost(from_ship, Game.t.fuse_costs())
+		_layout()
 	_panel.queue_redraw()
 
 
@@ -176,7 +235,14 @@ func _layout() -> void:
 	_back.position = Vector2(view.x - inset.x - 3.0 - _back.size.x, inset.y + 3.0)
 	_equip.custom_minimum_size = _button.custom_minimum_size
 	_equip.size = Vector2.ZERO
-	_equip.position = Vector2(view.x - inset.x - MARGIN - 4.0 - _equip.size.x, view.y - MARGIN - CARD_H * 0.5 - _equip.size.y * 0.5)
+	_fuse.custom_minimum_size = _button.custom_minimum_size
+	_fuse.size = Vector2.ZERO
+	var buttons_x := view.x - inset.x - MARGIN - 4.0
+	if _fuse.visible:                            # EQUIP over FUSE, both inside the card
+		_equip.position = Vector2(buttons_x - _equip.size.x, view.y - MARGIN - CARD_H + 3.0)
+		_fuse.position = Vector2(buttons_x - _fuse.size.x, view.y - MARGIN - 3.0 - _fuse.size.y)
+	else:
+		_equip.position = Vector2(buttons_x - _equip.size.x, view.y - MARGIN - CARD_H * 0.5 - _equip.size.y * 0.5)
 	_panel.queue_redraw()
 
 
@@ -204,6 +270,18 @@ func _cell_rect(index: int) -> Rect2:
 	return Rect2(_grid_at() + Vector2(index % cols, index / cols) * CELL, CELL - Vector2(2.0, 2.0))
 
 
+## Top-left of the ship's store: under the pack's cells.
+func _ship_at() -> Vector2:
+	var p := _player()
+	var shown := 12 if p == null else maxi(p.pack.slots, p.pack.items.size())
+	var rows := ceili(shown / float(_grid_columns()))
+	return _grid_at() + Vector2(0.0, rows * CELL.y + 9.0)
+
+
+func _ship_rect(type_index: int, rarity: int) -> Rect2:
+	return Rect2(_ship_at() + Vector2(type_index * SHIP_CELL.x, SHIP_HEAD + rarity * SHIP_CELL.y), SHIP_CELL)
+
+
 func _on_panel_input(event: InputEvent) -> void:
 	var press := false
 	var at := Vector2.ZERO
@@ -220,14 +298,24 @@ func _on_panel_input(event: InputEvent) -> void:
 		if _slot_rect(type).grow(3.0).has_point(at) and p.suit.item(type) != null:
 			_sel_worn = type
 			_sel_pack = -1
+			_sel_ship = Vector2i(-1, -1)
 			_refresh()
 			return
 	for i in p.pack.items.size():
 		if _cell_rect(i).has_point(at):
 			_sel_pack = i
 			_sel_worn = &""
+			_sel_ship = Vector2i(-1, -1)
 			_refresh()
 			return
+	for ti in Item.TYPES.size():
+		for r in Rarity.COUNT:
+			if _ship_rect(ti, r).has_point(at) and Game.ship_parts.count(Item.make(Item.TYPES[ti], r)) > 0:
+				_sel_ship = Vector2i(ti, r)
+				_sel_worn = &""
+				_sel_pack = -1
+				_refresh()
+				return
 
 
 func _draw_panel() -> void:
@@ -278,6 +366,23 @@ func _draw_panel() -> void:
 				_panel.draw_rect(frame_r.grow(1.0), t.color_astronaut, false, 1.0)
 		elif i < p.pack.slots:
 			_panel.draw_rect(Rect2(r.position + Vector2(8.0, 8.0), Vector2(4.0, 4.0)), t.color_dim, false, 1.0)
+	# --- the ship's store: a pictogram for each kind, then a count in each colour
+	var ship := _ship_at()
+	_panel.draw_string(font, Vector2(ship.x, ship.y - 2.0), "IN THE SHIP  %d" % Game.ship_parts.total() + ("" if p.at_ship else "   (GO TO THE SHIP TO USE THESE)"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	for ti in Item.TYPES.size():
+		_panel.draw_texture(_empty[Item.TYPES[ti]], ship + Vector2(ti * SHIP_CELL.x + 3.0, 1.0))
+		for r in Rarity.COUNT:
+			var cell := _ship_rect(ti, r)
+			var n := Game.ship_parts.count(Item.make(Item.TYPES[ti], r))
+			var rc := Rarity.color(t, r)
+			if n == 0:
+				_panel.draw_rect(Rect2(cell.get_center() - Vector2.ONE, Vector2(2.0, 2.0)), Color(rc, 0.3))
+			else:
+				var label := str(n)
+				var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
+				_panel.draw_string(font, Vector2(cell.get_center().x - w * 0.5, cell.end.y - 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, rc)
+			if Vector2i(ti, r) == _sel_ship:
+				_panel.draw_rect(cell.grow(-0.5), t.color_astronaut, false, 1.0)
 	# --- the card
 	var card := Rect2(grid.x, view.y - MARGIN - CARD_H, view.x - MARGIN - grid.x, CARD_H)
 	_panel.draw_rect(card, t.color_dim, false, 1.0)
@@ -300,6 +405,16 @@ func _draw_panel() -> void:
 		_panel.draw_string(font, Vector2(tx, card.position.y + 38.0), more, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 	if _sel_worn != &"":
 		_panel.draw_string(font, Vector2(tx, card.position.y + 51.0), "WORN", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	elif _sel_ship.x >= 0:
+		# How fusing stands for this kind: what it costs and what it makes, or that this is as far as it goes.
+		var have := Game.ship_parts.count(item)
+		var cost := PartStore.fuse_cost(item, t.fuse_costs())
+		var line := "%d IN THE SHIP" % have
+		if cost > 0:
+			line += ".  %d FUSE INTO 1 %s" % [cost, Rarity.NAMES[item.rarity + 1]]
+		elif item.rarity < Rarity.LEGENDARY:
+			line += ".  LEGENDARY CANNOT BE MADE, ONLY FOUND"
+		_panel.draw_string(font, Vector2(tx, card.position.y + 51.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 
 
 func _pips(at: Vector2, rarity: int) -> void:

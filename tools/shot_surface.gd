@@ -74,10 +74,16 @@ func _physics_process(_d: float) -> bool:
 		suit.equip(Item.make(&"laser", Rarity.EPIC))
 		suit.equip(Item.make(&"jetpack", Rarity.UNCOMMON))
 		suit.equip(Item.make(&"battery", Rarity.RARE))
+		var ship: PartStore = game.get("ship_parts")
+		for i in 14:
+			ship.add(Item.make(Item.TYPES[i % Item.TYPES.size()], i % 4), 1 + i % 6)
 		var hub := _surf.get_node("Hub")
 		hub.call("toggle")
-		hub.set("_sel_pack", 4)
+		hub.set("_sel_pack", -1)
+		hub.set("_sel_ship", Vector2i(1, 0))
 		hub.call("_refresh")
+	if _hub and _tick == 90:
+		_surf.get_node("Hub").call("_refresh")      # after the pack has been unloaded, if he is at the ship
 	var here := WorldCoords.px_to_cell(a.position)
 	var kinds: Array[int] = [WorldGen.Tile.ORE, WorldGen.Tile.ICE, WorldGen.Tile.CRYSTAL]
 	for n in (_drops if _hold.y == -99999 else 0):

@@ -5,6 +5,7 @@ class_name SaveIO
 ##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0,
 ##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
 ##                 "stored": { "ore": 57 },           what the ship holds
+##                 "ship_parts": { "laser:2": 4 },    and its components (PartStore.to_data(); absent in early version 2 saves)
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
 ##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
 ##   edits.bin   WorldEdits.to_bytes()

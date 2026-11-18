@@ -59,6 +59,9 @@ var loot: LootGen:
 			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table)
 		return loot
 
+## The ship's store of components (unloaded packs; fusing happens here). Saved.
+var ship_parts := PartStore.new()
+
 var edits: WorldEdits:
 	get:
 		if edits == null:

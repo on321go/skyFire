@@ -28,7 +28,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
 | 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | All of it; closed 2026-11-17 | Yes (`tech-spec-m2.md`) |
-| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); steps 1 to 7 of 11 (2026-11-18) | Yes (`tech-spec-m3.md`) |
+| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); steps 1 to 8 of 11 (2026-11-18) | Yes (`tech-spec-m3.md`) |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
 | 6 | Space | Asteroids, derelicts, second and third planets, spacewalks | Nothing | No |

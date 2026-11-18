@@ -51,6 +51,9 @@ class_name Tunables extends Resource
 @export var scanner_radius_tiles: float = 5.0   # a bare suit sees a common glint from this far, through rock
 @export var pack_slots: int = 12             # components a bare suit carries
 @export var pack_stack: int = 100            # of each resource (the bible's 20 filled in minutes; Joey, 2026-11-18)
+@export var fuse_common: int = 3              # this many grey parts of a kind fuse into a green one
+@export var fuse_uncommon: int = 5            # green into blue
+@export var fuse_rare: int = 8                # blue into purple; nothing fuses into orange
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
 @export_group("Feedback")
@@ -96,3 +99,8 @@ class_name Tunables extends Resource
 @export var color_epic: Color = Color("c070ff")
 @export var color_legendary: Color = Color("ff9d3a")
 @export var astronaut_look: int = 1          # AstronautSpriteBuilder.Look the player starts in: 0 blue, 1 white outline, 2 white solid
+
+
+## What fusing costs, by the rarity of the parts going in (PartStore.fuse_cost).
+func fuse_costs() -> PackedInt32Array:
+	return [fuse_common, fuse_uncommon, fuse_rare]

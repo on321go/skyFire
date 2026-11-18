@@ -21,6 +21,7 @@ var suit := Suit.new()             # what this player is wearing
 var stats: SuitStats
 var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
+var at_ship: bool = false          # within reach of a recharge point this tick: the ship's store can be used
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
 ## Which AstronautSpriteBuilder.Look is worn. All three exist; unlocking them is not built yet.
@@ -145,9 +146,11 @@ func _physics_process(delta: float) -> void:
 	#    trickle everywhere so nobody is ever stranded underground
 	_scan(t)
 	var rate := t.recharge_trickle
+	at_ship = false
 	for point in Game.recharge_points:
 		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
 			rate = maxf(rate, t.recharge_pod)
+			at_ship = true
 			_unload()
 	if _near_glow:
 		rate = maxf(rate, t.recharge_glow)
@@ -158,9 +161,11 @@ func _physics_process(delta: float) -> void:
 	_animate(delta, t)
 
 
-## Home: whatever resources the pack holds go into the ship.
+## Home: whatever the pack holds, resources and parts, goes into the ship.
 func _unload() -> void:
-	var any := false
+	var any := not pack.items.is_empty()
+	for item in pack.take_items():
+		Game.ship_parts.add(item)
 	for kind in Pack.RESOURCES:
 		var n := pack.take_resource(kind)
 		if n > 0:

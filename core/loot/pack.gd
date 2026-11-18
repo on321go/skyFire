@@ -5,7 +5,6 @@ class_name Pack extends RefCounted
 ## holds and simply takes nothing more until there is room.
 
 const RESOURCES: Array[StringName] = [&"ore", &"ice", &"crystal"]
-const FUSE_COUNT := 3
 
 var slots: int = 12            # components
 var stack: int = 20            # of each resource
@@ -35,6 +34,13 @@ func take_resource(kind: StringName) -> int:
 	var had := resource(kind)
 	_resources.erase(kind)
 	return had
+
+
+## Empties the pack of components and returns them (unloading at the ship).
+func take_items() -> Array[Item]:
+	var out := items.duplicate()
+	items.clear()
+	return out
 
 
 ## The save's form: { "resources": { "ore": 12 }, "items": [["laser", 2], ...] }.
@@ -87,38 +93,3 @@ func equip(index: int, suit: Suit) -> bool:
 	else:
 		items[index] = old
 	return true
-
-
-## How many of this component the pack and the suit hold together.
-func count_of(item: Item, suit: Suit) -> int:
-	var n := 0
-	for held in items:
-		if held.same_as(item):
-			n += 1
-	if item.same_as(suit.item(item.type)):
-		n += 1
-	return n
-
-
-func can_fuse(item: Item, suit: Suit) -> bool:
-	return item.rarity < Rarity.LEGENDARY and count_of(item, suit) >= FUSE_COUNT
-
-
-## Three of the same type and colour become one of the next colour. Copies in the pack are
-## used first; if the one being worn is needed, the new part is worn in its place, otherwise
-## it goes in the pack (there is always room: three came out). Returns the new part, or
-## null if there were not three or it was orange.
-func fuse(item: Item, suit: Suit) -> Item:
-	if not can_fuse(item, suit):
-		return null
-	var used := 0
-	for i in range(items.size() - 1, -1, -1):
-		if used < FUSE_COUNT and items[i].same_as(item):
-			items.remove_at(i)
-			used += 1
-	var made := Item.make(item.type, item.rarity + 1)
-	if used < FUSE_COUNT:
-		suit.equip(made)
-	else:
-		items.append(made)
-	return made
