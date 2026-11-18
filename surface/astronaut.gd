@@ -13,6 +13,7 @@ signal ring_wrapped(shift_px: float)
 var player_id: int = 0
 var input := PlayerInput.new()
 var energy: float = 0.0
+var pack := Pack.new()             # what this player is carrying (tech spec M3 section 6)
 var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
@@ -52,6 +53,7 @@ func _ready() -> void:
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
 	set_energy(Game.t.energy_max)
+	pack.set_capacity(Game.t.pack_slots, Game.t.pack_stack)
 	Events.tile_changed.connect(_on_tile_changed)
 
 

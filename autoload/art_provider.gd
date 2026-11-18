@@ -50,6 +50,8 @@ func _ready() -> void:
 	_textures[BG_NEAR] = ImageTexture.create_from_image(
 		BackgroundBuilder.ridge(BG_WIDTH, 80, 22, 34, 76, 14, 28, 64, t.color_line.darkened(0.25), t.color_dim, t.color_bg))
 	_textures[GLINT] = ImageTexture.create_from_image(TileAtlasBuilder.glint_image(t.color_astronaut))
+	for kind in Pack.RESOURCES:
+		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))
 	_build_wrecks()
 
 
@@ -141,6 +143,15 @@ func astronaut(look: int) -> Texture2D:
 
 func astronaut_arm(look: int) -> Texture2D:
 	return _textures[_arm_id(look)]
+
+
+## A resource as a pickup and on the HUD (ItemIconBuilder.RESOURCE_SIZE square).
+func resource_icon(kind: StringName) -> Texture2D:
+	return _textures[_resource_id(kind)]
+
+
+func _resource_id(kind: StringName) -> StringName:
+	return StringName("resource_%s" % kind)
 
 
 func _astronaut_id(look: int) -> StringName:

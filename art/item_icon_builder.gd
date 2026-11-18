@@ -117,6 +117,48 @@ static func build_image(type: StringName, frame: Color, ink: Color, bg: Color) -
 	return img
 
 
+# Resource pickups, as they lie on the ground and as the HUD shows them.
+# '#' is the line colour, 'o' the bright one.
+const RESOURCE_SIZE := 6
+const RESOURCES: Dictionary[StringName, PackedStringArray] = {
+	&"ore": [        # a lump with a glint
+		".###..",
+		"####o.",
+		"#o####",
+		"######",
+		".####.",
+		"......",
+	],
+	&"ice": [        # a hollow shard
+		"..#...",
+		".#o#..",
+		"#o..#.",
+		"#...#.",
+		".#.#..",
+		"..#...",
+	],
+	&"crystal": [    # a bright gem
+		".oo...",
+		"oooo..",
+		"o#oo..",
+		"oo#o..",
+		".oo...",
+		"..o...",
+	],
+}
+
+
+## A resource's picture, RESOURCE_SIZE square.
+static func resource_image(kind: StringName, line: Color, bright: Color) -> Image:
+	var img := Image.create_empty(RESOURCE_SIZE, RESOURCE_SIZE, false, Image.FORMAT_RGBA8)
+	var rows: PackedStringArray = RESOURCES.get(kind, PackedStringArray())
+	for y in rows.size():
+		for x in rows[y].length():
+			if rows[y][x] != ".":
+				img.set_pixel(x, y, line if rows[y][x] == "#" else bright)
+	return img
+
+
 ## The pips for a rarity, left to right, PIPS_W x PIP. Clear where there is no pip.
 static func pips_image(rarity: int, c: Color) -> Image:
 	var img := Image.create_empty(PIPS_W, PIP, false, Image.FORMAT_RGBA8)

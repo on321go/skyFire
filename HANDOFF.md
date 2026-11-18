@@ -15,7 +15,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | --- | --- |
 | 1. Definitions and icons | Done (2026-11-18). Joey on the sheet: "The colors look fine to me, but I will know for sure when I see them in the game"; the scanner pictogram "is identifiable", to be adjusted if the kids do not think so. **So the colours are provisional until step 4 puts glints in the game** |
 | 2. Pack, suit, stats | Done (2026-11-18): pure models and tests; nothing in the game reads them yet |
-| 3. Resource pickups | Not started |
+| 3. Resource pickups | Built (2026-11-18), seen as stills only. **Joey has not played it**: his check is "dig ore, walk over it, the count goes up" |
 | 4. Buried components | Not started |
 | 5. Hub | Not started |
 | 6. Save version 2 | Not started |
@@ -63,6 +63,37 @@ until steps 3 to 5.
 - `Tunables` has a **Loot** group: `scanner_radius_tiles` 5, `pack_slots` 12, `pack_stack`
   20. They will appear in the tuning panel, which nobody has looked at since.
 - `tests/test_pack.gd`, `tests/test_suit_stats.gd`.
+
+**Step 3, resource pickups (2026-11-18).**
+- `TileDef.drops` / `drop_count`: ore, ice and crystal tiles drop one of themselves.
+- `surface/pickups.gd` (`Pickups`, a node in `surface.tscn` before the astronaut) holds
+  every `Pickup` (`surface/pickup.gd`, plain data) and moves and draws them all. A broken
+  tile throws its pickup out with a hop; it falls against world data (`Game.is_solid`, so
+  loaded chunks do not matter), rests, bobs, and wakes if the ground near it changes.
+  Within `Tunables.pickup_radius_tiles` (1.5) of a player whose pack has room it slides
+  to them and is collected (`Events.resource_collected`), with the break click at a high
+  pitch. With no room it stays put and `Events.pack_full` fires at most every 6 s.
+  Constants at the top of the file.
+- `Astronaut.pack` (a `Pack`), sized from `Tunables` when the scene starts (a change to
+  `pack_stack` in the panel needs New game until `SuitStats` is wired in at step 5).
+- HUD: a third line, icon and count for ore, ice and crystal; a count shows white for
+  0.6 s when it goes up (the spec said a "+1" beside it; this is simpler), and PACK FULL
+  after them for 2 s. The debug stats moved down 9 px.
+- Art: `ItemIconBuilder.resource_image()` (6 x 6: a lump, a hollow shard, a bright gem),
+  through `ArtProvider.resource_icon(kind)`.
+- **`tools/shot_surface.gd`: real stills of the digging game** (the same virtual-display
+  trick as `shot_toy.gd`; command at the top of the file). It drops and breaks ore, ice
+  and crystal beside the astronaut and can walk him over them.
+- `tools/smoke.gd` drops an ore tile over the astronaut and checks it reaches the pack.
+- **Not saved yet:** the pack and pickups on the ground are lost when the game closes,
+  until step 6.
+- **Seen as stills:** the three pickups lying on the ground, the HUD line, the count at 1
+  and at 19 after walking through a pile. **Not seen or heard:** the hop, the slide, the
+  bob, the white flash, the sound, PACK FULL, anything on a phone. A pickup is 6 px, about
+  a third of a tile: small on a phone, to be judged there.
+- **Open, raised with Joey:** stacks of 20 fill in a couple of minutes of ore, and this
+  milestone has nothing to spend resources on (decision 4), so every later ore tile leaves
+  litter and PACK FULL. Offered: unloading into the ship when the player comes home.
 
 **After step 2 (Joey, 2026-11-18): a shield, and laser range.** "We should probably add
 a shield component to the list, so we have protection from attacks. Laser I assume will
@@ -209,7 +240,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next is step 3, resource pickups**: the first thing the testers can feel.
+table at the top. **Next: Joey plays step 3 (resource pickups) and answers the full-stack question recorded
+under it; then step 4, buried components.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

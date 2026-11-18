@@ -23,3 +23,8 @@ theme_override_font_sizes/font_size = 8
 layout_mode = 3
 anchors_preset = 0
 mouse_filter = 2
+
+[node name="Pack" type="Control" parent="."]
+layout_mode = 3
+anchors_preset = 0
+mouse_filter = 2

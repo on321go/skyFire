@@ -10,3 +10,5 @@ class_name TileDef extends Resource
 @export var sparkle: bool = false      # ore glint
 @export var break_pitch: float = 1.0   # playback pitch of the break click
 @export var energy: float = 0.0        # suit energy gained by the player who breaks it
+@export var drops: StringName = &""    # the resource it leaves as a pickup when broken (one of Pack.RESOURCES), or nothing
+@export var drop_count: int = 1

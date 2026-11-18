@@ -20,3 +20,9 @@ signal section_progress(player: int, id: StringName, progress: float)
 ## player, 0 (out of range) to Salvage.SIGNAL_BARS. No direction. -1 when none are left.
 @warning_ignore("unused_signal")
 signal section_signal(player: int, bars: int)
+## A player picked up some of a resource; `total` is what their pack now holds of it.
+@warning_ignore("unused_signal")
+signal resource_collected(player: int, kind: StringName, total: int)
+## A player is standing on something their pack has no room for. Not fired every tick.
+@warning_ignore("unused_signal")
+signal pack_full(player: int)

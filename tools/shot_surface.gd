@@ -1,0 +1,54 @@
+extends SceneTree
+## Debug: real pictures of the digging game, as tools/shot_toy.gd does for the launch toy.
+## Needs a GL context; on the assistant's Linux shell that is a virtual display:
+##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
+##       --resolution 1920x1080 --fixed-fps 60 -s res://tools/shot_surface.gd -- --at=140,200
+## Stands at the start. At tick 100 it puts an ore, an ice and a crystal tile in the air to the
+## astronaut's left and breaks them at tick 110 (--drops=N does that N times over, to fill a
+## pack), then writes debug_out/surface_<tick>.png for each tick in --at. --walk makes the
+## astronaut walk left from tick 130. Saves are switched off for the run.
+## A still shows layout and art, not motion or sound: those need a person.
+var _surf: Node2D
+var _tick := 0
+var _shots := {}
+var _want := -1
+var _drops := 1
+var _walk := false
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--drops="):
+			_drops = a.get_slice("=", 1).to_int()
+		if a == "--walk":
+			_walk = true
+		if a.begins_with("--at="):
+			for v in a.get_slice("=", 1).split(","):
+				_shots[v.to_int()] = true
+	root.get_node("Game").set("saves_enabled", false)
+	_surf = (load("res://surface/surface.tscn") as PackedScene).instantiate()
+	root.add_child(_surf)
+	RenderingServer.frame_post_draw.connect(_snap)
+func _physics_process(_d: float) -> bool:
+	_tick += 1
+	var game := root.get_node("Game")
+	var a: Node2D = _surf.get_node("Astronaut")
+	(_surf.get("_input_source") as Node).set("input", null)
+	var inp: PlayerInput = a.get("input")
+	inp.move = Vector2(-1.0, 0.0) if _walk and _tick >= 130 else Vector2.ZERO
+	var here := WorldCoords.px_to_cell(a.position)
+	var kinds: Array[int] = [WorldGen.Tile.ORE, WorldGen.Tile.ICE, WorldGen.Tile.CRYSTAL]
+	for n in _drops:
+		for i in kinds.size():
+			var cell := here + Vector2i(-3 - i * 2 - (n % 3), -2 - n / 3)
+			if _tick == 100:
+				game.call("set_tile", cell, kinds[i], -1)
+			if _tick == 110:
+				game.call("set_tile", cell, WorldGen.Tile.AIR, 0)
+	if _shots.has(_tick):
+		_want = _tick
+		_shots.erase(_tick)
+	return _shots.is_empty() and _want < 0 and _tick > 120
+func _snap() -> void:
+	if _want < 0:
+		return
+	root.get_texture().get_image().save_png("res://debug_out/surface_%04d.png" % _want)
+	_want = -1

@@ -65,7 +65,7 @@ func _on_ring_wrapped(shift_px: float, who: Astronaut) -> void:
 
 func _place_stats() -> void:
 	_stats.visible = OS.is_debug_build()
-	_stats.position = Game.safe_inset() + Vector2(4.0, 31.0)      # under the energy bar and the two ship-parts lines
+	_stats.position = Game.safe_inset() + Vector2(4.0, 40.0)      # under the energy bar, the two ship-parts lines and the pack line
 
 
 func _on_tile_changed(_cell: Vector2i, _old_id: int, new_id: int, by: int) -> void:

@@ -39,6 +39,9 @@ func _physics_process(_delta: float) -> bool:
 	_inp.jump_held = false
 	_inp.move = Vector2.ZERO
 	_inp.aim = Vector2.ZERO
+	if _tick == 31 or _tick == 32:           # a pickup: an ore tile over the astronaut's head, then broken
+		var over := WorldCoords.px_to_cell(_a.position) + Vector2i(0, -3)
+		_game.call("set_tile", over, WorldGen.Tile.ORE if _tick == 31 else WorldGen.Tile.AIR, -1 if _tick == 31 else 0)
 	if _tick < 270:                         # tunnel left through whatever is there
 		_inp.move.x = -1.0
 		_inp.aim = Vector2(-1.0, 0.12)
@@ -61,6 +64,11 @@ func _physics_process(_delta: float) -> bool:
 		print("smoke: %d edits, %d live chunks, %d cells out of step with world state" % [edits, live, bad])
 		if edits == 0 or live == 0:
 			printerr("smoke: the laser broke nothing, or no chunks loaded")
+			bad += 1
+		var ore := (_a.get("pack") as Pack).resource(&"ore")
+		print("smoke: %d ore in the pack" % ore)
+		if ore < 1:
+			printerr("smoke: the ore dropped over the astronaut was not picked up")
 			bad += 1
 		quit(mini(bad, 125))
 		return true

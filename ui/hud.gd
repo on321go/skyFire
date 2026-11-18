@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## HUD (tech spec section 8): one energy bar top-left; under it the count of ship parts dug
 ## out with the detector's signal bars beside it, and, next to a part that still needs
-## digging, its name and how far along it is; the seed in debug builds.
+## digging, its name and how far along it is; then what the pack holds of each resource
+## (tech spec M3 section 6); the seed in debug builds.
 ## Follows one player id; listens to Events and never polls the astronaut.
 
 const BAR_SIZE := Vector2(48.0, 6.0)
@@ -20,10 +21,19 @@ var _total: int = 0
 var _bars: int = 0              # detector signal, 0 to SIGNAL_BARS; -1 hides it (no parts left)
 var _beside := ""               # "NOSE 45%" while next to a part that is not dug out yet
 
+const PACK_AT := Vector2(0.0, 23.0)      # from the top-left of the energy bar: under the two parts lines
+const PACK_STEP := 26.0         # px from one resource's icon to the next
+const PACK_FLASH_S := 0.6       # a count shows white this long after it goes up
+const PACK_FULL_S := 2.0        # how long PACK FULL shows
+var _counts: Dictionary[StringName, int] = {}
+var _count_flash: Dictionary[StringName, float] = {}
+var _full_s: float = 0.0
+
 @onready var _bar: Control = $Bar
 @onready var _seed: Label = $Seed
 @onready var _parts: Label = $Parts
 @onready var _signal: Control = $Signal
+@onready var _pack: Control = $Pack
 
 
 func _ready() -> void:
@@ -33,6 +43,9 @@ func _ready() -> void:
 	Events.section_progress.connect(_on_section_progress)
 	Events.section_signal.connect(_on_section_signal)
 	_signal.draw.connect(_draw_signal)
+	Events.resource_collected.connect(_on_resource_collected)
+	Events.pack_full.connect(_on_pack_full)
+	_pack.draw.connect(_draw_pack)
 	_bar.draw.connect(_draw_bar)
 	_parts.add_theme_color_override(&"font_color", Game.t.color_line)
 	_total = Game.edits.sampler.structures.placements.size() - 1     # every section but the base
@@ -50,6 +63,7 @@ func _layout() -> void:
 	_seed.position = at + Vector2(BAR_SIZE.x + 4.0, -3.0)
 	_parts.position = at + Vector2(0.0, BAR_SIZE.y - 1.0)
 	_signal.position = _parts.position + SIGNAL_AT
+	_pack.position = at + PACK_AT
 
 
 func _show_parts() -> void:
@@ -91,6 +105,45 @@ func _on_section_uncovered(_id: StringName, done: int, total: int) -> void:
 	_flash = create_tween()
 	_flash.tween_interval(PARTS_FLASH_S)
 	_flash.tween_callback(_parts.add_theme_color_override.bind(&"font_color", Game.t.color_line))
+
+
+func _on_resource_collected(player: int, kind: StringName, total: int) -> void:
+	if player != player_id:
+		return
+	_counts[kind] = total
+	_count_flash[kind] = PACK_FLASH_S
+	_pack.queue_redraw()
+
+
+func _on_pack_full(player: int) -> void:
+	if player == player_id:
+		_full_s = PACK_FULL_S
+		_pack.queue_redraw()
+
+
+func _process(delta: float) -> void:
+	var live := _full_s > 0.0
+	_full_s = maxf(0.0, _full_s - delta)
+	for kind: StringName in _count_flash:
+		live = live or _count_flash[kind] > 0.0
+		_count_flash[kind] = maxf(0.0, _count_flash[kind] - delta)
+	if live:
+		_pack.queue_redraw()
+
+
+## Each resource's icon and how many the pack holds; a count shows white just after it
+## goes up. PACK FULL after them while it applies.
+func _draw_pack() -> void:
+	var font := ThemeDB.fallback_font
+	var x := 0.0
+	for kind in Pack.RESOURCES:
+		_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, 0.0))
+		var bright: bool = _count_flash.get(kind, 0.0) > 0.0
+		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_counts.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
+				Game.t.color_astronaut if bright else Game.t.color_line)
+		x += PACK_STEP
+	if _full_s > 0.0:
+		_pack.draw_string(font, Vector2(x, 6.0), "PACK FULL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
 
 
 func _on_energy_changed(player: int, value: float) -> void:

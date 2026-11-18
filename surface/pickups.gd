@@ -1,0 +1,166 @@
+class_name Pickups extends Node2D
+## Every pickup in the world (tech spec M3 section 5). A tile that drops something throws
+## it out with a hop when it breaks; it falls, comes to rest, and slides to a player who
+## comes within Tunables.pickup_radius_tiles, if their pack has room. No tapping.
+## Nothing is ever destroyed: what a pack cannot take stays where it lies.
+## Pickups collide with world data (Game.is_solid), not with chunks, so they behave the
+## same whether or not their chunk is loaded. One node draws them all.
+
+const HALF := 3.0                 # half a pickup's size, px
+const HOP := Vector2(34.0, -80.0) # thrown up to this fast sideways, and this fast upward
+const BOUNCE := 0.3               # share of speed kept bouncing off a wall
+const PULL_AFTER_S := 0.25        # a fresh pickup is left alone this long, so the hop is seen
+const PULL_SPEED := 170.0         # px/s toward the player
+const TAKE_DIST := 7.0            # px from the player's middle at which it is collected
+const WAKE_DIST := 1.5            # tiles: a tile changing this close sets a resting pickup falling again
+const FULL_REPEAT_S := 6.0        # PACK FULL is said at most this often
+const BOB_PX := 1.0
+
+var list: Array[Pickup] = []
+var _full_in: Dictionary[int, float] = {}
+var _blip: AudioStreamPlayer
+
+
+func _ready() -> void:
+	Events.tile_changed.connect(_on_tile_changed)
+	_blip = AudioStreamPlayer.new()
+	_blip.stream = SfxBuilder.click()
+	_blip.max_polyphony = 4
+	add_child(_blip)
+
+
+## Drops `count` of a resource at a world position, with a hop.
+func drop_resource(kind: StringName, count: int, at: Vector2) -> Pickup:
+	var p := Pickup.new()
+	p.resource = kind
+	p.count = count
+	p.pos = at
+	p.vel = Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
+	list.append(p)
+	return p
+
+
+func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, _by: int) -> void:
+	var centre := WorldCoords.cell_center_px(cell)
+	for p in list:                                   # the ground may have gone from under it
+		if p.resting and Game.ring_distance(p.pos, centre) < WAKE_DIST * WorldCoords.TILE_PX:
+			p.resting = false
+	if new_id != WorldGen.Tile.AIR:
+		return
+	var def := Game.tile_def(old_id)
+	if def.drops != &"":
+		drop_resource(def.drops, def.drop_count, centre)
+
+
+func _physics_process(delta: float) -> void:
+	var t := Game.t
+	var ring := float(Game.planet.ring_px())
+	for player: int in _full_in:
+		_full_in[player] = maxf(0.0, _full_in[player] - delta)
+	var taken: Array[Pickup] = []
+	for p in list:
+		p.age += delta
+		var who := _puller(p, t)
+		p.pulled = who != null
+		if who != null:
+			var to := _toward(p.pos, who.position, ring)
+			if to.length() <= TAKE_DIST:
+				_take(p, who)
+				taken.append(p)
+				continue
+			p.pos += to.normalized() * minf(PULL_SPEED * delta, to.length())
+			p.vel = Vector2.ZERO
+			p.resting = false
+		elif not p.resting:
+			_fall(p, delta, t)
+		p.pos.x = fposmod(p.pos.x, ring)
+	for p in taken:
+		list.erase(p)
+	queue_redraw()
+
+
+## The nearest player close enough to pull this pickup in and with room for it, or null.
+func _puller(p: Pickup, t: Tunables) -> Astronaut:
+	if p.age < PULL_AFTER_S:
+		return null
+	var best: Astronaut = null
+	var best_d := t.pickup_radius_tiles * WorldCoords.TILE_PX
+	for player in Game.players:
+		var d := Game.ring_distance(p.pos, player.position)
+		if d > best_d:
+			continue
+		if not _fits(p, player):
+			if _full_in.get(player.player_id, 0.0) == 0.0:
+				_full_in[player.player_id] = FULL_REPEAT_S
+				Events.pack_full.emit(player.player_id)
+			continue
+		best = player
+		best_d = d
+	return best
+
+
+func _fits(p: Pickup, player: Astronaut) -> bool:
+	if p.item != null:
+		return player.pack.has_room()
+	return player.pack.resource(p.resource) < player.pack.stack
+
+
+func _take(p: Pickup, player: Astronaut) -> void:
+	if p.item != null:
+		player.pack.add_item(p.item)
+	else:
+		var left := player.pack.add_resource(p.resource, p.count)
+		Events.resource_collected.emit(player.player_id, p.resource, player.pack.resource(p.resource))
+		if left > 0:                                 # only part of it fitted: the rest stays on the ground
+			drop_resource(p.resource, left, p.pos)
+	_blip.volume_db = Game.t.sfx_volume_db
+	_blip.pitch_scale = 2.2
+	_blip.play()
+
+
+## Gravity, then a move of one axis at a time against the world's tiles.
+func _fall(p: Pickup, delta: float, t: Tunables) -> void:
+	p.vel.y = minf(p.vel.y + Game.planet.gravity * delta, t.max_fall)
+	var x := p.pos.x + p.vel.x * delta
+	if _solid_at(Vector2(x + signf(p.vel.x) * HALF, p.pos.y)):
+		p.vel.x = -p.vel.x * BOUNCE
+	else:
+		p.pos.x = x
+	var y := p.pos.y + p.vel.y * delta
+	if p.vel.y >= 0.0 and _solid_at(Vector2(p.pos.x, y + HALF)):
+		# Rest on top of the tile it met.
+		p.pos.y = floorf((y + HALF) / WorldCoords.TILE_PX) * WorldCoords.TILE_PX - HALF
+		p.vel = Vector2.ZERO
+		p.resting = true
+	elif p.vel.y < 0.0 and _solid_at(Vector2(p.pos.x, y - HALF)):
+		p.vel.y = 0.0
+	else:
+		p.pos.y = y
+
+
+func _solid_at(px: Vector2) -> bool:
+	return Game.is_solid(WorldCoords.px_to_cell(px))
+
+
+## From a to b the short way round the ring.
+func _toward(a: Vector2, b: Vector2, ring: float) -> Vector2:
+	return Vector2(fposmod(b.x - a.x + ring * 0.5, ring) - ring * 0.5, b.y - a.y)
+
+
+func _draw() -> void:
+	var cam := get_viewport().get_camera_2d()
+	if cam == null:
+		return
+	var ring := float(Game.planet.ring_px())
+	var centre := cam.get_screen_center_position()
+	var reach := get_viewport_rect().size / cam.zoom * 0.5 + Vector2(16.0, 16.0)
+	var now := Time.get_ticks_msec() / 1000.0
+	for p in list:
+		# The copy nearest the view: it may be across the seam.
+		var at := Vector2(p.pos.x + roundf((centre.x - p.pos.x) / ring) * ring, p.pos.y)
+		if absf(at.x - centre.x) > reach.x or absf(at.y - centre.y) > reach.y or p.item != null:
+			continue
+		if p.resting:
+			at.y -= BOB_PX * (0.5 + 0.5 * sin(now * 4.0 + p.pos.x))
+		var icon := ArtProvider.resource_icon(p.resource)
+		draw_texture(icon, (at - icon.get_size() * 0.5).round())
