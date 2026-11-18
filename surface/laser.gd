@@ -12,6 +12,9 @@ enum Hit { NONE, CUT, BLOCKED }
 ## The owner's finished numbers (SuitStats): power, tier and range come from the laser worn.
 var stats: SuitStats
 var player_id: int = 0
+
+const REFUSED_REPEAT_S := 3.0   # how often the HUD is told the laser needed, while the beam stays on too-hard ground
+var _refused_at: float = -100.0
 ## Where the beam is drawn from, in this node's space: the muzzle of the gun the astronaut
 ## holds. Looks only: the cut is still measured from the origin passed to update().
 var beam_from := Vector2.ZERO
@@ -87,6 +90,10 @@ func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 	var cell := WorldCoords.wrap_cell(hit_cell, Game.planet.ring_tiles())
 	var def := Game.tile_def(Game.tile(cell))
 	if def.min_laser_tier > stats.laser_tier:
+		var need := SuitStats.rarity_for_tier(def.min_laser_tier)
+		if need >= 0 and _clock >= _refused_at + REFUSED_REPEAT_S:
+			_refused_at = _clock
+			Events.laser_refused.emit(player_id, need)
 		return Hit.BLOCKED                         # too hard: no damage; the fx teach the gate
 	var d: float = _damage.get(cell, 0.0) + delta * stats.laser_power / def.hardness_s
 	if d >= 1.0:

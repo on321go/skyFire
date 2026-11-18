@@ -19,7 +19,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 4. Buried components | Done (2026-11-18). Joey played it: "this works well, the glint and colors are fine. I love the looting process". **The five colours are accepted.** He asked for bigger parts on the ground (done: see below) |
 | 5. Hub | Done (2026-11-18). Joey played it: "This is great! The size changes worked well, the pack is awesome." Resources on the ground stay 6 px unless the kids ask |
 | 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
-| 7. Depth gate | Not started |
+| 7. Depth gate | Built (2026-11-18), seen as stills only. **Joey has not played it.** His check: a green laser cuts hard rock; and whether the outline and the banner tell him what he needs without asking |
 | 8. Fusing | Not started |
 | 9. Perks | Not started |
 | 10. Zapper and stun | Not started |
@@ -120,6 +120,32 @@ pulse.**
   again; the scanner part then has range, how long it stays lit and how soon it can be
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
+
+**Step 7, the depth gate (2026-11-18).** Joey chose step 7 as specced ("Step 7 is fine
+with me") and added the outline: "give a slight outline to the [soil] that cannot be
+affected by the [laser] with the type of laser color upgrade you need. We can have a few
+points of orange outline around the area a legendary laser is needed."
+- Tier already followed the worn laser (step 5). **Crystal is now tier 3** (`crystal.tres`):
+  a blue laser or better. Hard rock stays tier 2 (green).
+- **The outline** (`surface/gate_outline.gd`, `GateOutline`, a node in `surface.tscn`):
+  ground the first player's laser cannot cut is edged with dots in the colour of the
+  lowest laser that could (`SuitStats.rarity_for_tier()`), wherever it meets air or ground
+  the laser can deal with. Bedrock and hull are not marked. It disappears the moment a
+  good enough laser is worn. Three rows of tiles are looked at per tick, so the view is
+  gone over about eight times a second; dot spacing and inset are constants in the file.
+- **The banner:** while the beam is held on such ground, `Events.laser_refused` fires
+  every 3 s and the HUD shows, where finds are shown, the laser's icon in the colour
+  needed with "LASER NEEDED". A find's banner is not pushed aside by it.
+- **The orange he pictured cannot appear yet:** nothing in the world needs more than
+  blue, and purple and orange lasers cut the same as blue. That comes with his hardness
+  ladder (below), which the outline is ready for: it draws whatever colour a tile asks for.
+- `tests`: gate tiers of the tile defs, `rarity_for_tier`. `shot_surface.gd` gained
+  `--laser=R` and `--fire=X,Y`.
+- **Seen as stills:** green dots round hard rock with a bare suit; none with a green laser
+  worn; the green "LASER NEEDED" banner with the beam on hard rock; a patch of crystal
+  with a green laser worn, where the blue dots are hard to make out on the blue ground.
+  **Not seen:** any of it moving, or on a phone; the outline's cost on a device (measured
+  here: about a millisecond for a whole view's worth of tiles, spread over eight ticks).
 
 **A hardness ladder, Joey's idea, logged, not to be built yet (2026-11-18):** "we should
 probably have more hardness settings in the future. So, each level of laser color
@@ -379,8 +405,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: step 7, the depth gate's two leftovers (the refusal hint, crystal to tier 3), unless
-Joey wants the scanner pulse first; ask.**
+table at the top. **Next: Joey plays step 7; then he chooses between step 8 (fusing), the scanner pulse and
+the hardness ladder.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

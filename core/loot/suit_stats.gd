@@ -24,6 +24,14 @@ var pack_stack: int
 var _perks: Dictionary[StringName, bool] = {}
 
 
+## The lowest rarity of laser that reaches a tier, or -1 if none does (bedrock, hull).
+static func rarity_for_tier(tier: int) -> int:
+	for r in Rarity.COUNT:
+		if LASER_TIER[r] >= tier:
+			return r
+	return -1
+
+
 func has_perk(perk: StringName) -> bool:
 	return _perks.has(perk)
 

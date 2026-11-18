@@ -23,6 +23,10 @@ signal section_signal(player: int, bars: int)
 ## A player picked up some of a resource; `total` is what their pack now holds of it.
 @warning_ignore("unused_signal")
 signal resource_collected(player: int, kind: StringName, total: int)
+## A player's beam is on ground their laser cannot cut; `rarity` is the lowest colour of
+## laser that could. Not fired every tick, and not for ground nothing cuts.
+@warning_ignore("unused_signal")
+signal laser_refused(player: int, rarity: int)
 ## A player picked up a component; it is in their pack.
 @warning_ignore("unused_signal")
 signal item_collected(player: int, item: Item)

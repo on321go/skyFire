@@ -30,6 +30,7 @@ var _stored_s: float = 0.0
 const FOUND_S := 2.0            # a component just picked up shows this long, top middle
 var _found: Item
 var _found_s: float = 0.0
+var _found_needed: bool = false  # the banner is showing the laser that is needed, not a find
 var _counts: Dictionary[StringName, int] = {}
 var _count_flash: Dictionary[StringName, float] = {}
 var _full_s: float = 0.0
@@ -53,6 +54,7 @@ func _ready() -> void:
 	Events.pack_full.connect(_on_pack_full)
 	Events.resources_stored.connect(_on_resources_stored)
 	Events.item_collected.connect(_on_item_collected)
+	Events.laser_refused.connect(_on_laser_refused)
 	_found_box.draw.connect(_draw_found)
 	get_viewport().size_changed.connect(_layout)
 	_pack.draw.connect(_draw_pack)
@@ -131,10 +133,23 @@ func _on_item_collected(player: int, item: Item) -> void:
 		return
 	_found = item
 	_found_s = FOUND_S
+	_found_needed = false
+	_found_box.queue_redraw()
+
+
+## The beam is on ground this laser cannot cut: show the laser that would, where finds are
+## shown (tech spec M3 section 7). A find just made is not pushed aside.
+func _on_laser_refused(player: int, rarity: int) -> void:
+	if player != player_id or (_found_s > 0.0 and not _found_needed):
+		return
+	_found = Item.make(&"laser", rarity)
+	_found_s = FOUND_S
+	_found_needed = true
 	_found_box.queue_redraw()
 
 
 ## The component just picked up: its icon and pips, and its name in its rarity's colour.
+## Or the laser that is needed, with NEEDED after its name.
 func _draw_found() -> void:
 	if _found == null or _found_s <= 0.0:
 		return
@@ -142,7 +157,7 @@ func _draw_found() -> void:
 	_found_box.draw_texture(ArtProvider.item_icon(_found), Vector2.ZERO)
 	for i in Rarity.pips(_found.rarity):
 		_found_box.draw_rect(Rect2(2.0 + i * 3.0, ItemIconBuilder.SIZE + 2.0, 2.0, 2.0), c)
-	_found_box.draw_string(ThemeDB.fallback_font, Vector2(ItemIconBuilder.SIZE + 4.0, 12.0), String(_found.type).to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, c)
+	_found_box.draw_string(ThemeDB.fallback_font, Vector2(ItemIconBuilder.SIZE + 4.0, 12.0), String(_found.type).to_upper() + (" NEEDED" if _found_needed else ""), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, c)
 
 
 func _on_resources_stored(player: int) -> void:

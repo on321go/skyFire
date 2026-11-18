@@ -17,6 +17,14 @@ func test_tiles() -> void:
 	eq(DirAccess.get_files_at("res://data/tiles").size(), TILE_NAMES.size(), "no stray files in data/tiles")
 
 
+## The depth gate (tech spec M3 section 7): hard rock stops a bare laser, crystal a green one.
+func test_gate_tiers() -> void:
+	eq((load("res://data/tiles/hard_rock.tres") as TileDef).min_laser_tier, 2, "hard rock is tier 2")
+	eq((load("res://data/tiles/crystal.tres") as TileDef).min_laser_tier, 3, "crystal is tier 3")
+	for n: String in ["dirt", "rock", "ice", "ore", "glow"]:
+		eq((load("res://data/tiles/%s.tres" % n) as TileDef).min_laser_tier, 1, "%s is tier 1" % n)
+
+
 func test_planet() -> void:
 	var p := load("res://data/planets/home.tres") as PlanetDef
 	check(p != null, "home.tres loads as PlanetDef")
