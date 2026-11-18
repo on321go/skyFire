@@ -159,24 +159,6 @@ static func resource_image(kind: StringName, line: Color, bright: Color) -> Imag
 	return img
 
 
-# A component lying on the ground: a small box in its rarity's colour with a bright middle.
-const PICKUP_SIZE := 8
-
-
-static func pickup_image(frame: Color, ink: Color, bg: Color) -> Image:
-	var img := Image.create_empty(PICKUP_SIZE, PICKUP_SIZE, false, Image.FORMAT_RGBA8)
-	var last := PICKUP_SIZE - 1
-	for y in PICKUP_SIZE:
-		for x in PICKUP_SIZE:
-			var edge_x := mini(x, last - x)
-			var edge_y := mini(y, last - y)
-			if edge_x + edge_y == 0:
-				continue
-			img.set_pixel(x, y, frame if edge_x == 0 or edge_y == 0 else bg)
-	img.fill_rect(Rect2i(3, 3, 2, 2), ink)
-	return img
-
-
 ## The pips for a rarity, left to right, PIPS_W x PIP. Clear where there is no pip.
 static func pips_image(rarity: int, c: Color) -> Image:
 	var img := Image.create_empty(PIPS_W, PIP, false, Image.FORMAT_RGBA8)

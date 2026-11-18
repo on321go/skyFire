@@ -197,5 +197,12 @@ func _draw() -> void:
 			continue
 		if p.resting:
 			at.y -= BOB_PX * (0.5 + 0.5 * sin(now * 4.0 + p.pos.x))
-		var icon := ArtProvider.resource_icon(p.resource) if p.item == null else ArtProvider.item_pickup(p.item.rarity)
-		draw_texture(icon, (at - icon.get_size() * 0.5).round())
+		if p.item == null:
+			var icon := ArtProvider.resource_icon(p.resource)
+			draw_texture(icon, (at - icon.get_size() * 0.5).round())
+		else:
+			# A component lies there as its own icon, so you can see what it is before you
+			# reach it (Joey, 2026-11-18: the small box was too small to read). It stands
+			# on the ground the pickup rests on.
+			var icon := ArtProvider.item_icon(p.item)
+			draw_texture(icon, Vector2(at.x - icon.get_width() * 0.5, at.y + HALF - icon.get_height()).round())
