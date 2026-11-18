@@ -5,6 +5,7 @@ extends CanvasLayer
 ##   left:  points the ship. The nose turns to face the way the thumb pushes: up is up,
 ##          right is right, down is nose down.
 ##   right: the throttle. Push up to raise it, down to lower it; it stays where it is left.
+##          A firm push down cuts the engines at once (FlightInputSource.STICK_CUT).
 ## Both are the engine's VirtualJoystick, sending ordinary input actions. A small PLANET
 ## button sits in the top-right corner. Sizes are in millimetres. Hidden when there is no
 ## touchscreen or a gamepad is connected, like the digging game's touch layer.
@@ -24,7 +25,7 @@ func _ready() -> void:
 	_nose.action_up = &"nose_up"
 	_nose.action_down = &"nose_down"
 	_throttle.action_up = &"throttle_up"
-	_throttle.action_down = &"throttle_down"
+	_throttle.action_down = &"throttle_stick_down"   # its own action, so a firm push can cut the engines; S on the keyboard cannot
 	_throttle.action_left = &"stick_spare_a"     # sideways does nothing; the joystick will not take an empty name
 	_throttle.action_right = &"stick_spare_b"
 	for stick: VirtualJoystick in [_nose, _throttle]:

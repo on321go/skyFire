@@ -5,9 +5,13 @@ class_name FlightInputSource extends Node
 ## where it is left. Gamepad: left stick turns, the right trigger is the throttle while it is
 ## held. Touch (Joey, 2026-11-16): the left stick points the nose, the ship turning to face
 ## the way the thumb pushes (actions nose_*); the right stick pushed up or down raises or
-## lowers the throttle (the same throttle_up / throttle_down actions as W and S).
+## lowers the throttle (up is the throttle_up action W uses; down is its own action,
+## throttle_stick_down). Pushed down past STICK_CUT the engines are off at once (Joey,
+## 2026-11-17: coming in fast there is no time for several swipes; one down motion must
+## take 100% to zero).
 
 const THROTTLE_RATE := 1.5     # per second while W or S is held: zero to full in two thirds of a second
+const STICK_CUT := 0.6         # touch: the throttle stick pushed down this far (0 to 1) is engines off
 
 var input: FlightInput
 ## Where the two assist switches live (the tuning panel edits them). Set by the scene.
@@ -30,7 +34,9 @@ func _physics_process(delta: float) -> void:
 	input.turn = Input.get_axis(&"move_left", &"move_right")
 	input.aim = Input.get_vector(&"nose_left", &"nose_right", &"nose_up", &"nose_down")
 	var throttle := input.throttle + Input.get_axis(&"throttle_down", &"throttle_up") * THROTTLE_RATE * delta
-	if Input.is_action_pressed(&"throttle_cut"):
+	var stick_down := Input.get_action_strength(&"throttle_stick_down")
+	throttle -= stick_down * THROTTLE_RATE * delta
+	if Input.is_action_pressed(&"throttle_cut") or stick_down >= STICK_CUT:
 		throttle = 0.0
 	var trigger := Input.get_action_strength(&"throttle")
 	if trigger > 0.0 or _on_trigger:               # the trigger is hold-to-thrust: letting go is engines off

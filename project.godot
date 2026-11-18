@@ -158,6 +158,10 @@ stick_spare_b={
 "deadzone": 0.2,
 "events": []
 }
+throttle_stick_down={
+"deadzone": 0.2,
+"events": []
+}
 
 [rendering]
 
