@@ -47,6 +47,11 @@ class_name Tunables extends Resource
 @export var haptics: bool = false
 @export var haptic_ms: int = 10
 
+@export_group("Loot")
+@export var scanner_radius_tiles: float = 5.0   # a bare suit sees a common glint from this far, through rock
+@export var pack_slots: int = 12             # components a bare suit carries
+@export var pack_stack: int = 20             # of each resource
+
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles

@@ -13,8 +13,8 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 
 | Step | State |
 | --- | --- |
-| 1. Definitions and icons | Built (2026-11-18). **The step's check is Joey's: he accepts `debug_out/loot_sheet.png` on the Mac and on a phone screen** (colours, pictograms, pips) |
-| 2. Pack, suit, stats | Not started |
+| 1. Definitions and icons | Done (2026-11-18). Joey on the sheet: "The colors look fine to me, but I will know for sure when I see them in the game"; the scanner pictogram "is identifiable", to be adjusted if the kids do not think so. **So the colours are provisional until step 4 puts glints in the game** |
+| 2. Pack, suit, stats | Done (2026-11-18): pure models and tests; nothing in the game reads them yet |
 | 3. Resource pickups | Not started |
 | 4. Buried components | Not started |
 | 5. Hub | Not started |
@@ -46,6 +46,23 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
   the same as the ore sparkle that is already in the ground; battery and pack are the two
   pictograms most alike. Not seen: any of it on a phone screen or at the game's own scale
   in motion.
+
+**Step 2 (2026-11-18).** Three pure models in `core/loot/`, used by nothing in the game
+until steps 3 to 5.
+- `Suit`: six slots; `equip()` returns what was there.
+- `Pack`: resource counts (`Pack.RESOURCES`: ore, ice, crystal) and a list of components.
+  `add_resource()` returns what did not fit; `add_item()` refuses when full; `equip(index,
+  suit)` swaps with the slot; `can_fuse()` / `fuse()` (three of a type and colour, counting
+  the one worn; if the worn one is used the new part is worn in its place). The fuse
+  model is here early; its button is step 8. A pack made smaller keeps what it holds.
+- `SuitStats.from(tunables, suit, defs)`: laser power and tier (`LASER_TIER` 1, 2, 3, 4,
+  4 by the worn laser's colour), jet fly speed and climb, jump velocity (the bonus is on
+  height, so the speed takes its square root), run speed, energy, scanner and detector
+  range, pack sizes, perk flags. A bare suit returns today's `Tunables` exactly (tested).
+  `ComponentDef.load_all()` gives the defs.
+- `Tunables` has a **Loot** group: `scanner_radius_tiles` 5, `pack_slots` 12, `pack_stack`
+  20. They will appear in the tuning panel, which nobody has looked at since.
+- `tests/test_pack.gd`, `tests/test_suit_stats.gd`.
 
 ### Milestone 2 (Launch Toy): closed 2026-11-17. Build steps from `docs/tech-spec-m2.md` section 9
 
@@ -173,8 +190,7 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Start the next session by asking Joey for his verdict on
-`debug_out/loot_sheet.png`**, then step 2.
+table at the top. **Next is step 3, resource pickups**: the first thing the testers can feel.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

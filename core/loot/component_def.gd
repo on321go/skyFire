@@ -15,3 +15,11 @@ class_name ComponentDef extends Resource
 @export var bonus_b: float = 0.0           # the slot's second number, if it has one
 @export var perk: StringName               # purple and orange only (Rarity.has_perk)
 @export var perk_text: String              # the card's line for the perk
+
+
+## Every definition, by type.
+static func load_all() -> Dictionary[StringName, ComponentDef]:
+	var defs: Dictionary[StringName, ComponentDef] = {}
+	for type in Item.TYPES:
+		defs[type] = load("res://data/loot/%s.tres" % type) as ComponentDef
+	return defs
