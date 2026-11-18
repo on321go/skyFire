@@ -18,7 +18,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 3. Resource pickups | Done (2026-11-18); played by Joey with step 4 |
 | 4. Buried components | Done (2026-11-18). Joey played it: "this works well, the glint and colors are fine. I love the looting process". **The five colours are accepted.** He asked for bigger parts on the ground (done: see below) |
 | 5. Hub | Done (2026-11-18). Joey played it: "This is great! The size changes worked well, the pack is awesome." Resources on the ground stay 6 px unless the kids ask |
-| 6. Save version 2 | Built (2026-11-18); round trip checked headless on Linux. **Joey's check: kill the app on the iPhone with parts in the pack, worn and on the ground, and relaunch** |
+| 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
 | 7. Depth gate | Not started |
 | 8. Fusing | Not started |
 | 9. Perks | Not started |
@@ -101,6 +101,25 @@ until steps 3 to 5.
   4 s. Seen in a still. `Save.wipe()` clears it. **Not saved until step 6; and the pack
   itself is lost on a trip to the launch toy and back until then** (the scene reloads).
   The player starts inside the base's radius, so ore dug at the start goes straight in.
+
+**Joey after playing steps 5 and 6 (2026-11-18): the gate works on him, and a scanner
+pulse.**
+- "I was searching for modules and found some purple twinkles in rock I could not break
+  apart. I love this! ... This made me want to keep searching and upgrade my laser so [I]
+  could get the purple modules. It was great!" That is the depth gate (hard rock needs a
+  green or better laser, live since step 5) and the fun gate's own question, answered yes
+  by Joey himself. **The fun gate is still the kids' to pass.** He had to ask whether a
+  better laser was what he needed: step 7's refusal hint is the answer to that.
+- **Scanner pulse, his idea, not to be built yet ("We don't have to make any changes
+  now"):** scanning "seems to happen automatically. We might want to show a pulse and
+  activate it letting it pulse for a while and needing activation after a certain amount
+  of time ... the scanner pulse will look cool and be something users want to physically
+  press and activate." The assistant's suggestion, given to him and awaiting his word: keep
+  a short always-on range so nearby glints never vanish; a SCAN button sends a visible ring
+  out to the full range and what it passes stays lit for a while, then it must be pressed
+  again; the scanner part then has range, how long it stays lit and how soon it can be
+  pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
+  In the roadmap.
 
 **Step 6, save version 2 (2026-11-18).**
 - `SaveIO.VERSION` 2. `meta.json` gains, per player, `pack` (`Pack.to_data()`) and `suit`
@@ -345,8 +364,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey kills and relaunches on the iPhone (step 6's check); then step 7, the depth
-gate.**
+table at the top. **Next: step 7, the depth gate's two leftovers (the refusal hint, crystal to tier 3), unless
+Joey wants the scanner pulse first; ask.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is
