@@ -11,6 +11,8 @@ class_name Hub extends CanvasLayer
 ## parts, and accept (Enter, gamepad A) equips.
 
 signal toggled(open: bool)
+## The player asked to put the selected part from the pack down on the ground.
+signal drop_requested(item: Item)
 
 const FONT_SIZE := 8
 const MARGIN := 6.0
@@ -38,6 +40,7 @@ var _panel := Control.new()
 var _equip := Button.new()
 var _back := Button.new()
 var _fuse := Button.new()
+var _drop := Button.new()
 var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
 var _sel_pack: int = -1              # an index into the pack when a carried part is selected
@@ -60,7 +63,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_button, _equip, _back, _fuse]:
+	for b: Button in [_button, _equip, _back, _fuse, _drop]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 	_button.pressed.connect(toggle)
@@ -72,6 +75,9 @@ func _ready() -> void:
 	_panel.add_child(_equip)
 	_fuse.pressed.connect(_on_fuse)
 	_panel.add_child(_fuse)
+	_drop.text = "DROP"
+	_drop.pressed.connect(_on_drop)
+	_panel.add_child(_drop)
 	_panel.add_child(_back)
 	for type in Item.TYPES:                      # an empty slot shows its pictogram faintly
 		_empty[type] = ImageTexture.create_from_image(ItemIconBuilder.build_image(type, Game.t.color_dim, Game.t.color_dim, Game.t.color_bg))
@@ -199,6 +205,20 @@ func _on_equip() -> void:
 		_refresh()
 
 
+## Puts the selected part from the pack on the ground (Joey, 2026-11-18: a full pack and a
+## purple find, with nothing to do about it). Nothing is destroyed: it can be picked up again.
+func _on_drop() -> void:
+	var p := _player()
+	if p == null or _sel_pack < 0 or _sel_pack >= p.pack.items.size():
+		return
+	var item := p.pack.items[_sel_pack]
+	p.pack.items.remove_at(_sel_pack)
+	_sel_pack = mini(_sel_pack, p.pack.items.size() - 1)
+	drop_requested.emit(item)
+	Save.request_save()
+	_refresh()
+
+
 func _on_fuse() -> void:
 	var item := _ship_part()
 	if item == null:
@@ -215,10 +235,11 @@ func _refresh() -> void:
 	_button.text = "PACK" if p == null or p.pack.items.is_empty() else "PACK %d" % p.pack.items.size()
 	var from_ship := _ship_part()
 	_equip.visible = (_sel_pack >= 0 and _selected() != null) or from_ship != null
+	_drop.visible = _sel_pack >= 0 and _selected() != null
 	_fuse.visible = from_ship != null and Game.ship_parts.can_fuse(from_ship, Game.t.fuse_costs())
 	if _fuse.visible:
 		_fuse.text = "FUSE %d" % PartStore.fuse_cost(from_ship, Game.t.fuse_costs())
-		_layout()
+	_layout()
 	_panel.queue_redraw()
 
 
@@ -237,8 +258,13 @@ func _layout() -> void:
 	_equip.size = Vector2.ZERO
 	_fuse.custom_minimum_size = _button.custom_minimum_size
 	_fuse.size = Vector2.ZERO
+	_drop.custom_minimum_size = _button.custom_minimum_size
+	_drop.size = Vector2.ZERO
 	var buttons_x := view.x - inset.x - MARGIN - 4.0
-	if _fuse.visible:                            # EQUIP over FUSE, both inside the card
+	if _drop.visible:                            # EQUIP over DROP, for a part in the pack
+		_equip.position = Vector2(buttons_x - _equip.size.x, view.y - MARGIN - CARD_H + 3.0)
+		_drop.position = Vector2(buttons_x - _drop.size.x, view.y - MARGIN - 3.0 - _drop.size.y)
+	elif _fuse.visible:                          # EQUIP over FUSE, for a kind in the ship's store
 		_equip.position = Vector2(buttons_x - _equip.size.x, view.y - MARGIN - CARD_H + 3.0)
 		_fuse.position = Vector2(buttons_x - _fuse.size.x, view.y - MARGIN - 3.0 - _fuse.size.y)
 	else:

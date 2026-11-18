@@ -47,7 +47,7 @@ func to_data() -> Array:
 	var out := []
 	for p in list:
 		if p.item != null:
-			out.append({"x": p.pos.x, "y": p.pos.y, "item": p.item.to_array()})
+			out.append({"x": p.pos.x, "y": p.pos.y, "item": p.item.to_array()})    # `dropped` is not kept: after a load it can be picked up
 		else:
 			out.append({"x": p.pos.x, "y": p.pos.y, "res": String(p.resource), "n": p.count})
 	return out
@@ -81,6 +81,14 @@ func drop_resource(kind: StringName, count: int, at: Vector2) -> Pickup:
 	p.vel = Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
 	list.append(p)
 	return p
+
+
+## A player puts a part down at their feet. It stays there until they have walked away and
+## come back, so making room for a better find does not pick the old one straight up again.
+func put_down(item: Item, at: Vector2) -> void:
+	var p := drop_item(item, at)
+	p.dropped = true
+	p.vel = Vector2(randf_range(-HOP.x, HOP.x) * 0.5, HOP.y * 0.5)
 
 
 ## Drops a component at a world position, with a hop.
@@ -141,6 +149,11 @@ func _physics_process(delta: float) -> void:
 func _puller(p: Pickup, t: Tunables) -> Astronaut:
 	if p.age < PULL_AFTER_S:
 		return null
+	if p.dropped:                                # do not hand back what was just put down
+		for player in Game.players:
+			if Game.ring_distance(p.pos, player.position) <= t.pickup_radius_tiles * WorldCoords.TILE_PX:
+				return null
+		p.dropped = false
 	var best: Astronaut = null
 	var best_d := t.pickup_radius_tiles * WorldCoords.TILE_PX
 	for player in Game.players:

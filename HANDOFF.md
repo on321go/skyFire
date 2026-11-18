@@ -19,8 +19,8 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 4. Buried components | Done (2026-11-18). Joey played it: "this works well, the glint and colors are fine. I love the looting process". **The five colours are accepted.** He asked for bigger parts on the ground (done: see below) |
 | 5. Hub | Done (2026-11-18). Joey played it: "This is great! The size changes worked well, the pack is awesome." Resources on the ground stay 6 px unless the kids ask |
 | 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
-| 7. Depth gate | Built (2026-11-18), seen as stills only. **Joey has not played it.** His check: a green laser cuts hard rock; and whether the outline and the banner tell him what he needs without asking |
-| 8. Fusing | Built (2026-11-18), seen as stills only. **Joey has not played it.** His check: three greys become a green at the ship |
+| 7. Depth gate | Done (2026-11-18); Joey played on past it without comment on the outline or banner |
+| 8. Fusing | Done (2026-11-18). Joey: "I fused 3 grey into one green and it worked great" |
 | 9. Perks | Not started |
 | 10. Zapper and stun | Not started |
 | 11. Tuning and playtest | Not started |
@@ -120,6 +120,16 @@ pulse.**
   again; the scanner part then has range, how long it stays lit and how soon it can be
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
+
+**DROP (Joey, 2026-11-18, after playing step 8):** "we should allow a user to drop
+something in their inventory ... I had a full inventory and found a purple boots and
+couldnt get it". A part selected in the pack now has a **DROP** button under EQUIP
+(`Hub._on_drop`, `Hub.drop_requested`, `Pickups.put_down`). It goes on the ground at the
+astronaut's feet and is **left alone until he has stepped out of pickup range and come
+back** (`Pickup.dropped`), so the room it made goes to the better find. Nothing is
+destroyed. Checked by a scripted run: a full pack beside a purple part; DROP; the purple
+is collected; the dropped grey stays while he stands there, even with room, and is picked
+up after he walks away and returns. Not seen on screen: the two buttons in the card.
 
 **Step 8, fusing and the ship's store of parts (2026-11-18).** Joey: three to the next
 colour "seems really easy. And I think we should cut upgrades at epic. Legendary has to be

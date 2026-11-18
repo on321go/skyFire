@@ -10,3 +10,4 @@ var item: Item                    # the component, or null when it is a resource
 var age: float = 0.0
 var resting: bool = false
 var pulled: bool = false          # sliding to a player
+var dropped: bool = false         # put down by a player: left alone until every player has stepped away from it
