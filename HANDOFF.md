@@ -121,6 +121,21 @@ pulse.**
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
 
+**A hardness ladder, Joey's idea, logged, not to be built yet (2026-11-18):** "we should
+probably have more hardness settings in the future. So, each level of laser color
+upgrade has a [stopping] point. Then Legendary is the only power that cuts through all
+... Having a green laser cut rock that can find legendary components seems a little too
+powerful. Its a nice leveling experience [that] a user has to find the right laser
+upgrades to [get] the next level of component." Today there are only two stops (hard rock
+at green, crystal at blue once step 7 moves it) and `SuitStats.LASER_TIER` is 1, 2, 3, 4,
+4. Notes given to him: (1) five stops need ground for each laser to stop at; the cheap
+way is hardness by depth inside the existing hard rock (bands that need green, blue,
+purple, orange), drawn a little differently, which changes no tile ids and so resets no
+saves, where new rock types would; (2) each colour of laser must be findable in ground
+the colour below it can cut, or the ladder dead-ends: the loot table's mixes have to be
+set with that in mind, and fusing is the safety net; (3) bedrock stays unbreakable. In
+the roadmap.
+
 **Step 6, save version 2 (2026-11-18).**
 - `SaveIO.VERSION` 2. `meta.json` gains, per player, `pack` (`Pack.to_data()`) and `suit`
   (`Suit.to_data()`: the worn parts); and at the top level `stored` (the ship's totals,
