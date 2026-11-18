@@ -1,13 +1,18 @@
 class_name SaveIO
 ## Reads and writes one save slot: a folder holding
-##   meta.json   { "version": 1, "seed": 1, "planet": "home", "gen": "<fingerprint>",
-##                 "played_s": 812.0, "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0 } ] }
+##   meta.json   { "version": 2, "seed": 1, "planet": "home", "gen": "<fingerprint>",
+##                 "played_s": 812.0,
+##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0,
+##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
+##                 "stored": { "ore": 57 },           what the ship holds
+##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
+##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
 ##   edits.bin   WorldEdits.to_bytes()
 ## Each file is written to *.tmp and renamed over the real one, so a kill mid-write leaves
 ## the previous save intact (tech spec section 9). No scene or autoload access: the caller
 ## passes the folder.
 
-const VERSION := 1
+const VERSION := 2
 const META := "meta.json"
 const EDITS := "edits.bin"
 
@@ -65,6 +70,19 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 		m.erase("x")
 		m.erase("y")
 		m.erase("energy")
+	if from_version < 2:
+		# Version 1 (milestones 1 and 2): no loot. An empty pack, a bare suit, an empty ship,
+		# nothing on the ground. Tunnels and positions are untouched.
+		for p: Variant in m.get("players", []):
+			if p is Dictionary:
+				if not (p as Dictionary).has("pack"):
+					p["pack"] = {"resources": {}, "items": []}
+				if not (p as Dictionary).has("suit"):
+					p["suit"] = []
+		if not m.has("stored"):
+			m["stored"] = {}
+		if not m.has("ground"):
+			m["ground"] = []
 	m["version"] = VERSION
 	return m
 

@@ -33,12 +33,43 @@ func _ready() -> void:
 	_chime = AudioStreamPlayer.new()
 	_chime.stream = SfxBuilder.chime()
 	add_child(_chime)
+	load_data(Save.ground_state())
 
 
 func _on_resources_stored(_player: int) -> void:
 	_blip.volume_db = Game.t.sfx_volume_db
 	_blip.pitch_scale = 1.1
 	_blip.play()
+
+
+## The save's form of everything lying in the world (see SaveIO).
+func to_data() -> Array:
+	var out := []
+	for p in list:
+		if p.item != null:
+			out.append({"x": p.pos.x, "y": p.pos.y, "item": p.item.to_array()})
+		else:
+			out.append({"x": p.pos.x, "y": p.pos.y, "res": String(p.resource), "n": p.count})
+	return out
+
+
+## Puts saved pickups back where they lay. They settle again if the ground has changed.
+func load_data(data: Array) -> void:
+	for entry: Variant in data:
+		if not entry is Dictionary:
+			continue
+		var d: Dictionary = entry
+		var at := Vector2(float(d.get("x", 0.0)), float(d.get("y", 0.0)))
+		var p: Pickup = null
+		if d.get("item") is Array:
+			var item := Item.from_array(d["item"])
+			if item != null:
+				p = drop_item(item, at)
+		elif Pack.RESOURCES.has(StringName(str(d.get("res", "")))):
+			p = drop_resource(StringName(str(d["res"])), maxi(1, int(d.get("n", 1))), at)
+		if p != null:
+			p.vel = Vector2.ZERO
+			p.age = PULL_AFTER_S
 
 
 ## Drops `count` of a resource at a world position, with a hop.

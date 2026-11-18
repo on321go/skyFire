@@ -83,6 +83,40 @@ func test_fuse_with_the_worn_one() -> void:
 	check(made.same_as(suit.item(&"battery")), "and the purple is worn in its place")
 
 
+## Through the save's form and through JSON, which hands numbers back as floats.
+func test_save_form() -> void:
+	var pack := Pack.new()
+	pack.add_resource(&"ore", 12)
+	pack.add_resource(&"crystal", 3)
+	pack.add_item(Item.make(&"laser", Rarity.EPIC))
+	pack.add_item(Item.make(&"boots", Rarity.COMMON))
+	var suit := Suit.new()
+	suit.equip(Item.make(&"jetpack", Rarity.UNCOMMON))
+	suit.equip(Item.make(&"shield", Rarity.LEGENDARY))
+	var text := JSON.stringify({"pack": pack.to_data(), "suit": suit.to_data()})
+	var back: Dictionary = JSON.parse_string(text)
+	var pack2 := Pack.new()
+	pack2.add_item(Item.make(&"pack", Rarity.RARE))          # whatever was there is replaced
+	pack2.load_data(back["pack"])
+	eq(pack2.resource(&"ore"), 12, "ore")
+	eq(pack2.resource(&"crystal"), 3, "crystal")
+	eq(pack2.resource(&"ice"), 0, "no ice")
+	eq(pack2.items.size(), 2, "two parts")
+	check(pack2.items[0].same_as(Item.make(&"laser", Rarity.EPIC)), "the purple laser, in order")
+	check(pack2.items[1].same_as(Item.make(&"boots", Rarity.COMMON)), "the grey boots")
+	var suit2 := Suit.new()
+	suit2.equip(Item.make(&"laser", Rarity.COMMON))
+	suit2.load_data(back["suit"])
+	check(suit2.item(&"jetpack").same_as(Item.make(&"jetpack", Rarity.UNCOMMON)), "the jetpack is worn")
+	check(suit2.item(&"shield").same_as(Item.make(&"shield", Rarity.LEGENDARY)), "the shield is worn")
+	check(suit2.item(&"laser") == null, "what was worn before is gone")
+	pack2.load_data({"items": [["hat", 1], "junk", ["laser"]], "resources": {"gold": 5}})
+	eq(pack2.items.size(), 0, "rubbish is skipped")
+	eq(pack2.resource(&"ore"), 0, "and an unknown resource")
+	pack2.load_data({})
+	eq(pack2.items.size(), 0, "an empty save is an empty pack")
+
+
 func test_orange_does_not_fuse() -> void:
 	var suit := Suit.new()
 	var pack := _pack_of(&"laser", Rarity.LEGENDARY, 3)

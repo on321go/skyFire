@@ -17,8 +17,8 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 2. Pack, suit, stats | Done (2026-11-18): pure models and tests; nothing in the game reads them yet |
 | 3. Resource pickups | Done (2026-11-18); played by Joey with step 4 |
 | 4. Buried components | Done (2026-11-18). Joey played it: "this works well, the glint and colors are fine. I love the looting process". **The five colours are accepted.** He asked for bigger parts on the ground (done: see below) |
-| 5. Hub | Built (2026-11-18), seen as stills only, **never touched by a finger**. Joey's check: equip a jetpack and feel it |
-| 6. Save version 2 | Not started |
+| 5. Hub | Done (2026-11-18). Joey played it: "This is great! The size changes worked well, the pack is awesome." Resources on the ground stay 6 px unless the kids ask |
+| 6. Save version 2 | Built (2026-11-18); round trip checked headless on Linux. **Joey's check: kill the app on the iPhone with parts in the pack, worn and on the ground, and relaunch** |
 | 7. Depth gate | Not started |
 | 8. Fusing | Not started |
 | 9. Perks | Not started |
@@ -102,6 +102,27 @@ until steps 3 to 5.
   itself is lost on a trip to the launch toy and back until then** (the scene reloads).
   The player starts inside the base's radius, so ore dug at the start goes straight in.
 
+**Step 6, save version 2 (2026-11-18).**
+- `SaveIO.VERSION` 2. `meta.json` gains, per player, `pack` (`Pack.to_data()`) and `suit`
+  (`Suit.to_data()`: the worn parts); and at the top level `stored` (the ship's totals,
+  not in the spec, which predates unloading) and `ground` (`Pickups.to_data()`: every
+  pickup lying in the world, as `{x, y, res, n}` or `{x, y, item}`).
+- `SaveIO.migrate()` takes version 1 to 2: an empty pack, a bare suit, nothing stored or
+  on the ground. **The `gen` fingerprint did not change, so milestone 1 and 2 saves keep
+  their tunnels.**
+- `Save` loads `Game.stored`, hands `Surface` the pack and suit with the player's
+  position (the suit before the energy, so a battery's extra is kept), and hands `Pickups`
+  the ground list (`Save.ground_state()`). Collecting, unloading and equipping mark the
+  game for the next autosave; app pause, focus out and close still save at once. A trip to
+  the launch toy and back keeps everything (it saves on the way out).
+- The HUD's resource counts now read the pack itself, and the PACK button's count is
+  refreshed after a load.
+- **Checked** (headless, Linux, `-- --save`): wrote a game with two parts in the pack, a
+  blue battery worn, 900 energy, 57 ore in the ship, an orange scanner and a crystal on the
+  ground and one dug tile; a second run read all of it back. Tests: a version 1 fixture
+  migrates; pack, suit, ship and ground round-trip through a write and through JSON.
+- **Not checked:** on a device; a real milestone 2 save from Joey's phone loading.
+
 **Step 5, the hub (2026-11-18).** Joey after step 4: seeing the parts he has picked up
 "will be even more fun".
 - `ui/hub.gd` (`Hub`, a script-only CanvasLayer in `surface.tscn`, layer 16): a **PACK**
@@ -132,8 +153,7 @@ until steps 3 to 5.
   on a phone, under the bible's 9 mm; the PACK button sits in the aim stick's half of the
   screen (as LAUNCH TOY sits in the move stick's), so a tap on it may also be taken as an
   aim; nobody has pressed a gamepad button in it.
-- **Still not saved (step 6): the pack, what is worn, the ship's totals, parts on the
-  ground.** Worn parts are lost when the game closes or on a visit to the launch toy.
+- Saved since step 6.
 
 **Parts on the ground are their own icons (Joey, 2026-11-18, after playing step 4):** "we
 need to increase the [size] of the components. You cant really see what it is since they
@@ -325,8 +345,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey tries the hub (step 5) on the Mac and a phone; then step 6, save version 2,
-which is now pressing: everything found is lost when the game closes.**
+table at the top. **Next: Joey kills and relaunches on the iPhone (step 6's check); then step 7, the depth
+gate.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

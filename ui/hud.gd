@@ -184,7 +184,7 @@ func _draw_pack() -> void:
 	for kind in Pack.RESOURCES:
 		_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, 0.0))
 		var bright: bool = _count_flash.get(kind, 0.0) > 0.0
-		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_counts.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
+		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_held(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
 				Game.t.color_astronaut if bright else Game.t.color_line)
 		x += PACK_STEP
 	if _stored_s > 0.0:
@@ -196,6 +196,15 @@ func _draw_pack() -> void:
 			x += PACK_STEP + 6.0
 	elif _full_s > 0.0:
 		_pack.draw_string(font, Vector2(x, 6.0), "PACK FULL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
+
+
+## How many of a resource the followed player's pack holds, read from the pack itself, so
+## a loaded game shows its counts before anything is picked up.
+func _held(kind: StringName) -> int:
+	for p in Game.players:
+		if p.player_id == player_id:
+			return p.pack.resource(kind)
+	return _counts.get(kind, 0)
 
 
 func _on_energy_changed(player: int, value: float) -> void:

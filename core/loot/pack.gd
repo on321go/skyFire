@@ -37,6 +37,34 @@ func take_resource(kind: StringName) -> int:
 	return had
 
 
+## The save's form: { "resources": { "ore": 12 }, "items": [["laser", 2], ...] }.
+func to_data() -> Dictionary:
+	var res := {}
+	for kind in RESOURCES:
+		if resource(kind) > 0:
+			res[String(kind)] = resource(kind)
+	var list := []
+	for item in items:
+		list.append(item.to_array())
+	return {"resources": res, "items": list}
+
+
+## Replaces what the pack holds with a saved pack. Anything unrecognised is skipped.
+func load_data(data: Dictionary) -> void:
+	_resources.clear()
+	items.clear()
+	var res: Dictionary = data.get("resources", {})
+	for kind in RESOURCES:
+		var n := int(res.get(String(kind), 0))
+		if n > 0:
+			_resources[kind] = n
+	for entry: Variant in data.get("items", []):
+		if entry is Array:
+			var item := Item.from_array(entry)
+			if item != null:
+				items.append(item)
+
+
 func has_room() -> bool:
 	return items.size() < slots
 

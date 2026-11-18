@@ -90,6 +90,69 @@ func test_version_0_migrates() -> void:
 	_clean()
 
 
+## A milestone 1 or 2 save (version 1): tunnels and position kept, an empty pack, a bare
+## suit, nothing in the ship or on the ground.
+func test_version_1_migrates() -> void:
+	_clean()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var f := FileAccess.open(DIR.path_join("meta.json"), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "seed": 1, "planet": "home", "gen": "abc", "played_s": 300,
+		"players": [{"x": 500.0, "y": 80.0, "energy": 410.0}]}))
+	f.close()
+	f = FileAccess.open(DIR.path_join("edits.bin"), FileAccess.WRITE)
+	f.store_buffer(PackedByteArray([7, 7, 7]))
+	f.close()
+	var got := SaveIO.read(DIR)
+	check(got["ok"], "version 1 fixture reads")
+	var meta: Dictionary = got["meta"]
+	eq(int(meta["version"]), SaveIO.VERSION, "migrated to the current version")
+	eq(String(meta["gen"]), "abc", "the world fingerprint is left alone")
+	eq(got["edits"], PackedByteArray([7, 7, 7]), "the tunnels are left alone")
+	var player: Dictionary = meta["players"][0]
+	near(float(player["x"]), 500.0, 0.001, "position kept")
+	near(float(player["energy"]), 410.0, 0.001, "energy kept")
+	var pack := Pack.new()
+	pack.load_data(player["pack"])
+	eq(pack.items.size(), 0, "an empty pack")
+	var suit := Suit.new()
+	suit.load_data(player["suit"])
+	for type in Item.TYPES:
+		check(suit.item(type) == null, "nothing worn in %s" % type)
+	eq((meta["stored"] as Dictionary).size(), 0, "nothing in the ship")
+	eq((meta["ground"] as Array).size(), 0, "nothing on the ground")
+	_clean()
+
+
+## Version 2's additions go through a write and a read.
+func test_loot_round_trip() -> void:
+	_clean()
+	var pack := Pack.new()
+	pack.add_resource(&"ore", 40)
+	pack.add_item(Item.make(&"scanner", Rarity.RARE))
+	var suit := Suit.new()
+	suit.equip(Item.make(&"laser", Rarity.EPIC))
+	var meta := _meta()
+	meta["players"][0]["pack"] = pack.to_data()
+	meta["players"][0]["suit"] = suit.to_data()
+	meta["stored"] = {"ore": 157, "ice": 12}
+	meta["ground"] = [{"x": 320.5, "y": 88.0, "res": "ice", "n": 1}, {"x": 400.0, "y": 96.0, "item": ["battery", 4]}]
+	eq(SaveIO.write(DIR, meta, PackedByteArray()), OK, "write")
+	var got: Dictionary = SaveIO.read(DIR)["meta"]
+	var pack2 := Pack.new()
+	pack2.load_data(got["players"][0]["pack"])
+	eq(pack2.resource(&"ore"), 40, "the pack's ore")
+	check(pack2.items.size() == 1 and pack2.items[0].same_as(Item.make(&"scanner", Rarity.RARE)), "the pack's scanner")
+	var suit2 := Suit.new()
+	suit2.load_data(got["players"][0]["suit"])
+	check(suit2.item(&"laser").same_as(Item.make(&"laser", Rarity.EPIC)), "the worn laser")
+	eq(int(got["stored"]["ore"]), 157, "the ship's ore")
+	var ground: Array = got["ground"]
+	eq(ground.size(), 2, "two things on the ground")
+	near(float(ground[0]["x"]), 320.5, 0.001, "where the ice lay")
+	check(Item.from_array(ground[1]["item"]).same_as(Item.make(&"battery", Rarity.LEGENDARY)), "the orange battery on the ground")
+	_clean()
+
+
 func test_set_aside() -> void:
 	_clean()
 	SaveIO.write(DIR, _meta(), PackedByteArray([9]))

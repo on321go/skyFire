@@ -17,7 +17,8 @@ const MOVED_PX := 16.0          # a player further than this from where they wer
 
 var played_s: float = 0.0
 
-var _players: Array = []        # saved player states ({x, y, energy}), waiting for Surface
+var _players: Array = []        # saved player states ({x, y, energy, pack, suit}), waiting for Surface
+var _ground: Array = []         # saved pickups, waiting for Pickups
 var _dirty: bool = false
 var _since_save: float = 0.0
 var _saved_at: Dictionary[int, Vector2] = {}
@@ -29,6 +30,10 @@ static func slot_dir(n: int) -> String:
 
 func _ready() -> void:
 	Events.tile_changed.connect(_on_tile_changed)
+	# Anything found, stored or worn is worth a save at the next autosave.
+	Events.resource_collected.connect(func(_p: int, _k: StringName, _n: int) -> void: _dirty = true)
+	Events.item_collected.connect(func(_p: int, _i: Item) -> void: _dirty = true)
+	Events.resources_stored.connect(func(_p: int) -> void: _dirty = true)
 	if Game.saves_enabled:
 		load_slot(SLOT)
 
@@ -48,6 +53,12 @@ func load_slot(n: int) -> bool:
 	Game.edits.load_bytes(data["edits"])
 	played_s = float(meta.get("played_s", 0.0))
 	_players = meta.get("players", [])
+	_ground = meta.get("ground", [])
+	Game.stored.clear()
+	var stored: Dictionary = meta.get("stored", {})
+	for kind in Pack.RESOURCES:
+		if int(stored.get(String(kind), 0)) > 0:
+			Game.stored[kind] = int(stored[String(kind)])
 	print("[save] loaded slot %d: %d edits, %d s played" % [n, Game.edits.edit_count(), int(played_s)])
 	return true
 
@@ -58,6 +69,12 @@ func player_state(index: int) -> Dictionary:
 	if index < 0 or index >= _players.size() or not _players[index] is Dictionary:
 		return {}
 	return _players[index]
+
+
+## The pickups that were lying in the world when it was saved (see SaveIO). Pickups asks
+## once when the scene starts.
+func ground_state() -> Array:
+	return _ground
 
 
 ## Marks the game as changed, so the next autosave writes it.
@@ -72,9 +89,18 @@ func save_now() -> void:
 	var players := []
 	_saved_at.clear()
 	for p in Game.players:
-		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy})
+		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy, "pack": p.pack.to_data(), "suit": p.suit.to_data()})
 		_saved_at[p.player_id] = p.position
+	var stored := {}
+	for kind: StringName in Game.stored:
+		stored[String(kind)] = Game.stored[kind]
+	var ground := []
+	var pickups := get_tree().current_scene.get_node_or_null("Pickups") as Pickups if get_tree().current_scene != null else null
+	if pickups != null:
+		ground = pickups.to_data()
 	var meta := {
+		"stored": stored,
+		"ground": ground,
 		"seed": Game.world_seed,
 		"planet": String(Game.planet.id),
 		"gen": WorldGen.fingerprint(Game.planet, Game.world_seed),
@@ -86,6 +112,7 @@ func save_now() -> void:
 		push_error("[save] could not write slot %d: %s" % [SLOT, error_string(err)])
 		return
 	_players = players
+	_ground = ground
 	_dirty = false
 	_since_save = 0.0
 
@@ -96,6 +123,7 @@ func wipe() -> void:
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []
+	_ground = []
 	played_s = 0.0
 	_dirty = false
 

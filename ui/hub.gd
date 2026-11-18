@@ -150,6 +150,7 @@ func _on_equip() -> void:
 	var type := p.pack.items[_sel_pack].type
 	if p.pack.equip(_sel_pack, p.suit):
 		p.refresh_stats()
+		Save.request_save()
 		_sel_pack = -1
 		_sel_worn = type                         # stay on the part, now worn
 		_refresh()

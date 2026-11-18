@@ -37,6 +37,11 @@ func _ready() -> void:
 	var saved := Save.player_state(_astronaut.player_id)
 	if not saved.is_empty():
 		_astronaut.position = Vector2(saved.get("x", _astronaut.position.x), saved.get("y", _astronaut.position.y))
+		if saved.get("pack") is Dictionary:
+			_astronaut.pack.load_data(saved["pack"])
+		if saved.get("suit") is Array:
+			_astronaut.suit.load_data(saved["suit"])
+		_astronaut.refresh_stats()                 # before the energy: a battery raises what it can hold
 		_astronaut.set_energy(saved.get("energy", Game.t.energy_max))
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
@@ -52,6 +57,7 @@ func _ready() -> void:
 	_place_stats()
 	_camera.target = _astronaut
 	_camera.snap_to_target()
+	_hub._refresh.call_deferred()                  # the button shows how many parts a loaded pack holds
 	_camera.make_current()
 
 

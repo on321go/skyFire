@@ -17,6 +17,25 @@ func equip(new_item: Item) -> Item:
 	return old
 
 
+## The save's form: the worn parts, [["laser", 2], ...].
+func to_data() -> Array:
+	var list := []
+	for type in Item.TYPES:
+		if item(type) != null:
+			list.append(item(type).to_array())
+	return list
+
+
+## Replaces what is worn with a saved suit. Anything unrecognised is skipped.
+func load_data(data: Array) -> void:
+	_slots.clear()
+	for entry: Variant in data:
+		if entry is Array:
+			var worn := Item.from_array(entry)
+			if worn != null:
+				_slots[worn.type] = worn
+
+
 ## Empties a slot and returns what was there.
 func unequip(type: StringName) -> Item:
 	var old := item(type)
