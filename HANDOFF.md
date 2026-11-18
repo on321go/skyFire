@@ -15,9 +15,9 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | --- | --- |
 | 1. Definitions and icons | Done (2026-11-18). Joey on the sheet: "The colors look fine to me, but I will know for sure when I see them in the game"; the scanner pictogram "is identifiable", to be adjusted if the kids do not think so. **So the colours are provisional until step 4 puts glints in the game** |
 | 2. Pack, suit, stats | Done (2026-11-18): pure models and tests; nothing in the game reads them yet |
-| 3. Resource pickups | Built (2026-11-18), seen as stills only. **Joey has not played it** (he read the report and said continue): his check is "dig ore, walk over it, the count goes up" |
-| 4. Buried components | Built (2026-11-18), seen as stills only. **Joey has not played it.** This is where the fun-gate question (does a purple glint make him change direction) can first be watched, and where he judges the five colours for real |
-| 5. Hub | Not started |
+| 3. Resource pickups | Done (2026-11-18); played by Joey with step 4 |
+| 4. Buried components | Done (2026-11-18). Joey played it: "this works well, the glint and colors are fine. I love the looting process". **The five colours are accepted.** He asked for bigger parts on the ground (done: see below) |
+| 5. Hub | Built (2026-11-18), seen as stills only, **never touched by a finger**. Joey's check: equip a jetpack and feel it |
 | 6. Save version 2 | Not started |
 | 7. Depth gate | Not started |
 | 8. Fusing | Not started |
@@ -101,6 +101,45 @@ until steps 3 to 5.
   4 s. Seen in a still. `Save.wipe()` clears it. **Not saved until step 6; and the pack
   itself is lost on a trip to the launch toy and back until then** (the scene reloads).
   The player starts inside the base's radius, so ore dug at the start goes straight in.
+
+**Step 5, the hub (2026-11-18).** Joey after step 4: seeing the parts he has picked up
+"will be even more fun".
+- `ui/hub.gd` (`Hub`, a script-only CanvasLayer in `surface.tscn`, layer 16): a **PACK**
+  button top-right inside the safe area (at least 11 x 7 mm; it shows the number of parts
+  carried), Tab on the keyboard, Start on a gamepad. The `hub` input action is added when
+  the hub starts, not in `project.godot`.
+- The panel, drawn at the game's canvas resolution: the astronaut large on the left
+  with the seven slots round him (an empty slot shows its pictogram faintly, with its
+  name); on the right the pack count, the three resources with the ship's totals, and
+  the grid of parts with pips; at the bottom the card for the part tapped: a big icon,
+  "EPIC LASER", its line in plain words (`ComponentDef.effect` / `effect_text()`, such as
+  "CUTS 60% FASTER"), a second line for what a laser of that colour cuts, WORN if it is on,
+  and **EQUIP** if it is in the pack. EQUIP swaps with the slot. BACK closes.
+  Arrows or the d-pad step through the parts; Enter or A equips; Esc or B closes.
+- **No way to take a part off without putting another on, and no FUSE button yet (step 8).**
+  **The perk line is left off the card until step 9 builds the perks.**
+- While it is open `Surface` stops the astronaut's input and hides the touch sticks
+  (`TouchLayer.blocked`); the world keeps running.
+- **`SuitStats` is live.** `Astronaut.suit`, `Astronaut.stats`, refreshed every tick
+  (`refresh_stats()`), so the hub and the tuning panel both take effect at once.
+  `Astronaut` (run, jump, jet speeds, energy cap), `Laser` (power, tier, range),
+  `Salvage` (detector range), `LootGlints` (scanner radius) and the HUD's energy bar read
+  it. `Game.component_defs`.
+- `tools/smoke.gd` equips a green jetpack and checks the jet speed rises (130 to 162);
+  `shot_surface.gd --hub` fills a pack, wears three parts and opens the hub.
+- **Seen as one still** (480 x 270 canvas at 4x): everything reads, 8 px text included;
+  the PACK button. **Not seen or tried:** a finger on it. The pack cells are about 6.5 mm
+  on a phone, under the bible's 9 mm; the PACK button sits in the aim stick's half of the
+  screen (as LAUNCH TOY sits in the move stick's), so a tap on it may also be taken as an
+  aim; nobody has pressed a gamepad button in it.
+- **Still not saved (step 6): the pack, what is worn, the ship's totals, parts on the
+  ground.** Worn parts are lost when the game closes or on a visit to the launch toy.
+
+**Parts on the ground are their own icons (Joey, 2026-11-18, after playing step 4):** "we
+need to increase the [size] of the components. You cant really see what it is since they
+are so small. Maybe double". The 8 px box is gone; a component lies there as its 18 px
+icon, standing on the ground (`Pickups._draw`). Resources are still 6 px: he spoke of
+components; ask if those should grow too.
 
 **Step 4, buried components (2026-11-18).**
 - `core/loot/loot_gen.gd` (`LootGen`): `roll(table, seed, cell, tile_id)` is the pure roll,
@@ -286,8 +325,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays steps 3 and 4 (pickups, glints, the three showpieces); then step 5,
-the hub, which is the first time a found part can be looked at or worn.**
+table at the top. **Next: Joey tries the hub (step 5) on the Mac and a phone; then step 6, save version 2,
+which is now pressing: everything found is lost when the game closes.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

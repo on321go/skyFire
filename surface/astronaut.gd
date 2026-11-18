@@ -14,6 +14,11 @@ var player_id: int = 0
 var input := PlayerInput.new()
 var energy: float = 0.0
 var pack := Pack.new()             # what this player is carrying (tech spec M3 section 6)
+var suit := Suit.new()             # what this player is wearing
+## The bare suit's numbers with what is worn added on; refreshed every tick, so a change
+## in the hub or the tuning panel shows at once. Everything that used to read a suit number
+## from Tunables reads it here.
+var stats: SuitStats
 var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
@@ -52,13 +57,19 @@ func _ready() -> void:
 	look = Game.t.astronaut_look
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
-	set_energy(Game.t.energy_max)
-	pack.set_capacity(Game.t.pack_slots, Game.t.pack_stack)
+	refresh_stats()
+	set_energy(stats.energy_max)
 	Events.tile_changed.connect(_on_tile_changed)
 
 
+func refresh_stats() -> void:
+	stats = SuitStats.from(Game.t, suit, Game.component_defs)
+	pack.set_capacity(stats.pack_slots, stats.pack_stack)
+	_laser.stats = stats
+
+
 func set_energy(value: float) -> void:
-	var v := clampf(value, 0.0, Game.t.energy_max)
+	var v := clampf(value, 0.0, stats.energy_max)
 	if v != energy:
 		energy = v
 		Events.energy_changed.emit(player_id, energy)
@@ -70,19 +81,20 @@ func _spend(amount: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	refresh_stats()
 	if frozen:
 		return
 	var t := Game.t
 	# 1. input was filled by its source earlier this tick.
 	# 2. horizontal
 	var accel := t.ground_accel if is_on_floor() else t.air_accel
-	velocity.x = move_toward(velocity.x, input.move.x * (t.jet_fly_speed if _jet_on else t.run_speed), accel * delta)
+	velocity.x = move_toward(velocity.x, input.move.x * (stats.jet_fly_speed if _jet_on else stats.run_speed), accel * delta)
 	# 3. vertical: gravity, buffered jump with coyote time, jump cut
 	_coyote = t.coyote_time if is_on_floor() else maxf(0.0, _coyote - delta)
 	_buffer = t.jump_buffer if input.jump_pressed else maxf(0.0, _buffer - delta)
 	velocity.y = minf(velocity.y + Game.planet.gravity * delta, t.max_fall)
 	if _buffer > 0.0 and _coyote > 0.0:
-		velocity.y = -t.jump_velocity
+		velocity.y = -stats.jump_velocity
 		_buffer = 0.0
 		_coyote = 0.0
 		_jump_rising = true
@@ -109,7 +121,7 @@ func _physics_process(delta: float) -> void:
 			_air_hold = 0.0
 	jetting = _jet_on
 	if jetting:
-		var rise := -t.jet_max_rise if input.jump_held else 0.0      # target vertical speed: climb or hover
+		var rise := -stats.jet_max_rise if input.jump_held else 0.0      # target vertical speed: climb or hover
 		if velocity.y > rise:
 			velocity.y = maxf(velocity.y - t.jet_accel * delta, rise)
 		_spend(t.jet_drain * delta)

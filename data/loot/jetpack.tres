@@ -7,5 +7,6 @@ script = ExtResource("1")
 type = &"jetpack"
 title = "JETPACK"
 bonus = 0.2
+effect = "FLIES %d%% FASTER"
 perk = &"free_hover"
 perk_text = "HOVER COSTS NOTHING"

@@ -79,6 +79,17 @@ func _physics_process(_delta: float) -> bool:
 		if edits == 0 or live == 0:
 			printerr("smoke: the laser broke nothing, or no chunks loaded")
 			bad += 1
+		# Wearing a part changes the astronaut's numbers (the hub's EQUIP does exactly this).
+		var pack := _a.get("pack") as Pack
+		var bare := (_a.get("stats") as SuitStats).jet_fly_speed
+		pack.add_item(Item.make(&"jetpack", Rarity.UNCOMMON))
+		pack.equip(pack.items.size() - 1, _a.get("suit") as Suit)
+		_a.call("refresh_stats")
+		var worn := (_a.get("stats") as SuitStats).jet_fly_speed
+		print("smoke: jet speed %.0f bare, %.0f wearing a green jetpack" % [bare, worn])
+		if worn <= bare:
+			printerr("smoke: equipping a jetpack did not change the astronaut's numbers")
+			bad += 1
 		var ore := (_a.get("pack") as Pack).resource(&"ore") + int((_game.get("stored") as Dictionary).get(&"ore", 0))    # it is unloaded if the ship is near
 		print("smoke: %d ore in the pack or the ship" % ore)
 		if ore < 1:

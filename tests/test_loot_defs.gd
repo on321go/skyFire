@@ -41,6 +41,15 @@ func test_item() -> void:
 	eq(Item.make(&"laser", 99).rarity, Rarity.LEGENDARY, "rarity clamped")
 
 
+func test_effect_text() -> void:
+	var defs := ComponentDef.load_all()
+	eq(defs[&"laser"].effect_text(Rarity.COMMON), "CUTS 30% FASTER", "grey laser")
+	eq(defs[&"laser"].effect_text(Rarity.LEGENDARY), "CUTS 75% FASTER", "orange laser")
+	eq(defs[&"battery"].effect_text(Rarity.RARE), "HOLDS 64% MORE ENERGY", "blue battery")
+	eq(defs[&"pack"].effect_text(Rarity.COMMON), "CARRIES 4 MORE PARTS", "grey pack")
+	eq(defs[&"pack"].effect_text(Rarity.LEGENDARY), "CARRIES 10 MORE PARTS", "orange pack")
+
+
 func test_components() -> void:
 	eq(Item.TYPES.size(), 7, "seven suit slots")
 	var perks: Dictionary[StringName, bool] = {}
@@ -53,6 +62,7 @@ func test_components() -> void:
 		check(def.title != "", "%s has a title" % type)
 		check(def.bonus > 0.0, "%s has a bonus" % type)
 		check(def.perk != &"" and def.perk_text != "", "%s has a perk" % type)
+		check(def.effect.count("%d") == 1, "%s has a card line with one number" % type)
 		check(not perks.has(def.perk), "%s perk is its own" % type)
 		perks[def.perk] = true
 	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + 1, "no stray files in data/loot (the components and loot_table.tres)")

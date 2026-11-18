@@ -8,7 +8,8 @@ extends SceneTree
 ## pack), then writes debug_out/surface_<tick>.png for each tick in --at. --walk makes the
 ## astronaut walk left from tick 130. --cell=X,Y holds him at that cell instead (inside rock
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
-## breaks that cell at tick 110. Saves are switched off for the run.
+## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
+## opens the hub at tick 60 with one selected. Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
 var _tick := 0
@@ -16,6 +17,7 @@ var _shots := {}
 var _want := -1
 var _drops := 1
 var _walk := false
+var _hub := false
 var _hold := Vector2i(0, -99999)
 var _dig := Vector2i(0, -99999)
 func _initialize() -> void:
@@ -28,6 +30,8 @@ func _initialize() -> void:
 				_hold = v
 			else:
 				_dig = v
+		if a == "--hub":
+			_hub = true
 		if a == "--walk":
 			_walk = true
 		if a.begins_with("--at="):
@@ -49,6 +53,20 @@ func _physics_process(_d: float) -> bool:
 		a.set("velocity", Vector2.ZERO)
 	if _dig.y != -99999 and _tick == 110:
 		game.call("set_tile", _dig, WorldGen.Tile.AIR, 0)
+	if _hub and _tick == 60:
+		var pack: Pack = a.get("pack")
+		var suit: Suit = a.get("suit")
+		for i in 9:
+			pack.add_item(Item.make(Item.TYPES[i % Item.TYPES.size()], i % Rarity.COUNT))
+		pack.add_resource(&"ore", 37)
+		pack.add_resource(&"crystal", 4)
+		suit.equip(Item.make(&"laser", Rarity.EPIC))
+		suit.equip(Item.make(&"jetpack", Rarity.UNCOMMON))
+		suit.equip(Item.make(&"battery", Rarity.RARE))
+		var hub := _surf.get_node("Hub")
+		hub.call("toggle")
+		hub.set("_sel_pack", 4)
+		hub.call("_refresh")
 	var here := WorldCoords.px_to_cell(a.position)
 	var kinds: Array[int] = [WorldGen.Tile.ORE, WorldGen.Tile.ICE, WorldGen.Tile.CRYSTAL]
 	for n in (_drops if _hold.y == -99999 else 0):

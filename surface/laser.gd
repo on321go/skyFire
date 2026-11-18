@@ -9,6 +9,8 @@ const ASSIST_STEP_DEG := 1.0
 
 enum Hit { NONE, CUT, BLOCKED }
 
+## The owner's finished numbers (SuitStats): power, tier and range come from the laser worn.
+var stats: SuitStats
 var player_id: int = 0
 ## Where the beam is drawn from, in this node's space: the muzzle of the gun the astronaut
 ## holds. Looks only: the cut is still measured from the origin passed to update().
@@ -67,14 +69,14 @@ func update(delta: float, origin: Vector2, aim: Vector2, firing: bool) -> void:
 
 
 func _cast(origin: Vector2, dir: Vector2, t: Tunables) -> Dictionary:
-	var r := GridRay.cast(origin, dir, t.laser_range, Game.is_solid)
+	var r := GridRay.cast(origin, dir, stats.laser_range, Game.is_solid)
 	if r["hit"]:
 		return r
 	# Aim assist: thumbs are imprecise. Nearest angle first, either side.
 	var k := ASSIST_STEP_DEG
 	while k <= t.aim_assist_deg:
 		for side: float in [1.0, -1.0]:
-			var near := GridRay.cast(origin, dir.rotated(deg_to_rad(k * side)), t.laser_range, Game.is_solid)
+			var near := GridRay.cast(origin, dir.rotated(deg_to_rad(k * side)), stats.laser_range, Game.is_solid)
 			if near["hit"]:
 				return near
 		k += ASSIST_STEP_DEG
@@ -84,9 +86,9 @@ func _cast(origin: Vector2, dir: Vector2, t: Tunables) -> Dictionary:
 func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 	var cell := WorldCoords.wrap_cell(hit_cell, Game.planet.ring_tiles())
 	var def := Game.tile_def(Game.tile(cell))
-	if def.min_laser_tier > t.laser_tier:
+	if def.min_laser_tier > stats.laser_tier:
 		return Hit.BLOCKED                         # too hard: no damage; the fx teach the gate
-	var d: float = _damage.get(cell, 0.0) + delta * t.laser_power / def.hardness_s
+	var d: float = _damage.get(cell, 0.0) + delta * stats.laser_power / def.hardness_s
 	if d >= 1.0:
 		Game.set_tile(cell, WorldGen.Tile.AIR, player_id)   # _on_tile_changed clears the entry
 	else:

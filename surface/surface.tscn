@@ -1,4 +1,4 @@
-[gd_scene load_steps=16 format=3]
+[gd_scene load_steps=17 format=3]
 
 [ext_resource type="Script" path="res://surface/surface.gd" id="1"]
 [ext_resource type="Script" path="res://surface/chunk_manager.gd" id="2"]
@@ -15,6 +15,7 @@
 [ext_resource type="Script" path="res://ui/scene_switch.gd" id="13"]
 [ext_resource type="Script" path="res://surface/pickups.gd" id="14"]
 [ext_resource type="Script" path="res://surface/loot_glints.gd" id="15"]
+[ext_resource type="Script" path="res://ui/hub.gd" id="16"]
 
 [node name="Surface" type="Node2D"]
 script = ExtResource("1")
@@ -65,6 +66,9 @@ theme_override_font_sizes/font_size = 8
 [node name="TouchLayer" parent="." instance=ExtResource("6")]
 
 [node name="Hud" parent="." instance=ExtResource("8")]
+
+[node name="Hub" type="CanvasLayer" parent="."]
+script = ExtResource("16")
 
 [node name="TuningPanel" parent="." instance=ExtResource("12")]
 

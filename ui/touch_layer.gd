@@ -53,9 +53,17 @@ func _on_joy_changed(_device: int, _connected: bool) -> void:
 	_refresh_visible()
 
 
+## Set while a full-screen panel (the hub) is open: the sticks go away.
+var blocked: bool = false:
+	set(value):
+		blocked = value
+		if is_node_ready():
+			_refresh_visible()
+
+
 func _refresh_visible() -> void:
 	var touch := DisplayServer.is_touchscreen_available() or Game.t.debug_touch_on_desktop
-	visible = touch and Input.get_connected_joypads().is_empty()
+	visible = touch and Input.get_connected_joypads().is_empty() and not blocked
 	# A hidden CanvasLayer still receives input: switch the controls off as well.
 	_move.process_mode = Node.PROCESS_MODE_INHERIT if visible else Node.PROCESS_MODE_DISABLED
 	_aim.process_mode = _move.process_mode

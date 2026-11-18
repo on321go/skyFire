@@ -12,6 +12,7 @@ const STATS_WINDOW_S := 2.0
 @onready var _stats: Label = $DebugLayer/Stats
 @onready var _touch: CanvasLayer = $TouchLayer
 @onready var _ship: RechargePoint = $CrashedShip
+@onready var _hub: Hub = $Hub
 
 var _ship_home := Vector2.ZERO     # canonical position
 
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_astronaut.ring_wrapped.connect(_on_ring_wrapped.bind(_astronaut))
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.item_collected.connect(_on_item_collected)
+	_hub.toggled.connect(_on_hub_toggled)
 	Game.scale_changed.connect(_place_stats)
 	_place_stats()
 	_camera.target = _astronaut
@@ -75,6 +77,12 @@ func _on_tile_changed(_cell: Vector2i, _old_id: int, new_id: int, by: int) -> vo
 		_camera.nudge()
 
 
+## The hub is open: the astronaut stands still and the touch sticks are out of the way.
+func _on_hub_toggled(open: bool) -> void:
+	_input_source.enabled = not open and not _debug_camera.is_current()
+	_touch.set("blocked", open)
+
+
 ## A purple or orange find gets the camera's kick as well as its sounds.
 func _on_item_collected(player: int, item: Item) -> void:
 	var followed := _camera.target as Astronaut
@@ -85,7 +93,7 @@ func _on_item_collected(player: int, item: Item) -> void:
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_R:
-		_astronaut.set_energy(Game.t.energy_max)       # debug refill until the pod exists (step 10)
+		_astronaut.set_energy(_astronaut.stats.energy_max)       # debug refill until the pod exists (step 10)
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_L and OS.is_debug_build():
 		_astronaut.look += 1                           # debug: L tries the next astronaut look
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_N and key.shift_pressed and OS.is_debug_build():

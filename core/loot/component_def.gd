@@ -14,8 +14,16 @@ class_name ComponentDef extends Resource
 @export var title: String                  # shown on the card: "LASER"
 @export var bonus: float                   # at power 1.0: a fraction (0.3 = +30%), or a count for the pack
 @export var bonus_b: float = 0.0           # the slot's second number, if it has one
+@export var effect: String                 # the card's line, with %d for the amount: "CUTS %d%% FASTER"
 @export var perk: StringName               # purple and orange only (Rarity.has_perk)
 @export var perk_text: String              # the card's line for the perk
+
+
+## The card's line for a part of this kind and rarity: its bonus times the rarity's power,
+## as a percentage, or as a count for the pack.
+func effect_text(rarity: int) -> String:
+	var amount := bonus * Rarity.power(rarity)
+	return effect % roundi(amount if type == &"pack" else amount * 100.0)
 
 
 ## Every definition, by type.

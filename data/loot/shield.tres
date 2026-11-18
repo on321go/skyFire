@@ -7,5 +7,6 @@ script = ExtResource("1")
 type = &"shield"
 title = "SHIELD"
 bonus = 0.25
+effect = "BLOCKS %d%% OF A HIT"
 perk = &"stun_back"
 perk_text = "STUNS WHAT TOUCHES IT"

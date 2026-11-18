@@ -93,7 +93,7 @@ func _check() -> void:
 			Events.section_progress.emit(p.player_id, id, progress)
 		var bars := -1
 		if closest >= 0:
-			var strength := 1.0 - float(closest) / Game.t.detector_range_tiles
+			var strength := 1.0 - float(closest) / p.stats.detector_range_tiles
 			bars = 0 if strength <= 0.0 else clampi(ceili(strength * SIGNAL_BARS), 1, SIGNAL_BARS)
 		if _bars.get(p.player_id, -2) != bars:
 			_bars[p.player_id] = bars

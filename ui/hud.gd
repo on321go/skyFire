@@ -201,7 +201,11 @@ func _draw_pack() -> void:
 func _on_energy_changed(player: int, value: float) -> void:
 	if player != player_id:
 		return
-	_fraction = value / Game.t.energy_max
+	var full := Game.t.energy_max
+	for p in Game.players:
+		if p.player_id == player_id:
+			full = p.stats.energy_max          # a battery makes the bar stand for more
+	_fraction = value / full
 	_bar.queue_redraw()
 
 

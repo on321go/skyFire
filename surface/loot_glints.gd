@@ -20,9 +20,9 @@ func _physics_process(_delta: float) -> void:
 		return
 	_in = SCAN_EVERY
 	_seen.clear()
-	var radius := Game.t.scanner_radius_tiles
-	var reach := ceili(radius * (1.0 + RARER_REACH * (Rarity.COUNT - 1)))
 	for player in Game.players:
+		var radius := player.stats.scanner_radius_tiles
+		var reach := ceili(radius * (1.0 + RARER_REACH * (Rarity.COUNT - 1)))
 		var here := WorldCoords.px_to_cell(player.position)
 		for dy in range(-reach, reach + 1):
 			for dx in range(-reach, reach + 1):

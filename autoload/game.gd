@@ -48,6 +48,9 @@ var recharge_points: Array[Node2D] = []
 ## and it has no limit (Joey, 2026-11-18). Not saved until M3 step 6.
 var stored: Dictionary[StringName, int] = {}
 
+## The seven kinds of suit component, by type.
+var component_defs: Dictionary[StringName, ComponentDef] = ComponentDef.load_all()
+
 ## Which ground tiles hold a component, as the world was generated (LootGen).
 var loot_table: LootTable = preload("res://data/loot/loot_table.tres")
 var loot: LootGen:

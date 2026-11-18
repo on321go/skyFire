@@ -7,5 +7,6 @@ script = ExtResource("1")
 type = &"battery"
 title = "BATTERY"
 bonus = 0.4
+effect = "HOLDS %d%% MORE ENERGY"
 perk = &"ore_energy"
 perk_text = "ORE GIVES ENERGY"
