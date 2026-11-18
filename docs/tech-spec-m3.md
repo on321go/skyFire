@@ -173,6 +173,8 @@ Crystal moves to tier 3, so there is a second gate below 250 tiles with somethin
 
 The gate is soft on purpose: caves and caverns already run down through hard rock, so a bare suit can go deep by flying; it cannot dig there.
 
+**Changed 2026-11-18 (Joey's hardness ladder; the particulars are in HANDOFF):** every laser colour has ground it stops at and only legendary cuts everything. Laser tiers are grey 1, green 2, blue 3, purple 4, orange 5. Hard rock and crystal get harder with depth in bands (green, then blue from row 175, purple from 220, legendary only from 270). And a buried part's own tile needs the laser one colour below the part, wherever it lies, so no laser can skip a step. The three showpieces are all lasers, each cutting the next one free.
+
 ## 8. The first hostile creature
 
 One kind, drawn in code, not from the milestone 7 generator: a small cave floater, working name **Zapper**.

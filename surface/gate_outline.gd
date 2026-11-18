@@ -3,7 +3,8 @@ class_name GateOutline extends Node2D
 ## (Joey, 2026-11-18: "a slight outline to the [soil] that cannot be affected by the laser
 ## with the type of laser color upgrade you need"). Dots, not a line, along the edge of the
 ## too-hard ground, wherever it meets ground or air the laser can deal with. Ground nothing
-## cuts (bedrock, hull) is not marked. It goes away as soon as a good enough laser is worn.
+## cuts (bedrock, hull) is not marked. With the hardness ladder (Gate) that is also the
+## deeper bands of hard rock and the single tile round a buried part that is locked. It goes away as soon as a good enough laser is worn.
 ##
 ## Looking at every tile on screen each frame would cost too much, so a few rows are
 ## looked at each physics tick and the whole view is gone over about eight times a second.
@@ -75,7 +76,7 @@ func _physics_process(_delta: float) -> void:
 
 ## The rarity of laser a cell needs if this laser's tier cannot cut it, else -1.
 func _needed(cell: Vector2i, tier: int) -> int:
-	var want := Game.tile_def(Game.tile(cell)).min_laser_tier
+	var want := Game.tier_at(cell)
 	return SuitStats.rarity_for_tier(want) if want > tier else -1
 
 

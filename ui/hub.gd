@@ -24,7 +24,9 @@ const CARD_H := 62.0
 const SHIP_CELL := Vector2(24.0, 11.0)   # a count in the ship's store
 const SHIP_HEAD := 20.0                  # the row of pictograms over the counts
 const MAN_SCALE := 4
-const TIER_TEXT: PackedStringArray = ["", "", "CUTS HARD ROCK", "CUTS HARD ROCK AND CRYSTAL", "CUTS HARD ROCK AND CRYSTAL"]
+## What a laser of each rarity adds, in the card's words. Ground is edged in the colour of
+## the laser it needs, so the card names that colour.
+const LASER_TEXT: PackedStringArray = ["", "CUTS GROUND EDGED IN GREEN", "CUTS GROUND EDGED IN BLUE", "CUTS GROUND EDGED IN PURPLE", "CUTS EVERYTHING"]
 ## Where each slot sits round the astronaut, as offsets from the middle of the suit side.
 const SLOT_AT: Dictionary[StringName, Vector2] = {
 	&"laser": Vector2(-62.0, -52.0), &"battery": Vector2(-62.0, -14.0), &"scanner": Vector2(-62.0, 24.0),
@@ -426,7 +428,7 @@ func _draw_panel() -> void:
 	var tx := card.position.x + big.x + 18.0
 	_panel.draw_string(font, Vector2(tx, card.position.y + 14.0), "%s %s" % [Rarity.NAMES[item.rarity], def.title], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, c)
 	_panel.draw_string(font, Vector2(tx, card.position.y + 27.0), def.effect_text(item.rarity), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
-	var more := TIER_TEXT[SuitStats.LASER_TIER[item.rarity]] if item.type == &"laser" else ""
+	var more := LASER_TEXT[item.rarity] if item.type == &"laser" else ""
 	if more != "":
 		_panel.draw_string(font, Vector2(tx, card.position.y + 38.0), more, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 	if _sel_worn != &"":

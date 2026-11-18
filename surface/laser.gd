@@ -89,8 +89,9 @@ func _cast(origin: Vector2, dir: Vector2, t: Tunables) -> Dictionary:
 func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 	var cell := WorldCoords.wrap_cell(hit_cell, Game.planet.ring_tiles())
 	var def := Game.tile_def(Game.tile(cell))
-	if def.min_laser_tier > stats.laser_tier:
-		var need := SuitStats.rarity_for_tier(def.min_laser_tier)
+	var tier := Game.tier_at(cell)                # the tile's type, its depth and any part buried in it (Gate)
+	if tier > stats.laser_tier:
+		var need := SuitStats.rarity_for_tier(tier)
 		if need >= 0 and _clock >= _refused_at + REFUSED_REPEAT_S:
 			_refused_at = _clock
 			Events.laser_refused.emit(player_id, need)

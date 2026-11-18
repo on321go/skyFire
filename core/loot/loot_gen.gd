@@ -98,8 +98,10 @@ func _place_showpieces() -> void:
 	var home := 0 if base == null else base.cell.x + base.size.x / 2
 	# kind, nearest and furthest (tiles from the base), shallowest and deepest (tiles below
 	# the surface), and whether it must sit in a wall with open air beside it.
-	_showpiece(Item.make(&"jetpack", Rarity.UNCOMMON), home, 8, 25, 2, 6, false, 11)
-	_showpiece(Item.make(&"battery", Rarity.RARE), home, 30, 60, 8, 30, true, 12)
+	# All three are lasers: with the hardness ladder (Gate) the green one cuts the blue one
+	# free and the blue one the purple, so every world has a sure way up to purple.
+	_showpiece(Item.make(&"laser", Rarity.UNCOMMON), home, 8, 25, 2, 6, false, 11)
+	_showpiece(Item.make(&"laser", Rarity.RARE), home, 30, 60, 8, 30, true, 12)
 	_showpiece(Item.make(&"laser", Rarity.EPIC), home, 60, 100, 20, 60, true, 13)
 
 

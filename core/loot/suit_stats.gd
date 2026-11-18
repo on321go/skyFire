@@ -4,8 +4,9 @@ class_name SuitStats extends RefCounted
 ## its slot's bonus (ComponentDef) times its rarity's power; an empty slot adds nothing, so
 ## a bare suit is exactly today's Tunables.
 
-## Laser tier by the worn laser's rarity; the bare suit's is Tunables.laser_tier.
-const LASER_TIER: PackedInt32Array = [1, 2, 3, 4, 4]
+## Laser tier by the worn laser's rarity; the bare suit's is Tunables.laser_tier. Every
+## colour has ground it stops at (Gate); only legendary cuts everything short of bedrock.
+const LASER_TIER: PackedInt32Array = [1, 2, 3, 4, 5]
 const HIT_SCALE_MIN := 0.2      # no shield soaks up more than four fifths of a hit
 
 var laser_power: float

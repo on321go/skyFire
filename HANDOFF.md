@@ -121,6 +121,42 @@ pulse.**
   pressed again to upgrade. It changes the spec's decisions 2 and 9 and section 5.
   In the roadmap.
 
+**The hardness ladder is built (2026-11-18).** Joey's idea of earlier the same day (below,
+"A hardness ladder"); after step 8 he said "We can continue" to the assistant's
+recommendation to do it next. **How it is cut up is the assistant's design; he has not
+seen or agreed the particulars.**
+- `core/loot/gate.gd` (`Gate.tier()`), `Game.tier_at(cell)`: a tile's tier is the highest of
+  its type's tier, its depth band, and the part buried in it. `Laser` and `GateOutline`
+  ask `Game.tier_at`.
+- **Lasers:** `SuitStats.LASER_TIER` is now 1, 2, 3, 4, 5. Purple no longer cuts
+  everything; **only legendary does** (bedrock and hull excepted).
+- **Depth bands** in hard rock and crystal (`PlanetDef.gate_depths` = 175, 220, 270): hard
+  rock needs green down to row 175, then blue, then purple, and from 270 to bedrock (320)
+  only legendary. Not part of world generation: no tile changed, no save reset, and the
+  three rows can be moved freely.
+- **Locked parts** (`Gate.PART_TIER`): wherever it lies, a buried part's own tile needs the
+  laser one colour below the part. Blue part: green laser. Purple part: blue laser. Orange
+  part: purple laser. Grey and green parts come out with any laser. So no laser can skip
+  a step, which is his "a user has to find the right laser upgrades to [get] the next level
+  of component", and it holds in dirt as well as rock. The loot table was **not** changed.
+- **The three showpieces are now all lasers** (green, blue, purple): the green one cuts
+  the blue one free, the blue one the purple, so every world has a sure path to a purple
+  laser by exploring. (Green was a jetpack and blue a battery.) Legendary has no sure
+  path: 1% of parts in hard rock, 5% below row 250, and it cannot be fused.
+- **The outline does the showing:** a locked part has a dotted box round its tile in the
+  colour of the laser it needs; each band's edge is a dotted line in its colour. The
+  laser's card says "CUTS GROUND EDGED IN GREEN" (blue, purple) or "CUTS EVERYTHING".
+- `tests/test_gate.gd`, including that each laser cuts the next colour of part free and
+  never the one after.
+- **Seen as stills:** the blue showpiece in dirt with a green dotted box round it (bare
+  suit); a green then a blue dotted line across the rock at row 175 (bare suit); an orange
+  dotted line at row 270 with a purple laser worn, and orange glints above it with no box
+  (a purple laser frees them). **Not seen:** any of it in play. **To judge:** the band edges
+  are ruler-straight lines across the world, which reads as a diagram more than as rock;
+  a wobble is a small change. The blue dots are still the faintest.
+- **A change he will feel at once:** a purple laser he already owns no longer cuts the
+  deepest rock, and a blue or purple glint near the surface now needs the laser below it.
+
 **DROP (Joey, 2026-11-18, after playing step 8):** "we should allow a user to drop
 something in their inventory ... I had a full inventory and found a purple boots and
 couldnt get it". A part selected in the pack now has a **DROP** button under EQUIP
@@ -187,7 +223,7 @@ points of orange outline around the area a legendary laser is needed."
   **Not seen:** any of it moving, or on a phone; the outline's cost on a device (measured
   here: about a millisecond for a whole view's worth of tiles, spread over eight ticks).
 
-**A hardness ladder, Joey's idea, logged, not to be built yet (2026-11-18):** "we should
+**A hardness ladder, Joey's idea as first logged (2026-11-18; built later the same day, see above):** "we should
 probably have more hardness settings in the future. So, each level of laser color
 upgrade has a [stopping] point. Then Legendary is the only power that cuts through all
 ... Having a green laser cut rock that can find legendary components seems a little too
@@ -445,8 +481,8 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: Joey plays steps 7 and 8; then he chooses between the hardness ladder, the scanner
-pulse and step 9 (perks).**
+table at the top. **Next: Joey plays the hardness ladder and says whether its particulars are right; then the
+scanner pulse or step 9 (perks), his choice.**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

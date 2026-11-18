@@ -69,7 +69,7 @@ func test_pack_sizes() -> void:
 
 
 func test_tier_follows_laser_colour() -> void:
-	var want: PackedInt32Array = [1, 2, 3, 4, 4]
+	var want: PackedInt32Array = [1, 2, 3, 4, 5]
 	for r in Rarity.COUNT:
 		eq(_wearing(&"laser", r).laser_tier, want[r], "%s laser tier" % Rarity.NAMES[r])
 	eq(_wearing(&"boots", Rarity.LEGENDARY).laser_tier, _t.laser_tier, "other parts do not change the tier")
@@ -80,6 +80,7 @@ func test_rarity_for_tier() -> void:
 	eq(SuitStats.rarity_for_tier(2), Rarity.UNCOMMON, "hard rock wants green")
 	eq(SuitStats.rarity_for_tier(3), Rarity.RARE, "crystal wants blue")
 	eq(SuitStats.rarity_for_tier(4), Rarity.EPIC, "tier 4 wants purple")
+	eq(SuitStats.rarity_for_tier(5), Rarity.LEGENDARY, "tier 5 wants legendary")
 	eq(SuitStats.rarity_for_tier(99), -1, "nothing cuts bedrock")
 
 

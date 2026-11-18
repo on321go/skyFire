@@ -141,6 +141,22 @@ func loot_at(cell: Vector2i) -> Item:
 	return loot.at(cell)
 
 
+## The laser tier needed to cut the tile at a cell as it is now (Gate): its type, how deep
+## it is, and any part still buried in it. 99 for ground nothing cuts.
+func tier_at(cell: Vector2i) -> int:
+	var c := WorldCoords.wrap_cell(cell, planet.ring_tiles())
+	var id := edits.tile(c)
+	var def_tier := tile_defs[id].min_laser_tier
+	if id == WorldGen.Tile.AIR or def_tier >= Gate.UNBREAKABLE:
+		return def_tier
+	var rarity := -1
+	if loot.showpieces.has(c) or loot.maybe(c):
+		var part := loot_at(c)
+		if part != null:
+			rarity = part.rarity
+	return Gate.tier(def_tier, id, c.y, planet.gate_depths, rarity)
+
+
 ## First non-sky row at column x in the generated world (ignores edits).
 func surface_y(x: int) -> int:
 	return edits.sampler.surface_y(x)
