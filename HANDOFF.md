@@ -20,7 +20,7 @@ spec is `docs/tech-spec-m1.md`.
 | 7. Landing and relaunch | Done (2026-11-16), seen as stills only. **Joey has not flown it**: his check is "land and take off again three times" |
 | 8. Feel | Done (2026-11-16), seen as stills, **never heard**. The step's check is Joey's alone: "Joey says it feels like a rocket" |
 | 9. Touch and HUD | Built (2026-11-16), **never on a device**: touches were only simulated. The step's real check is Joey's iPhone and iPad builds |
-| 10. Tuning and playtest | Panel built (2026-11-16). **The playtest with the testers is the milestone's exit and has not been run** |
+| 10. Tuning and playtest | Panel built (2026-11-16). **Playtest run on the iPhone 2026-11-17** (see "Playtest with the kids" above the exit checks) |
 
 ### Milestone 1 (Dig Toy), build steps from tech spec section 10
 
@@ -696,19 +696,36 @@ the other thing a player manages. To check when engines become parts: thrust in 
 multiplied by `space_thrust` (4), so a strong engine is four times as strong again up
 there, which may be too much once upgrades stack.
 
+**Playtest with the kids (Joey, 2026-11-17, iPhone).** "The kids loved flying. They
+especially like going into space and reentering fast"; "They really like landing and
+taking off"; they "definitely like thrusters above 3000". No frame-rate trouble noticed
+(no numbers taken). The moon doubling and the bounce when turning at take-off are both
+confirmed fixed.
+- **Landing:** they forgot to cut the engines and hit the ground nose first; Joey puts it
+  down to play, but it showed the touch throttle was too slow. **Changed the same day:**
+  the right stick pushed down past `FlightInputSource.STICK_CUT` (0.6 of its travel after
+  the dead zone, about 6 mm of thumb) is engines off at once; a gentler push trims as
+  before. The stick's down direction is its own action, `throttle_stick_down`, so S on the
+  keyboard still only trims. Checked by simulated touches (one flick: 100% to 0 within two
+  ticks; a 40% push: 100 to 82% in half a second). **Not on a device.**
+- **Space, watching only, nothing to change yet (his words):** "space needs to still be
+  more responsive"; coming back they "shoot far past the sky", take a long time to kill
+  their sideways momentum, then "hit the sky so fast they would lose control". He wants to
+  see a few more sessions first. Do not retune unasked.
+
 ### Milestone 2 exit checks (spec section 1)
 
 | Check | State |
 | --- | --- |
-| Fun gate: the tester relaunches after landing without being asked | **Not run.** Joey's to do with the testers |
+| Fun gate: the tester relaunches after landing without being asked | Playtest 2026-11-17: "They really like landing and taking off". Joey asked to confirm this counts as relaunching unasked |
 | Lift-off feels like a real rocket leaving (Joey's call) | "the rumble and animations of the lift off are really great!" (round 3), before the longer flame; he removed the generated engine sound and will supply one (`res://audio/engine_loop.ogg`) |
-| A first-time player reaches orbit height within three tries, assists on | Not run |
+| A first-time player reaches orbit height within three tries, assists on | Both testers reached space and came back (2026-11-17); tries not counted |
 | Prediction: engine off, the ship follows the drawn line within 4 px after 10 s | Met in tests and in the scene (0.21 px), but **the line is switched off** by Joey; it comes back as hop guidance in milestone 5 |
 | Handover: no jump in position, speed or line | By construction (one coordinate space); Joey flew it and reported no jump. The whole-planet view is now a toggle, by his choice |
-| 60 fps on the oldest test iPhone at every zoom | Not measured. The readout shows fps and worst frame in debug builds |
-| `tools/check.sh` passes, including the flight tests | Passes on Linux 4.7.2; **not run on the Mac this session** |
+| 60 fps on the oldest test iPhone at every zoom | No numbers; Joey "didn't notice any issues" on the iPhone (2026-11-17) |
+| `tools/check.sh` passes, including the flight tests | Passes on Linux 4.7.2 (2026-11-17); **not run on the Mac since 2026-11-16** |
 
-Also open: the iPad has still never run either half of the game; haptics are off by
+Also open: the iPad has still never run either half of the game (Joey: after this milestone); haptics are off by
 default and untested; no gamepad has been tried; the engine sound file is not there yet.
 
 **Things that differ from the M2 spec, or that it did not say** (all for Joey to accept or change):
