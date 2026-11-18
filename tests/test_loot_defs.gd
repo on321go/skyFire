@@ -1,0 +1,58 @@
+extends "res://tests/suite.gd"
+## Milestone 3, step 1: the rarity ladder, the item value and the six component definitions.
+
+
+func test_rarity() -> void:
+	eq(Rarity.COUNT, 5, "five rarities")
+	eq(Rarity.NAMES.size(), Rarity.COUNT, "a name each")
+	eq(Rarity.POWER.size(), Rarity.COUNT, "a power each")
+	near(Rarity.power(Rarity.COMMON), 1.0, 0.0001, "common power")
+	near(Rarity.power(Rarity.LEGENDARY), 2.5, 0.0001, "legendary power")
+	for r in Rarity.COUNT - 1:
+		check(Rarity.power(r + 1) > Rarity.power(r), "power rises at %d" % r)
+	eq(Rarity.pips(Rarity.COMMON), 1, "one pip for common")
+	eq(Rarity.pips(Rarity.LEGENDARY), 5, "five for legendary")
+	check(not Rarity.has_perk(Rarity.RARE), "no perk on blue")
+	check(Rarity.has_perk(Rarity.EPIC) and Rarity.has_perk(Rarity.LEGENDARY), "perks on purple and orange")
+
+
+func test_rarity_colours() -> void:
+	var t := load("res://data/tunables.tres") as Tunables
+	var seen: Dictionary[String, bool] = {}
+	for r in Rarity.COUNT:
+		var c := Rarity.color(t, r).to_html(false)
+		check(not seen.has(c), "%s has its own colour" % Rarity.NAMES[r])
+		seen[c] = true
+		check(c != t.color_line.to_html(false) and c != t.color_astronaut.to_html(false), "%s is not a blueprint colour" % Rarity.NAMES[r])
+
+
+func test_item() -> void:
+	var a := Item.make(&"jetpack", Rarity.UNCOMMON)
+	check(a.same_as(Item.make(&"jetpack", Rarity.UNCOMMON)), "two green jetpacks are the same")
+	check(not a.same_as(Item.make(&"jetpack", Rarity.RARE)), "a blue one is not")
+	check(not a.same_as(Item.make(&"boots", Rarity.UNCOMMON)), "nor are green boots")
+	check(not a.same_as(null), "nor is nothing")
+	var back := Item.from_array(a.to_array())
+	check(a.same_as(back), "round trip through the save's form")
+	# JSON hands numbers back as floats.
+	check(a.same_as(Item.from_array(["jetpack", 1.0])), "rarity read back as a float")
+	check(Item.from_array(["hat", 1]) == null, "unknown type refused")
+	check(Item.from_array(["laser"]) == null, "short array refused")
+	eq(Item.make(&"laser", 99).rarity, Rarity.LEGENDARY, "rarity clamped")
+
+
+func test_components() -> void:
+	eq(Item.TYPES.size(), 6, "six suit slots")
+	var perks: Dictionary[StringName, bool] = {}
+	for type in Item.TYPES:
+		var def := load("res://data/loot/%s.tres" % type) as ComponentDef
+		check(def != null, "%s.tres loads as ComponentDef" % type)
+		if def == null:
+			continue
+		eq(def.type, type, "type matches file")
+		check(def.title != "", "%s has a title" % type)
+		check(def.bonus > 0.0, "%s has a bonus" % type)
+		check(def.perk != &"" and def.perk_text != "", "%s has a perk" % type)
+		check(not perks.has(def.perk), "%s perk is its own" % type)
+		perks[def.perk] = true
+	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size(), "no stray files in data/loot")

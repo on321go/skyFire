@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 3 (Loot)
 
-Nov 17, 2026 · **DRAFT, not agreed.** Nothing here is built. Section 11 lists the decisions Joey has to make; each has a recommendation.
+Nov 17, 2026 · **Agreed by Joey 2026-11-18**, with all ten decisions in section 11 as recommended ("I read the 10 and I think they are all good"). Decisions 1 (the colours) still waits on his look at step 1's sheet.
 
 ## 1. Scope and exit criteria
 
@@ -220,7 +220,7 @@ Each step ends in something to see or a test that passes, and is committed on it
 | Wide beam breaks the per-cell damage model | Step 9 | It is three ordinary hits; if it feels wrong, swap the perk for range |
 | Zapper frightens or annoys | Step 10 | Cut it (decision 6) |
 
-## 11. Decisions for Joey
+## 11. Decisions (all ten agreed by Joey, 2026-11-18, as recommended)
 
 1. **The five colours** in section 3, after seeing step 1's sheet. Recommended as listed; blue is the one to look at hardest.
 2. **Glints always show their colour, and rarer ones shine further** (section 5), instead of the bible's faint uncoloured glint until the scanner improves. Recommended: it is what makes the fun gate possible at all.

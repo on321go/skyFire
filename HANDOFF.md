@@ -1,22 +1,51 @@
 # Sky-Fire — HANDOFF
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md` and
-`docs/tech-spec-m3.md` (milestone 3, loot: **a draft Joey has not yet agreed**; nothing in it
-is built). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+`docs/tech-spec-m3.md` (milestone 3, loot, being built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
 
-### Milestone 3 (Loot)
+### Milestone 3 (Loot), build steps from `docs/tech-spec-m3.md` section 10
 
-**Spec drafted 2026-11-17, waiting for Joey** (`docs/tech-spec-m3.md`; its section 11 is
-ten decisions, each with a recommendation). **Do not build any of it until he agrees.**
-A mock-up of the five rarity colours is in `debug_out/rarity_swatches.png` (made with a
-throwaway Python script, not the game's renderer; not in git). Seen in it by the
-assistant: green, purple and orange are unmistakable on navy; rare blue is the weakest,
-readable beside the line blue but close; grey is near the astronaut's white. The spec's
-build step 1 is the real sheet, drawn by the game, for Joey to judge.
+Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
+
+| Step | State |
+| --- | --- |
+| 1. Definitions and icons | Built (2026-11-18). **The step's check is Joey's: he accepts `debug_out/loot_sheet.png` on the Mac and on a phone screen** (colours, pictograms, pips) |
+| 2. Pack, suit, stats | Not started |
+| 3. Resource pickups | Not started |
+| 4. Buried components | Not started |
+| 5. Hub | Not started |
+| 6. Save version 2 | Not started |
+| 7. Depth gate | Not started |
+| 8. Fusing | Not started |
+| 9. Perks | Not started |
+| 10. Zapper and stun | Not started |
+| 11. Tuning and playtest | Not started |
+
+**Step 1 (2026-11-18).** Nothing in the running game uses any of it yet.
+- `core/loot/rarity.gd` (`Rarity`: the five, power, pips, perk threshold, colour from
+  `Tunables`), `core/loot/item.gd` (`Item`: a `{type, rarity}` value, `Item.TYPES` is the
+  six slots, `to_array` / `from_array` for the save), `core/loot/component_def.gd`
+  (`ComponentDef`) with `data/loot/<type>.tres` x 6 holding the spec's bonuses and perks.
+- Five colours in `Tunables` (Palette group): `color_common` to `color_legendary`.
+- `art/item_icon_builder.gd` (`ItemIconBuilder`): 18 x 18 icon (rounded frame in the
+  rarity's colour, 10 x 10 pictogram in white: bolt, flame, boot, cell, waves, bag) and
+  the pip row. Not yet behind `ArtProvider`; that comes with the first thing that draws
+  one in the game (step 3 or 5).
+- `tools/loot_sheet.gd` writes `debug_out/loot_sheet.png` (6x) and `loot_sheet_1x.png`:
+  every icon in every colour with pips and beside the line blue, and each colour as a
+  glint on the game's own dirt, rock and hard-rock tiles. **The glints there are a drawing
+  in the tool**, for judging colour; real glints are step 4.
+- `tests/test_loot_defs.gd`.
+- **Seen by the assistant in the sheet:** all thirty icons read; green, purple and orange
+  are unmistakable; the rare blue's frame and bar are clearly not the line blue, but its
+  small glint in the ground is the weakest of the five; the common glint reads as white,
+  the same as the ore sparkle that is already in the ground; battery and pack are the two
+  pictograms most alike. Not seen: any of it on a phone screen or at the game's own scale
+  in motion.
 
 ### Milestone 2 (Launch Toy): closed 2026-11-17. Build steps from `docs/tech-spec-m2.md` section 9
 
@@ -143,8 +172,9 @@ on Joey's direction as he flew it; the spec carries dated notes, and "Launch toy
 the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
-checks table). **Start the next session by asking Joey for his answers to the ten
-decisions in `docs/tech-spec-m3.md` section 11**; when the spec is agreed, build step 1.
+checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
+table at the top. **Start the next session by asking Joey for his verdict on
+`debug_out/loot_sheet.png`**, then step 2.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

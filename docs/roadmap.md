@@ -11,7 +11,7 @@ it, what exists, and what is still only a design. Update it when a milestone clo
 
 ## Where we are
 
-Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is still open: the iPad, which Joey will run after the flight milestone. Milestone 2 is closed (2026-11-17): the kids "loved flying" and "really like landing and taking off"; what was carried forward is listed with its exit checks in `../HANDOFF.md`. Milestone 3 has a draft spec (`tech-spec-m3.md`, 2026-11-17) that Joey has not yet agreed.
+Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is still open: the iPad, which Joey will run after the flight milestone. Milestone 2 is closed (2026-11-17): the kids "loved flying" and "really like landing and taking off"; what was carried forward is listed with its exit checks in `../HANDOFF.md`. Milestone 3 is being built to `tech-spec-m3.md` (agreed 2026-11-18).
 
 | Milestone 1 exit check | State |
 | --- | --- |
@@ -28,7 +28,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
 | 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | All of it; closed 2026-11-17 | Yes (`tech-spec-m2.md`) |
-| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below) | Draft, not agreed (`tech-spec-m3.md`) |
+| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); step 1 of 11 (2026-11-18) | Yes (`tech-spec-m3.md`) |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
 | 6 | Space | Asteroids, derelicts, second and third planets, spacewalks | Nothing | No |

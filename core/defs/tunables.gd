@@ -83,4 +83,10 @@ class_name Tunables extends Resource
 @export var color_line: Color = Color("6fb7e8")
 @export var color_dim: Color = Color("2c4a6b")
 @export var color_astronaut: Color = Color("f2f6fa")
+# The five rarity colours: the only hues outside the blueprint palette (tech spec M3 section 3).
+@export var color_common: Color = Color("a7afb8")
+@export var color_uncommon: Color = Color("6ee06a")
+@export var color_rare: Color = Color("4d8dff")
+@export var color_epic: Color = Color("c070ff")
+@export var color_legendary: Color = Color("ff9d3a")
 @export var astronaut_look: int = 1          # AstronautSpriteBuilder.Look the player starts in: 0 blue, 1 white outline, 2 white solid
