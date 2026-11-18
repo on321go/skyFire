@@ -92,6 +92,7 @@ func save_now() -> void:
 
 ## Debug: forget the slot and everything dug, so the next scene load is a new game.
 func wipe() -> void:
+	Game.stored.clear()
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []

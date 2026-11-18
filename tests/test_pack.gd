@@ -18,6 +18,9 @@ func test_stacks() -> void:
 	eq(pack.add_resource(&"ore", 1), 1, "a full stack takes nothing")
 	pack.set_capacity(12, 30)
 	eq(pack.add_resource(&"ore", 12), 2, "a bigger stack takes 10 more")
+	eq(pack.take_resource(&"ore"), 30, "unloading hands over the lot")
+	eq(pack.resource(&"ore"), 0, "and leaves none")
+	eq(pack.take_resource(&"ice"), 0, "nothing to unload is nothing")
 
 
 func test_component_slots() -> void:

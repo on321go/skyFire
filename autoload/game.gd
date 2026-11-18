@@ -44,6 +44,10 @@ var players: Array[Astronaut] = []
 ## Things a player recharges next to (the crash pod now; ships and bases later).
 var recharge_points: Array[Node2D] = []
 
+## What the ship holds of each resource: packs are unloaded into it at any recharge point,
+## and it has no limit (Joey, 2026-11-18). Not saved until M3 step 6.
+var stored: Dictionary[StringName, int] = {}
+
 var edits: WorldEdits:
 	get:
 		if edits == null:

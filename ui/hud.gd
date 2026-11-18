@@ -25,6 +25,8 @@ const PACK_AT := Vector2(0.0, 23.0)      # from the top-left of the energy bar: 
 const PACK_STEP := 26.0         # px from one resource's icon to the next
 const PACK_FLASH_S := 0.6       # a count shows white this long after it goes up
 const PACK_FULL_S := 2.0        # how long PACK FULL shows
+const STORED_S := 4.0           # how long the ship's totals show after unloading into it
+var _stored_s: float = 0.0
 var _counts: Dictionary[StringName, int] = {}
 var _count_flash: Dictionary[StringName, float] = {}
 var _full_s: float = 0.0
@@ -45,6 +47,7 @@ func _ready() -> void:
 	_signal.draw.connect(_draw_signal)
 	Events.resource_collected.connect(_on_resource_collected)
 	Events.pack_full.connect(_on_pack_full)
+	Events.resources_stored.connect(_on_resources_stored)
 	_pack.draw.connect(_draw_pack)
 	_bar.draw.connect(_draw_bar)
 	_parts.add_theme_color_override(&"font_color", Game.t.color_line)
@@ -115,6 +118,15 @@ func _on_resource_collected(player: int, kind: StringName, total: int) -> void:
 	_pack.queue_redraw()
 
 
+func _on_resources_stored(player: int) -> void:
+	if player != player_id:
+		return
+	_counts.clear()
+	_stored_s = STORED_S
+	_full_s = 0.0
+	_pack.queue_redraw()
+
+
 func _on_pack_full(player: int) -> void:
 	if player == player_id:
 		_full_s = PACK_FULL_S
@@ -122,8 +134,9 @@ func _on_pack_full(player: int) -> void:
 
 
 func _process(delta: float) -> void:
-	var live := _full_s > 0.0
+	var live := _full_s > 0.0 or _stored_s > 0.0
 	_full_s = maxf(0.0, _full_s - delta)
+	_stored_s = maxf(0.0, _stored_s - delta)
 	for kind: StringName in _count_flash:
 		live = live or _count_flash[kind] > 0.0
 		_count_flash[kind] = maxf(0.0, _count_flash[kind] - delta)
@@ -132,7 +145,8 @@ func _process(delta: float) -> void:
 
 
 ## Each resource's icon and how many the pack holds; a count shows white just after it
-## goes up. PACK FULL after them while it applies.
+## goes up. After them, IN SHIP and the ship's totals for a few seconds after unloading,
+## or PACK FULL while it applies.
 func _draw_pack() -> void:
 	var font := ThemeDB.fallback_font
 	var x := 0.0
@@ -142,7 +156,14 @@ func _draw_pack() -> void:
 		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_counts.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
 				Game.t.color_astronaut if bright else Game.t.color_line)
 		x += PACK_STEP
-	if _full_s > 0.0:
+	if _stored_s > 0.0:
+		_pack.draw_string(font, Vector2(x, 6.0), "IN SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
+		x += 34.0
+		for kind in Pack.RESOURCES:
+			_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, 0.0))
+			_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(Game.stored.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
+			x += PACK_STEP + 6.0
+	elif _full_s > 0.0:
 		_pack.draw_string(font, Vector2(x, 6.0), "PACK FULL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
 
 

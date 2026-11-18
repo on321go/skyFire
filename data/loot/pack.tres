@@ -7,6 +7,6 @@ script = ExtResource("1")
 type = &"pack"
 title = "PACK"
 bonus = 4.0
-bonus_b = 10.0
+bonus_b = 50.0
 perk = &"vacuum"
 perk_text = "PULLS LOOT IN"

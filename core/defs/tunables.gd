@@ -50,7 +50,7 @@ class_name Tunables extends Resource
 @export_group("Loot")
 @export var scanner_radius_tiles: float = 5.0   # a bare suit sees a common glint from this far, through rock
 @export var pack_slots: int = 12             # components a bare suit carries
-@export var pack_stack: int = 20             # of each resource
+@export var pack_stack: int = 100            # of each resource (the bible's 20 filled in minutes; Joey, 2026-11-18)
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
 @export_group("Feedback")

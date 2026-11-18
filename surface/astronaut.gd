@@ -136,6 +136,7 @@ func _physics_process(delta: float) -> void:
 	for point in Game.recharge_points:
 		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
 			rate = maxf(rate, t.recharge_pod)
+			_unload()
 	if _near_glow:
 		rate = maxf(rate, t.recharge_glow)
 	if _in_sun and is_on_floor():                              # sunlight charges you standing, not flying
@@ -143,6 +144,18 @@ func _physics_process(delta: float) -> void:
 	set_energy(energy + rate * delta)
 	# 8. animation
 	_animate(delta, t)
+
+
+## Home: whatever resources the pack holds go into the ship.
+func _unload() -> void:
+	var any := false
+	for kind in Pack.RESOURCES:
+		var n := pack.take_resource(kind)
+		if n > 0:
+			Game.stored[kind] = Game.stored.get(kind, 0) + n
+			any = true
+	if any:
+		Events.resources_stored.emit(player_id)
 
 
 ## Every few ticks: are we in sunlight (near the generated surface with only air overhead),

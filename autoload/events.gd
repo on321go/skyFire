@@ -23,6 +23,9 @@ signal section_signal(player: int, bars: int)
 ## A player picked up some of a resource; `total` is what their pack now holds of it.
 @warning_ignore("unused_signal")
 signal resource_collected(player: int, kind: StringName, total: int)
+## A player came home and their pack's resources went into the ship (Game.stored).
+@warning_ignore("unused_signal")
+signal resources_stored(player: int)
 ## A player is standing on something their pack has no room for. Not fired every tick.
 @warning_ignore("unused_signal")
 signal pack_full(player: int)

@@ -91,9 +91,16 @@ until steps 3 to 5.
   and at 19 after walking through a pile. **Not seen or heard:** the hop, the slide, the
   bob, the white flash, the sound, PACK FULL, anything on a phone. A pickup is 6 px, about
   a third of a tile: small on a phone, to be judged there.
-- **Open, raised with Joey:** stacks of 20 fill in a couple of minutes of ore, and this
-  milestone has nothing to spend resources on (decision 4), so every later ore tile leaves
-  litter and PACK FULL. Offered: unloading into the ship when the player comes home.
+- **Stacks of 100 and unloading at the ship (Joey, 2026-11-18: "the stack raised to 100
+  is good. And the unload to the ship also works").** The bible's 20 filled in a couple of
+  minutes with nothing to spend it on. `Tunables.pack_stack` 100; the pack component's
+  stack bonus 10 to 50 so it still matters. Within `recharge_radius_px` of any recharge
+  point (the base, and each hull section once dug out) the pack's resources go into
+  `Game.stored`, which has no limit (`Astronaut._unload`, `Events.resources_stored`): a
+  lower blip, the pack counts go to 0 and the HUD shows IN SHIP with the ship's totals for
+  4 s. Seen in a still. `Save.wipe()` clears it. **Not saved until step 6; and the pack
+  itself is lost on a trip to the launch toy and back until then** (the scene reloads).
+  The player starts inside the base's radius, so ore dug at the start goes straight in.
 
 **After step 2 (Joey, 2026-11-18): a shield, and laser range.** "We should probably add
 a shield component to the list, so we have protection from attacks. Laser I assume will

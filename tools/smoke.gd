@@ -65,8 +65,8 @@ func _physics_process(_delta: float) -> bool:
 		if edits == 0 or live == 0:
 			printerr("smoke: the laser broke nothing, or no chunks loaded")
 			bad += 1
-		var ore := (_a.get("pack") as Pack).resource(&"ore")
-		print("smoke: %d ore in the pack" % ore)
+		var ore := (_a.get("pack") as Pack).resource(&"ore") + int((_game.get("stored") as Dictionary).get(&"ore", 0))    # it is unloaded if the ship is near
+		print("smoke: %d ore in the pack or the ship" % ore)
 		if ore < 1:
 			printerr("smoke: the ore dropped over the astronaut was not picked up")
 			bad += 1

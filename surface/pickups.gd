@@ -23,10 +23,17 @@ var _blip: AudioStreamPlayer
 
 func _ready() -> void:
 	Events.tile_changed.connect(_on_tile_changed)
+	Events.resources_stored.connect(_on_resources_stored)
 	_blip = AudioStreamPlayer.new()
 	_blip.stream = SfxBuilder.click()
 	_blip.max_polyphony = 4
 	add_child(_blip)
+
+
+func _on_resources_stored(_player: int) -> void:
+	_blip.volume_db = Game.t.sfx_volume_db
+	_blip.pitch_scale = 1.1
+	_blip.play()
 
 
 ## Drops `count` of a resource at a world position, with a hop.

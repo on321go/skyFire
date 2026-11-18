@@ -25,7 +25,7 @@ func test_bare_suit_is_todays_numbers() -> void:
 	eq(s.scanner_radius_tiles, _t.scanner_radius_tiles, "scanner")
 	eq(s.detector_range_tiles, float(_t.detector_range_tiles), "detector")
 	eq(s.pack_slots, 12, "pack slots")
-	eq(s.pack_stack, 20, "pack stack")
+	eq(s.pack_stack, _t.pack_stack, "pack stack")
 	for type in Item.TYPES:
 		check(not s.has_perk(_defs[type].perk), "no %s perk" % type)
 
@@ -63,9 +63,9 @@ func test_boots() -> void:
 
 func test_pack_sizes() -> void:
 	eq(_wearing(&"pack", Rarity.COMMON).pack_slots, 16, "grey pack: 16 slots")
-	eq(_wearing(&"pack", Rarity.COMMON).pack_stack, 30, "and stacks of 30")
+	eq(_wearing(&"pack", Rarity.COMMON).pack_stack, _t.pack_stack + 50, "and 50 more per stack")
 	eq(_wearing(&"pack", Rarity.LEGENDARY).pack_slots, 22, "orange pack: 22 slots")
-	eq(_wearing(&"pack", Rarity.LEGENDARY).pack_stack, 45, "and stacks of 45")
+	eq(_wearing(&"pack", Rarity.LEGENDARY).pack_stack, _t.pack_stack + 125, "and 125 more per stack")
 
 
 func test_tier_follows_laser_colour() -> void:

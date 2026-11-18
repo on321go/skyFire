@@ -30,6 +30,13 @@ func add_resource(kind: StringName, count: int) -> int:
 	return count - take
 
 
+## Empties a resource's stack and returns how many there were (unloading at the ship).
+func take_resource(kind: StringName) -> int:
+	var had := resource(kind)
+	_resources.erase(kind)
+	return had
+
+
 func has_room() -> bool:
 	return items.size() < slots
 
