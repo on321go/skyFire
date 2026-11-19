@@ -6,3 +6,4 @@
 script = ExtResource("1_ohefe")
 id = &"home"
 gravity = 700.0
+max_rarity = 3

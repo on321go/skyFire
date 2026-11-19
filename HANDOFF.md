@@ -27,7 +27,27 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | --- | --- |
 | 1. Census tool | Done (2026-11-19). `tools/loot_census.gd` (command at its top; `--seeds=`, `--lasers`). Reproduces the throwaway census: 19.2 / 12.7 / 4.7 / 0.7 / 0 within 60 tiles and 90 down, 54.8 / 46.7 / 25.0 / 6.7 / 0.5 within 120 and 150, over seeds 1 to 6. It also prints each seed's placed finds. Depth is below the local surface; the counts include the showpieces. Lasers alone within 120 / 150: 6.5 grey, 6.8 green, 3.2 blue, 1.3 purple, 0.3 orange a world |
 | 2. Placed finds | Done (2026-11-19), seen as one still. **Joey has not played it** |
-| 3. The gate and orange | **Next** |
+| 3. The gate and orange | Done (2026-11-19), by tests and the census only. **Not seen on screen, not played** |
+| 4. Fuse costs | **Next** |
+
+**Step 3, the gate and orange (2026-11-19).**
+- `Gate.PART_TIER` is `[1, 1, 2, 4, 5]` (was `[1, 1, 2, 3, 4]`): **a purple part needs the
+  purple laser** and an orange part an orange one; a blue part still needs green. The
+  placed purple laser keeps its own lock (blue), through `Game.tier_at` (step 2).
+- **No orange on the home planet:** `LootTable.mix_hard` `[15, 35, 35, 15, 0]`, `mix_deep`
+  `[0, 25, 40, 35, 0]` (the old numbers are in a comment there), and
+  `PlanetDef.max_rarity` (default legendary; `home.tres` says 3, purple), which
+  `LootGen.roll` caps a roll at, so a table that did hold orange gives purple here.
+- `tests/test_gate.gd` (the ladder as it now is), `tests/test_placed_finds.gd` (no orange;
+  the cap; the purple laser does not need itself).
+- **What a player will notice:** every purple glint, wherever it lies, now has a purple
+  dotted box until the purple laser is worn; a blue laser no longer frees them. Hard rock
+  below row 270 and any orange part can be cut by nothing on this planet.
+- **Not checked in the running game:** that a blue laser cuts the placed purple laser's
+  tile (the rule is in `Game.tier_at`, which the headless tests cannot reach), and the
+  purple box round a purple part with a blue laser worn. Both are worth a look in play.
+- Census, seeds 1 to 6, within 120 tiles and 150 down: 54.8 grey, 46.7 green, 24.3 blue,
+  6.2 purple, 0 orange.
 
 **Step 2, placed finds (2026-11-19).**
 - `core/loot/placed_find.gd` (`PlacedFind`: kind, colour, `lock_tier`, distance and depth

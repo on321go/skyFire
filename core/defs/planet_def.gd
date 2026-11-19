@@ -12,6 +12,9 @@ class_name PlanetDef extends Resource
 ## purple one, and then only a legendary one. Above the first, hard rock needs green.
 ## Not part of world generation: changing these resets no save.
 @export var gate_depths: PackedInt32Array = [175, 220, 270]
+## The best colour of part this planet's ground holds (Rarity). The home planet stops at
+## purple: orange is the reason to go to other worlds. Resets no save.
+@export var max_rarity: int = Rarity.LEGENDARY
 @export var cave_threshold: float = 0.32
 
 @export_group("Generation dials")

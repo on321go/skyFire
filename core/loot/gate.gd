@@ -5,15 +5,18 @@ class_name Gate
 ##   1. its tile type's own tier (TileDef.min_laser_tier): hard rock 2, crystal 3;
 ##   2. how deep it is, for hard rock and crystal: below each of PlanetDef.gate_depths the
 ##      ground needs the next laser up (blue, then purple, then orange only);
-##   3. the part buried in it: a part is locked in ground that needs the laser one colour
-##      below it, wherever it lies. A blue part needs a green laser, a purple part a blue
-##      one, an orange part a purple one. Grey and green parts come out with any laser.
+##   3. the part buried in it, wherever it lies. A blue part needs a green laser. A purple
+##      part needs the purple laser and an orange part an orange one (Joey, 2026-11-19:
+##      purple arrives with the purple laser, which is placed; until then it was one colour
+##      down all the way). Grey and green parts come out with any laser. A placed find
+##      carries its own lock instead (PlacedFind.lock_tier), or the purple laser would
+##      need itself.
 ## Laser tiers are SuitStats.LASER_TIER: grey 1, green 2, blue 3, purple 4, orange 5.
 
 const UNBREAKABLE := 99
 const FIRST_DEPTH_TIER := 3       # below gate_depths[0] hard ground is tier 3, below [1] tier 4, ...
 ## The tier of the ground a part of each rarity is locked in.
-const PART_TIER: PackedInt32Array = [1, 1, 2, 3, 4]
+const PART_TIER: PackedInt32Array = [1, 1, 2, 4, 5]
 
 
 ## `part_rarity` is -1 when nothing is buried in the tile.

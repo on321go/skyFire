@@ -12,5 +12,7 @@ class_name LootTable extends Resource
 @export_group("Rarity weights: common, uncommon, rare, epic, legendary")
 @export var mix_dirt: PackedInt32Array = [75, 22, 3, 0, 0]
 @export var mix_rock: PackedInt32Array = [45, 35, 17, 3, 0]
-@export var mix_hard: PackedInt32Array = [15, 35, 35, 14, 1]
-@export var mix_deep: PackedInt32Array = [0, 25, 40, 30, 5]
+# No orange in either (Joey, 2026-11-19: orange is found on other worlds). They were
+# [15, 35, 35, 14, 1] and [0, 25, 40, 30, 5]. PlanetDef.max_rarity caps a roll as well.
+@export var mix_hard: PackedInt32Array = [15, 35, 35, 15, 0]
+@export var mix_deep: PackedInt32Array = [0, 25, 40, 35, 0]

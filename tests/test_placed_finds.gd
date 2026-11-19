@@ -82,3 +82,30 @@ func test_kind_for() -> void:
 				check(kind != &"laser", "no blue or better laser from a draw")
 				kinds[kind] = kinds.get(kind, 0) + 1
 	eq(kinds.size(), LootGen.DROP_TYPES.size() - 1, "every other kind turns up at blue and better")
+
+
+## The home planet's ground holds no orange: its table has none, and a table that did
+## would be capped by the planet.
+func test_no_orange_on_the_home_planet() -> void:
+	eq(_planet.max_rarity, Rarity.EPIC, "the home planet stops at purple")
+	eq(_table.mix_hard[Rarity.LEGENDARY] + _table.mix_deep[Rarity.LEGENDARY], 0, "no orange in the table")
+	var orange := LootTable.new()
+	orange.mix_deep = [0, 0, 0, 0, 100]
+	var capped := 0
+	for i in 50000:
+		var cell := Vector2i(i % 1216, 260 + i / 1216)
+		var free := LootGen.roll(orange, 1, cell, WorldGen.Tile.HARD_ROCK)
+		var item := LootGen.roll(orange, 1, cell, WorldGen.Tile.HARD_ROCK, _planet.max_rarity)
+		if free != null:
+			eq(free.rarity, Rarity.LEGENDARY, "the table alone gives orange")
+			eq(item.rarity, Rarity.EPIC, "the planet caps it at purple")
+			capped += 1
+	check(capped > 100, "the sample held parts (%d)" % capped)
+
+
+## A blue laser frees the placed purple laser's own tile, and no other purple part.
+func test_the_purple_laser_does_not_need_itself() -> void:
+	var purple: PlacedFind = _finds.finds[2]
+	eq(purple.rarity, Rarity.EPIC, "the third find is the purple laser")
+	check(SuitStats.LASER_TIER[Rarity.RARE] >= purple.lock_tier, "a blue laser cuts it free")
+	check(SuitStats.LASER_TIER[Rarity.RARE] < Gate.PART_TIER[Rarity.EPIC], "but no other purple part")

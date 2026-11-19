@@ -24,6 +24,7 @@ var _finds: PlacedFinds
 var _table: LootTable
 var _seed: int
 var _ring: int
+var _max_rarity: int
 var _sampler: WorldGen.Sampler
 
 
@@ -33,6 +34,7 @@ func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table:
 	_finds = finds
 	_seed = world_seed
 	_ring = planet.ring_tiles()
+	_max_rarity = planet.max_rarity
 	_sampler = sampler
 	_place_showpieces()
 
@@ -44,7 +46,7 @@ func at(cell: Vector2i) -> Item:
 		return showpieces[c]
 	if not maybe(c):
 		return null                      # the cheap test first: the tile is only looked at for the few that pass
-	return roll(_table, _seed, c, _sampler.tile(c))
+	return roll(_table, _seed, c, _sampler.tile(c), _max_rarity)
 
 
 ## True for the few cells whose hash could hold a component if their tile allows it. A
@@ -58,7 +60,8 @@ func _commonest_one_in() -> int:
 
 
 ## The roll itself: seed, cell and the tile there in, a component or null out.
-static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int) -> Item:
+## A roll above `max_rarity` (PlanetDef.max_rarity) comes out as that colour.
+static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int, max_rarity: int = Rarity.LEGENDARY) -> Item:
 	var one_in := 0
 	var mix: PackedInt32Array
 	match tile_id:
@@ -88,6 +91,7 @@ static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int
 	while pick >= mix[rarity]:
 		pick -= mix[rarity]
 		rarity += 1
+	rarity = mini(rarity, max_rarity)
 	return Item.make(kind_for(_hash(world_seed, cell, 3), rarity), rarity)
 
 
