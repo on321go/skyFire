@@ -184,6 +184,61 @@ Handling) and milestone 4. No spec for it exists. What milestone 3 already gives
 type, a definition, a place in the drop table and somewhere to be fitted. And from
 milestone 2: engine thrust for weight is the headline ship stat, by his own flying.
 
+**Loot and balance: decided with Joey, 2026-11-19. NOTHING BELOW IS BUILT. It is the
+starting point for the milestone 4 spec (a new conversation).**
+- *Measured first* (a throwaway census over seeds 1 to 6, not kept): parts buried within 60
+  tiles of the base and 90 deep, per world: 20 grey, 13 green, 5 blue, 0.7 purple, 0
+  orange; within 120 tiles and 150 deep: 55, 47, 25, 7, 0.5. A fused purple is 8 blues of
+  one type (120 greys). Lures drop green or blue only. So the early purples were not the
+  rates or fusing: they were the **three guaranteed lasers** (green 8-25 tiles out, blue
+  30-60, purple 60-100, each cutting the next free), and a purple laser cuts every part
+  including orange and all ground above row 270. Not known: which purple items the kids
+  actually had. About 2.4% of ground near the base is glow crystal.
+- **Pace (agreed, "I like [your] pace idea"):** green in session one, blue by about
+  session three, purple with the first ship, orange off-planet.
+- **Lasers are placed, everything else is rolled (agreed, "I love the lasers upgrades being
+  placed ... It drives exploration"):** blue and better lasers come only from set places,
+  never from random drops or fusing. The green showpiece stays; blue goes deeper and
+  further; the purple laser leaves the starting area (the assistant's suggestion: inside the
+  first big wreck of milestone 4).
+- **Orange is off-world (agreed).** Today `Gate.PART_TIER` lets a purple laser dig an
+  orange part and `mix_hard`/`mix_deep` roll orange on the home planet: both change.
+- **Glow crystals run down (agreed, "I love the glow crystal reset after use"):** a crystal
+  dims after charging the player and regrows after a few minutes. No world reset needed.
+- **Ship upgrades go in the pack (Joey).** The components fitted inside a ship (engine,
+  tank ...) are picked up like suit parts. The assistant's advice, not yet answered: give
+  them their own drop table (most inside wrecks, a thin scatter in the ground) so they do
+  not halve suit finds.
+- **Big ship parts are fetched by little robots (Joey's idea, 2026-11-19):** "some little
+  robots come from crashed ship hulls and levitate them up to the surface for storage ...
+  Maybe the player has to follow and remove dirt so they can pass certain areas and get to
+  the surface. Then they can be deconstructed and housed in a fabrication unit in the
+  crashed ship. Or if we need easier animation the little robots can deconstruct the parts
+  into a housing unit for transport." To settle in the M4 spec: which things count as
+  "big" (hull sections? large modules?); how this sits with the bible's Sky Crane (M5) and
+  rescue drone, which it resembles (the robots could be their small siblings, or replace
+  the crane on the home planet). The assistant's advice: the escort is the better game, and
+  it is cheap if the robots rise **straight up** and wait under any ground until the player
+  clears it (no pathfinding through diggable terrain); the deconstruct-in-place version is
+  the fallback.
+- Also advised and not objected to: resources need a sink (hull repair in M4; perhaps the
+  grenade); `LootTable` rates into the tuning panel.
+
+**Biomes underground: an open question Joey wants in the notes (2026-11-19).** "Going into
+different biomes and searching for upgrades is what I want players to do ... I am not sure
+how we are defining each area especially underground", and how a biome shows while
+digging. Nothing is built: the world is one biome. What exists on paper: the bible's
+section 4 (biomes side by side round the ring, about 250 tiles each, depth layers under all
+of them, a skyline per biome in the parallax, the map strip), the 2026-11-17 advice on
+telling biomes apart (roadmap), and the planet-three-times-round question. The skyline
+does not help once you are below ground, so the underground needs its own signs. First
+thoughts given to him, none agreed: each biome's own tile patterns for dirt and rock in
+the same two colours; its own cave shape (generation dials per biome: galleries, shafts,
+big caverns); its own resource, hazard and creatures; its own part families ("the ice
+biome is where shields are"); a name banner on crossing a border; borders underground as
+a visible seam or wall. Milestone 5, but the placed lasers and the ship-part table of
+milestone 4 should be designed knowing each biome will want its own finds.
+
 **Playtest with the kids, milestone 3 (Joey, 2026-11-19).** "Play test went great!"
 - **Creatures:** "They loved the creatures and really wanted to collect them, but I said
   that was later." (Milestone 7: befriending, pets, the Habitat.)
@@ -851,8 +906,9 @@ checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 20
 table at the top. **Milestone 3 is built and its fun gate is passed (playtest 2026-11-19).** It is not
 formally closed: Joey has not said so, the device checks above are open, and the tuning
 the playtest asked for (loot rates, glow crystals) is his to schedule. **Start the next
-session by asking what he wants next.** The resources' new look is done (below) and waits for his
-verdict. Then he chooses between the loot and balance discussion and the milestone 4 spec
+session by asking what he wants next.** The resources' new look is done and he likes it ("The resources look great"). The loot
+and balance discussion is done too (below); **next is the milestone 4 spec, in a new
+conversation**, starting from those decisions. Then he chooses between the loot and balance discussion and the milestone 4 spec
 (wrecks, the Constructor, ship parts as loot); the two overlap.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
