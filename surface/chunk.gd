@@ -4,6 +4,7 @@ class_name Chunk extends TileMapLayer
 
 const N := WorldCoords.CHUNK_TILES
 const STRIDE := WorldGen.APRON_TILES
+const GLOW_DIM := Color(0.38, 0.38, 0.42)      # a spent glow crystal is drawn this much darker (GlowCharge)
 
 var coord: Vector2i            # canonical chunk coordinate (x wrapped)
 var data: PackedByteArray
@@ -58,6 +59,19 @@ func write(local: Vector2i, id: int) -> void:
 	redraw(local + Vector2i.RIGHT)
 	redraw(local + Vector2i.DOWN)
 	redraw(local + Vector2i.LEFT)
+
+
+## A spent glow crystal is the same tile drawn dark, until it regrows. The engine asks
+## these two for every cell it draws; ChunkManager says when the answer has changed.
+func _use_tile_data_runtime_update(coords: Vector2i) -> bool:
+	if not Game.glow.any_dim() or data.is_empty() or coords.x < 0 or coords.y < 0 or coords.x >= N or coords.y >= N:
+		return false
+	return data[WorldGen.apron_index(coords)] == WorldGen.Tile.GLOW \
+			and Game.glow.is_dim(WorldCoords.wrap_cell(WorldCoords.chunk_local_to_cell(coord, coords), Game.planet.ring_tiles()), Game.now(), Game.t.glow_regrow_s)
+
+
+func _tile_data_runtime_update(_coords: Vector2i, tile_data: TileData) -> void:
+	tile_data.modulate = GLOW_DIM
 
 
 ## Draws one cell again from the chunk's data (cells outside the chunk are ignored).

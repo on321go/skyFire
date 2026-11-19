@@ -29,7 +29,34 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 2. Placed finds | Done (2026-11-19), seen as one still. **Joey has not played it** |
 | 3. The gate and orange | Done (2026-11-19), by tests and the census only. **Not seen on screen, not played** |
 | 4. Fuse costs | Done (2026-11-19), seen as two stills. **Joey has not played it** |
-| 5. Glow crystals | **Next. Joey resets his games after it: tell him** |
+| 5. Glow crystals | Done (2026-11-19), seen as two stills. **Joey was told to reset every game here (New game in the tuning panel, on each device) and play the pace; he has not reported back** |
+| 6. Loot in the panel | **Next** |
+
+**Step 5, glow crystals run down (2026-11-19).**
+- `core/loot/glow_charge.gd` (`GlowCharge`, pure; `Game.glow`): a charge per crystal cell,
+  only for those not full. `Tunables.glow_charge` (150) and `glow_regrow_s` (240), in the
+  panel's Jetpack and energy group. `Game.now()` is the clock (real seconds).
+- `Astronaut._scan` now lists the crystals in reach, nearest first; `_take_glow()` takes
+  `recharge_glow` a second out of the lit ones. **Nothing is taken while the suit is full,
+  or while the ship or the sun is charging it as fast or faster.** A crystal that runs out
+  goes dim (`Events.glow_changed`) and recharges nobody until `glow_regrow_s` later.
+- **Mining:** a lit crystal pays what it still holds (150 untouched), a dim one nothing.
+- **The dim look:** the same tile drawn dark (`Chunk.GLOW_DIM`, through the TileMapLayer's
+  per-cell runtime update), not a new atlas tile as the spec's "dim fill and no sparkle"
+  implied. `ChunkManager` redraws on `glow_changed` and checks for regrowth every 30 ticks.
+- Not saved: every crystal is lit on load; `Save.wipe()` clears them. No generation dial
+  was touched: no save is reset by this step.
+- `tests/test_glow_charge.gd`; `tools/smoke.gd` puts a crystal beside the astronaut, empties
+  his tank and checks it gives exactly 150 and is dim. `shot_surface.gd --energy=E`.
+- **Seen as two stills** (seed 1, held under a row of four crystals at (1177..1180, 42)
+  with an empty tank): all four lit; ten seconds later the two nearest dark, the other two
+  lit. The dim ones read clearly as spent. **A small flaw:** the bright cave-edge line
+  along the bottom of a dim crystal's tile goes dark with it, so the cave's outline has a
+  dull stretch there. **Not seen:** a crystal regrowing, anything on a device, the frame
+  cost of the per-cell update on a phone (it only runs for chunks while some crystal is dim).
+- **For the pace check:** the trickle (2 a second) and the sun are unchanged; with about
+  2.4% of ground near the base being crystal, a cave wall of ten crystals is still 1,500
+  energy every four minutes. `glow_charge` and `glow_regrow_s` are the dials.
 
 **Step 4, fuse costs (2026-11-19).** `Tunables.fuse_common` 10, `fuse_uncommon` 20,
 `fuse_rare` 30 (were 3, 5, 8). Every kind fuses the same way, lasers included (Joey: "Yes

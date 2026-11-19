@@ -17,6 +17,8 @@ var last_apply_ms: float = 0.0
 var max_apply_ms: float = 0.0
 
 var _view := Rect2()
+const GLOW_CHECK_TICKS := 30    # how often spent glow crystals are checked for regrowth
+var _glow_tick := 0
 var _live: Dictionary[Vector2i, Chunk] = {}                 # canonical coord -> node
 var _pending: Dictionary[Vector2i, int] = {}                # canonical coord -> task id
 var _ready_data: Dictionary[Vector2i, PackedByteArray] = {} # generated, waiting to be drawn
@@ -37,6 +39,14 @@ const _SELF_AND_NEIGHBOURS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vecto
 
 func _ready() -> void:
 	Events.tile_changed.connect(_on_tile_changed)
+	Events.glow_changed.connect(_on_glow_changed)
+
+
+## A glow crystal went dim or regrew: its chunk draws its crystals afresh.
+func _on_glow_changed(cell: Vector2i) -> void:
+	var coord := WorldCoords.wrap_chunk(WorldCoords.cell_to_chunk(cell), Game.planet.ring_chunks)
+	if _live.has(coord):
+		_live[coord].notify_runtime_tile_data_update()
 
 
 ## Redraw the changed cell in its chunk, and in any neighbouring chunk whose apron holds it.
@@ -106,6 +116,10 @@ func _physics_process(_delta: float) -> void:
 	_request_missing()
 	_collect_results()
 	_apply_one()
+	_glow_tick += 1
+	if _glow_tick % GLOW_CHECK_TICKS == 0 and Game.glow.any_dim():
+		for cell in Game.glow.regrown(Game.now(), Game.t.glow_regrow_s):
+			_on_glow_changed(cell)
 
 
 func _exit_tree() -> void:

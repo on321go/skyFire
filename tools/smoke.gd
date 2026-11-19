@@ -95,6 +95,26 @@ func _physics_process(_delta: float) -> bool:
 		if ore < 1:
 			printerr("smoke: the ore dropped over the astronaut was not picked up")
 			bad += 1
+		# A glow crystal gives its charge and goes dim (GlowCharge): one is put beside the
+		# astronaut, his tank is emptied and he is charged from it for long enough to spend it twice over.
+		var t: Tunables = _game.get("t")
+		var beside := WorldCoords.px_to_cell(_a.position) + Vector2i(1, 0)
+		_game.call("set_tile", beside, WorldGen.Tile.GLOW, -1)
+		_a.set("_sun_in", 0)
+		_a.call("_scan", t)
+		var glow := _game.get("glow") as GlowCharge
+		var lit := 0
+		for c: Vector2i in _a.get("_glow_cells"):
+			if not glow.is_dim(c, float(_game.call("now")), t.glow_regrow_s):
+				lit += 1
+		_a.set("energy", 0.0)
+		var given := 0.0
+		for i in int(lit * t.glow_charge / t.recharge_glow * 60.0 * 2.0):
+			given += float(_a.call("_take_glow", 1.0 / 60.0, t, 0.0))
+		print("smoke: %d glow crystal(s) in reach gave %.0f energy and went dim" % [lit, given])
+		if lit < 1 or absf(given - lit * t.glow_charge) > 0.5 or not glow.is_dim(WorldCoords.wrap_cell(beside, (_game.get("planet") as PlanetDef).ring_tiles()), float(_game.call("now")), t.glow_regrow_s):
+			printerr("smoke: a glow crystal did not give exactly its charge and go dim")
+			bad += 1
 		quit(mini(bad, 125))
 		return true
 	elif Time.get_ticks_msec() - _stage_ms > WAIT_MS:

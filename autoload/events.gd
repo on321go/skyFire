@@ -6,6 +6,8 @@ extends Node
 signal tile_changed(cell: Vector2i, old_id: int, new_id: int, by: int)
 @warning_ignore("unused_signal")
 signal energy_changed(player: int, value: float)
+## A glow crystal went dim or regrew: its tile needs redrawing.
+signal glow_changed(cell: Vector2i)
 ## A player has come across a hull section of the crashed ship for the first time (Salvage).
 @warning_ignore("unused_signal")
 signal section_found(id: StringName)

@@ -48,6 +48,7 @@ var _anim_t: float = 0.0
 var _sun_in: int = 0
 var _in_sun: bool = false
 var _near_glow: bool = false
+var _glow_cells: Array[Vector2i] = []    # the glow crystals in reach, nearest first (dim ones included: they may regrow)
 var _hurt_s: float = 0.0           # blinking after a hit
 
 @onready var _sprite: Sprite2D = $Sprite
@@ -179,11 +180,9 @@ func _physics_process(delta: float) -> void:
 			rate = maxf(rate, t.recharge_pod)
 			at_ship = true
 			_unload()
-	if _near_glow:
-		rate = maxf(rate, t.recharge_glow)
 	if _in_sun and is_on_floor():                              # sunlight charges you standing, not flying
 		rate = maxf(rate, t.recharge_sun)
-	set_energy(energy + rate * delta)
+	set_energy(energy + maxf(rate * delta, _take_glow(delta, t, rate)))
 	# 8. animation
 	_animate(delta, t)
 	_hurt_s = maxf(0.0, _hurt_s - delta)
@@ -219,17 +218,44 @@ func _scan(t: Tunables) -> void:
 		_in_sun = not Game.is_solid(Vector2i(cell.x, y))
 		y -= 1
 	_near_glow = false
+	_glow_cells.clear()
 	var r := t.glow_radius_tiles
+	var ring := Game.planet.ring_tiles()
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):
 			if Game.tile(cell + Vector2i(dx, dy)) == WorldGen.Tile.GLOW:
-				_near_glow = true
+				_glow_cells.append(WorldCoords.wrap_cell(cell + Vector2i(dx, dy), ring))
+	_glow_cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return _steps(a, cell, ring) < _steps(b, cell, ring))
+	for c in _glow_cells:
+		_near_glow = _near_glow or not Game.glow.is_dim(c, Game.now(), t.glow_regrow_s)
+
+
+static func _steps(a: Vector2i, from: Vector2i, ring: int) -> int:
+	var dx := absi(posmod(a.x - from.x + ring / 2, ring) - ring / 2)
+	return dx * dx + (a.y - from.y) * (a.y - from.y)
+
+
+## Energy taken this tick from the lit glow crystals in reach, which run down as they give
+## it (GlowCharge). Nothing is taken when the suit is full or when something else
+## (`rate`: the ship, the sun) is already charging it as fast.
+func _take_glow(delta: float, t: Tunables, rate: float) -> float:
+	if _glow_cells.is_empty() or rate >= t.recharge_glow or energy >= stats.energy_max:
+		return 0.0
+	var went_dim: Array[Vector2i] = []
+	var want := minf(t.recharge_glow * delta, stats.energy_max - energy)
+	var got := Game.glow.drain(_glow_cells, want, t.glow_charge, Game.now(), t.glow_regrow_s, went_dim)
+	for c in went_dim:
+		Events.glow_changed.emit(c)
+	return got
 
 
 ## Breaking an energy tile (a glow crystal) pays its energy to the player who broke it.
-func _on_tile_changed(_cell: Vector2i, old_id: int, new_id: int, by: int) -> void:
+func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, by: int) -> void:
 	if by == player_id and new_id == WorldGen.Tile.AIR:
 		var gain := Game.tile_def(old_id).energy
+		if old_id == WorldGen.Tile.GLOW:             # a crystal pays what it still holds: nothing if dim
+			gain *= Game.glow.held(cell, Game.t.glow_charge, Game.now(), Game.t.glow_regrow_s) / maxf(Game.t.glow_charge, 0.001)
 		if (old_id == WorldGen.Tile.ORE or old_id == WorldGen.Tile.CRYSTAL) and stats.has_perk(&"ore_energy"):
 			gain += Game.t.perk_ore_energy           # the battery's perk
 		if gain > 0.0:

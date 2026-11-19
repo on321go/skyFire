@@ -146,6 +146,7 @@ func wipe() -> void:
 	Game.stored.clear()
 	Game.ship_parts.load_data({})
 	Game.nests.clear()
+	Game.glow.clear()
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []

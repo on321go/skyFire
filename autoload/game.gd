@@ -64,6 +64,9 @@ var loot: LootGen:
 ## Saved, so nothing stolen is ever lost: going to the nest gives it back.
 var nests: Dictionary[String, Dictionary] = {}
 
+## Which glow crystals are run down (not saved: all are full on load).
+var glow := GlowCharge.new()
+
 ## The ship's store of components (unloaded packs; fusing happens here). Saved.
 var ship_parts := PartStore.new()
 
@@ -136,6 +139,11 @@ func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
 	if old != id:
 		Events.tile_changed.emit(WorldCoords.wrap_cell(cell, planet.ring_tiles()), old, id, by_player)
 	return old
+
+
+## Seconds on the game's clock, for things that run down and come back.
+func now() -> float:
+	return Time.get_ticks_msec() / 1000.0
 
 
 ## The component still buried at a cell, or null: a buried part exists exactly as long as
