@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 4 (Wrecks, the Constructor, ship parts as loot)
 
-Nov 19, 2026 · **Draft, not yet agreed.** Written from Joey's sixteen answers of 2026-11-19 (HANDOFF, "Milestone 4 spec: questions and answers"). Section 11 lists nine things this draft assumed or that his answers left open; nothing is built until he has answered them.
+Nov 19, 2026 · **Agreed by Joey 2026-11-19**, with all nine decisions in section 11 as recommended. Written from his sixteen answers of the same day (HANDOFF, "Milestone 4 spec: questions and answers"). One point in decision 1 is still the assistant's reading: see the note there.
 
 ## 1. Scope, parts and exit criteria
 
@@ -221,7 +221,9 @@ Each ends in something to see or a test that passes, and is committed on its own
 | Two resets annoy the testers | Steps 5 and 20 | Do 20 as early in 4D as possible |
 | Drones, lamps and beams on the oldest iPhone | Frame-rate check | They are a handful of sprites; measure at step 11 |
 
-## 11. Decisions for Joey
+## 11. Decisions (all nine agreed by Joey, 2026-11-19, as recommended)
+
+**His words on each:** fusing, "10 grey, equal 1 green, 20 green equal 1 blue"; big parts (7), "I take your recommendations"; "module list is fine"; "reset is fine, just let me know at that point"; "Drones is fine"; the four smaller ones (4, 5, 8, 9), "I am fine with all your recommendations". **Read, not said:** his fusing answer names two steps and does not mention lasers. It is taken as decision 1 as recommended (lasers fuse like every other part) with 30 blues to a purple kept from his earlier "10, 20 and 30". Both are one number or one line to change if he meant otherwise. **Tell him before step 5 and before step 20: those are the two resets.**
 
 1. **Fusing.** Read as: every part fuses at 10, 20, 30, lasers too. That leaves one way round "blue lasers are placed": 20 green lasers make a blue one. The census puts about seven green lasers within 120 tiles of the base, so it is a long grind, not a leak. The other reading: lasers alone never fuse past green. Recommended: the first, as written.
 2. **Two resets, not one.** The pace cannot be judged on saves that already hold purple, so step 5 needs fresh games; step 20 forces another because wrecks change the world. Recommended: accept both.

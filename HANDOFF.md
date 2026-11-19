@@ -1,21 +1,28 @@
 # Sky-Fire — HANDOFF
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md` and
-`docs/tech-spec-m4.md` (milestone 4: a **draft**, waiting on Joey's answers to its section 11;
-nothing in it is built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+`docs/tech-spec-m4.md` (milestone 4: **agreed 2026-11-19**, nothing in it is built; its build
+steps are section 9). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
 
-### Milestone 4 (Wrecks, the Constructor, ship parts as loot): spec drafted 2026-11-19, NOT AGREED, NOTHING BUILT
+### Milestone 4 (Wrecks, the Constructor, ship parts as loot): spec AGREED 2026-11-19, NOTHING BUILT
 
 `docs/tech-spec-m4.md`. Four parts, each its own conversation ending in a playtest (Joey:
 "If we need to break it up into multiple conversations with sub divisions, I am ok with
 that. Lets just put it in the plan"): **4A pace** (steps 1 to 6), **4B drones and the
 first ship** (7 to 12), **4C modules and the Constructor** (13 to 18), **4D sites** (19 to
-24, outline only: it gets its own short spec). **Start the next session by getting his
-answers to the spec's section 11 (nine decisions), then build step 1.**
+24, outline only: it gets its own short spec). **Agreed by Joey 2026-11-19 with all nine
+decisions of its section 11 as recommended** (his words are quoted there). **Start the next
+session, part 4A, at build step 1 (`tools/loot_census.gd`).** Two things to carry:
+- **Tell him before step 5 and before step 20**: each needs every game reset ("reset is
+  fine, just let me know at that point").
+- **His fusing answer was "10 grey, equal 1 green, 20 green equal 1 blue".** It does not
+  mention lasers or the blue-to-purple step. Built as: every part including lasers, and 30
+  blues to a purple (his earlier "10, 20 and 30"). He was told this reading; confirm it
+  when step 4 (fuse costs) is shown to him.
 
 **Milestone 4 spec: questions and answers (Joey, 2026-11-19).** The assistant listed ten
 conflicts and sixteen questions; his answers, by question:
@@ -49,7 +56,7 @@ conflicts and sixteen questions; his answers, by question:
 15. "they dont need to all be complete wrecks. We could just use some of the parts from our
     docs and have 4 in each biome (250 tiles). I plan on having hundreds of parts so the
     user can construct a large variety of ships." **This pulls against 14** (no exterior
-    bolt-ons): what a big part does in the yard is the spec's decision 7.
+    bolt-ons): what a big part does in the yard is the spec's decision 7 (agreed: fixed hardpoints in 4D).
 16. No wreck interiors; a hold opens at 80%: "ok with this for now".
 
 **Found while writing it, told to Joey in the spec's section 11:** two world resets, not
