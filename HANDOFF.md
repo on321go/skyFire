@@ -156,6 +156,24 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**More hostile life forms: a concept sheet, nothing built (2026-11-18, evening).** Joey on
+the push and the fifty: "this feels much better. The pushback makes much more sense now.
+And there is a good amount of them." Then: "I kinda want to see a couple more hostile life
+forms. Ones that are a little more weird. Like slime with spidery legs that drag it
+around. Or a weird [roly-poly] like creature. I am also curious what creatures you would
+come up with?" `tools/creature_concepts.gd` writes `debug_out/creature_concepts.png`: the
+Zapper beside six ideas, each with the astronaut for scale. His two: the **Strider** (a
+slime blob carried on spider legs; walks floors, walls and roofs, leaves a trail that
+slows you) and the **Roller** (an armoured roly-poly; rolled up it bowls along tunnels and
+the laser glances off, so it has to be caught unrolled). The assistant's four: the
+**Lure** (shows as a purple glint in a wall and snaps when dug at; a scan shows it for
+what it is), the **Burrower** (moves through dirt as a ripple and comes up under you; it
+cannot enter rock), the **Clinger** (drops from a roof onto the pack and sips energy until
+shaken off with the jetpack or beamed), the **Magpie** (the agreed thief: grabs resources
+and runs to a nest, which holds what it has taken and more). **Waiting for him to choose
+which, if any, to build.** Each needs a rule that keeps to "costs energy or time, never
+progress".
+
 **After he played round two (Joey, 2026-11-18):** "This is good. I didn't notice a push
 back, you can see it is being damaged and it slows, but I would like a little push back
 too. And I need more of them throughout the map."
