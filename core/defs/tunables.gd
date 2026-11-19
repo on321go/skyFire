@@ -101,6 +101,17 @@ class_name Tunables extends Resource
 @export var magpie_rest_s: float = 20.0       # how long it stays home after a raid
 @export var magpie_gel: int = 1
 
+@export var clinger_share: float = 0.08       # and this share are Clingers (they drop from the roof onto the pack and sip energy)
+@export var clinger_drain: float = 14.0       # suit energy a second while it clings, before a shield
+@export var clinger_shake_s: float = 0.6      # this long with the jetpack on shakes it off
+@export var clinger_gel: int = 2
+@export var burrower_count: int = 10          # Burrowers live in the dirt just under the surface, all round the planet; 0 for none
+@export var burrower_speed: float = 60.0      # px/s as a ripple under the ground: slower than running
+@export var burrower_sight_tiles: float = 8.0
+@export var burrower_hit_energy: float = 45.0
+@export var burrower_toss: float = 260.0      # px/s it throws the astronaut into the air
+@export var burrower_gel: int = 3
+
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles

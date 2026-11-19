@@ -10,7 +10,8 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. Saves are switched off for the run.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T.
+## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
 var _tick := 0
@@ -19,6 +20,7 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _stand := -99999             # --stand=X: put him down on the surface at column X at tick 60, and leave him be
 var _scan := -1                  # --scan=T: press the scanner at tick T
 var _wear := -1                  # --laser=R: wear a laser of that rarity (0 to 4)
 var _fire := Vector2.ZERO        # --fire=X,Y: hold the beam that way from tick 60
@@ -40,6 +42,8 @@ func _initialize() -> void:
 			_fire = Vector2(a.get_slice("=", 1).get_slice(",", 0).to_float(), a.get_slice("=", 1).get_slice(",", 1).to_float())
 		if a.begins_with("--scan="):
 			_scan = a.get_slice("=", 1).to_int()
+		if a.begins_with("--stand="):
+			_stand = a.get_slice("=", 1).to_int()
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -58,6 +62,9 @@ func _physics_process(_d: float) -> bool:
 	(_surf.get("_input_source") as Node).set("input", null)
 	var inp: PlayerInput = a.get("input")
 	inp.move = Vector2(-1.0, 0.0) if _walk and _tick >= 130 else Vector2.ZERO
+	if _stand != -99999 and _tick <= 60:
+		a.position = Vector2(_stand * 16.0 + 8.0, int(game.call("surface_y", _stand)) * 16.0 - 11.0)
+		a.set("velocity", Vector2.ZERO)
 	if _hold.y != -99999:
 		a.position = WorldCoords.cell_center_px(_hold)
 		a.set("velocity", Vector2.ZERO)
@@ -90,7 +97,7 @@ func _physics_process(_d: float) -> bool:
 		_surf.get_node("Hub").call("_refresh")      # after the pack has been unloaded, if he is at the ship
 	var here := WorldCoords.px_to_cell(a.position)
 	var kinds: Array[int] = [WorldGen.Tile.ORE, WorldGen.Tile.ICE, WorldGen.Tile.CRYSTAL]
-	for n in (_drops if _hold.y == -99999 else 0):
+	for n in (_drops if _hold.y == -99999 and _stand == -99999 else 0):
 		for i in kinds.size():
 			var cell := here + Vector2i(-3 - i * 2 - (n % 3), -2 - n / 3)
 			if _tick == 100:

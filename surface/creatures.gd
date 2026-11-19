@@ -22,8 +22,16 @@ class_name Creatures extends Node2D
 ##  - Magpie: takes resources from the pack (never parts, never energy) and runs to its
 ##    nest. Stunning or popping it on the way makes it drop them; going to the nest gives
 ##    back everything it has taken, and something extra the first time. Nests are saved.
+##  - Clinger: hangs from a cave roof and drops on a player passing under. Latched to the
+##    pack it sips energy until the jetpack shakes it off; the laser cannot reach it there.
+##  - Burrower: lives in the dirt just under the surface (the only one that does). It comes
+##    for a player as a ripple along the ground, slower than running, comes up under them
+##    and throws them in the air. It can only come up through dirt, so standing on rock,
+##    ore or ice is safe. The ripple can be beamed.
 
-enum Kind { ZAPPER, STRIDER, ROLLER, LURE, MAGPIE }
+enum Kind { ZAPPER, STRIDER, ROLLER, LURE, MAGPIE, CLINGER, BURROWER }
+enum Cling { HANG, DROP, LATCHED, GROUND, RISE }
+enum Burrow { HIDE, RIPPLE, UP }
 enum Raid { HOME, OUT, BACK }
 enum State { POST, CHASE, RETURN, STUNNED, GONE }
 enum Roll { WALK, CURL, ROLL, DAZED }
@@ -58,6 +66,20 @@ const LURE_OPEN_S := 1.2          # its mouth stays open this long after a snap
 const LURE_REST_S := 3.0          # and it does not snap again for this long
 const LURE_WALL_TILES := 3        # how far from its post it looks for a wall to live in
 const LURE_SCAN_REACH := 2.5      # times the scanner's radius: a running scan this near shows it
+# Clinger
+const ROOF_TILES := 30            # how far up from its post it looks for a roof to hang from
+const DROP_UNDER_TILES := 1.0     # a player this close to straight under it sets it off
+const DROP_REACH_TILES := 9.0     # and no further below than this
+const CLING_GROUND_S := 2.0       # how long it lies where it fell before going back up
+const CLING_REST_S := 4.0         # after being shaken off it will not drop again this long
+const RISE_SPEED := 50.0
+# Burrower
+const BURROW_KEEP_FROM_BASE := 30 # tiles
+const BURROW_LEASH_TILES := 16.0
+const BURROW_UP_S := 1.3          # how long it stands out of the ground
+const BURROW_REST_S := 4.0
+const BURROW_CLIMB_TILES := 6      # how steep a step in the ground a ripple can follow
+const BURROW_LEVEL_TILES := 8.0   # a player this near its height can be gone for: the surface is steep
 # Magpie
 const NEST_PX := 20.0             # this close to a nest opens it
 const GIVE_UP_S := 6.0            # a raid or a run home that takes longer than this is cut short
@@ -120,6 +142,8 @@ func _ready() -> void:
 		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share + t.magpie_share:
 			z.kind = Kind.MAGPIE
 			z.nest_key = "%d,%d" % [cell.x, cell.y]
+		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share + t.magpie_share + t.clinger_share:
+			z.kind = Kind.CLINGER if _roof_spot(z) else Kind.ZAPPER        # no roof over it: a Zapper after all
 		if _walks(z):                                # a walker's post is the floor under the open cave
 			z.post = _floor_under(z.post)
 			z.grounded = true
@@ -127,12 +151,55 @@ func _ready() -> void:
 		z.pos = z.post
 		z.trail_at = z.pos
 		list.append(z)
+	_add_burrowers(t)
 	_zap = AudioStreamPlayer.new()
 	_zap.stream = SfxBuilder.dull()
 	add_child(_zap)
 	_hush = AudioStreamPlayer.new()
 	_hush.stream = SfxBuilder.chime()
 	add_child(_hush)
+
+
+## The Clinger's post is the roof over the open cave: it hangs just under it.
+func _roof_spot(z: Creature) -> bool:
+	var tile := float(WorldCoords.TILE_PX)
+	var cell := WorldCoords.px_to_cell(z.post)
+	for i in ROOF_TILES:
+		if Game.is_solid(cell - Vector2i(0, i + 1)):
+			z.post = Vector2(z.post.x, (cell.y - i) * tile + HALF)
+			return true
+	return false
+
+
+## Burrowers do not live in caves: they are spread through the dirt at the surface, all
+## round the planet, away from the base. A post is the top of a dirt tile under open sky.
+func _add_burrowers(t: Tunables) -> void:
+	var ring := Game.planet.ring_tiles()
+	var base := Game.edits.sampler.structures.find(&"base")
+	var home := 0 if base == null else base.cell.x + base.size.x / 2
+	var made := 0
+	for i in 400:
+		if made >= t.burrower_count:
+			break
+		var x := home + LootGen._hash(Game.world_seed, Vector2i(i, 77), 41) % ring - ring / 2
+		if absi(x - home) < BURROW_KEEP_FROM_BASE:
+			continue
+		var cell := Vector2i(WorldCoords.wrap_x(x, ring), Game.surface_y(x))
+		if Game.tile(cell) != WorldGen.Tile.DIRT or Game.tile(cell - Vector2i(0, 1)) != WorldGen.Tile.AIR:
+			continue
+		var crowded := false                         # not two in the same stretch of ground
+		for other in list:
+			if other.kind == Kind.BURROWER and absf(other.post.x - WorldCoords.cell_center_px(cell).x) < 20.0 * WorldCoords.TILE_PX:
+				crowded = true
+		if crowded:
+			continue
+		var z := Creature.new()
+		z.kind = Kind.BURROWER
+		z.post = Vector2(WorldCoords.cell_center_px(cell).x, cell.y * float(WorldCoords.TILE_PX))
+		z.pos = z.post
+		z.phase = cell.x * 0.7
+		list.append(z)
+		made += 1
 
 
 func _walks(z: Creature) -> bool:
@@ -201,6 +268,10 @@ func _physics_process(delta: float) -> void:
 		z.rest = maxf(0.0, z.rest - delta)
 		# the laser: time under any player's beam adds up; off it, it drains away
 		var lit_by := _beam_on(z)
+		if z.kind == Kind.CLINGER and z.mode == Cling.LATCHED:
+			lit_by = null                            # on his back, where his own laser cannot reach
+		if z.kind == Kind.BURROWER and z.mode == Burrow.HIDE:
+			lit_by = null                            # deep in the dirt
 		z.glanced = lit_by != null and z.kind == Kind.ROLLER and (z.mode == Roll.CURL or z.mode == Roll.ROLL) and z.state != State.STUNNED
 		if z.glanced:
 			lit_by = null                            # rolled up, its shell turns the beam
@@ -217,7 +288,7 @@ func _physics_process(delta: float) -> void:
 				_drift(z, shove)
 			elif _walks(z):
 				_step(z, shove.x, false)
-		if _walks(z) or (z.kind == Kind.ZAPPER and z.state == State.STUNNED):
+		if _walks(z) or ((z.kind == Kind.ZAPPER or z.kind == Kind.CLINGER) and z.state == State.STUNNED):
 			_gravity(z, delta, t)                    # walkers always; a Zapper only when stunned
 		if z.state == State.STUNNED:
 			z.stunned_for -= delta
@@ -227,12 +298,19 @@ func _physics_process(delta: float) -> void:
 				z.clock = 0.0
 				if z.kind == Kind.ZAPPER:
 					z.grounded = false
+				if z.kind == Kind.CLINGER:
+					z.mode = Cling.RISE
+					z.grounded = false
+				if z.kind == Kind.BURROWER:
+					z.mode = Burrow.HIDE
+					z.pos = z.post
+					z.rest = BURROW_REST_S
 			continue
 		if lit_by != null and z.under_beam >= t.zapper_stun_beam_s:
 			z.state = State.STUNNED
 			z.stunned_for = t.zapper_stun_s
 			z.fall = 0.0
-			if z.kind == Kind.ZAPPER:
+			if z.kind == Kind.ZAPPER or z.kind == Kind.CLINGER:
 				z.grounded = false
 			z.under_beam = 0.0
 			z.target = null
@@ -251,6 +329,10 @@ func _physics_process(delta: float) -> void:
 				_lure(z, delta, t, ring, tile)
 			Kind.MAGPIE:
 				_magpie(z, delta, t, ring, tile)
+			Kind.CLINGER:
+				_clinger(z, delta, t, ring, tile)
+			Kind.BURROWER:
+				_burrower(z, delta, t, ring, tile)
 		z.pos.x = fposmod(z.pos.x, ring)
 	queue_redraw()
 
@@ -415,6 +497,141 @@ func _magpie(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 				_step(z, z.facing * t.magpie_speed * delta, true)
 
 
+## Hangs; drops on a player passing under; latched, it sips energy until the jetpack shakes
+## it off; then it lies where it fell a moment and goes back up to its roof.
+func _clinger(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	match z.mode:
+		Cling.HANG:
+			z.state = State.POST
+			if z.rest > 0.0 or _tick % LOOK_EVERY != 0:
+				return
+			for p in Game.players:
+				var to := _toward(z.pos, p.position, ring)
+				if absf(to.x) <= DROP_UNDER_TILES * tile and to.y > 0.0 and to.y <= DROP_REACH_TILES * tile \
+						and not GridRay.cast(z.pos, to.normalized(), to.length(), Game.is_solid)["hit"]:
+					z.mode = Cling.DROP
+					z.target = p
+					z.fall = 0.0
+					z.state = State.CHASE
+		Cling.DROP:
+			z.fall = minf(z.fall + Game.planet.gravity * delta, t.max_fall * 1.3)
+			if z.target != null:                     # it steers a little as it falls
+				z.pos.x += clampf(_toward(z.pos, z.target.position, ring).x, -40.0 * delta, 40.0 * delta)
+			for p in Game.players:
+				if _toward(z.pos, p.position, ring).length() <= TOUCH_PX:
+					z.mode = Cling.LATCHED
+					z.target = p
+					z.clock = 0.0
+					Events.player_hit.emit(p.player_id, 0.0)
+					_play(_zap, 1.6)
+					return
+			if Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + z.fall * delta + HALF + 1.0))):
+				z.pos.y = floorf((z.pos.y + z.fall * delta + HALF + 1.0) / tile) * tile - HALF - 1.0
+				z.mode = Cling.GROUND                # missed
+				z.clock = 0.0
+			else:
+				z.pos.y += z.fall * delta
+		Cling.LATCHED:
+			if z.target == null:
+				z.mode = Cling.GROUND
+				return
+			z.pos = z.target.position + Vector2(-z.target.facing * 4.0, -7.0)
+			z.target.set_energy(z.target.energy - t.clinger_drain * z.target.stats.hit_scale * delta)
+			z.clock = z.clock + delta if z.target.jetting else maxf(0.0, z.clock - delta * 0.5)
+			if z.clock >= t.clinger_shake_s:         # shaken off
+				z.mode = Cling.GROUND
+				z.target = null
+				z.clock = 0.0
+				z.fall = 0.0
+				z.rest = CLING_REST_S
+				_play(_hush, 1.0)
+		Cling.GROUND:
+			z.state = State.RETURN
+			if not Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + HALF + 2.0))):
+				z.fall = minf(z.fall + Game.planet.gravity * delta, t.max_fall)
+				z.pos.y += z.fall * delta
+				return
+			z.clock += delta
+			if z.clock >= CLING_GROUND_S:
+				z.mode = Cling.RISE
+				z.clock = 0.0
+		Cling.RISE:
+			z.state = State.RETURN
+			z.clock += delta
+			var home := _toward(z.pos, z.post, ring)
+			if home.length() <= 3.0 or z.clock > GIVE_UP_S:
+				z.pos = z.post
+				z.mode = Cling.HANG
+				return
+			_drift(z, home.limit_length(RISE_SPEED * delta))
+
+
+## The top of the ground at a column, looked for near a height: where a ripple can be.
+## NAN if there is none within reach (a cliff or a pit: it waits at the edge).
+func _ground_top(x: float, near_y: float) -> float:
+	var tile := float(WorldCoords.TILE_PX)
+	var cell := WorldCoords.px_to_cell(Vector2(x, near_y))
+	for dy in range(-BURROW_CLIMB_TILES, BURROW_CLIMB_TILES + 1):
+		var c := cell + Vector2i(0, dy)
+		if Game.is_solid(c) and not Game.is_solid(c - Vector2i(0, 1)):
+			return c.y * tile
+	return NAN
+
+
+## It can travel under any ground but only come up through dirt: standing on rock, ore or
+## ice is safe from it.
+func _dirt_at(x: float, top: float) -> bool:
+	return not is_nan(top) and Game.tile(WorldCoords.px_to_cell(Vector2(x, top + 1.0))) == WorldGen.Tile.DIRT
+
+
+## Hidden in the dirt; a ripple along the ground toward a player standing on dirt; up under
+## them, a toss, and down again.
+func _burrower(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	match z.mode:
+		Burrow.HIDE:
+			z.state = State.POST
+			if z.rest > 0.0 or _tick % LOOK_EVERY != 0:
+				return
+			for p in Game.players:
+				var to := _toward(z.pos, p.position, ring)
+				if absf(to.x) <= t.burrower_sight_tiles * tile and absf(to.y) <= BURROW_LEVEL_TILES * tile and p.is_on_floor() \
+						and _dirt_at(p.position.x, _ground_top(p.position.x, p.position.y)):
+					z.target = p
+					z.mode = Burrow.RIPPLE
+					z.state = State.CHASE
+		Burrow.RIPPLE:
+			var lost := z.target == null or absf(_toward(z.post, z.pos, ring).x) > BURROW_LEASH_TILES * tile
+			if not lost:
+				var to := _toward(z.pos, z.target.position, ring)
+				lost = absf(to.x) > t.burrower_sight_tiles * tile * 1.5
+				if not lost and absf(to.x) <= 5.0 and z.target.is_on_floor() and absf(z.target.position.y + Astronaut.HALF_H - z.pos.y) <= 8.0 \
+						and _dirt_at(z.pos.x, z.pos.y):
+					var caught := z.target               # under his feet: up it comes
+					_touch(z, caught, Vector2(0.3 * z.facing, -1.0), t.burrower_hit_energy, 0.6)
+					caught.velocity.y = -t.burrower_toss
+					z.mode = Burrow.UP
+					z.clock = 0.0
+					return
+				if not lost:
+					z.facing = 1 if to.x >= 0.0 else -1
+					var x := z.pos.x + z.facing * t.burrower_speed * delta
+					var top := _ground_top(x, z.pos.y - 1.0)
+					if not is_nan(top) and absf(to.x) > 2.0:     # a cliff or a pit: it waits at the edge
+						z.pos = Vector2(x, top)
+			if lost:
+				z.mode = Burrow.HIDE
+				z.target = null
+				z.pos = z.post
+				z.rest = BURROW_REST_S * 0.5
+		Burrow.UP:
+			z.state = State.RETURN
+			z.clock += delta
+			if z.clock >= BURROW_UP_S:
+				z.mode = Burrow.HIDE
+				z.pos = z.post
+				z.rest = BURROW_REST_S
+
+
 func _has_resources(p: Astronaut) -> bool:
 	for kind in Pack.RESOURCES:
 		if p.pack.resource(kind) > 0:
@@ -487,7 +704,7 @@ func _pop(z: Creature, by: Astronaut) -> void:
 	_pops.append(Vector3(z.pos.x, z.pos.y, 0.0))
 	var pickups := get_node_or_null("../Pickups") as Pickups
 	if pickups != null:
-		var gel: int = [t.zapper_gel, t.strider_gel, t.roller_gel, t.lure_gel, t.magpie_gel][z.kind]
+		var gel: int = [t.zapper_gel, t.strider_gel, t.roller_gel, t.lure_gel, t.magpie_gel, t.clinger_gel, t.burrower_gel][z.kind]
 		for i in gel:
 			pickups.drop_resource(&"gel", 1, z.pos + z.out * 10.0)
 		if z.kind == Kind.LURE:                      # the false glint turns out to hold a real part: green or blue
@@ -655,6 +872,10 @@ func _draw() -> void:
 				_draw_lure(z, at, white, now)
 			Kind.MAGPIE:
 				_draw_magpie(z, at, white, now, centre, ring)
+			Kind.CLINGER:
+				_draw_clinger(z, at, white)
+			Kind.BURROWER:
+				_draw_burrower(z, at, white, now)
 		if z.glanced:                                # the beam turned by its shell: a white spark
 			draw_rect(Rect2((at + Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 2.0))).round(), Vector2(2.0, 2.0)), t.color_astronaut)
 
@@ -743,3 +964,37 @@ func _draw_magpie(z: Creature, at: Vector2, white: bool, now: float, centre: Vec
 	draw_set_transform(Vector2(at.x, at.y + HALF + 1.0).round(), 0.0, Vector2(-z.facing, 1.0))
 	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), Rect2(frame * size.x, 0.0, size.x, size.y))
 	draw_set_transform(Vector2.ZERO)
+
+
+func _draw_clinger(z: Creature, at: Vector2, white: bool) -> void:
+	var tex := ArtProvider.texture(ArtProvider.CLINGER_HIT if white else ArtProvider.CLINGER)
+	var size := Vector2(CreatureBuilder.CLINGER_SIZE)
+	var frame := CreatureBuilder.ClingerFrame.LIMP
+	if z.state != State.STUNNED and z.mode != Cling.GROUND:
+		frame = CreatureBuilder.ClingerFrame.HANG if z.mode == Cling.HANG or z.mode == Cling.RISE else CreatureBuilder.ClingerFrame.DROP
+	draw_texture_rect_region(tex, Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
+
+
+## Hidden, nothing. As a ripple: three small humps travelling along the ground with a
+## little dust thrown up. Up: the worm standing out of the ground, its mouth opening.
+func _draw_burrower(z: Creature, at: Vector2, white: bool, now: float) -> void:
+	var t := Game.t
+	if z.state != State.STUNNED and z.mode == Burrow.HIDE:
+		return
+	if z.state != State.STUNNED and z.mode == Burrow.RIPPLE:
+		var c := t.color_astronaut if white else t.color_line
+		for i in 3:
+			var hump := at + Vector2((i - 1) * 5.0 * z.facing, 0.0)
+			var up := 1.0 + absf(sin(now * 9.0 + i * 1.3)) * 2.0
+			draw_rect(Rect2((hump + Vector2(-2.0, -up)).round(), Vector2(4.0, 1.0)), c)
+			draw_rect(Rect2((hump + Vector2(-3.0, -up + 1.0)).round(), Vector2(1.0, up)), c)
+			draw_rect(Rect2((hump + Vector2(2.0, -up + 1.0)).round(), Vector2(1.0, up)), c)
+		for i in 3:
+			draw_rect(Rect2((at + Vector2(randf_range(-9.0, 9.0), randf_range(-7.0, -3.0))).round(), Vector2.ONE), t.color_dim.lightened(0.3))
+		return
+	var tex := ArtProvider.texture(ArtProvider.BURROWER_HIT if white else ArtProvider.BURROWER)
+	var size := Vector2(CreatureBuilder.BURROWER_SIZE)
+	var frame := CreatureBuilder.BurrowerFrame.LIMP
+	if z.state != State.STUNNED:
+		frame = CreatureBuilder.BurrowerFrame.OPEN if int(now * 5.0) % 2 == 0 else CreatureBuilder.BurrowerFrame.SHUT
+	draw_texture_rect_region(tex, Rect2((at + Vector2(-7.0, 1.0 - size.y)).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))

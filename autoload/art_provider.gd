@@ -19,6 +19,10 @@ const LURE := &"lure"
 const LURE_HIT := &"lure_hit"
 const MAGPIE := &"magpie"
 const MAGPIE_HIT := &"magpie_hit"
+const CLINGER := &"clinger"
+const CLINGER_HIT := &"clinger_hit"
+const BURROWER := &"burrower"
+const BURROWER_HIT := &"burrower_hit"
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
@@ -68,6 +72,10 @@ func _ready() -> void:
 	_textures[LURE_HIT] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.LURE, t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg, t.color_astronaut))
 	_textures[MAGPIE] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.MAGPIE, t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[MAGPIE_HIT] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.MAGPIE, t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
+	_textures[CLINGER] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.CLINGER, t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
+	_textures[CLINGER_HIT] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.CLINGER, t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
+	_textures[BURROWER] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.BURROWER, t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
+	_textures[BURROWER_HIT] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.BURROWER, t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER_HIT] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:

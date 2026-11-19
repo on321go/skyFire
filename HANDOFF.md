@@ -156,6 +156,46 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**The Clinger and the Burrower are built (2026-11-18, late).** Joey on the Lure and
+Magpie: "these worked great! Lets continue". The assistant had held these two back as the
+likeliest to startle a young child; he did not ask for that, and the kids' playtest has
+not been reported. **All six creatures from the sheet are now in. Still not built: Zapper
+packs and their ambush, step 9's perks, and step 11.**
+- Kinds: ZAPPER, STRIDER, ROLLER, LURE, MAGPIE, CLINGER, BURROWER. Seed 1: 15 Zappers, 11
+  Striders, 11 Rollers, 3 Lures, 7 Magpies, 5 Clingers in the caves, and 10 Burrowers at
+  the surface.
+- **Clinger** (`clinger_share` 0.08 of the cave posts; one with no roof within 30 tiles
+  over its post becomes a Zapper): hangs just under the roof. A player passing within a
+  tile of straight under it, up to 9 tiles below, with nothing between, sets it off: it
+  **drops**, steering a little. If it lands on him it **latches to his pack** (he blinks)
+  and sips `clinger_drain` (14 energy a second, less with a shield). **His own laser
+  cannot reach it there. `clinger_shake_s` (0.6 s) of jetpack shakes it off**; it lies
+  where it falls for 2 s, then flies back to its roof and will not drop again for 4 s. If
+  it misses, the same. Hanging, falling or on the ground it can be beamed like the rest.
+  Gel: 2. **Standing next to a glow crystal recharges faster (30 a second) than it sips.**
+- **Burrower** (`burrower_count` 10, its own posts, **the only creature at the surface**:
+  the top of a dirt tile under open sky, all round the ring, 30 tiles from the base and
+  20 from each other; 0 for none): hidden until a player **standing on dirt** is within
+  `burrower_sight_tiles` (8) and 8 tiles of its height. It comes as **a ripple along the
+  ground** (three little humps and dust) at `burrower_speed` (60 px/s; running is 90),
+  following slopes up to 6 tiles a step, and gives up 16 tiles from its post. Under his
+  feet, **if that ground is dirt**, it comes up: `burrower_hit_energy` (45) and it
+  **throws him `burrower_toss` (260 px/s) into the air**, stands out of the ground 1.3 s,
+  then is gone for 4 s. **It travels under any ground but comes up only through dirt:
+  standing on rock, ore or ice is safe**, and so is being in the air. The ripple and the
+  worm can both be beamed. Gel: 3. (The first design had it unable to pass rock at all;
+  the surface is so full of boulders and ice that it could hardly move.)
+- Art: `CreatureBuilder.CLINGER` (8 x 10: hanging, dropping, limp), `BURROWER` (16 x 11:
+  mouth open, shut, limp); the ripple is drawn in code.
+- `shot_surface.gd --stand=X` sets the astronaut down on the surface at a column and
+  lets him stand.
+- **Checked by scripted runs:** a Clinger dropped, latched, was shaken off by the jetpack,
+  lay there and rose to its roof (its sipping showed only as slower recharge, because
+  the test spot was beside a glow crystal); a Burrower rippled 59 px up a steep slope to
+  the astronaut, came up, took 45 energy and threw him. **Seen as stills:** the ripple
+  coming, the worm out of the ground with the astronaut in the air above it, a Clinger
+  on the astronaut's back. **Not seen:** a Clinger hanging or dropping; any of it moving.
+
 **The Lure and the Magpie are built (2026-11-18, night).** Joey on the Strider and
 Roller: "They look and react great. We can continue." **Still not built: the Clinger and
 the Burrower** (held back as the two most likely to startle a young child), **Zapper

@@ -322,6 +322,96 @@ const MAGPIE: Array = [
 ]
 
 
+# The Clinger: hangs from a cave roof by two hooks, one big eye. 8 x 10 a frame: hanging,
+# dropping (hooks spread), and limp.
+const CLINGER_SIZE := Vector2i(8, 10)
+enum ClingerFrame { HANG, DROP, LIMP }
+const CLINGER: Array = [
+	[
+		".#....#.",
+		".#....#.",
+		".######.",
+		"#      #",
+		"#  oo  #",
+		"#  oo  #",
+		"#      #",
+		".#    #.",
+		"..#  #..",
+		"...##...",
+	],
+	[
+		"#......#",
+		".#....#.",
+		".######.",
+		"#      #",
+		"# oooo #",
+		"# oooo #",
+		"#      #",
+		".#    #.",
+		"..#  #..",
+		"...##...",
+	],
+	[
+		"........",
+		".d....d.",
+		".dddddd.",
+		"d      d",
+		"d  dd  d",
+		"d      d",
+		"d      d",
+		".d    d.",
+		"..d  d..",
+		"...dd...",
+	],
+]
+
+# The Burrower: a worm that comes up out of the dirt. 16 x 11 a frame, the last row at
+# the ground: up with its ring of a mouth open, up with it shut, and limp.
+const BURROWER_SIZE := Vector2i(16, 11)
+enum BurrowerFrame { OPEN, SHUT, LIMP }
+const BURROWER: Array = [
+	[
+		".....####.......",
+		"....#o  o#......",
+		"...#  ##  #.....",
+		"...# #oo# #.....",
+		"...#  ##  #.....",
+		"....#    #......",
+		"....######......",
+		"....#    #......",
+		"....######......",
+		"....#    #......",
+		"..dd######dd....",
+	],
+	[
+		".....####.......",
+		"....#o  o#......",
+		"...#      #.....",
+		"...#  ##  #.....",
+		"...#      #.....",
+		"....#    #......",
+		"....######......",
+		"....#    #......",
+		"....######......",
+		"....#    #......",
+		"..dd######dd....",
+	],
+	[
+		"................",
+		"................",
+		"................",
+		"................",
+		".......dddd.....",
+		"......d    d....",
+		".....d dd   d...",
+		"....d      d....",
+		"....dddddd......",
+		"....d    d......",
+		"..dddddddddd....",
+	],
+]
+
+
 ## The frames of one creature side by side, each as wide and tall as the first frame's rows.
 static func sheet(frames: Array, line: Color, bright: Color, dim: Color, bg: Color, lure: Color = Color.WHITE) -> Image:
 	var h: int = (frames[0] as Array).size()
