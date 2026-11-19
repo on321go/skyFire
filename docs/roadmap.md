@@ -66,7 +66,7 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | A hardness ladder (Joey, 2026-11-18): every laser colour has ground it cannot cut, and only legendary cuts everything, so each laser is the key to the next level of parts | Built in 3 (2026-11-18); its particulars wait for his verdict |
 | Loot as a whole: how fast parts are found and upgraded, once ship upgrades are findable too (Joey, 2026-11-19: purple came "too early"; "a longer discussion") | Before 4's spec is agreed |
 | Glow crystals are so common that energy never runs short (playtest 2026-11-19) | 3's tuning, or with the loot discussion |
-| The three resources must look like something worth picking up (the kids took them for drilling debris) | 3, soon |
+| The three resources must look like something worth picking up (the kids took them for drilling debris) | Done in 3 (2026-11-19): bigger, bright-outlined, winking, with a "+1" on collecting; a colour of their own is the next step if needed |
 | An explosive device to clear a larger area fast; a bar of device slots under the PACK button for it, a creature catcher "and more" (the kids, 2026-11-19; Joey: "a good idea we could use later") | New. The bible's gadgets are 8; catching creatures is 7 |
 | Collecting the creatures (the kids "really wanted to") | 7 |
 | A taller sky, to make the climb to space longer again | Any time: one number, plus cloud bands |

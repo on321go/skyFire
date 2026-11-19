@@ -156,6 +156,80 @@ const RESOURCES: Dictionary[StringName, PackedStringArray] = {
 }
 
 
+# The same four as they lie on the ground: bigger, and outlined in the bright colour so
+# they stand out from the dim debris a broken tile throws (the playtest of 2026-11-19: the
+# kids took them for drilling rubbish and did not know they could be picked up).
+const RESOURCE_PICKUP_SIZE := 10
+const RESOURCE_PICKUPS: Dictionary[StringName, PackedStringArray] = {
+	&"ore": [        # a chunky nugget
+		"...oooo...",
+		"..o####oo.",
+		".o##o####o",
+		"o###oo###o",
+		"o########o",
+		"o##o#####o",
+		".o#oo###o.",
+		"..o####o..",
+		"...oooo...",
+		"..........",
+	],
+	&"ice": [        # a tall hollow shard
+		"....oo....",
+		"...o..o...",
+		"..o.#..o..",
+		"..o.#..o..",
+		".o..#...o.",
+		".o.#....o.",
+		".o.#....o.",
+		"..o....o..",
+		"...o..o...",
+		"....oo....",
+	],
+	&"crystal": [    # a cut gem, all bright
+		"....oo....",
+		"...oooo...",
+		"..oo#ooo..",
+		".oo#ooooo.",
+		"oo#ooooooo",
+		".oooooo#o.",
+		"..oooo#o..",
+		"...oo#o...",
+		"....oo....",
+		"..........",
+	],
+	&"gel": [        # a fat drop
+		"....o.....",
+		"...o#o....",
+		"...o#o....",
+		"..o###o...",
+		".o#o###o..",
+		".o#o###o..",
+		".o#####o..",
+		".o#####o..",
+		"..o###o...",
+		"...ooo....",
+	],
+}
+
+
+## A resource as it lies on the ground, RESOURCE_PICKUP_SIZE square, on a dark fill so the
+## ground's dots do not show through it.
+static func resource_pickup_image(kind: StringName, line: Color, bright: Color, bg: Color) -> Image:
+	var img := Image.create_empty(RESOURCE_PICKUP_SIZE, RESOURCE_PICKUP_SIZE, false, Image.FORMAT_RGBA8)
+	var rows: PackedStringArray = RESOURCE_PICKUPS.get(kind, PackedStringArray())
+	for y in rows.size():
+		var first := rows[y].find("o")
+		var last := rows[y].rfind("o")
+		for x in rows[y].length():
+			if rows[y][x] == "#":
+				img.set_pixel(x, y, line)
+			elif rows[y][x] == "o":
+				img.set_pixel(x, y, bright)
+			elif first >= 0 and x > first and x < last:
+				img.set_pixel(x, y, bg)
+	return img
+
+
 ## A resource's picture, RESOURCE_SIZE square.
 static func resource_image(kind: StringName, line: Color, bright: Color) -> Image:
 	var img := Image.create_empty(RESOURCE_SIZE, RESOURCE_SIZE, false, Image.FORMAT_RGBA8)

@@ -15,12 +15,17 @@ const TAKE_DIST := 7.0            # px from the player's middle at which it is c
 const WAKE_DIST := 1.5            # tiles: a tile changing this close sets a resting pickup falling again
 const FULL_REPEAT_S := 6.0        # PACK FULL is said at most this often
 const BOB_PX := 1.0
+const SPARKLE_EVERY_S := 1.4      # a resting resource winks this often, so it reads as something to pick up
+const SPARKLE_S := 0.25
+const FLOAT_S := 0.7              # the "+1" that rises from the player when something is collected
+const FLOAT_RISE_PX := 16.0
 const CHIME_FROM := Rarity.RARE   # blue and better get the chime as well as the blip
 
 var list: Array[Pickup] = []
 var _full_in: Dictionary[int, float] = {}
 var _blip: AudioStreamPlayer
 var _chime: AudioStreamPlayer
+var _floats: Array[Dictionary] = []      # { at, age, kind, count }: what was just collected, rising and fading
 
 
 func _ready() -> void:
@@ -142,6 +147,9 @@ func _physics_process(delta: float) -> void:
 		p.pos.x = fposmod(p.pos.x, ring)
 	for p in taken:
 		list.erase(p)
+	for f in _floats:
+		f["age"] = float(f["age"]) + delta
+	_floats = _floats.filter(func(f: Dictionary) -> bool: return float(f["age"]) < FLOAT_S)
 	queue_redraw()
 
 
@@ -192,6 +200,8 @@ func _take(p: Pickup, player: Astronaut) -> void:
 	else:
 		var left := player.pack.add_resource(p.resource, p.count)
 		Events.resource_collected.emit(player.player_id, p.resource, player.pack.resource(p.resource))
+		if p.count - left > 0:
+			_floats.append({"at": player.position + Vector2(randf_range(-4.0, 4.0), -Astronaut.HALF_H), "age": 0.0, "kind": p.resource, "count": p.count - left})
 		if left > 0:                                 # only part of it fitted: the rest stays on the ground
 			drop_resource(p.resource, left, p.pos)
 	_blip.volume_db = Game.t.sfx_volume_db
@@ -243,11 +253,26 @@ func _draw() -> void:
 		if p.resting:
 			at.y -= BOB_PX * (0.5 + 0.5 * sin(now * 4.0 + p.pos.x))
 		if p.item == null:
-			var icon := ArtProvider.resource_icon(p.resource)
-			draw_texture(icon, (at - icon.get_size() * 0.5).round())
+			var icon := ArtProvider.resource_pickup(p.resource)
+			var corner := Vector2(at.x - icon.get_width() * 0.5, at.y + HALF - icon.get_height()).round()     # standing on the ground it rests on
+			draw_texture(icon, corner)
+			# A wink now and then: a small four-point star at its top corner, each on its own time.
+			if p.resting and fmod(now + p.pos.x * 0.37, SPARKLE_EVERY_S) < SPARKLE_S:
+				var star := corner + Vector2(icon.get_width() - 2.0, 1.0)
+				draw_rect(Rect2(star - Vector2(2.0, 0.0), Vector2(5.0, 1.0)), Game.t.color_astronaut)
+				draw_rect(Rect2(star - Vector2(0.0, 2.0), Vector2(1.0, 5.0)), Game.t.color_astronaut)
 		else:
 			# A component lies there as its own icon, so you can see what it is before you
 			# reach it (Joey, 2026-11-18: the small box was too small to read). It stands
 			# on the ground the pickup rests on.
 			var icon := ArtProvider.item_icon(p.item)
 			draw_texture(icon, Vector2(at.x - icon.get_width() * 0.5, at.y + HALF - icon.get_height()).round())
+	# What was just collected: its picture and "+n" rising from the player and fading.
+	var font := ThemeDB.fallback_font
+	for f in _floats:
+		var k := float(f["age"]) / FLOAT_S
+		var at: Vector2 = f["at"]
+		at = Vector2(at.x + roundf((centre.x - at.x) / ring) * ring, at.y - FLOAT_RISE_PX * k).round()
+		var fade := Color(1.0, 1.0, 1.0, 1.0 - k * k)
+		draw_texture(ArtProvider.resource_icon(f["kind"]), at + Vector2(-10.0, -7.0), fade)
+		draw_string(font, at + Vector2(-2.0, 0.0), "+%d" % int(f["count"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Color(Game.t.color_astronaut, 1.0 - k * k))

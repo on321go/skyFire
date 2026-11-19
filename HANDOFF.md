@@ -156,6 +156,34 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**Resources made to look like loot (2026-11-19, after the playtest; Joey: "[Your]
+recommendation works for me").** The kids had taken ore, ice and crystal for drilling
+rubbish.
+- On the ground a resource is now **10 px, outlined in the bright colour on a dark fill**,
+  with a shape of its own (`ItemIconBuilder.RESOURCE_PICKUPS`, `ArtProvider.
+  resource_pickup`): a chunky nugget, a tall hollow shard, an all-bright cut gem, a fat
+  drop. It stands on the ground it rests on, bobs, and **winks**: a small four-point star
+  every 1.4 s, each on its own time. The HUD and the hub keep the small 6 px pictures.
+- **Collecting one shows its picture and "+1" rising from the astronaut and fading**
+  (`Pickups._floats`, 0.7 s). That is the "+1" the spec asked for at step 3.
+- Still the blueprint's two colours: the palette rule (rarity colours are the only other
+  hues) is untouched. Joey had mentioned "changing the color"; **a colour of their own for
+  resources was offered to him as the next thing to try if this is not enough.**
+- **Seen as stills:** six resources on a ledge, a wink on two of them, and "+1" with the
+  ore's picture over the astronaut. **Not seen:** the wink, bob or float moving; on a phone.
+
+**Ship upgrades are loot too (Joey, 2026-11-19):** "I wasnt just talking about ship parts as
+loot but also the ship upgrades that we will stack inside the ships that will boost
+engine power, fuel reserves, etc ... all the components we add inside the ship to upgrade
+will all be like the loot we currently grab, just ship focused." That is the bible's
+section 6 (modules in a hull's slot grid: engine, fuel tank, reactor, gyro, cargo, shield,
+scanner, landing gear ..., in the same five rarities, summed into Lift, Range, Power and
+Handling) and milestone 4. No spec for it exists. What milestone 3 already gives it: `Item`
+`{type, rarity}`, `Rarity`, `ComponentDef`, `LootGen`, pickups, the pack, the ship's
+`PartStore`, the hub's card and fusing all work for any part type; a ship part needs a
+type, a definition, a place in the drop table and somewhere to be fitted. And from
+milestone 2: engine thrust for weight is the headline ship stat, by his own flying.
+
 **Playtest with the kids, milestone 3 (Joey, 2026-11-19).** "Play test went great!"
 - **Creatures:** "They loved the creatures and really wanted to collect them, but I said
   that was later." (Milestone 7: befriending, pets, the Habitat.)
@@ -823,9 +851,9 @@ checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 20
 table at the top. **Milestone 3 is built and its fun gate is passed (playtest 2026-11-19).** It is not
 formally closed: Joey has not said so, the device checks above are open, and the tuning
 the playtest asked for (loot rates, glow crystals) is his to schedule. **Start the next
-session by asking what he wants next.** The assistant's suggestion, given to him: make
-the three resources read as loot now (small, and the kids did not know they could be
-picked up), then choose between a balance pass and the milestone 4 spec.
+session by asking what he wants next.** The resources' new look is done (below) and waits for his
+verdict. Then he chooses between the loot and balance discussion and the milestone 4 spec
+(wrecks, the Constructor, ship parts as loot); the two overlap.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

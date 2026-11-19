@@ -80,6 +80,7 @@ func _ready() -> void:
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:
 		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))
+		_textures[StringName("pickup_%s" % kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_pickup_image(kind, t.color_line, t.color_astronaut, t.color_bg))
 	_build_wrecks()
 
 
@@ -182,7 +183,12 @@ func item_icon(item: Item) -> Texture2D:
 	return _textures[id]
 
 
-## A resource as a pickup and on the HUD (ItemIconBuilder.RESOURCE_SIZE square).
+## A resource as it lies on the ground (ItemIconBuilder.RESOURCE_PICKUP_SIZE square).
+func resource_pickup(kind: StringName) -> Texture2D:
+	return _textures[StringName("pickup_%s" % kind)]
+
+
+## A resource on the HUD and in the hub (ItemIconBuilder.RESOURCE_SIZE square).
 func resource_icon(kind: StringName) -> Texture2D:
 	return _textures[_resource_id(kind)]
 
