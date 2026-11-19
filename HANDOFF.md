@@ -1,11 +1,68 @@
 # Sky-Fire — HANDOFF
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md` and
-`docs/tech-spec-m3.md` (milestone 3, loot, being built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+`docs/tech-spec-m4.md` (milestone 4: a **draft**, waiting on Joey's answers to its section 11;
+nothing in it is built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
 ## Status
+
+### Milestone 4 (Wrecks, the Constructor, ship parts as loot): spec drafted 2026-11-19, NOT AGREED, NOTHING BUILT
+
+`docs/tech-spec-m4.md`. Four parts, each its own conversation ending in a playtest (Joey:
+"If we need to break it up into multiple conversations with sub divisions, I am ok with
+that. Lets just put it in the plan"): **4A pace** (steps 1 to 6), **4B drones and the
+first ship** (7 to 12), **4C modules and the Constructor** (13 to 18), **4D sites** (19 to
+24, outline only: it gets its own short spec). **Start the next session by getting his
+answers to the spec's section 11 (nine decisions), then build step 1.**
+
+**Milestone 4 spec: questions and answers (Joey, 2026-11-19).** The assistant listed ten
+conflicts and sixteen questions; his answers, by question:
+1. Purple parts behind the purple laser: "fine". (`Gate.PART_TIER` to `[1, 1, 2, 4, 5]`;
+   the placed purple laser's own tile needs blue, or it would need itself.)
+2. Blue laser: "1 per world, guarded in a cave. That sounds fun." On fusing: "If we refuse
+   fusing to blue lasers then we should do the same for all parts. I would rather up the
+   fuse amount to 10, 20 and 30." **Ambiguous; the draft reads it as every part, lasers
+   included, fusing at 10 / 20 / 30** (decision 1: that lets 20 green lasers make a blue).
+3. Purple laser inside one big loot-only wreck 300 or more tiles out: agreed.
+4. No orange on the home planet until other worlds: "orange is the reason to start
+   exploring other worlds".
+5. Glow crystals: 150 each, dim, regrow in 4 minutes, not saved, density untouched: agreed.
+6. Modules: he does not know what landing gear would do. His list: "engine power, fuel
+   capacity or efficiency, maneuver, shields power, weapons power, warp power (or FTL) for
+   planetary travel, weight offset ... but that sounds like maneuver". The draft builds
+   engine, tank and gyro and only names the rest (decision 3).
+7. Repair costs: "start with some placeholder numbers and see what we need to adjust".
+8. "I will reset all games."
+9. "Found" means dug out: yes.
+10. The carry as recommended, but **no dotted outline: "can we have the drones lifting the
+    parts flash a light at the area they need dug out? ... the robot drones use some kind
+    of levitation beam. That feels cooler."**
+11. Beacons where a section was lifted: "I love that idea. Eventually we can add them to a
+    mini map and [use them] to track where things are since you will have to come back to
+    certain areas when you upgrade lasers." (Mini map: roadmap, not this milestone.)
+12. Drone range of about 250 tiles round the dock until biomes exist: yes.
+13. The free LAUNCH TOY button stays.
+14. Constructor as a tap-then-button screen with three gauges; no walkable interior,
+    multi-cell modules, adjacency, Power gauge, exterior bolt-ons or break-up: "sounds good".
+15. "they dont need to all be complete wrecks. We could just use some of the parts from our
+    docs and have 4 in each biome (250 tiles). I plan on having hundreds of parts so the
+    user can construct a large variety of ships." **This pulls against 14** (no exterior
+    bolt-ons): what a big part does in the yard is the spec's decision 7.
+16. No wreck interiors; a hold opens at 80%: "ok with this for now".
+
+**Found while writing it, told to Joey in the spec's section 11:** two world resets, not
+one (fresh games to judge the pace at step 5; wrecks change the `gen` fingerprint at step
+20); sites outside the home 250 tiles cannot be fetched by drones until the ship can move
+(milestone 5); the Anvil's engines go under the base, so assembly has to raise the base one
+cell and clear the ground in the ship's 12 x 10 tile footprint.
+**Facts checked in the code for it:** a Lure's drop can be a blue laser
+(`creatures.gd`, `Item.make(LootGen.DROP_TYPES[...])`); `PartStore` fuses lasers like any
+part; structure placements are in `WorldGen.fingerprint`; the tuning panel takes one
+`target`; `FlightShip` builds `ShipSpecs.anvil()` itself; section sizes in tiles: base
+8 x 4, nose 12 x 4, cargo 4 x 4, engines 12 x 2.
+**Not done this session:** no code, no stills, `tools/check.sh` not run (docs only).
 
 ### Milestone 3 (Loot), build steps from `docs/tech-spec-m3.md` section 10
 
