@@ -15,14 +15,21 @@ steps are section 9). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its bu
 that. Lets just put it in the plan"): **4A pace** (steps 1 to 6), **4B drones and the
 first ship** (7 to 12), **4C modules and the Constructor** (13 to 18), **4D sites** (19 to
 24, outline only: it gets its own short spec). **Agreed by Joey 2026-11-19 with all nine
-decisions of its section 11 as recommended** (his words are quoted there). **Start the next
-session, part 4A, at build step 1 (`tools/loot_census.gd`).** Two things to carry:
+decisions of its section 11 as recommended** (his words are quoted there). **Part 4A is being built; the step table is below.** Two things to carry:
 - **Tell him before step 5 and before step 20**: each needs every game reset ("reset is
   fine, just let me know at that point").
 - **His fusing answer was "10 grey, equal 1 green, 20 green equal 1 blue".** It does not
   mention lasers or the blue-to-purple step. Built as: every part including lasers, and 30
   blues to a purple (his earlier "10, 20 and 30"). He was told this reading; confirm it
   when step 4 (fuse costs) is shown to him.
+
+| Step (spec section 9) | State |
+| --- | --- |
+| 1. Census tool | Done (2026-11-19). `tools/loot_census.gd` (command at its top; `--seeds=`, `--lasers`). Reproduces the throwaway census: 19.2 / 12.7 / 4.7 / 0.7 / 0 within 60 tiles and 90 down, 54.8 / 46.7 / 25.0 / 6.7 / 0.5 within 120 and 150, over seeds 1 to 6. It also prints each seed's placed finds. Depth is below the local surface; the counts include the showpieces. Lasers alone within 120 / 150: 6.5 grey, 6.8 green, 3.2 blue, 1.3 purple, 0.3 orange a world |
+| 2. Placed finds | **Next** |
+
+Joey on the two readings of his fusing answer (every part fuses, lasers included; 30
+blues to a purple): "Yes I agree".
 
 **Milestone 4 spec: questions and answers (Joey, 2026-11-19).** The assistant listed ten
 conflicts and sixteen questions; his answers, by question:
