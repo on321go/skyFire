@@ -33,7 +33,7 @@ func test_costs_rise() -> void:
 	eq(PartStore.fuse_cost(Item.make(&"laser", Rarity.LEGENDARY), COSTS), 0, "nor does orange")
 	eq(PartStore.fuse_cost(Item.make(&"laser", Rarity.EPIC), PackedInt32Array([3, 5, 8, 2])), 0, "whatever the costs say")
 	var t := load("res://data/tunables.tres") as Tunables
-	eq(t.fuse_costs(), COSTS, "the project's costs")
+	eq(t.fuse_costs(), PackedInt32Array([10, 20, 30]), "the project's costs (Joey, 2026-11-19)")
 
 
 func test_fuse() -> void:
