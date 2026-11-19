@@ -56,9 +56,9 @@ class_name Tunables extends Resource
 @export var scan_speed_tiles: float = 18.0   # how fast a pulse's ring travels, tiles a second
 @export var pack_slots: int = 12             # components a bare suit carries
 @export var pack_stack: int = 100            # of each resource (the bible's 20 filled in minutes; Joey, 2026-11-18)
-@export var fuse_common: int = 3              # this many grey parts of a kind fuse into a green one
-@export var fuse_uncommon: int = 5            # green into blue
-@export var fuse_rare: int = 8                # blue into purple; nothing fuses into orange
+@export var fuse_common: int = 10             # this many grey parts of a kind fuse into a green one (3, 5, 8 until Joey, 2026-11-19)
+@export var fuse_uncommon: int = 20           # green into blue
+@export var fuse_rare: int = 30               # blue into purple; nothing fuses into orange
 @export var perk_ore_energy: float = 20.0     # battery perk: suit energy for each ore or crystal tile mined
 @export var perk_vacuum: float = 3.0          # pack perk: pickups are pulled in from this many times as far
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected

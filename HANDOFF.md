@@ -28,7 +28,18 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 1. Census tool | Done (2026-11-19). `tools/loot_census.gd` (command at its top; `--seeds=`, `--lasers`). Reproduces the throwaway census: 19.2 / 12.7 / 4.7 / 0.7 / 0 within 60 tiles and 90 down, 54.8 / 46.7 / 25.0 / 6.7 / 0.5 within 120 and 150, over seeds 1 to 6. It also prints each seed's placed finds. Depth is below the local surface; the counts include the showpieces. Lasers alone within 120 / 150: 6.5 grey, 6.8 green, 3.2 blue, 1.3 purple, 0.3 orange a world |
 | 2. Placed finds | Done (2026-11-19), seen as one still. **Joey has not played it** |
 | 3. The gate and orange | Done (2026-11-19), by tests and the census only. **Not seen on screen, not played** |
-| 4. Fuse costs | **Next** |
+| 4. Fuse costs | Done (2026-11-19), seen as two stills. **Joey has not played it** |
+| 5. Glow crystals | **Next. Joey resets his games after it: tell him** |
+
+**Step 4, fuse costs (2026-11-19).** `Tunables.fuse_common` 10, `fuse_uncommon` 20,
+`fuse_rare` 30 (were 3, 5, 8). Every kind fuses the same way, lasers included (Joey: "Yes
+I agree"); nothing fuses into orange, as before. The card needed no new words: it already
+reads the cost from the numbers. A saved panel override of these three would still win
+(`user://tunables_override.json`). `shot_surface.gd --hub --store=K,R` selects a count in
+the ship's store. **Seen as two stills:** "13 IN THE SHIP. 10 FUSE INTO 1 UNCOMMON" and
+"12 IN THE SHIP. 20 FUSE INTO 1 RARE" on a grey and a green laser's card. **Not seen:** the
+FUSE button with the new numbers (the stills were taken away from the ship), a fuse done
+by hand.
 
 **Step 3, the gate and orange (2026-11-19).**
 - `Gate.PART_TIER` is `[1, 1, 2, 4, 5]` (was `[1, 1, 2, 3, 4]`): **a purple part needs the

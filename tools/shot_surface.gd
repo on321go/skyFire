@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --wear=TYPE:R wears any part.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -20,6 +20,7 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _store := Vector2i(-1, -1)   # --store=K,R with --hub: select kind K (index into Item.TYPES) of rarity R in the ship's store, holding 12 of it
 var _wear_type := &""            # --wear=TYPE:R: wear a part of that type and rarity
 var _wear_rarity := 0
 var _stand := -99999             # --stand=X: put him down on the surface at column X at tick 60, and leave him be
@@ -49,6 +50,8 @@ func _initialize() -> void:
 		if a.begins_with("--wear="):
 			_wear_type = StringName(a.get_slice("=", 1).get_slice(":", 0))
 			_wear_rarity = a.get_slice(":", 1).to_int()
+		if a.begins_with("--store="):
+			_store = Vector2i(a.get_slice("=", 1).get_slice(",", 0).to_int(), a.get_slice("=", 1).get_slice(",", 1).to_int())
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -100,6 +103,10 @@ func _physics_process(_d: float) -> bool:
 		hub.set("_sel_pack", -1)
 		hub.set("_sel_ship", Vector2i(-1, -1))
 		hub.set("_sel_worn", &"laser")
+		if _store.x >= 0:
+			ship.add(Item.make(Item.TYPES[_store.x], _store.y), 12)
+			hub.set("_sel_worn", &"")
+			hub.set("_sel_ship", _store)
 		hub.call("_refresh")
 	if _hub and _tick == 90:
 		_surf.get_node("Hub").call("_refresh")      # after the pack has been unloaded, if he is at the ship
