@@ -75,6 +75,10 @@ class_name Tunables extends Resource
 @export var zapper_gel: int = 2               # gel a popped one leaves
 @export var zapper_respawn_s: float = 120.0   # a popped one is back at its post after this long
 
+@export var zapper_pack_share: float = 0.5     # this share of the Zappers' posts hold a pack in ambush on the cave roof
+@export var zapper_pack_size: int = 3         # how many are in a pack
+@export var zapper_ambush_tiles: float = 5.0  # a player this close, in sight, wakes the pack
+@export var zapper_pack_hit_energy: float = 35.0   # a pack member's touch costs less than a lone Zapper's: there are several of them
 @export var strider_share: float = 0.25       # of the cave creatures, this share are Striders (slime dragged along by its legs)
 @export var strider_speed: float = 70.0       # px/s while it drags itself; it stops to reach between pulls
 @export var strider_sight_tiles: float = 9.0

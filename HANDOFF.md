@@ -156,6 +156,28 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**Zapper packs in ambush are built (2026-11-18, late).** Joey on the Clinger and
+Burrower: "they all work well and are really cool. Lets continue". This is the first of
+the two things held for the kids' playtest (the other, thieving, became the Magpie); the
+playtest has still not been reported. **Left in milestone 3: step 9 (perks) and step 11.**
+- `zapper_pack_share` (0.5) of the Zappers' posts (never the two guards) hold a pack of
+  `zapper_pack_size` (3): the Zapper and its fellows hang from the roof over the post,
+  about 13 px apart, each under its own bit of roof (a fellow with no open cave and roof
+  there is left out). Seed 1 has six packs of three: 74 creatures in all.
+- **Hanging, a pack member is the dim curled shape of a stunned Zapper, still, against the
+  roof.** When any one of them sees a player within `zapper_ambush_tiles` (5) **all of
+  them wake** and go for him as Zappers do. They stay up 12 s after last having someone
+  to go for, then drift back to the roof and curl up again.
+- **A pack member's touch costs `zapper_pack_hit_energy` (35), not 60**: three at once
+  would otherwise be 180 a round. Everything else about them is a Zapper.
+- **Checked by a scripted run:** hanging while the astronaut was far below; all three
+  awake the moment he stood under them, one touch for 35; back on the roof and curled
+  up after he left. **Seen as stills:** three dim shapes tucked under a stepped roof; the
+  same three lit and coming down at the astronaut. **Not seen:** the drop in motion.
+- Creatures more than 40 tiles from every player do nothing at all (this was always so):
+  a pack that chased him and was then left far behind stays where it was until he is
+  near again.
+
 **The Clinger and the Burrower are built (2026-11-18, late).** Joey on the Lure and
 Magpie: "these worked great! Lets continue". The assistant had held these two back as the
 likeliest to startle a young child; he did not ask for that, and the kids' playtest has

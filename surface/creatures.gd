@@ -8,7 +8,9 @@ class_name Creatures extends Node2D
 ## their post later. A touch costs energy (less with a shield).
 ##
 ##  - Zapper: floats. Drifts toward a player in sight through open air, slower than they
-##    run, and gives up at the end of its leash. Stunned, it falls and lies flat.
+##    run, and gives up at the end of its leash. Stunned, it falls and lies flat. Some
+##    posts hold a pack of them in ambush (Joey, 2026-11-18): curled up dim on the cave
+##    roof like part of the rock until a player comes close, then all of them at once.
 ##  - Strider (Joey's): a blob of slime on the floor, dragged along by its legs: reach,
 ##    then pull. It leaves a sticky trail that slows the astronaut, and so does its touch.
 ##    Stunned, its legs fold in and it is a puddle.
@@ -48,6 +50,9 @@ const HURT_HEALS := 0.25          # beam time forgotten each second off the beam
 const FLASH_HZ := 12.0            # how fast it flickers white under the beam
 const POP_S := 0.35               # how long the burst shows
 const SETTLE_TILES := 60          # how far down a ground creature looks for a floor when the world starts
+# Zapper packs
+const PACK_AWAKE_S := 12.0        # once woken a pack stays up this long after it last had someone to go for
+const PACK_SPREAD_PX := 13.0      # how far apart a pack hangs
 # Strider
 const REACH_S := 0.45             # it stands still reaching this long
 const DRAG_S := 0.55              # then drags itself this long
@@ -113,6 +118,9 @@ class Creature extends RefCounted:
 	var carry: Dictionary[StringName, int] = {}   # what a Magpie has on its back
 	var nest_key: String = ""     # its nest in Game.nests
 	var bonus_given: bool = false # its nest's extra has been handed out this session
+	var pack: int = -1            # which ambush pack a Zapper belongs to; -1 for a lone one
+	var awake: float = 0.0        # seconds a pack member stays up
+	var hanging: bool = false     # curled on the roof, waiting
 
 var list: Array[Creature] = []
 var _tick: int = 0
@@ -151,6 +159,22 @@ func _ready() -> void:
 		z.pos = z.post
 		z.trail_at = z.pos
 		list.append(z)
+		# A pack in ambush: this Zapper and its fellows hang from the roof over the post.
+		var cave := z.post
+		if z.kind == Kind.ZAPPER and i >= 2 and (LootGen._hash(Game.world_seed, cell, 22) % 1000) / 1000.0 < t.zapper_pack_share and _roof_spot(z):
+			z.pos = z.post
+			z.pack = i
+			z.hanging = true
+			for n in range(1, t.zapper_pack_size):
+				var mate := Creature.new()
+				mate.post = cave + Vector2(PACK_SPREAD_PX * ceili(n / 2.0) * (1 if n % 2 == 1 else -1), 0.0)
+				if Game.is_solid(WorldCoords.px_to_cell(mate.post)) or not _roof_spot(mate):
+					continue                         # no open cave with a roof over it just there
+				mate.pos = mate.post
+				mate.phase = z.phase + n * 1.9
+				mate.pack = i
+				mate.hanging = true
+				list.append(mate)
 	_add_burrowers(t)
 	_zap = AudioStreamPlayer.new()
 	_zap.stream = SfxBuilder.dull()
@@ -340,6 +364,24 @@ func _physics_process(delta: float) -> void:
 # --- the three kinds ---------------------------------------------------------------
 
 func _zapper(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	if z.pack >= 0:                                  # one of a pack in ambush
+		z.awake = maxf(0.0, z.awake - delta)
+		if z.target != null:
+			z.awake = maxf(z.awake, 3.0)
+		z.hanging = z.awake == 0.0 and Game.ring_distance(z.pos, z.post) < 2.0
+		if z.hanging:
+			z.state = State.POST
+			if _tick % LOOK_EVERY == 0 and z.rest == 0.0 and _sees(z, t.zapper_ambush_tiles * tile) != null:
+				for mate in list:                    # one sees him: all of them drop
+					if mate.pack == z.pack and mate.state != State.GONE:
+						mate.awake = PACK_AWAKE_S
+			return
+		if z.awake == 0.0:                           # nobody left to go for: back to the roof
+			z.target = null
+			z.state = State.RETURN
+			var up := _toward(z.pos, z.post, ring)
+			_drift(z, up.limit_length(t.zapper_speed * RETURN_SPEED * delta))
+			return
 	if _tick % LOOK_EVERY == 0:                      # who to go for: looked at a few times a second
 		var seen: Astronaut = null
 		if z.rest == 0.0 and Game.ring_distance(z.pos, z.post) <= t.zapper_leash_tiles * tile:
@@ -351,7 +393,7 @@ func _zapper(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 			if z.target != null:
 				var to := _toward(z.pos, z.target.position, ring)
 				if to.length() <= TOUCH_PX:
-					_touch(z, z.target, to, t.zapper_hit_energy, 1.0)
+					_touch(z, z.target, to, t.zapper_pack_hit_energy if z.pack >= 0 else t.zapper_hit_energy, 1.0)
 					z.state = State.RETURN
 				else:
 					_drift(z, to.normalized() * t.zapper_speed * delta)
@@ -884,7 +926,7 @@ func _draw_zapper(z: Creature, at: Vector2, white: bool, now: float) -> void:
 	var tex := ArtProvider.texture(ArtProvider.ZAPPER_HIT if white else ArtProvider.ZAPPER)
 	var size := float(CreatureBuilder.SIZE)
 	var frame := CreatureBuilder.Frame.FLAT if z.grounded and z.state == State.STUNNED else CreatureBuilder.Frame.STUNNED
-	if z.state != State.STUNNED:
+	if z.state != State.STUNNED and not z.hanging:     # hanging in ambush it is the same dim curl as a stunned one, still, on the roof
 		at.y += BOB_PX * sin(now * 2.0 + z.phase)
 		var beat := int(now * (6.0 if z.state == State.CHASE else 2.0) + z.phase) % 2
 		frame = (CreatureBuilder.Frame.CHASE_A if z.state == State.CHASE else CreatureBuilder.Frame.DRIFT_A) + beat
