@@ -1,29 +1,54 @@
 class_name Creatures extends Node2D
-## The Zappers (tech spec M3 section 8): small cave floaters that cost suit energy, never
-## progress. Each has a post in open cave (CreaturePosts). It bobs there until a player
-## comes within sight with nothing in the way, then drifts toward them through open air,
-## slower than they run, and gives up at the end of its leash. A touch costs energy (less
-## with a shield) and throws the astronaut back. The laser pushes it back and makes it
-## flash; half a second of beam stuns it: it curls up, falls and lies flat on the ground
-## for a while, harmless. Enough beam in all and it pops, leaving gel, and is back at its
-## post later (Joey, 2026-11-18). Nothing is saved: they are at their posts on every load.
-## One node moves and draws them all.
+## The cave creatures (tech spec M3 section 8, much grown since): they cost suit energy or
+## time, never progress. Each has a post in open cave (CreaturePosts). One node moves and
+## draws them all. Nothing is saved: they are at their posts on every load.
+##
+## What they share: the laser pushes them back and makes them flash; half a second of beam
+## stuns them for a while; enough beam in all pops them, leaving gel, and they are back at
+## their post later. A touch costs energy (less with a shield).
+##
+##  - Zapper: floats. Drifts toward a player in sight through open air, slower than they
+##    run, and gives up at the end of its leash. Stunned, it falls and lies flat.
+##  - Strider (Joey's): a blob of slime on the floor, dragged along by its legs: reach,
+##    then pull. It leaves a sticky trail that slows the astronaut, and so does its touch.
+##    Stunned, its legs fold in and it is a puddle.
+##  - Roller (Joey's): an armoured roly-poly. It paces until it sees a player on its level,
+##    curls up and rolls at them, faster than they run but only in a straight line. Rolled
+##    up, the laser glances off. It stops when it hits something and lies unrolled and
+##    dazed for a moment: that is when to beam it. Walking, it is harmless.
 
+enum Kind { ZAPPER, STRIDER, ROLLER }
 enum State { POST, CHASE, RETURN, STUNNED, GONE }
+enum Roll { WALK, CURL, ROLL, DAZED }
 
-const HALF := 5.0                 # half its size for touching walls and players, px
+const HALF := 5.0                 # half a creature's size for touching walls and players, px
 const TOUCH_PX := 11.0            # this close to a player's middle is a touch
 const BEAM_PX := 8.0              # this close to the beam counts as under it
 const LOOK_EVERY := 6             # ticks between looks for a player (a line-of-sight walk)
-const TOUCH_AGAIN_S := 1.6        # after a touch it backs off this long
+const TOUCH_AGAIN_S := 1.6        # after a touch it leaves the player alone this long
 const RETURN_SPEED := 0.6         # share of its speed going home
 const BOB_PX := 2.0
 const WAKE_TILES := 40.0          # further than this from every player it does nothing
 const HURT_HEALS := 0.25          # beam time forgotten each second off the beam
 const FLASH_HZ := 12.0            # how fast it flickers white under the beam
 const POP_S := 0.35               # how long the burst shows
+const SETTLE_TILES := 60          # how far down a ground creature looks for a floor when the world starts
+# Strider
+const REACH_S := 0.45             # it stands still reaching this long
+const DRAG_S := 0.55              # then drags itself this long
+const TRAIL_STEP_PX := 6.0        # a piece of trail is laid every this far
+const TRAIL_REACH := Vector2(9.0, 14.0)   # how near a piece of trail the astronaut's feet must be to stick
+const SLIME_TOUCH_S := 2.5        # how long a Strider's touch slows him
+# Roller
+const PACE_PX := 18.0             # px/s walking
+const PACE_TILES := 2.5           # how far from its post it paces
+const CURL_S := 0.45              # the warning: it curls before it rolls
+const ROLL_TILES := 16.0          # it unrolls after this far if nothing stopped it
+const LEVEL_TILES := 1.5          # a player this near its own height is "on its level"
+const KNOCK_HARD := 1.6           # a rolling hit throws further
 
-class Zapper extends RefCounted:
+class Creature extends RefCounted:
+	var kind: int = 0
 	var post: Vector2             # world px, x canonical
 	var pos: Vector2
 	var state: int = 0
@@ -33,24 +58,46 @@ class Zapper extends RefCounted:
 	var rest: float = 0.0         # seconds until it may touch again
 	var hurt: float = 0.0         # beam time taken in all, toward popping
 	var lit: bool = false         # under a beam this tick
-	var fall: float = 0.0         # falling speed while stunned
-	var grounded: bool = false    # stunned and come to rest
+	var glanced: bool = false     # a beam is on it but its shell turns it
+	var fall: float = 0.0         # falling speed
+	var grounded: bool = false    # resting on ground
 	var gone_for: float = 0.0     # seconds until a popped one is back
 	var phase: float = 0.0
+	var facing: int = 1           # the way a ground creature is going: 1 right, -1 left
+	var clock: float = 0.0        # the Strider's reach-and-drag cycle; the Roller's time in its mode
+	var mode: int = 0             # Roll, for a Roller
+	var rolled: float = 0.0       # px rolled so far
+	var trail_at: Vector2         # where the Strider last laid trail
 
-var list: Array[Zapper] = []
+var list: Array[Creature] = []
 var _tick: int = 0
 var _zap: AudioStreamPlayer
 var _hush: AudioStreamPlayer
 var _pops: Array[Vector3] = []       # x, y and age of each burst
+var _trail: Array[Vector3] = []      # x, y and age of each piece of slime
 
 
 func _ready() -> void:
-	for cell in CreaturePosts.find(Game.planet, Game.world_seed, Game.edits.sampler, Game.loot, Game.t.zapper_count):
-		var z := Zapper.new()
+	var t := Game.t
+	var posts := CreaturePosts.find(Game.planet, Game.world_seed, Game.edits.sampler, Game.loot, t.zapper_count)
+	for i in posts.size():
+		var cell := posts[i]
+		var z := Creature.new()
 		z.post = WorldCoords.cell_center_px(cell)
-		z.pos = z.post
 		z.phase = cell.x * 0.7 + cell.y * 1.3
+		# Which kind lives here is the world's, like the post: the first two (the showpieces'
+		# guards) and the rest of the Zappers' share float; the others walk.
+		var roll := (LootGen._hash(Game.world_seed, cell, 21) % 1000) / 1000.0
+		if i >= 2 and roll < t.strider_share:
+			z.kind = Kind.STRIDER
+		elif i >= 2 and roll < t.strider_share + t.roller_share:
+			z.kind = Kind.ROLLER
+		if z.kind != Kind.ZAPPER:                    # a walker's post is the floor under the open cave
+			z.post = _floor_under(z.post)
+			z.grounded = true
+			z.facing = 1 if int(roll * 1000.0) % 2 == 0 else -1
+		z.pos = z.post
+		z.trail_at = z.pos
 		list.append(z)
 	_zap = AudioStreamPlayer.new()
 	_zap.stream = SfxBuilder.dull()
@@ -58,6 +105,16 @@ func _ready() -> void:
 	_hush = AudioStreamPlayer.new()
 	_hush.stream = SfxBuilder.chime()
 	add_child(_hush)
+
+
+## Standing height on the first floor under a point (generated or dug).
+func _floor_under(at: Vector2) -> Vector2:
+	var tile := float(WorldCoords.TILE_PX)
+	var cell := WorldCoords.px_to_cell(at)
+	for i in SETTLE_TILES:
+		if Game.is_solid(cell + Vector2i(0, i + 1)):
+			return Vector2(at.x, (cell.y + i + 1) * tile - HALF - 1.0)
+	return at
 
 
 func _physics_process(delta: float) -> void:
@@ -69,6 +126,11 @@ func _physics_process(delta: float) -> void:
 		_pops[i].z += delta
 		if _pops[i].z > POP_S:
 			_pops.remove_at(i)
+	for i in range(_trail.size() - 1, -1, -1):
+		_trail[i].z += delta
+		if _trail[i].z > t.slime_trail_s:
+			_trail.remove_at(i)
+	_stick_players(t)
 	for z in list:
 		if z.state == State.GONE:                    # popped: back at its post in a while
 			z.gone_for -= delta
@@ -76,6 +138,8 @@ func _physics_process(delta: float) -> void:
 				z.state = State.POST
 				z.pos = z.post
 				z.hurt = 0.0
+				z.mode = Roll.WALK
+				z.grounded = z.kind != Kind.ZAPPER
 			continue
 		var near := _nearest_player(z.pos)
 		if near == null or Game.ring_distance(z.pos, near.position) > WAKE_TILES * tile:
@@ -83,6 +147,9 @@ func _physics_process(delta: float) -> void:
 		z.rest = maxf(0.0, z.rest - delta)
 		# the laser: time under any player's beam adds up; off it, it drains away
 		var lit_by := _beam_on(z)
+		z.glanced = lit_by != null and z.kind == Kind.ROLLER and (z.mode == Roll.CURL or z.mode == Roll.ROLL) and z.state != State.STUNNED
+		if z.glanced:
+			lit_by = null                            # rolled up, its shell turns the beam
 		z.under_beam = z.under_beam + delta if lit_by != null else maxf(0.0, z.under_beam - delta)
 		z.lit = lit_by != null
 		z.hurt = z.hurt + delta if z.lit else maxf(0.0, z.hurt - HURT_HEALS * delta)
@@ -91,59 +158,162 @@ func _physics_process(delta: float) -> void:
 			continue
 		if z.lit and z.state != State.STUNNED:       # the beam shoves it along its own line
 			var laser := lit_by.laser()
-			_drift(z, (laser.beam_stop - laser.beam_start).normalized() * t.zapper_beam_push * delta)
+			var shove := (laser.beam_stop - laser.beam_start).normalized() * t.zapper_beam_push * delta
+			if z.kind == Kind.ZAPPER:
+				_drift(z, shove)
+			else:
+				_step(z, shove.x, false)
+		if z.kind != Kind.ZAPPER or z.state == State.STUNNED:
+			_gravity(z, delta, t)                    # walkers always; a Zapper only when stunned
 		if z.state == State.STUNNED:
 			z.stunned_for -= delta
-			if not z.grounded:                       # it falls, and lies where it lands
-				z.fall = minf(z.fall + Game.planet.gravity * delta, t.max_fall)
-				var down := z.fall * delta
-				if Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + down + HALF + 1.0))):
-					z.pos.y = floorf((z.pos.y + down + HALF + 1.0) / tile) * tile - HALF - 1.0
-					z.grounded = true
-				else:
-					z.pos.y += down
 			if z.stunned_for <= 0.0:
 				z.state = State.RETURN
+				z.mode = Roll.WALK
+				z.clock = 0.0
+				if z.kind == Kind.ZAPPER:
+					z.grounded = false
 			continue
 		if lit_by != null and z.under_beam >= t.zapper_stun_beam_s:
 			z.state = State.STUNNED
 			z.stunned_for = t.zapper_stun_s
 			z.fall = 0.0
-			z.grounded = false
+			if z.kind == Kind.ZAPPER:
+				z.grounded = false
 			z.under_beam = 0.0
 			z.target = null
 			Events.creature_stunned.emit(lit_by.player_id)
 			_play(_hush, 0.6)
 			continue
-		# who to go for: looked at a few times a second
-		if _tick % LOOK_EVERY == 0:
-			var seen: Astronaut = null
-			if z.rest == 0.0 and Game.ring_distance(z.pos, z.post) <= t.zapper_leash_tiles * tile:
-				seen = _sees(z, t.zapper_sight_tiles * tile)
-			z.target = seen
-			z.state = State.CHASE if seen != null else (State.POST if Game.ring_distance(z.pos, z.post) < 2.0 else State.RETURN)
-		match z.state:
-			State.CHASE:
-				if z.target != null:
-					var to := _toward(z.pos, z.target.position, ring)
-					if to.length() <= TOUCH_PX:
-						_touch(z, z.target, to)
-					else:
-						_drift(z, to.normalized() * t.zapper_speed * delta)
-			State.RETURN:
-				var home := _toward(z.pos, z.post, ring)
-				_drift(z, home.limit_length(t.zapper_speed * RETURN_SPEED * delta))
+		match z.kind:
+			Kind.ZAPPER:
+				_zapper(z, delta, t, ring, tile)
+			Kind.STRIDER:
+				_strider(z, delta, t, ring, tile)
+			Kind.ROLLER:
+				_roller(z, delta, t, ring, tile)
 		z.pos.x = fposmod(z.pos.x, ring)
 	queue_redraw()
 
 
+# --- the three kinds ---------------------------------------------------------------
+
+func _zapper(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	if _tick % LOOK_EVERY == 0:                      # who to go for: looked at a few times a second
+		var seen: Astronaut = null
+		if z.rest == 0.0 and Game.ring_distance(z.pos, z.post) <= t.zapper_leash_tiles * tile:
+			seen = _sees(z, t.zapper_sight_tiles * tile)
+		z.target = seen
+		z.state = State.CHASE if seen != null else (State.POST if Game.ring_distance(z.pos, z.post) < 2.0 else State.RETURN)
+	match z.state:
+		State.CHASE:
+			if z.target != null:
+				var to := _toward(z.pos, z.target.position, ring)
+				if to.length() <= TOUCH_PX:
+					_touch(z, z.target, to, t.zapper_hit_energy, 1.0)
+					z.state = State.RETURN
+				else:
+					_drift(z, to.normalized() * t.zapper_speed * delta)
+		State.RETURN:
+			var home := _toward(z.pos, z.post, ring)
+			_drift(z, home.limit_length(t.zapper_speed * RETURN_SPEED * delta))
+
+
+## Reach, then drag: it only moves in the second half of its cycle, toward a player it can
+## see or else back to its post, and it lays slime where it has been.
+func _strider(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	if _tick % LOOK_EVERY == 0:
+		z.target = _sees(z, t.strider_sight_tiles * tile) if z.rest == 0.0 else null
+		z.state = State.CHASE if z.target != null else State.RETURN
+	var goal := z.post
+	if z.target != null:
+		goal = z.target.position
+	var to := _toward(z.pos, goal, ring)
+	if z.target != null and to.length() <= TOUCH_PX + 2.0:
+		var caught := z.target
+		_touch(z, caught, to, t.strider_hit_energy, 0.5)
+		caught.slowed = maxf(caught.slowed, SLIME_TOUCH_S)       # its slime is on him
+		return
+	if absf(to.x) < tile * 0.5 and z.target == null:
+		z.clock = 0.0                                # home: it rests, reaching
+		return
+	z.facing = 1 if to.x >= 0.0 else -1
+	z.clock = fmod(z.clock + delta, REACH_S + DRAG_S)
+	if z.clock >= REACH_S and z.grounded:
+		_step(z, z.facing * t.strider_speed * delta, true)
+		if z.pos.distance_to(z.trail_at) >= TRAIL_STEP_PX or absf(z.pos.x - z.trail_at.x) > 100.0:
+			z.trail_at = z.pos
+			_trail.append(Vector3(z.pos.x, z.pos.y + HALF, 0.0))
+
+
+## Paces by its post; sees a player on its own level, curls, rolls, hits something, lies dazed.
+func _roller(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	z.clock += delta
+	match z.mode:
+		Roll.WALK:
+			if _tick % LOOK_EVERY == 0 and z.rest == 0.0 and z.grounded:
+				var seen := _sees(z, t.roller_sight_tiles * tile)
+				if seen != null and absf(seen.position.y - z.pos.y) <= LEVEL_TILES * tile:
+					z.facing = 1 if _toward(z.pos, seen.position, ring).x >= 0.0 else -1
+					z.mode = Roll.CURL
+					z.clock = 0.0
+					z.state = State.CHASE
+					return
+			z.state = State.POST
+			var from_post := _toward(z.post, z.pos, ring).x
+			if absf(from_post) > PACE_TILES * tile and signf(from_post) == z.facing:
+				z.facing = -z.facing                 # far enough: turn back
+			if z.grounded and not _step(z, z.facing * PACE_PX * delta, true):
+				z.facing = -z.facing                 # a wall: turn round
+		Roll.CURL:
+			if z.clock >= CURL_S:
+				z.mode = Roll.ROLL
+				z.rolled = 0.0
+		Roll.ROLL:
+			var before := z.pos.x
+			var went := _step(z, z.facing * t.roller_speed * delta, false)
+			z.rolled += absf(z.pos.x - before)
+			for p in Game.players:                   # it bowls into whoever is in its way
+				var to := _toward(z.pos, p.position, ring)
+				if z.rest == 0.0 and to.length() <= TOUCH_PX + 2.0:
+					_touch(z, p, to, t.roller_hit_energy, KNOCK_HARD)
+					went = false
+			if not went or z.rolled >= ROLL_TILES * tile:
+				z.mode = Roll.DAZED                  # stopped: unrolled, on its back, and open to the beam
+				z.clock = 0.0
+				z.state = State.RETURN
+		Roll.DAZED:
+			if z.clock >= t.roller_dazed_s:
+				z.mode = Roll.WALK
+				z.clock = 0.0
+
+
+# --- what they share ---------------------------------------------------------------
+
+## Whoever stands in fresh slime is slowed for as long as they stay in it.
+func _stick_players(_t: Tunables) -> void:
+	if _trail.is_empty():
+		return
+	var ring := float(Game.planet.ring_px())
+	for p in Game.players:
+		if not p.is_on_floor():
+			continue
+		var feet := p.position + Vector2(0.0, Astronaut.HALF_H)
+		for piece in _trail:
+			var to := _toward(feet, Vector2(piece.x, piece.y), ring)
+			if absf(to.x) <= TRAIL_REACH.x and absf(to.y) <= TRAIL_REACH.y:
+				p.slowed = maxf(p.slowed, 0.25)
+				break
+
+
 ## Enough beam: it bursts, leaves gel where it was, and is gone until it comes back at its post.
-func _pop(z: Zapper, by: Astronaut) -> void:
+func _pop(z: Creature, by: Astronaut) -> void:
 	var t := Game.t
 	_pops.append(Vector3(z.pos.x, z.pos.y, 0.0))
 	var pickups := get_node_or_null("../Pickups") as Pickups
 	if pickups != null:
-		for i in t.zapper_gel:
+		var gel: int = [t.zapper_gel, t.strider_gel, t.roller_gel][z.kind]
+		for i in gel:
 			pickups.drop_resource(&"gel", 1, z.pos)
 	z.state = State.GONE
 	z.gone_for = t.zapper_respawn_s
@@ -155,28 +325,60 @@ func _pop(z: Zapper, by: Astronaut) -> void:
 		Input.vibrate_handheld(t.haptic_ms * 2)
 
 
-## A touch: energy, a shove, and the Zapper backs off for a moment.
-func _touch(z: Zapper, player: Astronaut, to: Vector2) -> void:
+## A touch: energy (less with a shield), a shove, and it leaves the player alone for a moment.
+func _touch(z: Creature, player: Astronaut, to: Vector2, energy: float, knock: float) -> void:
 	var t := Game.t
-	var cost := t.zapper_hit_energy * player.stats.hit_scale
+	var cost := energy * player.stats.hit_scale
 	player.set_energy(player.energy - cost)
 	var away := to.normalized() if to.length() > 0.01 else Vector2.UP
-	player.velocity = Vector2(away.x * t.zapper_knock, -absf(t.zapper_knock) * 0.6)
+	player.velocity = Vector2(away.x * t.zapper_knock * knock, -absf(t.zapper_knock) * 0.6 * knock)
 	z.rest = TOUCH_AGAIN_S
 	z.target = null
-	z.state = State.RETURN
 	Events.player_hit.emit(player.player_id, cost)
 	_play(_zap, 2.2)
 	if t.haptics:
 		Input.vibrate_handheld(t.haptic_ms * 3)
 
 
-## Moves through open air only, one axis at a time, so it slides along a wall.
-func _drift(z: Zapper, step: Vector2) -> void:
+## A floater's move: through open air only, one axis at a time, so it slides along a wall.
+func _drift(z: Creature, step: Vector2) -> void:
 	if not Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x + step.x + signf(step.x) * HALF, z.pos.y))):
 		z.pos.x += step.x
 	if not Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + step.y + signf(step.y) * HALF))):
 		z.pos.y += step.y
+
+
+## A walker's move along the ground. Climbs a single tile if `climb`. False if a wall stopped it.
+func _step(z: Creature, dx: float, climb: bool) -> bool:
+	if dx == 0.0:
+		return true
+	var ahead := Vector2(z.pos.x + dx + signf(dx) * HALF, z.pos.y)
+	if not Game.is_solid(WorldCoords.px_to_cell(ahead)):
+		z.pos.x += dx
+		return true
+	var tile := float(WorldCoords.TILE_PX)
+	if climb and z.grounded and not Game.is_solid(WorldCoords.px_to_cell(ahead - Vector2(0.0, tile))) \
+			and not Game.is_solid(WorldCoords.px_to_cell(z.pos - Vector2(0.0, tile))):
+		z.pos.y -= tile
+		z.pos.x = ahead.x + signf(dx)                # up and onto the step, so it has ground under it
+		return true
+	return false
+
+
+## Falls until something is under it, and rests there.
+func _gravity(z: Creature, delta: float, t: Tunables) -> void:
+	var tile := float(WorldCoords.TILE_PX)
+	if z.grounded and Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + HALF + 2.0))):
+		return
+	z.grounded = false
+	z.fall = minf(z.fall + Game.planet.gravity * delta, t.max_fall)
+	var down := z.fall * delta
+	if Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + down + HALF + 1.0))):
+		z.pos.y = floorf((z.pos.y + down + HALF + 1.0) / tile) * tile - HALF - 1.0
+		z.grounded = true
+		z.fall = 0.0
+	else:
+		z.pos.y += down
 
 
 func _nearest_player(at: Vector2) -> Astronaut:
@@ -191,7 +393,7 @@ func _nearest_player(at: Vector2) -> Astronaut:
 
 
 ## The nearest player within `reach` px with no solid tile between.
-func _sees(z: Zapper, reach: float) -> Astronaut:
+func _sees(z: Creature, reach: float) -> Astronaut:
 	var ring := float(Game.planet.ring_px())
 	var best: Astronaut = null
 	var best_d := reach
@@ -205,14 +407,14 @@ func _sees(z: Zapper, reach: float) -> Astronaut:
 	return best
 
 
-## The player whose beam is on this Zapper this tick, or null.
-func _beam_on(z: Zapper) -> Astronaut:
+## The player whose beam is on this creature this tick, or null.
+func _beam_on(z: Creature) -> Astronaut:
 	var ring := float(Game.planet.ring_px())
 	for p in Game.players:
 		var laser := p.laser()
 		if not laser.beam_live:
 			continue
-		var a := _toward(z.pos, laser.beam_start, ring)       # the beam, seen from the Zapper
+		var a := _toward(z.pos, laser.beam_start, ring)       # the beam, seen from the creature
 		var b := _toward(z.pos, laser.beam_stop, ring)
 		var ab := b - a
 		var along := 0.0 if ab.length_squared() < 0.01 else clampf(-a.dot(ab) / ab.length_squared(), 0.0, 1.0)
@@ -231,40 +433,85 @@ func _play(p: AudioStreamPlayer, pitch: float) -> void:
 	p.play()
 
 
+# --- drawing -----------------------------------------------------------------------
+
 func _draw() -> void:
 	var cam := get_viewport().get_camera_2d()
 	if cam == null:
 		return
-	var tex := ArtProvider.texture(ArtProvider.ZAPPER)
-	var size := float(CreatureBuilder.SIZE)
+	var t := Game.t
 	var ring := float(Game.planet.ring_px())
 	var centre := cam.get_screen_center_position()
-	var reach := get_viewport_rect().size / cam.zoom * 0.5 + Vector2(size, size)
+	var reach := get_viewport_rect().size / cam.zoom * 0.5 + Vector2(32.0, 32.0)
 	var now := Time.get_ticks_msec() / 1000.0
+	for piece in _trail:                             # slime: dim dashes on the floor, thinning as they dry
+		var at := Vector2(piece.x + roundf((centre.x - piece.x) / ring) * ring, piece.y)
+		if absf(at.x - centre.x) > reach.x or absf(at.y - centre.y) > reach.y:
+			continue
+		draw_rect(Rect2((at - Vector2(3.0, 0.0)).round(), Vector2(5.0, 1.0)), Color(t.color_line, 0.8 * (1.0 - piece.z / t.slime_trail_s)))
 	for pop in _pops:                                # a burst: dots flying out and fading
 		var mid := Vector2(pop.x + roundf((centre.x - pop.x) / ring) * ring, pop.y)
 		var k := pop.z / POP_S
 		for i in 10:
 			var a := TAU * i / 10.0
-			draw_rect(Rect2((mid + Vector2(cos(a), sin(a)) * (4.0 + 22.0 * k)).floor(), Vector2(2.0, 2.0)), Color(Game.t.color_astronaut, 1.0 - k))
+			draw_rect(Rect2((mid + Vector2(cos(a), sin(a)) * (4.0 + 22.0 * k)).floor(), Vector2(2.0, 2.0)), Color(t.color_astronaut, 1.0 - k))
 	for z in list:
 		if z.state == State.GONE:
 			continue
 		var at := Vector2(z.pos.x + roundf((centre.x - z.pos.x) / ring) * ring, z.pos.y)
 		if absf(at.x - centre.x) > reach.x or absf(at.y - centre.y) > reach.y:
 			continue
+		var white := false
 		if z.lit:                                    # under the beam: it flickers white and shudders
 			at += Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)).round()
-			if int(now * FLASH_HZ) % 2 == 0:
-				tex = ArtProvider.texture(ArtProvider.ZAPPER_HIT)
-			else:
-				tex = ArtProvider.texture(ArtProvider.ZAPPER)
-		else:
-			tex = ArtProvider.texture(ArtProvider.ZAPPER)
-		var frame := CreatureBuilder.Frame.FLAT if z.grounded and z.state == State.STUNNED else CreatureBuilder.Frame.STUNNED
-		if z.state != State.STUNNED:
-			at.y += BOB_PX * sin(now * 2.0 + z.phase)
-			var beat := int(now * (6.0 if z.state == State.CHASE else 2.0) + z.phase) % 2
-			frame = (CreatureBuilder.Frame.CHASE_A if z.state == State.CHASE else CreatureBuilder.Frame.DRIFT_A) + beat
-		var lift := HALF + 1.0 - size * 0.5 if frame == CreatureBuilder.Frame.FLAT else 0.0     # the flat frame sits on the ground under it
-		draw_texture_rect_region(tex, Rect2((at - Vector2(size, size) * 0.5 + Vector2(0.0, lift)).round(), Vector2(size, size)), Rect2(frame * size, 0.0, size, size))
+			white = int(now * FLASH_HZ) % 2 == 0
+		match z.kind:
+			Kind.ZAPPER:
+				_draw_zapper(z, at, white, now)
+			Kind.STRIDER:
+				_draw_strider(z, at, white)
+			Kind.ROLLER:
+				_draw_roller(z, at, white, now)
+		if z.glanced:                                # the beam turned by its shell: a white spark
+			draw_rect(Rect2((at + Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 2.0))).round(), Vector2(2.0, 2.0)), t.color_astronaut)
+
+
+func _draw_zapper(z: Creature, at: Vector2, white: bool, now: float) -> void:
+	var tex := ArtProvider.texture(ArtProvider.ZAPPER_HIT if white else ArtProvider.ZAPPER)
+	var size := float(CreatureBuilder.SIZE)
+	var frame := CreatureBuilder.Frame.FLAT if z.grounded and z.state == State.STUNNED else CreatureBuilder.Frame.STUNNED
+	if z.state != State.STUNNED:
+		at.y += BOB_PX * sin(now * 2.0 + z.phase)
+		var beat := int(now * (6.0 if z.state == State.CHASE else 2.0) + z.phase) % 2
+		frame = (CreatureBuilder.Frame.CHASE_A if z.state == State.CHASE else CreatureBuilder.Frame.DRIFT_A) + beat
+	var lift := HALF + 1.0 - size * 0.5 if frame == CreatureBuilder.Frame.FLAT else 0.0     # the flat frame sits on the ground under it
+	draw_texture_rect_region(tex, Rect2((at - Vector2(size, size) * 0.5 + Vector2(0.0, lift)).round(), Vector2(size, size)), Rect2(frame * size, 0.0, size, size))
+
+
+## Drawn facing right; mirrored when it goes left. The blob's middle stands on its position.
+func _draw_strider(z: Creature, at: Vector2, white: bool) -> void:
+	var tex := ArtProvider.texture(ArtProvider.STRIDER_HIT if white else ArtProvider.STRIDER)
+	var size := Vector2(CreatureBuilder.STRIDER_SIZE)
+	var frame := CreatureBuilder.StriderFrame.PUDDLE
+	if z.state != State.STUNNED:
+		frame = CreatureBuilder.StriderFrame.DRAG if z.clock >= REACH_S else CreatureBuilder.StriderFrame.REACH
+	draw_set_transform(Vector2(at.x, at.y + HALF + 1.0).round(), 0.0, Vector2(z.facing, 1.0))
+	draw_texture_rect_region(tex, Rect2(Vector2(-CreatureBuilder.STRIDER_BODY_X, -size.y), size), Rect2(frame * size.x, 0.0, size.x, size.y))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Drawn facing left; mirrored when it goes right. Its feet stand on the ground under it.
+func _draw_roller(z: Creature, at: Vector2, white: bool, now: float) -> void:
+	var tex := ArtProvider.texture(ArtProvider.ROLLER_HIT if white else ArtProvider.ROLLER)
+	var size := Vector2(CreatureBuilder.ROLLER_SIZE)
+	var frame := CreatureBuilder.RollerFrame.BACK
+	var fade := 1.0
+	if z.state == State.STUNNED:
+		fade = 0.55
+	elif z.mode == Roll.WALK:
+		frame = CreatureBuilder.RollerFrame.WALK_A + int(now * 4.0 + z.phase) % 2
+	elif z.mode == Roll.CURL or z.mode == Roll.ROLL:
+		frame = CreatureBuilder.RollerFrame.BALL_A + int(now * (14.0 if z.mode == Roll.ROLL else 3.0)) % 2
+	draw_set_transform(Vector2(at.x, at.y + HALF + 1.0).round(), 0.0, Vector2(-z.facing, 1.0))
+	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), Rect2(frame * size.x, 0.0, size.x, size.y), Color(1.0, 1.0, 1.0, fade))
+	draw_set_transform(Vector2.ZERO)

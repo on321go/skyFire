@@ -75,6 +75,20 @@ class_name Tunables extends Resource
 @export var zapper_gel: int = 2               # gel a popped one leaves
 @export var zapper_respawn_s: float = 120.0   # a popped one is back at its post after this long
 
+@export var strider_share: float = 0.25       # of the cave creatures, this share are Striders (slime dragged along by its legs)
+@export var strider_speed: float = 70.0       # px/s while it drags itself; it stops to reach between pulls
+@export var strider_sight_tiles: float = 9.0
+@export var strider_hit_energy: float = 40.0
+@export var strider_gel: int = 3
+@export var slime_slow: float = 0.45          # share of his speed the astronaut keeps in slime
+@export var slime_trail_s: float = 8.0        # how long a Strider's trail stays sticky
+@export var roller_share: float = 0.25        # and this share are Rollers (armoured, rolls at you)
+@export var roller_speed: float = 150.0       # px/s rolled up: faster than running, but only in a straight line
+@export var roller_sight_tiles: float = 12.0
+@export var roller_hit_energy: float = 50.0
+@export var roller_gel: int = 3
+@export var roller_dazed_s: float = 2.5       # how long it lies unrolled after hitting something: the time to beam it
+
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles

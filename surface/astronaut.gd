@@ -23,6 +23,7 @@ var stats: SuitStats
 var jetting: bool = false          # the jetpack is thrusting this tick (flame, smoke, energy drain)
 var firing: bool = false
 var scan_left: float = 0.0         # seconds the scanner stays on; pressed with the interact action (Joey, 2026-11-18)
+var slowed: float = 0.0            # seconds left of being slowed by slime (Creatures sets it)
 var at_ship: bool = false          # within reach of a recharge point this tick: the ship's store can be used
 var frozen: bool = false          # true while the terrain under the player is not loaded yet
 var facing: int = 1
@@ -100,7 +101,9 @@ func _physics_process(delta: float) -> void:
 	# 1. input was filled by its source earlier this tick.
 	# 2. horizontal
 	var accel := t.ground_accel if is_on_floor() else t.air_accel
-	velocity.x = move_toward(velocity.x, input.move.x * (stats.jet_fly_speed if _jet_on else stats.run_speed), accel * delta)
+	slowed = maxf(0.0, slowed - delta)
+	var pace := t.slime_slow if slowed > 0.0 and not _jet_on else 1.0     # slime holds his feet; the jetpack lifts him clear
+	velocity.x = move_toward(velocity.x, input.move.x * (stats.jet_fly_speed if _jet_on else stats.run_speed) * pace, accel * delta)
 	# 3. vertical: gravity, buffered jump with coyote time, jump cut
 	_coyote = t.coyote_time if is_on_floor() else maxf(0.0, _coyote - delta)
 	_buffer = t.jump_buffer if input.jump_pressed else maxf(0.0, _buffer - delta)

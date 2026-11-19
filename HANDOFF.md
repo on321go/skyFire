@@ -156,6 +156,46 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**The Strider and the Roller are built (2026-11-18, evening).** Joey on the sheet: "The
+kids will love these. lets add them." All six are wanted; these are his two, first. The
+other four (Lure, Magpie, Clinger, Burrower) are not built.
+- `surface/creatures.gd` is rewritten round a `Creature` with a `kind` (ZAPPER, STRIDER,
+  ROLLER). **Shared by all:** the beam pushes and flashes, half a second stuns, 2.5 s in
+  all pops into gel, back at the post in two minutes, a touch costs energy times the
+  shield's share. (Those shared numbers are still the `zapper_*` tunables.)
+- **Which kind lives at a post** is the world's: the first two posts (the showpieces'
+  guards) are Zappers; of the rest `strider_share` (0.25) are Striders and `roller_share`
+  (0.25) Rollers. Seed 1: 30 Zappers, 11 Striders, 11 Rollers. A walker's post is the
+  floor under its open cave.
+- **Strider** (a blob of slime on the floor, dragged along by its legs): a cycle of
+  reaching (0.45 s, still) and dragging (0.55 s at `strider_speed`, 70 px/s), toward a
+  player it can see within `strider_sight_tiles` (9), else home. It climbs a single tile
+  and falls off ledges. **It lays a trail** that stays sticky `slime_trail_s` (8 s): the
+  astronaut standing in it keeps only `slime_slow` (0.45) of his speed (`Astronaut.
+  slowed`; the jetpack lifts him clear). **Its touch** costs `strider_hit_energy` (40) and
+  slimes him for 2.5 s. Stunned, its legs fold in and it is a puddle. Gel: 3.
+- **Roller** (an armoured roly-poly): paces 2.5 tiles either side of its post, harmless.
+  Seeing a player within `roller_sight_tiles` (12) and within a tile and a half of its own
+  height, it **curls for 0.45 s (the warning), then rolls** at `roller_speed` (150 px/s;
+  running is 90) in a straight line. **Rolled up, the beam glances off** (white sparks).
+  It stops at a wall, a hit, or after 16 tiles, and **lies on its back dazed for
+  `roller_dazed_s` (2.5 s): the time to beam it.** A rolling hit costs `roller_hit_energy`
+  (50) and throws him 1.6 times as hard. Jumping or flying over it is the dodge. Gel: 3.
+- Art: `CreatureBuilder.STRIDER` (28 x 10: reach, drag, puddle), `ROLLER` (16 x 10:
+  two walking, two rolled, on its back), `CreatureBuilder.sheet()`; each also in white
+  for the flash. Drawn mirrored for the way they face.
+- **Checked by scripted runs:** a Strider lurched 65 px toward the astronaut in 1.7 s
+  laying nine pieces of trail, touched him (600 to 560 energy, slimed 2.5 s) and went
+  home; a Roller curled, rolled 70 px, hit him (550, thrown 35 px) and lay dazed; rolled
+  up under the beam it only sparked; dazed under the beam it was stunned and then popped;
+  a pacing Roller climbs a one-tile step. **Seen as stills:** a Strider at the
+  astronaut's feet with its trail; a rolled-up Roller coming at him. **Not seen:** either
+  moving, the reach-and-drag, the roll, the sparks, the puddle or the on-its-back frames
+  in the game; the astronaut actually slowed in slime (only the flag was checked).
+- **Rough edges:** the Strider's blob looks slightly sunk into the floor in the still;
+  the trail is plain dashes; there is no test for the walkers (they live in `surface/`,
+  outside what the headless tests can reach).
+
 **More hostile life forms: a concept sheet, nothing built (2026-11-18, evening).** Joey on
 the push and the fifty: "this feels much better. The pushback makes much more sense now.
 And there is a good amount of them." Then: "I kinda want to see a couple more hostile life
