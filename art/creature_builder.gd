@@ -216,8 +216,114 @@ const ROLLER: Array = [
 ]
 
 
+# The Lure: it lives in a cave wall and shows a false purple glint on a stalk. 16 x 13 a
+# frame: mouth shut, mouth open (the snap), and shut and dim (stunned). 'p' is the lure.
+const LURE_SIZE := Vector2i(16, 13)
+enum LureFrame { SHUT, OPEN, OUT }
+const LURE: Array = [
+	[
+		".......p........",
+		"......ppp.......",
+		".......p........",
+		".......#........",
+		".....######.....",
+		"...##      ##...",
+		"..#  o    o  #..",
+		".#            #.",
+		".#            #.",
+		".##############.",
+		".#            #.",
+		"..#          #..",
+		"...##########...",
+	],
+	[
+		".......p........",
+		"......ppp.......",
+		".......p........",
+		".......#........",
+		".....######.....",
+		"...##      ##...",
+		"..#  o    o  #..",
+		".#            #.",
+		".# #o#o#o#o#  #.",
+		".#            #.",
+		".# #o#o#o#o#  #.",
+		"..#          #..",
+		"...##########...",
+	],
+	[
+		"................",
+		"................",
+		".......d........",
+		".......d........",
+		".....dddddd.....",
+		"...dd      dd...",
+		"..d  d    d  d..",
+		".d            d.",
+		".d            d.",
+		".dddddddddddddd.",
+		".d            d.",
+		"..d          d..",
+		"...dddddddddd...",
+	],
+]
+
+# The Magpie: a small quick thing that takes resources and runs to its nest. 10 x 7 a
+# frame, facing left as drawn: running (two frames), running with a lump on its back
+# (two frames), and on its back.
+const MAGPIE_SIZE := Vector2i(10, 7)
+enum MagpieFrame { RUN_A, RUN_B, CARRY_A, CARRY_B, BACK }
+const MAGPIE: Array = [
+	[
+		"..........",
+		"..........",
+		".########.",
+		"#  o  o  #",
+		".########.",
+		".#.#..#.#.",
+		"#..#..#..#",
+	],
+	[
+		"..........",
+		"..........",
+		".########.",
+		"#  o  o  #",
+		".########.",
+		"..#.##.#..",
+		"..#....#..",
+	],
+	[
+		"....oo....",
+		"...oooo...",
+		".########.",
+		"#  o  o  #",
+		".########.",
+		".#.#..#.#.",
+		"#..#..#..#",
+	],
+	[
+		"....oo....",
+		"...oooo...",
+		".########.",
+		"#  o  o  #",
+		".########.",
+		"..#.##.#..",
+		"..#....#..",
+	],
+	[
+		"..........",
+		"..........",
+		"#..#..#..#",
+		".#.#..#.#.",
+		".########.",
+		"#  o  o  #",
+		".########.",
+	],
+]
+
+
 ## The frames of one creature side by side, each as wide and tall as the first frame's rows.
-static func sheet(frames: Array, line: Color, bright: Color, dim: Color, bg: Color) -> Image:
+static func sheet(frames: Array, line: Color, bright: Color, dim: Color, bg: Color, lure: Color = Color.WHITE) -> Image:
 	var h: int = (frames[0] as Array).size()
 	var w: int = ((frames[0] as Array)[0] as String).length()
 	var img := Image.create_empty(w * frames.size(), h, false, Image.FORMAT_RGBA8)
@@ -232,6 +338,8 @@ static func sheet(frames: Array, line: Color, bright: Color, dim: Color, bg: Col
 						img.set_pixel(f * w + x, y, bright)
 					"d":
 						img.set_pixel(f * w + x, y, dim.lightened(0.25))
+					"p":
+						img.set_pixel(f * w + x, y, lure)
 					" ":
 						img.set_pixel(f * w + x, y, bg)
 	return img

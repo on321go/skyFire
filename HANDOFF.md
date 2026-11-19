@@ -156,6 +156,41 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
 
+**The Lure and the Magpie are built (2026-11-18, night).** Joey on the Strider and
+Roller: "They look and react great. We can continue." **Still not built: the Clinger and
+the Burrower** (held back as the two most likely to startle a young child), **Zapper
+packs and their ambush, and step 9's perks.**
+- Kinds are now ZAPPER, STRIDER, ROLLER, LURE, MAGPIE; `lure_share` and `magpie_share`
+  are 0.1 each. Seed 1: 20 Zappers, 11 Striders, 11 Rollers, 3 Lures, 7 Magpies (a Lure
+  with no dirt or rock wall within 3 tiles of its post becomes a Zapper).
+- **Lure:** lives in a wall tile beside open air; its position is that tile's face.
+  Unseen, it is only **a purple glint on its tile, shown to anyone within
+  `lure_shine_tiles` (9) with no scan** (a real purple part shows unaided only within 3:
+  that is its tell). **A running scan within range, a beam on it, or its own snap shows
+  it**: a mouth in the wall with the glint on a stalk. It **snaps at a player within
+  `lure_snap_tiles` (1.6)**: `lure_hit_energy` (70), a harder shove, mouth open 1.2 s,
+  no second snap for 3 s. It cannot move, so it can be beamed from a distance. **Popped,
+  it leaves `lure_gel` (4) and a real part, green or (two times in five) blue.**
+- **Magpie:** at its nest (a few twigs at its post; a bright speck while it holds
+  something or its extra is unclaimed). Seeing a player within `magpie_sight_tiles` (10)
+  **who has resources in the pack**, it runs at `magpie_speed` (120 px/s; running is 90),
+  and its touch **takes up to `magpie_steal` (15) resources, biggest stack first: never
+  parts, never energy** (`Pack.take_some`, `Events.resources_stolen`, the HUD says "TAKEN!
+  FOLLOW IT"). It runs home and puts them in its nest, then stays home `magpie_rest_s`
+  (20 s). **Stunned or popped on the way, it drops them. Walking up to the nest gives
+  back everything in it**, plus 6 ore and 2 gel the first time each session.
+  **`Game.nests` is saved** (`nests` in `meta.json`; what a Magpie is still carrying is
+  counted as home), so nothing taken is ever lost. A raid or a run home that takes over
+  6 s is cut short (it gets home regardless).
+- Art: `CreatureBuilder.LURE` (16 x 13: shut, open, out), `MAGPIE` (10 x 7: two running,
+  two carrying, on its back).
+- **Checked by a scripted run:** a Lure unseen at 70 px, seen with the scanner on,
+  snapped as the astronaut walked up (600 to 530); a Magpie took 15 of 40 ore, the nest
+  recorded it, and standing at the nest gave back the 15 and the extra (pack 46 ore, 2
+  gel). `tests/test_pack.gd` covers a raid. **Seen as stills:** the Lure's glint in its
+  wall; its body shown by a scan pulse; a Magpie sitting on its nest. **Not seen:** a snap,
+  a raid, the carrying frames, a nest being opened, the HUD's TAKEN line.
+
 **The Strider and the Roller are built (2026-11-18, evening).** Joey on the sheet: "The
 kids will love these. lets add them." All six are wanted; these are his two, first. The
 other four (Lure, Magpie, Clinger, Burrower) are not built.

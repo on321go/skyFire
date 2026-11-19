@@ -16,8 +16,15 @@ class_name Creatures extends Node2D
 ##    curls up and rolls at them, faster than they run but only in a straight line. Rolled
 ##    up, the laser glances off. It stops when it hits something and lies unrolled and
 ##    dazed for a moment: that is when to beam it. Walking, it is harmless.
+##  - Lure: lives in a cave wall and shows a purple glint, from further off than a real
+##    part shows without a scan. Come close and it snaps. A scan shows it for what it is.
+##    It cannot move, so it can be beamed from a distance; popped, it leaves a real part.
+##  - Magpie: takes resources from the pack (never parts, never energy) and runs to its
+##    nest. Stunning or popping it on the way makes it drop them; going to the nest gives
+##    back everything it has taken, and something extra the first time. Nests are saved.
 
-enum Kind { ZAPPER, STRIDER, ROLLER }
+enum Kind { ZAPPER, STRIDER, ROLLER, LURE, MAGPIE }
+enum Raid { HOME, OUT, BACK }
 enum State { POST, CHASE, RETURN, STUNNED, GONE }
 enum Roll { WALK, CURL, ROLL, DAZED }
 
@@ -46,6 +53,15 @@ const CURL_S := 0.45              # the warning: it curls before it rolls
 const ROLL_TILES := 16.0          # it unrolls after this far if nothing stopped it
 const LEVEL_TILES := 1.5          # a player this near its own height is "on its level"
 const KNOCK_HARD := 1.6           # a rolling hit throws further
+# Lure
+const LURE_OPEN_S := 1.2          # its mouth stays open this long after a snap
+const LURE_REST_S := 3.0          # and it does not snap again for this long
+const LURE_WALL_TILES := 3        # how far from its post it looks for a wall to live in
+const LURE_SCAN_REACH := 2.5      # times the scanner's radius: a running scan this near shows it
+# Magpie
+const NEST_PX := 20.0             # this close to a nest opens it
+const GIVE_UP_S := 6.0            # a raid or a run home that takes longer than this is cut short
+const NEST_BONUS: Dictionary[StringName, int] = {&"ore": 6, &"gel": 2}   # what a nest holds besides what was taken, the first time it is opened
 
 class Creature extends RefCounted:
 	var kind: int = 0
@@ -68,6 +84,13 @@ class Creature extends RefCounted:
 	var mode: int = 0             # Roll, for a Roller
 	var rolled: float = 0.0       # px rolled so far
 	var trail_at: Vector2         # where the Strider last laid trail
+	var wall := Vector2i.ZERO     # the Lure's tile
+	var out := Vector2.ZERO       # which way the Lure faces out of its wall
+	var open_for: float = 0.0     # the Lure's mouth is open
+	var shown: bool = false       # the Lure is seen for what it is
+	var carry: Dictionary[StringName, int] = {}   # what a Magpie has on its back
+	var nest_key: String = ""     # its nest in Game.nests
+	var bonus_given: bool = false # its nest's extra has been handed out this session
 
 var list: Array[Creature] = []
 var _tick: int = 0
@@ -92,7 +115,12 @@ func _ready() -> void:
 			z.kind = Kind.STRIDER
 		elif i >= 2 and roll < t.strider_share + t.roller_share:
 			z.kind = Kind.ROLLER
-		if z.kind != Kind.ZAPPER:                    # a walker's post is the floor under the open cave
+		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share:
+			z.kind = Kind.LURE if _lure_spot(z, cell) else Kind.ZAPPER      # no wall near: a Zapper lives here after all
+		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share + t.magpie_share:
+			z.kind = Kind.MAGPIE
+			z.nest_key = "%d,%d" % [cell.x, cell.y]
+		if _walks(z):                                # a walker's post is the floor under the open cave
 			z.post = _floor_under(z.post)
 			z.grounded = true
 			z.facing = 1 if int(roll * 1000.0) % 2 == 0 else -1
@@ -105,6 +133,32 @@ func _ready() -> void:
 	_hush = AudioStreamPlayer.new()
 	_hush.stream = SfxBuilder.chime()
 	add_child(_hush)
+
+
+func _walks(z: Creature) -> bool:
+	return z.kind == Kind.STRIDER or z.kind == Kind.ROLLER or z.kind == Kind.MAGPIE
+
+
+## Finds the Lure a wall to live in: the nearest dirt or rock tile to its post with open
+## air beside it. Its position is the face of that tile. False if there is none.
+func _lure_spot(z: Creature, post: Vector2i) -> bool:
+	var best_d := 9999
+	for dy in range(-LURE_WALL_TILES, LURE_WALL_TILES + 1):
+		for dx in range(-LURE_WALL_TILES, LURE_WALL_TILES + 1):
+			var cell := post + Vector2i(dx, dy)
+			var id := Game.tile(cell)
+			if (id != WorldGen.Tile.DIRT and id != WorldGen.Tile.ROCK) or dx * dx + dy * dy >= best_d or Game.loot_at(cell) != null:
+				continue
+			for side: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.DOWN]:
+				if Game.tile(cell + side) == WorldGen.Tile.AIR:
+					best_d = dx * dx + dy * dy
+					z.wall = cell
+					z.out = Vector2(side)
+					break
+	if best_d == 9999:
+		return false
+	z.post = WorldCoords.cell_center_px(z.wall) + z.out * (WorldCoords.TILE_PX * 0.5)
+	return true
 
 
 ## Standing height on the first floor under a point (generated or dug).
@@ -139,7 +193,7 @@ func _physics_process(delta: float) -> void:
 				z.pos = z.post
 				z.hurt = 0.0
 				z.mode = Roll.WALK
-				z.grounded = z.kind != Kind.ZAPPER
+				z.grounded = _walks(z)
 			continue
 		var near := _nearest_player(z.pos)
 		if near == null or Game.ring_distance(z.pos, near.position) > WAKE_TILES * tile:
@@ -161,9 +215,9 @@ func _physics_process(delta: float) -> void:
 			var shove := (laser.beam_stop - laser.beam_start).normalized() * t.zapper_beam_push * delta
 			if z.kind == Kind.ZAPPER:
 				_drift(z, shove)
-			else:
+			elif _walks(z):
 				_step(z, shove.x, false)
-		if z.kind != Kind.ZAPPER or z.state == State.STUNNED:
+		if _walks(z) or (z.kind == Kind.ZAPPER and z.state == State.STUNNED):
 			_gravity(z, delta, t)                    # walkers always; a Zapper only when stunned
 		if z.state == State.STUNNED:
 			z.stunned_for -= delta
@@ -182,6 +236,7 @@ func _physics_process(delta: float) -> void:
 				z.grounded = false
 			z.under_beam = 0.0
 			z.target = null
+			_spill(z)                                # a Magpie drops what it was carrying
 			Events.creature_stunned.emit(lit_by.player_id)
 			_play(_hush, 0.6)
 			continue
@@ -192,6 +247,10 @@ func _physics_process(delta: float) -> void:
 				_strider(z, delta, t, ring, tile)
 			Kind.ROLLER:
 				_roller(z, delta, t, ring, tile)
+			Kind.LURE:
+				_lure(z, delta, t, ring, tile)
+			Kind.MAGPIE:
+				_magpie(z, delta, t, ring, tile)
 		z.pos.x = fposmod(z.pos.x, ring)
 	queue_redraw()
 
@@ -288,6 +347,122 @@ func _roller(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 				z.clock = 0.0
 
 
+## In its wall: seen for what it is by a running scan or a beam; snaps at whoever comes close.
+func _lure(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	z.open_for = maxf(0.0, z.open_for - delta)
+	z.shown = z.open_for > 0.0 or z.lit
+	for p in Game.players:
+		var to := _toward(z.pos, p.position, ring)
+		if p.scan_left > 0.0 and to.length() <= p.stats.scanner_radius_tiles * LURE_SCAN_REACH * tile:
+			z.shown = true
+		if z.rest == 0.0 and to.length() <= t.lure_snap_tiles * tile:
+			_touch(z, p, to, t.lure_hit_energy, 1.3)
+			z.rest = LURE_REST_S
+			z.open_for = LURE_OPEN_S
+			z.shown = true
+
+
+## At its nest until it sees a player with something in the pack; runs out, takes some, runs
+## home and puts it in the nest. Whoever reaches the nest gets all of it back.
+func _magpie(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -> void:
+	z.clock += delta
+	for p in Game.players:                           # the nest: opened by walking up to it
+		if Game.ring_distance(p.position, z.post) <= NEST_PX:
+			_open_nest(z)
+	match z.mode:
+		Raid.HOME:
+			z.state = State.POST
+			var home := _toward(z.pos, z.post, ring)
+			if absf(home.x) > 4.0 and z.grounded:
+				z.facing = 1 if home.x >= 0.0 else -1
+				_step(z, z.facing * t.magpie_speed * 0.5 * delta, true)
+			elif z.rest == 0.0 and _tick % LOOK_EVERY == 0:
+				var seen := _sees(z, t.magpie_sight_tiles * tile)
+				if seen != null and _has_resources(seen):
+					z.target = seen
+					z.mode = Raid.OUT
+					z.clock = 0.0
+		Raid.OUT:
+			z.state = State.CHASE
+			if z.target == null or not _has_resources(z.target) or z.clock > GIVE_UP_S:
+				z.mode = Raid.HOME
+				z.target = null
+				return
+			var to := _toward(z.pos, z.target.position, ring)
+			if to.length() <= TOUCH_PX + 2.0:
+				z.carry = z.target.pack.take_some(t.magpie_steal)
+				Events.resources_stolen.emit(z.target.player_id)
+				_play(_zap, 3.0)
+				z.target = null
+				z.mode = Raid.BACK
+				z.clock = 0.0
+				return
+			z.facing = 1 if to.x >= 0.0 else -1
+			if z.grounded:
+				_step(z, z.facing * t.magpie_speed * delta, true)
+		Raid.BACK:
+			z.state = State.RETURN
+			var home := _toward(z.pos, z.post, ring)
+			if absf(home.x) <= 4.0 or z.clock > GIVE_UP_S:
+				if z.clock > GIVE_UP_S:
+					z.pos = z.post                   # it knows a way home that you do not
+				_stash(z)
+				z.mode = Raid.HOME
+				z.rest = t.magpie_rest_s
+				return
+			z.facing = 1 if home.x >= 0.0 else -1
+			if z.grounded:
+				_step(z, z.facing * t.magpie_speed * delta, true)
+
+
+func _has_resources(p: Astronaut) -> bool:
+	for kind in Pack.RESOURCES:
+		if p.pack.resource(kind) > 0:
+			return true
+	return false
+
+
+## What it carries goes into its nest (Game.nests, which is saved).
+func _stash(z: Creature) -> void:
+	if z.carry.is_empty():
+		return
+	var nest: Dictionary = Game.nests.get(z.nest_key, {})
+	for kind: StringName in z.carry:
+		nest[String(kind)] = int(nest.get(String(kind), 0)) + z.carry[kind]
+	Game.nests[z.nest_key] = nest
+	z.carry.clear()
+	Save.request_save()
+
+
+## What it carries falls where it is (stunned or popped on the way home).
+func _spill(z: Creature) -> void:
+	var pickups := get_node_or_null("../Pickups") as Pickups
+	if pickups != null:
+		for kind: StringName in z.carry:
+			pickups.drop_resource(kind, z.carry[kind], z.pos)
+	z.carry.clear()
+
+
+## Everything the nest holds comes out as pickups, with its extra the first time.
+func _open_nest(z: Creature) -> void:
+	var nest: Dictionary = Game.nests.get(z.nest_key, {})
+	if nest.is_empty() and z.bonus_given:
+		return
+	var pickups := get_node_or_null("../Pickups") as Pickups
+	if pickups == null:
+		return
+	for kind: Variant in nest:
+		if Pack.RESOURCES.has(StringName(str(kind))) and int(nest[kind]) > 0:
+			pickups.drop_resource(StringName(str(kind)), int(nest[kind]), z.post)
+	Game.nests.erase(z.nest_key)
+	if not z.bonus_given:
+		z.bonus_given = true
+		for kind: StringName in NEST_BONUS:
+			pickups.drop_resource(kind, NEST_BONUS[kind], z.post)
+	Save.request_save()
+	_play(_hush, 1.2)
+
+
 # --- what they share ---------------------------------------------------------------
 
 ## Whoever stands in fresh slime is slowed for as long as they stay in it.
@@ -312,9 +487,13 @@ func _pop(z: Creature, by: Astronaut) -> void:
 	_pops.append(Vector3(z.pos.x, z.pos.y, 0.0))
 	var pickups := get_node_or_null("../Pickups") as Pickups
 	if pickups != null:
-		var gel: int = [t.zapper_gel, t.strider_gel, t.roller_gel][z.kind]
+		var gel: int = [t.zapper_gel, t.strider_gel, t.roller_gel, t.lure_gel, t.magpie_gel][z.kind]
 		for i in gel:
-			pickups.drop_resource(&"gel", 1, z.pos)
+			pickups.drop_resource(&"gel", 1, z.pos + z.out * 10.0)
+		if z.kind == Kind.LURE:                      # the false glint turns out to hold a real part: green or blue
+			var h := LootGen._hash(Game.world_seed, z.wall, 33)
+			pickups.drop_item(Item.make(LootGen.DROP_TYPES[h % LootGen.DROP_TYPES.size()], Rarity.RARE if (h >> 8) % 5 < 2 else Rarity.UNCOMMON), z.pos + z.out * 10.0)
+	_spill(z)
 	z.state = State.GONE
 	z.gone_for = t.zapper_respawn_s
 	z.target = null
@@ -472,6 +651,10 @@ func _draw() -> void:
 				_draw_strider(z, at, white)
 			Kind.ROLLER:
 				_draw_roller(z, at, white, now)
+			Kind.LURE:
+				_draw_lure(z, at, white, now)
+			Kind.MAGPIE:
+				_draw_magpie(z, at, white, now, centre, ring)
 		if z.glanced:                                # the beam turned by its shell: a white spark
 			draw_rect(Rect2((at + Vector2(randf_range(-6.0, 6.0), randf_range(-6.0, 2.0))).round(), Vector2(2.0, 2.0)), t.color_astronaut)
 
@@ -514,4 +697,49 @@ func _draw_roller(z: Creature, at: Vector2, white: bool, now: float) -> void:
 		frame = CreatureBuilder.RollerFrame.BALL_A + int(now * (14.0 if z.mode == Roll.ROLL else 3.0)) % 2
 	draw_set_transform(Vector2(at.x, at.y + HALF + 1.0).round(), 0.0, Vector2(-z.facing, 1.0))
 	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), Rect2(frame * size.x, 0.0, size.x, size.y), Color(1.0, 1.0, 1.0, fade))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Unseen, it is only its glint: a purple cross on its wall, for anyone within its shine.
+## Seen (by a scan, a beam or its own snap) it is a mouth in the wall with the glint on a stalk.
+func _draw_lure(z: Creature, at: Vector2, white: bool, now: float) -> void:
+	var t := Game.t
+	if z.state != State.STUNNED and not z.shown:
+		var near := _nearest_player(z.pos)
+		if near == null or Game.ring_distance(z.pos, near.position) > t.lure_shine_tiles * WorldCoords.TILE_PX:
+			return
+		var mid := (at - z.out * (WorldCoords.TILE_PX * 0.5)).floor()      # the middle of its tile, where a part's glint would be
+		var arm := 3.0 if sin(TAU * 1.6 * now + z.phase) > 0.0 else 2.0
+		draw_rect(Rect2(mid - Vector2(arm + 1.0, arm + 1.0), Vector2(arm * 2.0 + 3.0, arm * 2.0 + 3.0)), t.color_bg)
+		draw_rect(Rect2(mid - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), t.color_epic)
+		draw_rect(Rect2(mid - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), t.color_epic)
+		draw_rect(Rect2(mid, Vector2.ONE), t.color_astronaut)
+		return
+	var tex := ArtProvider.texture(ArtProvider.LURE_HIT if white else ArtProvider.LURE)
+	var size := Vector2(CreatureBuilder.LURE_SIZE)
+	var frame := CreatureBuilder.LureFrame.OUT
+	if z.state != State.STUNNED:
+		frame = CreatureBuilder.LureFrame.OPEN if z.open_for > 0.0 else CreatureBuilder.LureFrame.SHUT
+	draw_texture_rect_region(tex, Rect2((at + z.out * 5.0 - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
+
+
+## Drawn facing left; mirrored when it goes right. Its nest is a few twigs at its post,
+## with a bright speck in it while it holds something.
+func _draw_magpie(z: Creature, at: Vector2, white: bool, now: float, centre: Vector2, ring: float) -> void:
+	var t := Game.t
+	var nest := Vector2(z.post.x + roundf((centre.x - z.post.x) / ring) * ring, z.post.y + HALF + 1.0).round()
+	for i in 5:
+		draw_rect(Rect2(nest + Vector2(-8.0 + i * 4.0, -2.0 - (i % 2)), Vector2(3.0, 1.0)), t.color_dim.lightened(0.3))
+	draw_rect(Rect2(nest + Vector2(-7.0, -1.0), Vector2(15.0, 1.0)), t.color_dim.lightened(0.3))
+	if Game.nests.has(z.nest_key) or not z.bonus_given:
+		draw_rect(Rect2(nest + Vector2(-1.0, -4.0), Vector2(2.0, 2.0)), t.color_astronaut)
+	var tex := ArtProvider.texture(ArtProvider.MAGPIE_HIT if white else ArtProvider.MAGPIE)
+	var size := Vector2(CreatureBuilder.MAGPIE_SIZE)
+	var frame := CreatureBuilder.MagpieFrame.BACK
+	if z.state != State.STUNNED:
+		var moving := z.mode != Raid.HOME or absf(z.pos.x - z.post.x) > 4.0
+		var beat := int(now * 10.0) % 2 if moving else 0
+		frame = (CreatureBuilder.MagpieFrame.RUN_A if z.carry.is_empty() else CreatureBuilder.MagpieFrame.CARRY_A) + beat
+	draw_set_transform(Vector2(at.x, at.y + HALF + 1.0).round(), 0.0, Vector2(-z.facing, 1.0))
+	draw_texture_rect_region(tex, Rect2(Vector2(-size.x * 0.5, -size.y), size), Rect2(frame * size.x, 0.0, size.x, size.y))
 	draw_set_transform(Vector2.ZERO)

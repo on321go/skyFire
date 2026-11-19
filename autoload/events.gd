@@ -39,6 +39,9 @@ signal creature_stunned(player: int)
 ## A player's laser popped a creature; it left something behind and will be back later.
 @warning_ignore("unused_signal")
 signal creature_popped(player: int)
+## A Magpie took resources from a player's pack. They are in its nest, to be won back.
+@warning_ignore("unused_signal")
+signal resources_stolen(player: int)
 ## A player picked up a component; it is in their pack.
 @warning_ignore("unused_signal")
 signal item_collected(player: int, item: Item)

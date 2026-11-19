@@ -36,6 +36,27 @@ func take_resource(kind: StringName) -> int:
 	return had
 
 
+## Takes up to `count` resources out, from the biggest stack first, and returns what was
+## taken by kind (a Magpie's raid). Parts are never touched.
+func take_some(count: int) -> Dictionary[StringName, int]:
+	var taken: Dictionary[StringName, int] = {}
+	var left := count
+	while left > 0:
+		var best: StringName = &""
+		for kind in RESOURCES:
+			if resource(kind) > resource(best):
+				best = kind
+		if best == &"" or resource(best) <= 0:
+			break
+		var n := mini(left, resource(best))
+		_resources[best] = resource(best) - n
+		if _resources[best] == 0:
+			_resources.erase(best)
+		taken[best] = taken.get(best, 0) + n
+		left -= n
+	return taken
+
+
 ## Empties the pack of components and returns them (unloading at the ship).
 func take_items() -> Array[Item]:
 	var out := items.duplicate()

@@ -27,6 +27,7 @@ const PACK_FLASH_S := 0.6       # a count shows white this long after it goes up
 const PACK_FULL_S := 2.0        # how long PACK FULL shows
 const STORED_S := 4.0           # how long the ship's totals show after unloading into it
 var _stored_s: float = 0.0
+var _taken_s: float = 0.0          # TAKEN! shows this long after a Magpie's raid
 const FOUND_S := 2.0            # a component just picked up shows this long, top middle
 var _found: Item
 var _found_s: float = 0.0
@@ -52,6 +53,10 @@ func _ready() -> void:
 	_signal.draw.connect(_draw_signal)
 	Events.resource_collected.connect(_on_resource_collected)
 	Events.pack_full.connect(_on_pack_full)
+	Events.resources_stolen.connect(func(player: int) -> void:
+		if player == player_id:
+			_taken_s = PACK_FULL_S
+			_pack.queue_redraw())
 	Events.resources_stored.connect(_on_resources_stored)
 	Events.item_collected.connect(_on_item_collected)
 	Events.laser_refused.connect(_on_laser_refused)
@@ -176,7 +181,8 @@ func _on_pack_full(player: int) -> void:
 
 
 func _process(delta: float) -> void:
-	var live := _full_s > 0.0 or _stored_s > 0.0
+	var live := _full_s > 0.0 or _stored_s > 0.0 or _taken_s > 0.0
+	_taken_s = maxf(0.0, _taken_s - delta)
 	_full_s = maxf(0.0, _full_s - delta)
 	_stored_s = maxf(0.0, _stored_s - delta)
 	if _found_s > 0.0:
@@ -202,7 +208,9 @@ func _draw_pack() -> void:
 		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_held(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
 				Game.t.color_astronaut if bright else Game.t.color_line)
 		x += PACK_STEP
-	if _stored_s > 0.0:
+	if _taken_s > 0.0:
+		_pack.draw_string(font, Vector2(x, 6.0), "TAKEN! FOLLOW IT", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
+	elif _stored_s > 0.0:
 		_pack.draw_string(font, Vector2(x, 6.0), "IN SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
 		x += 34.0
 		for kind in Pack.RESOURCES:

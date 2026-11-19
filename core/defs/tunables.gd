@@ -89,6 +89,18 @@ class_name Tunables extends Resource
 @export var roller_gel: int = 3
 @export var roller_dazed_s: float = 2.5       # how long it lies unrolled after hitting something: the time to beam it
 
+@export var lure_share: float = 0.1           # this share are Lures (a false purple glint in a cave wall)
+@export var lure_shine_tiles: float = 9.0     # its glint shows from this far with no scan: a real purple part does not
+@export var lure_snap_tiles: float = 1.6      # it snaps at a player this close
+@export var lure_hit_energy: float = 70.0
+@export var lure_gel: int = 4
+@export var magpie_share: float = 0.1         # and this share are Magpies (they take resources and run to their nest)
+@export var magpie_speed: float = 120.0       # px/s: faster than running
+@export var magpie_sight_tiles: float = 10.0
+@export var magpie_steal: int = 15            # resources it takes from the pack in one raid, at most
+@export var magpie_rest_s: float = 20.0       # how long it stays home after a raid
+@export var magpie_gel: int = 1
+
 @export_group("Feedback")
 @export var fx_debris: int = 6               # pixels thrown when a tile breaks
 @export var fx_debris_ore: int = 14          # the bigger burst for sparkle tiles

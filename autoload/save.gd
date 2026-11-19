@@ -56,6 +56,11 @@ func load_slot(n: int) -> bool:
 	_ground = meta.get("ground", [])
 	Game.stored.clear()
 	Game.ship_parts.load_data(meta.get("ship_parts", {}))
+	Game.nests.clear()
+	var nests: Dictionary = meta.get("nests", {})
+	for key: Variant in nests:
+		if nests[key] is Dictionary:
+			Game.nests[str(key)] = nests[key]
 	var stored: Dictionary = meta.get("stored", {})
 	for kind in Pack.RESOURCES:
 		if int(stored.get(String(kind), 0)) > 0:
@@ -102,6 +107,7 @@ func save_now() -> void:
 	var meta := {
 		"stored": stored,
 		"ship_parts": Game.ship_parts.to_data(),
+		"nests": _nests_to_save(),
 		"ground": ground,
 		"seed": Game.world_seed,
 		"planet": String(Game.planet.id),
@@ -119,10 +125,27 @@ func save_now() -> void:
 	_since_save = 0.0
 
 
+## The nests, with whatever a Magpie is still carrying counted as already home, so a save
+## made mid-raid loses nothing.
+func _nests_to_save() -> Dictionary:
+	var out := {}
+	for key: String in Game.nests:
+		out[key] = Game.nests[key].duplicate()
+	var creatures := get_tree().current_scene.get_node_or_null("Creatures") as Creatures if get_tree().current_scene != null else null
+	if creatures != null:
+		for z in creatures.list:
+			for kind: StringName in z.carry:
+				var nest: Dictionary = out.get(z.nest_key, {})
+				nest[String(kind)] = int(nest.get(String(kind), 0)) + z.carry[kind]
+				out[z.nest_key] = nest
+	return out
+
+
 ## Debug: forget the slot and everything dug, so the next scene load is a new game.
 func wipe() -> void:
 	Game.stored.clear()
 	Game.ship_parts.load_data({})
+	Game.nests.clear()
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []

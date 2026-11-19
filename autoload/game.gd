@@ -59,6 +59,10 @@ var loot: LootGen:
 			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table)
 		return loot
 
+## What the Magpies have taken, by nest ("x,y" of the nest's cell -> { kind: count }).
+## Saved, so nothing stolen is ever lost: going to the nest gives it back.
+var nests: Dictionary[String, Dictionary] = {}
+
 ## The ship's store of components (unloaded packs; fusing happens here). Saved.
 var ship_parts := PartStore.new()
 

@@ -6,6 +6,7 @@ class_name SaveIO
 ##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
 ##                 "stored": { "ore": 57 },           what the ship holds
 ##                 "ship_parts": { "laser:2": 4 },    and its components (PartStore.to_data(); absent in early version 2 saves)
+##                 "nests": { "53,61": { "ore": 15 } },    what Magpies have taken, by nest (absent in early version 2 saves)
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
 ##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
 ##   edits.bin   WorldEdits.to_bytes()

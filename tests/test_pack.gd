@@ -55,6 +55,23 @@ func test_equip() -> void:
 	check(suit.item(&"laser") == null, "and the slot is empty")
 
 
+func test_a_raid_takes_resources_only() -> void:
+	var pack := Pack.new()
+	pack.set_capacity(12, 100)
+	pack.add_resource(&"ore", 40)
+	pack.add_resource(&"ice", 6)
+	pack.add_item(Item.make(&"laser", Rarity.EPIC))
+	var taken := pack.take_some(15)
+	eq(taken.get(&"ore", 0), 15, "fifteen from the biggest stack")
+	eq(pack.resource(&"ore"), 25, "twenty-five ore left")
+	eq(pack.resource(&"ice"), 6, "the ice untouched")
+	eq(pack.items.size(), 1, "parts are never taken")
+	taken = pack.take_some(100)
+	eq(taken.get(&"ore", 0) + taken.get(&"ice", 0), 31, "a bigger raid takes what there is")
+	eq(pack.resource(&"ore") + pack.resource(&"ice"), 0, "and leaves none")
+	eq(pack.take_some(5).size(), 0, "nothing to take from an empty pack")
+
+
 ## Through the save's form and through JSON, which hands numbers back as floats.
 func test_save_form() -> void:
 	var pack := Pack.new()
