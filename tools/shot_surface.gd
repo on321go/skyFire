@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -20,6 +20,8 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _wear_type := &""            # --wear=TYPE:R: wear a part of that type and rarity
+var _wear_rarity := 0
 var _stand := -99999             # --stand=X: put him down on the surface at column X at tick 60, and leave him be
 var _scan := -1                  # --scan=T: press the scanner at tick T
 var _wear := -1                  # --laser=R: wear a laser of that rarity (0 to 4)
@@ -44,6 +46,9 @@ func _initialize() -> void:
 			_scan = a.get_slice("=", 1).to_int()
 		if a.begins_with("--stand="):
 			_stand = a.get_slice("=", 1).to_int()
+		if a.begins_with("--wear="):
+			_wear_type = StringName(a.get_slice("=", 1).get_slice(":", 0))
+			_wear_rarity = a.get_slice(":", 1).to_int()
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -70,6 +75,8 @@ func _physics_process(_d: float) -> bool:
 		a.set("velocity", Vector2.ZERO)
 	if _dig.y != -99999 and _tick == 110:
 		game.call("set_tile", _dig, WorldGen.Tile.AIR, 0)
+	if _wear_type != &"" and _tick == 5:
+		(a.get("suit") as Suit).equip(Item.make(_wear_type, _wear_rarity))
 	if _wear >= 0 and _tick == 5:
 		(a.get("suit") as Suit).equip(Item.make(&"laser", _wear))
 	if _fire != Vector2.ZERO and _tick >= 60:
@@ -91,7 +98,8 @@ func _physics_process(_d: float) -> bool:
 		var hub := _surf.get_node("Hub")
 		hub.call("toggle")
 		hub.set("_sel_pack", -1)
-		hub.set("_sel_ship", Vector2i(1, 0))
+		hub.set("_sel_ship", Vector2i(-1, -1))
+		hub.set("_sel_worn", &"laser")
 		hub.call("_refresh")
 	if _hub and _tick == 90:
 		_surf.get_node("Hub").call("_refresh")      # after the pack has been unloaded, if he is at the ship

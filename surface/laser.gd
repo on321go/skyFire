@@ -28,6 +28,7 @@ var _beam_on: bool = false
 var _beam_end := Vector2.ZERO                      # local
 var _flicker: bool = false
 var _fx := LaserFx.new()
+var _aim := Vector2.RIGHT                          # the beam's direction this tick
 ## The beam this tick, in world pixels, for things that are not tiles (creatures).
 var beam_live: bool = false
 var beam_start := Vector2.ZERO
@@ -62,6 +63,7 @@ func update(delta: float, origin: Vector2, aim: Vector2, firing: bool) -> void:
 	var state := Hit.NONE
 	var point := origin
 	var dir := aim.normalized()
+	_aim = dir
 	if firing:
 		var t := Game.t
 		var r := _cast(origin, dir, t)
@@ -103,13 +105,24 @@ func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 			_refused_at = _clock
 			Events.laser_refused.emit(player_id, need)
 		return Hit.BLOCKED                         # too hard: no damage; the fx teach the gate
+	_wear(cell, delta, def)
+	if stats.has_perk(&"wide_beam"):               # the two tiles either side of the beam's line take the same, if this laser can cut them
+		var across := Vector2i(0, 1) if absf(_aim.x) >= absf(_aim.y) else Vector2i(1, 0)
+		for side: Vector2i in [across, -across]:
+			var beside := WorldCoords.wrap_cell(cell + side, Game.planet.ring_tiles())
+			if Game.is_solid(beside) and Game.tier_at(beside) <= stats.laser_tier:
+				_wear(beside, delta, Game.tile_def(Game.tile(beside)))
+	return Hit.CUT
+
+
+## One tick of beam on one tile: its damage grows, and at full it breaks.
+func _wear(cell: Vector2i, delta: float, def: TileDef) -> void:
 	var d: float = _damage.get(cell, 0.0) + delta * stats.laser_power / def.hardness_s
 	if d >= 1.0:
 		Game.set_tile(cell, WorldGen.Tile.AIR, player_id)   # _on_tile_changed clears the entry
 	else:
 		_damage[cell] = d
 		_last_hit[cell] = _clock
-	return Hit.CUT
 
 
 func _decay() -> void:

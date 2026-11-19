@@ -9,4 +9,4 @@ title = "JETPACK"
 bonus = 0.2
 effect = "FLIES %d%% FASTER"
 perk = &"free_hover"
-perk_text = "HOVER COSTS NOTHING"
+perk_text = "HOVERING COSTS NO ENERGY"

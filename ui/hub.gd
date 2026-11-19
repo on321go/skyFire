@@ -427,12 +427,16 @@ func _draw_panel() -> void:
 		_panel.draw_rect(Rect2(card.position.x + 12.0 + i * 6.0, card.position.y + (CARD_H + big.y) * 0.5 + 1.0, 4.0, 4.0), c)
 	var tx := card.position.x + big.x + 18.0
 	_panel.draw_string(font, Vector2(tx, card.position.y + 14.0), "%s %s" % [Rarity.NAMES[item.rarity], def.title], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, c)
-	_panel.draw_string(font, Vector2(tx, card.position.y + 27.0), def.effect_text(item.rarity), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+	_panel.draw_string(font, Vector2(tx, card.position.y + 24.0), def.effect_text(item.rarity), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+	var line_y := 34.0
 	var more := LASER_TEXT[item.rarity] if item.type == &"laser" else ""
 	if more != "":
-		_panel.draw_string(font, Vector2(tx, card.position.y + 38.0), more, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+		_panel.draw_string(font, Vector2(tx, card.position.y + line_y), more, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+		line_y += 10.0
+	if Rarity.has_perk(item.rarity):                 # purple and orange: the slot's perk, in the part's colour
+		_panel.draw_string(font, Vector2(tx, card.position.y + line_y), "PERK: " + def.perk_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, c)
 	if _sel_worn != &"":
-		_panel.draw_string(font, Vector2(tx, card.position.y + 51.0), "WORN", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		_panel.draw_string(font, Vector2(tx, card.position.y + 57.0), "WORN", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	elif _sel_ship.x >= 0:
 		# How fusing stands for this kind: what it costs and what it makes, or that this is as far as it goes.
 		var have := Game.ship_parts.count(item)
@@ -442,7 +446,7 @@ func _draw_panel() -> void:
 			line += ".  %d FUSE INTO 1 %s" % [cost, Rarity.NAMES[item.rarity + 1]]
 		elif item.rarity < Rarity.LEGENDARY:
 			line += ".  LEGENDARY CANNOT BE MADE, ONLY FOUND"
-		_panel.draw_string(font, Vector2(tx, card.position.y + 51.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		_panel.draw_string(font, Vector2(tx, card.position.y + 57.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 
 
 func _pips(at: Vector2, rarity: int) -> void:

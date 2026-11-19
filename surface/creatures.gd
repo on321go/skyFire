@@ -331,16 +331,7 @@ func _physics_process(delta: float) -> void:
 					z.rest = BURROW_REST_S
 			continue
 		if lit_by != null and z.under_beam >= t.zapper_stun_beam_s:
-			z.state = State.STUNNED
-			z.stunned_for = t.zapper_stun_s
-			z.fall = 0.0
-			if z.kind == Kind.ZAPPER or z.kind == Kind.CLINGER:
-				z.grounded = false
-			z.under_beam = 0.0
-			z.target = null
-			_spill(z)                                # a Magpie drops what it was carrying
-			Events.creature_stunned.emit(lit_by.player_id)
-			_play(_hush, 0.6)
+			_stun(z, lit_by)
 			continue
 		match z.kind:
 			Kind.ZAPPER:
@@ -359,6 +350,20 @@ func _physics_process(delta: float) -> void:
 				_burrower(z, delta, t, ring, tile)
 		z.pos.x = fposmod(z.pos.x, ring)
 	queue_redraw()
+
+
+## Stunned: by half a second of beam, or by touching a shield that has its perk.
+func _stun(z: Creature, by: Astronaut) -> void:
+	z.state = State.STUNNED
+	z.stunned_for = Game.t.zapper_stun_s
+	z.fall = 0.0
+	if z.kind == Kind.ZAPPER or z.kind == Kind.CLINGER:
+		z.grounded = false
+	z.under_beam = 0.0
+	z.target = null
+	_spill(z)                                        # a Magpie drops what it was carrying
+	Events.creature_stunned.emit(by.player_id)
+	_play(_hush, 0.6)
 
 
 # --- the three kinds ---------------------------------------------------------------
@@ -394,7 +399,8 @@ func _zapper(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 				var to := _toward(z.pos, z.target.position, ring)
 				if to.length() <= TOUCH_PX:
 					_touch(z, z.target, to, t.zapper_pack_hit_energy if z.pack >= 0 else t.zapper_hit_energy, 1.0)
-					z.state = State.RETURN
+					if z.state != State.STUNNED:             # a shield with its perk has just stunned it
+						z.state = State.RETURN
 				else:
 					_drift(z, to.normalized() * t.zapper_speed * delta)
 		State.RETURN:
@@ -461,6 +467,9 @@ func _roller(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 				if z.rest == 0.0 and to.length() <= TOUCH_PX + 2.0:
 					_touch(z, p, to, t.roller_hit_energy, KNOCK_HARD)
 					went = false
+			if z.state == State.STUNNED:             # it rolled into a shield with its perk
+				z.mode = Roll.DAZED
+				return
 			if not went or z.rolled >= ROLL_TILES * tile:
 				z.mode = Roll.DAZED                  # stopped: unrolled, on its back, and open to the beam
 				z.clock = 0.0
@@ -513,6 +522,12 @@ func _magpie(z: Creature, delta: float, t: Tunables, ring: float, tile: float) -
 				z.target = null
 				return
 			var to := _toward(z.pos, z.target.position, ring)
+			if to.length() <= TOUCH_PX + 2.0 and z.target.stats.has_perk(&"stun_back"):
+				var guarded := z.target                  # the shield's perk: it gets nothing and is stunned
+				z.mode = Raid.HOME
+				z.rest = t.magpie_rest_s
+				_stun(z, guarded)
+				return
 			if to.length() <= TOUCH_PX + 2.0:
 				z.carry = z.target.pack.take_some(t.magpie_steal)
 				Events.resources_stolen.emit(z.target.player_id)
@@ -561,11 +576,17 @@ func _clinger(z: Creature, delta: float, t: Tunables, ring: float, tile: float) 
 				z.pos.x += clampf(_toward(z.pos, z.target.position, ring).x, -40.0 * delta, 40.0 * delta)
 			for p in Game.players:
 				if _toward(z.pos, p.position, ring).length() <= TOUCH_PX:
+					Events.player_hit.emit(p.player_id, 0.0)
+					_play(_zap, 1.6)
+					if p.stats.has_perk(&"stun_back"):         # it cannot hold on to that shield
+						z.mode = Cling.GROUND
+						z.clock = 0.0
+						z.rest = CLING_REST_S
+						_stun(z, p)
+						return
 					z.mode = Cling.LATCHED
 					z.target = p
 					z.clock = 0.0
-					Events.player_hit.emit(p.player_id, 0.0)
-					_play(_zap, 1.6)
 					return
 			if Game.is_solid(WorldCoords.px_to_cell(Vector2(z.pos.x, z.pos.y + z.fall * delta + HALF + 1.0))):
 				z.pos.y = floorf((z.pos.y + z.fall * delta + HALF + 1.0) / tile) * tile - HALF - 1.0
@@ -773,6 +794,8 @@ func _touch(z: Creature, player: Astronaut, to: Vector2, energy: float, knock: f
 	z.rest = TOUCH_AGAIN_S
 	z.target = null
 	Events.player_hit.emit(player.player_id, cost)
+	if player.stats.has_perk(&"stun_back") and z.kind != Kind.BURROWER:
+		_stun(z, player)                             # the shield's perk: what touches it is stunned (the Burrower is already going back down)
 	_play(_zap, 2.2)
 	if t.haptics:
 		Input.vibrate_handheld(t.haptic_ms * 3)

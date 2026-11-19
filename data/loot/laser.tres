@@ -10,4 +10,4 @@ bonus = 0.3
 bonus_b = 0.15
 effect = "CUTS %d%% FASTER"
 perk = &"wide_beam"
-perk_text = "WIDE BEAM"
+perk_text = "CUTS THREE TILES WIDE"

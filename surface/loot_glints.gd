@@ -16,6 +16,7 @@ const RARER_REACH := 0.5
 const TWINKLE_HZ := 1.6
 const FADE_S := 1.0               # a lit part dims over its last second
 const RING_SEGMENTS := 96
+const ARROW_INSET := 8.0          # how far inside the screen's edge an arrow sits
 const RING_TRAIL_PX := 5.0        # the fainter ring follows this far behind
 
 ## A pulse on its way out: where it started, how old it is, and the parts it will light
@@ -142,9 +143,30 @@ func _draw() -> void:
 	# the parts
 	for cell: Vector2i in _near:
 		_glint(cell, _near[cell], 1.0, centre, ring, now)
+	var arrows := false                              # the scanner's perk: lit parts off screen are pointed to from its edge
+	for p in Game.players:
+		arrows = arrows or p.stats.has_perk(&"edge_arrows")
+	var half := get_viewport_rect().size / cam.zoom * 0.5
 	for cell: Vector2i in _lit:
 		if not _near.has(cell):
-			_glint(cell, _lit[cell], clampf((_lit_until[cell] - _clock) / FADE_S, 0.0, 1.0), centre, ring, now)
+			var strength := clampf((_lit_until[cell] - _clock) / FADE_S, 0.0, 1.0)
+			_glint(cell, _lit[cell], strength, centre, ring, now)
+			if arrows:
+				var at := WorldCoords.cell_center_px(cell)
+				at.x += roundf((centre.x - at.x) / ring) * ring
+				var off := at - centre
+				if absf(off.x) > half.x or absf(off.y) > half.y:
+					_arrow(centre, off, half, Color(Rarity.color(t, _lit[cell].rarity), strength))
+
+
+## A small arrowhead just inside the screen's edge, pointing at something beyond it.
+func _arrow(centre: Vector2, off: Vector2, half: Vector2, c: Color) -> void:
+	var inner := half - Vector2(ARROW_INSET, ARROW_INSET)
+	var k := minf(inner.x / maxf(absf(off.x), 0.001), inner.y / maxf(absf(off.y), 0.001))
+	var tip := centre + off * k
+	var dir := off.normalized()
+	var across := Vector2(-dir.y, dir.x)
+	draw_colored_polygon(PackedVector2Array([tip, tip - dir * 6.0 + across * 4.0, tip - dir * 6.0 - across * 4.0]), c)
 
 
 func _glint(cell: Vector2i, item: Item, strength: float, centre: Vector2, ring: float, now: float) -> void:

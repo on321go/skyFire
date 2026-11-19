@@ -10,4 +10,4 @@ bonus = 4.0
 bonus_b = 50.0
 effect = "CARRIES %d MORE PARTS"
 perk = &"vacuum"
-perk_text = "PULLS LOOT IN"
+perk_text = "PULLS LOOT IN FROM AFAR"

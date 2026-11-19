@@ -59,6 +59,8 @@ class_name Tunables extends Resource
 @export var fuse_common: int = 3              # this many grey parts of a kind fuse into a green one
 @export var fuse_uncommon: int = 5            # green into blue
 @export var fuse_rare: int = 8                # blue into purple; nothing fuses into orange
+@export var perk_ore_energy: float = 20.0     # battery perk: suit energy for each ore or crystal tile mined
+@export var perk_vacuum: float = 3.0          # pack perk: pickups are pulled in from this many times as far
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
 @export_group("Creatures")

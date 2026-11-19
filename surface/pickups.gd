@@ -151,14 +151,15 @@ func _puller(p: Pickup, t: Tunables) -> Astronaut:
 		return null
 	if p.dropped:                                # do not hand back what was just put down
 		for player in Game.players:
-			if Game.ring_distance(p.pos, player.position) <= t.pickup_radius_tiles * WorldCoords.TILE_PX:
+			if Game.ring_distance(p.pos, player.position) <= t.pickup_radius_tiles * WorldCoords.TILE_PX * (t.perk_vacuum if player.stats.has_perk(&"vacuum") else 1.0):
 				return null
 		p.dropped = false
 	var best: Astronaut = null
-	var best_d := t.pickup_radius_tiles * WorldCoords.TILE_PX
+	var best_d := INF
 	for player in Game.players:
 		var d := Game.ring_distance(p.pos, player.position)
-		if d > best_d:
+		var reach := t.pickup_radius_tiles * WorldCoords.TILE_PX * (t.perk_vacuum if player.stats.has_perk(&"vacuum") else 1.0)   # the pack's perk
+		if d > reach or d > best_d:
 			continue
 		if not _fits(p, player):
 			if _full_in.get(player.player_id, 0.0) == 0.0:

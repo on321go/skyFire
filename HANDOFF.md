@@ -21,7 +21,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 6. Save version 2 | Done (2026-11-18). Joey: "the save worked great" |
 | 7. Depth gate | Done (2026-11-18); Joey played on past it without comment on the outline or banner |
 | 8. Fusing | Done (2026-11-18). Joey: "I fused 3 grey into one green and it worked great" |
-| 9. Perks | Not started. **Joey chose step 10 before it** (2026-11-18). Until it is built purple and orange parts are only stronger, and the hub's card leaves the perk line off |
+| 9. Perks | Built (2026-11-18, late), after step 10 and the creatures. Checked by scripted runs and two stills. **Joey has not played it** |
 | 10. Zapper and stun | Built (2026-11-18), seen as stills and a scripted run. **Joey has not met one.** He judges it with the kids (decision 6: it can be cut) |
 | 11. Tuning and playtest | Not started |
 
@@ -155,6 +155,35 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   under the beam, flat on the ground, the burst with two gel drops, one gel left after the
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
+
+**Step 9, perks (2026-11-18, late).** Joey on the packs: "This is great lets go to perks".
+One perk a slot, on purple and orange parts (`SuitStats.has_perk`), seven in all.
+- **Laser, wide beam:** the two tiles either side of the beam's line take the same wear
+  as the one hit, if this laser can cut them (`Laser._wear`). Measured: 27 tiles broken in
+  1.5 s straight down against a blue laser's 8.
+- **Jetpack, free hover:** hovering costs no energy; climbing still does. Measured over
+  two seconds of hover: +4 energy against a blue jetpack's -20.
+- **Boots, double jump:** one more jump in the air (`Astronaut._air_jumps`). **It changes
+  the controls a little:** a second press in the air used to switch the jetpack on; with
+  the perk it is a jump, and the jetpack comes on with a third press or by holding.
+- **Battery, ore energy:** each ore or crystal tile mined gives `perk_ore_energy` (20).
+- **Shield, stun back:** a creature whose touch lands is stunned (the hit still costs
+  what the shield lets through). A Clinger cannot hold on; a Magpie gets nothing. The
+  Burrower is left out: it is already on its way back down.
+- **Scanner, edge arrows:** a part lit by a pulse but off the screen is pointed to by a
+  small arrowhead in its colour just inside the screen's edge (`LootGlints._arrow`).
+- **Pack, vacuum:** pickups are pulled in from `perk_vacuum` (3) times as far.
+- The hub's card now has the perk line, "PERK: CUTS THREE TILES WIDE" and so on, in the
+  part's colour (`ComponentDef.perk_text`, reworded); its lines are restacked to fit.
+- Found on the way: a Zapper and a Roller were setting their own state after a touch,
+  which undid the shield's stun; fixed.
+- **Checked by a scripted run**, each perk with a blue part and then a purple one: the
+  numbers above; the second jump (falling at 53 px/s, then rising at 268, jetpack still
+  off); +20 energy for an ore tile; ice 52 px away picked up only with the purple pack; a
+  Zapper stunned by touching a purple shield. **Seen as stills:** the card's perk line; a
+  purple, a green and a blue arrow at the screen's edge after a scan with a purple
+  scanner. **Not seen or felt:** any of them in play. No orange part has a perk of its
+  own: orange has the same perk as purple and is stronger, as the spec's step 9 said.
 
 **Zapper packs in ambush are built (2026-11-18, late).** Joey on the Clinger and
 Burrower: "they all work well and are really cool. Lets continue". This is the first of
@@ -755,10 +784,14 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Next: the playtest with the kids (Joey, 2026-11-18: "later today"); ask how it went and
-what they made of SCAN, the locked parts and the Zapper. Then step 9 (perks) and step 11
-(the tuning panel's loot numbers, of which only the `Tunables` ones are in it so far: the
-`LootTable` rates are not).**
+table at the top. **Every build step of milestone 3 but the last is done. Next is step 11: the tuning pass
+and the playtest with the kids, which Joey has not yet reported on. Ask how it went and
+what they made of SCAN, the locked parts and the creatures. Known gaps for step 11: the
+`LootTable` rates are not in the tuning panel (only the `Tunables` numbers are);
+`tools/check.sh` has not been run on the Mac since 2026-11-16; nothing built on
+2026-11-18 has been seen on an iPad; the bible has not been brought up to date with the
+day's decisions (the ladder, the pulse, fusing, seven slots, creatures that can be popped
+and that take resources).**
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

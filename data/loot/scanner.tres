@@ -10,4 +10,4 @@ bonus = 0.4
 bonus_b = 0.25
 effect = "SEES %d%% FURTHER"
 perk = &"edge_arrows"
-perk_text = "POINTS TO FAR GLINTS"
+perk_text = "POINTS TO PARTS OFF SCREEN"

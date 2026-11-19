@@ -10,4 +10,4 @@ bonus = 0.15
 bonus_b = 0.1
 effect = "JUMPS %d%% HIGHER"
 perk = &"double_jump"
-perk_text = "DOUBLE JUMP"
+perk_text = "JUMPS AGAIN IN THE AIR"

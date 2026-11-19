@@ -39,6 +39,7 @@ var _coyote: float = 0.0
 var _buffer: float = 0.0
 var _jump_rising: bool = false
 var _jet_on: bool = false          # switched on in the air; stays on (hovering) until landing, a push down, or no energy
+var _air_jumps: int = 0            # jumps made in the air since leaving the ground (the boots' perk allows one)
 var _air_hold: float = 0.0         # how long jump has been held in the air, towards Tunables.jet_delay
 var _step_ticks_left: int = 0
 var _step_vx: float = 0.0
@@ -127,9 +128,15 @@ func _physics_process(delta: float) -> void:
 	if is_on_floor():
 		_jet_on = false
 		_air_hold = 0.0
+		_air_jumps = 0
 	else:
 		_air_hold = _air_hold + delta if input.jump_held else 0.0
-		if _air_hold >= t.jet_delay or (input.jump_pressed and _coyote <= 0.0):
+		if input.jump_pressed and _coyote <= 0.0 and not _jet_on and _air_jumps < 1 and stats.has_perk(&"double_jump"):
+			_air_jumps += 1                          # the boots' perk: one more jump in the air before the jetpack takes over
+			velocity.y = -stats.jump_velocity
+			_jump_rising = true
+			_air_hold = 0.0
+		elif _air_hold >= t.jet_delay or (input.jump_pressed and _coyote <= 0.0):
 			_jet_on = true
 		if input.move.y >= t.stick_jump_threshold or energy <= 0.0:
 			_jet_on = false
@@ -139,7 +146,8 @@ func _physics_process(delta: float) -> void:
 		var rise := -stats.jet_max_rise if input.jump_held else 0.0      # target vertical speed: climb or hover
 		if velocity.y > rise:
 			velocity.y = maxf(velocity.y - t.jet_accel * delta, rise)
-		_spend(t.jet_drain * delta)
+		if input.jump_held or not stats.has_perk(&"free_hover"):     # the jetpack's perk: hovering costs nothing, climbing still does
+			_spend(t.jet_drain * delta)
 	# 4. auto-step
 	_auto_step(t)
 	# 5. move
@@ -222,6 +230,8 @@ func _scan(t: Tunables) -> void:
 func _on_tile_changed(_cell: Vector2i, old_id: int, new_id: int, by: int) -> void:
 	if by == player_id and new_id == WorldGen.Tile.AIR:
 		var gain := Game.tile_def(old_id).energy
+		if (old_id == WorldGen.Tile.ORE or old_id == WorldGen.Tile.CRYSTAL) and stats.has_perk(&"ore_energy"):
+			gain += Game.t.perk_ore_energy           # the battery's perk
 		if gain > 0.0:
 			set_energy(energy + gain)
 
