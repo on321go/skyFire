@@ -170,8 +170,13 @@ the laser glances off, so it has to be caught unrolled). The assistant's four: t
 what it is), the **Burrower** (moves through dirt as a ripple and comes up under you; it
 cannot enter rock), the **Clinger** (drops from a roof onto the pack and sips energy until
 shaken off with the jetpack or beamed), the **Magpie** (the agreed thief: grabs resources
-and runs to a nest, which holds what it has taken and more). **Waiting for him to choose
-which, if any, to build.** Each needs a rule that keeps to "costs energy or time, never
+and runs to a nest, which holds what it has taken and more). **His answer (2026-11-18): "I like all the others", and the
+Strider was the wrong way up:** "the blob would be on the floor and the legs would be
+poking out of it and dragging the [body] along the floor." Redrawn so: the blob lies on
+the ground, its legs arch up out of it, plant ahead and pull it along, leaving a trail
+(two poses on the sheet, reaching and dragging). So it is a floor creature, which also
+does away with the wall-and-roof walking the first version needed. **All six are wanted;
+the order to build them in is his to say.** Each needs a rule that keeps to "costs energy or time, never
 progress".
 
 **After he played round two (Joey, 2026-11-18):** "This is good. I didn't notice a push

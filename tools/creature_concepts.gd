@@ -10,8 +10,9 @@ const Concepts := preload("res://tools/ship_concepts.gd")       # for its 3 x 5 
 
 const SCALE := 6
 const COL := 78
+const PER_ROW := 3
 const TOP := 12
-const GROUND := 70
+const GROUND := 52
 
 # '#' line colour, 'o' bright, 'd' dim, 'p' purple (a rarity colour), ' ' body fill, '.' clear
 const SHEET: Array = [
@@ -30,21 +31,29 @@ const SHEET: Array = [
 		".#..#...#..#.",
 		".....#.#.....",
 	], 16],
-	["STRIDER", "SLIME ON LEGS", [
-		"......######......",
-		"....##      ##....",
-		"...#   o  o   #...",
-		"..#    o  o    #..",
-		"..#            #..",
-		"...#   dddd   #...",
-		"....##########....",
-		"...#..#.dd.#..#...",
-		"..#...#..d.#...#..",
-		".#....#....#....#.",
-		"#.....#..d.#.....#",
-		"#....#......#....#",
-		"....#....d...#....",
-		"...#..........#...",
+	["STRIDER", "REACHING", [                    # the blob lies on the floor; its legs poke out of it, arch over and plant ahead
+		".....#............#.........",
+		"....#.#..........#.#........",
+		"...#...#...#....#...#.......",
+		"..#.....#.#.#..#.....#......",
+		".#.......#####.#......#.....",
+		".#.....##     ##.......#....",
+		"#.....#  o  o   #.......#...",
+		"#....#           #.......#..",
+		"#....#    ddd    #........#.",
+		"ddddd#############.........#",
+	], 0],
+	["STRIDER", "DRAGGING ITSELF", [             # the legs pull, and the blob slides up to where they stand
+		"..........#....#............",
+		".........#.#..#.#...........",
+		"........#...##...#..........",
+		".......#....##....#.........",
+		"......#..########..#........",
+		".....#.##        ##.#.......",
+		".....##    o  o    ##.......",
+		".....#              #.......",
+		".....#      ddd     #.......",
+		"ddddd################.......",
 	], 0],
 	["ROLLER", "WALKING", [
 		"....########....",
@@ -106,7 +115,7 @@ const SHEET: Array = [
 		".#    #.",
 		"..#  #..",
 		"...##...",
-	], 34],
+	], 26],
 	["MAGPIE", "TAKES AND RUNS", [
 		"....##....",
 		"...#oo#...",
@@ -120,14 +129,14 @@ const SHEET: Array = [
 
 func _init() -> void:
 	var t := load("res://data/tunables.tres") as Tunables
-	var sheet := Image.create_empty(COL * 4 + 8, (GROUND + 22) * 2 + 4, false, Image.FORMAT_RGBA8)
+	var sheet := Image.create_empty(COL * PER_ROW + 8, (GROUND + 22) * 3 + 4, false, Image.FORMAT_RGBA8)
 	sheet.fill(t.color_bg)
 	var man := AstronautSpriteBuilder.build_image(t.astronaut_look, t.color_astronaut, t.color_line, t.color_bg)
 	var label := t.color_dim.lightened(0.3)
 	for i in SHEET.size():
 		var entry: Array = SHEET[i]
 		var rows: Array = entry[2]
-		var origin := Vector2i(6 + (i % 4) * COL, TOP + (i / 4) * (GROUND + 22))
+		var origin := Vector2i(6 + (i % PER_ROW) * COL, TOP + (i / PER_ROW) * (GROUND + 22))
 		var ground := origin.y + GROUND - TOP
 		for gx in range(origin.x, origin.x + COL - 8, 2):
 			sheet.set_pixel(gx, ground, t.color_dim)
