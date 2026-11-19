@@ -53,10 +53,11 @@ var component_defs: Dictionary[StringName, ComponentDef] = ComponentDef.load_all
 
 ## Which ground tiles hold a component, as the world was generated (LootGen).
 var loot_table: LootTable = preload("res://data/loot/loot_table.tres")
+var placed_finds: PlacedFinds = preload("res://data/loot/placed_finds.tres")
 var loot: LootGen:
 	get:
 		if loot == null:
-			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table)
+			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table, placed_finds)
 		return loot
 
 ## What the Magpies have taken, by nest ("x,y" of the nest's cell -> { kind: count }).
@@ -154,11 +155,13 @@ func tier_at(cell: Vector2i) -> int:
 	if id == WorldGen.Tile.AIR or def_tier >= Gate.UNBREAKABLE:
 		return def_tier
 	var rarity := -1
+	var lock := 0                        # a placed find's tile has its own lock, not its colour's
 	if loot.showpieces.has(c) or loot.maybe(c):
 		var part := loot_at(c)
 		if part != null:
-			rarity = part.rarity
-	return Gate.tier(def_tier, id, c.y, planet.gate_depths, rarity)
+			lock = loot.locks.get(c, 0)
+			rarity = part.rarity if lock == 0 else -1
+	return maxi(Gate.tier(def_tier, id, c.y, planet.gate_depths, rarity), lock)
 
 
 ## First non-sky row at column x in the generated world (ignores edits).

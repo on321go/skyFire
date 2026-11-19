@@ -26,7 +26,38 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | Step (spec section 9) | State |
 | --- | --- |
 | 1. Census tool | Done (2026-11-19). `tools/loot_census.gd` (command at its top; `--seeds=`, `--lasers`). Reproduces the throwaway census: 19.2 / 12.7 / 4.7 / 0.7 / 0 within 60 tiles and 90 down, 54.8 / 46.7 / 25.0 / 6.7 / 0.5 within 120 and 150, over seeds 1 to 6. It also prints each seed's placed finds. Depth is below the local surface; the counts include the showpieces. Lasers alone within 120 / 150: 6.5 grey, 6.8 green, 3.2 blue, 1.3 purple, 0.3 orange a world |
-| 2. Placed finds | **Next** |
+| 2. Placed finds | Done (2026-11-19), seen as one still. **Joey has not played it** |
+| 3. The gate and orange | **Next** |
+
+**Step 2, placed finds (2026-11-19).**
+- `core/loot/placed_find.gd` (`PlacedFind`: kind, colour, `lock_tier`, distance and depth
+  bands, `in_wall`, `guarded`, `span` (not read yet), `salt`), `core/loot/placed_finds.gd`
+  (`PlacedFinds`, the list: not in the spec's file list) and `data/loot/placed_finds.tres`:
+  green laser 8 to 25 out, 2 to 6 down (the same cell as before in every seed); **blue
+  laser 90 to 140 out, 40 to 80 down; purple laser 300 to 450 out, 60 to 90 down**, both in
+  a wall beside open air with open cave within 6 tiles for a Zapper guard. Seed 1: green
+  (1191, 19), blue (1087, 59), 123 tiles left of the base, purple (768, 67), 442 left.
+- `LootGen` takes the list as a fifth argument (none: nothing placed). `showpieces` keeps
+  its name; `locks` (cell to the laser tier its tile needs) and `guarded` are new.
+  `Game.tier_at` uses a placed find's own lock in place of its colour's
+  (`Gate.PART_TIER`). The locks today are 1, 2, 3, the same as before, so nothing plays
+  differently until step 3 moves `PART_TIER`.
+- **Blue and better lasers are never rolled:** `LootGen.kind_for(draw, rarity)` gives
+  another kind for such a draw; the ground's roll and a popped Lure both use it. Grey and
+  green lasers still roll. **The loot fingerprint is now `aebac3c7`** (was `1a1ffa78`).
+- `CreaturePosts.guard_post()` (lifted out of `find`); guards follow `LootGen.guarded`.
+- `tests/test_placed_finds.gd` (twelve seeds: bands, depth, lock, a guard's cave; the
+  ladder of locks; no rolled blue-or-better laser over 800,000 cells; `kind_for`).
+  `test_loot_gen.gd` lost its showpiece test to it. The census prints "guard" beside a
+  guarded find.
+- **Not touched: saves.** Nothing buried is saved, so a game in progress simply finds the
+  blue and purple lasers gone from their old cells (if not yet dug) and present at the new
+  ones. Lasers already owned are kept. The pace is only testable on fresh games (step 5).
+- **Seen in one still** (seed 1, astronaut held in the cave beside the blue laser): the
+  cave, a Zapper in it, and a green dotted box on the laser's tile two tiles from him.
+  **Not seen:** the glint's colour at that size, the purple laser's site, anything moving.
+- Census after the change, twelve seeds, within 120 tiles and 150 down: blue lasers 0.4 a
+  world (the placed one when it falls inside), purple lasers 0.
 
 Joey on the two readings of his fusing answer (every part fuses, lasers included; 30
 blues to a purple): "Yes I agree".

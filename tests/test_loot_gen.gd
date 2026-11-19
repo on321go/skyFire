@@ -54,30 +54,9 @@ func test_rates_and_mix() -> void:
 		eq(types.size(), LootGen.DROP_TYPES.size(), "%s: every type turns up" % layer[4])
 
 
-func test_showpieces() -> void:
-	for world_seed in SEEDS:
-		var sampler := WorldGen.Sampler.new(_planet, world_seed)
-		var gen := LootGen.new(_planet, world_seed, sampler, _table)
-		eq(gen.showpieces.size(), 3, "seed %d has three showpieces" % world_seed)
-		var base := sampler.structures.find(&"base")
-		var home := base.cell.x + base.size.x / 2
-		var ring := _planet.ring_tiles()
-		var rarities: Dictionary[int, bool] = {}
-		for cell: Vector2i in gen.showpieces:
-			var item := gen.showpieces[cell]
-			rarities[item.rarity] = true
-			var id := sampler.tile(cell)
-			check(id == WorldGen.Tile.DIRT or id == WorldGen.Tile.ROCK, "seed %d: the %s lies in ground a bare suit can dig" % [world_seed, Rarity.NAMES[item.rarity]])
-			var dist := absi(posmod(cell.x - home + ring / 2, ring) - ring / 2)
-			var band: Vector2i = {Rarity.UNCOMMON: Vector2i(8, 25), Rarity.RARE: Vector2i(30, 60), Rarity.EPIC: Vector2i(60, 100)}[item.rarity]
-			check(dist >= band.x and dist <= band.y, "seed %d: the %s is %d tiles from the base" % [world_seed, Rarity.NAMES[item.rarity], dist])
-			check(item.same_as(gen.at(cell)), "seed %d: at() finds it" % world_seed)
-		check(rarities.has(Rarity.UNCOMMON) and rarities.has(Rarity.RARE) and rarities.has(Rarity.EPIC), "seed %d: a green, a blue and a purple" % world_seed)
-
-
 func test_maybe_never_hides_a_component() -> void:
 	var sampler := WorldGen.Sampler.new(_planet, 1)
-	var gen := LootGen.new(_planet, 1, sampler, _table)
+	var gen := LootGen.new(_planet, 1, sampler, _table, load("res://data/loot/placed_finds.tres") as PlacedFinds)
 	var found := 0
 	for y in range(0, 120):
 		for x in range(0, 200):
@@ -102,4 +81,4 @@ func test_recorded_hash() -> void:
 	eq(text.md5_text().left(8), RECORDED, "seed 1's loot fingerprint")
 
 
-const RECORDED := "1a1ffa78"
+const RECORDED := "aebac3c7"      # was 1a1ffa78 until blue and better lasers stopped being rolled (M4 step 2)

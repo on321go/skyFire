@@ -5,24 +5,32 @@ class_name LootGen extends RefCounted
 ## that tile, and breaking it frees the part. Whether a tile has since been broken is not
 ## this class's business: it describes the world as generated (Game.loot_at adds that).
 ##
-## Each world also has three showpieces near the start, so the first finds do not depend
-## on luck: a green close by, a blue in a cave wall, a purple in a cavern wall further out.
+## Each world also has its placed finds (PlacedFinds; tech spec M4 section 3): the laser
+## ladder. A green laser near the base, a blue one guarded in a cave further out, the purple
+## one far from the start. Blue and better lasers come from nowhere else: a roll that comes
+## up as one becomes another kind of part (kind_for).
 
 ## What the ground can hold: every kind of part. (The shield joined at step 10, when the
 ## Zapper gave it something to block; that reshuffled which kind each buried part is.)
 const DROP_TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"shield", &"scanner", &"pack"]
 const SHOWPIECE_TRIES := 6000
+const NOWHERE := -99999         # the y of a cell that was not found
 const DRAW := 1000000            # the "is there one here" draw is a number below this
 
-var showpieces: Dictionary[Vector2i, Item] = {}       # canonical cell -> the part
+var showpieces: Dictionary[Vector2i, Item] = {}       # canonical cell -> the placed part
+var locks: Dictionary[Vector2i, int] = {}             # canonical cell -> the laser tier that placed part's tile needs
+var guarded: Array[Vector2i] = []                     # the placed parts a Zapper guards
+var _finds: PlacedFinds
 var _table: LootTable
 var _seed: int
 var _ring: int
 var _sampler: WorldGen.Sampler
 
 
-func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table: LootTable) -> void:
+## `finds` null: a world with nothing placed.
+func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table: LootTable, finds: PlacedFinds = null) -> void:
 	_table = table
+	_finds = finds
 	_seed = world_seed
 	_ring = planet.ring_tiles()
 	_sampler = sampler
@@ -80,7 +88,17 @@ static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int
 	while pick >= mix[rarity]:
 		pick -= mix[rarity]
 		rarity += 1
-	return Item.make(DROP_TYPES[_hash(world_seed, cell, 3) % DROP_TYPES.size()], rarity)
+	return Item.make(kind_for(_hash(world_seed, cell, 3), rarity), rarity)
+
+
+## Which kind of part a draw gives at a rarity. Blue and better lasers are only ever placed
+## (Joey, 2026-11-19), so such a draw is one of the other kinds, by the draw's higher bits.
+static func kind_for(draw: int, rarity: int) -> StringName:
+	var type := DROP_TYPES[draw % DROP_TYPES.size()]
+	if type != &"laser" or rarity < Rarity.RARE:
+		return type
+	var others := DROP_TYPES.filter(func(t: StringName) -> bool: return t != &"laser")
+	return others[(draw >> 8) % others.size()]
 
 
 ## A well-mixed non-negative number from the seed, the cell and a salt. Integer only.
@@ -95,37 +113,42 @@ static func _hash(world_seed: int, cell: Vector2i, salt: int) -> int:
 
 
 func _place_showpieces() -> void:
+	if _finds == null:
+		return
 	var base := _sampler.structures.find(&"base")
 	var home := 0 if base == null else base.cell.x + base.size.x / 2
-	# kind, nearest and furthest (tiles from the base), shallowest and deepest (tiles below
-	# the surface), and whether it must sit in a wall with open air beside it.
-	# All three are lasers: with the hardness ladder (Gate) the green one cuts the blue one
-	# free and the blue one the purple, so every world has a sure way up to purple.
-	_showpiece(Item.make(&"laser", Rarity.UNCOMMON), home, 8, 25, 2, 6, false, 11)
-	_showpiece(Item.make(&"laser", Rarity.RARE), home, 30, 60, 8, 30, true, 12)
-	_showpiece(Item.make(&"laser", Rarity.EPIC), home, 60, 100, 20, 60, true, 13)
+	for find in _finds.finds:
+		var cell := _spot(find, home)
+		if cell.y == NOWHERE:
+			continue
+		showpieces[cell] = find.item()
+		locks[cell] = find.lock_tier
+		if find.guarded:
+			guarded.append(cell)
 
 
-## Tries seeded spots until one fits; if none has air beside it, the first that was at
-## least diggable ground is used, so every world has all three.
-func _showpiece(item: Item, home: int, near: int, far: int, shallow: int, deep: int, in_wall: bool, salt: int) -> void:
-	var fallback := Vector2i(0, -99999)
+## Tries seeded spots until one fits. If none does, the first with air beside it (no cave
+## for a guard), and failing that the first in diggable ground, so every world has them all.
+func _spot(find: PlacedFind, home: int) -> Vector2i:
+	var unguarded := Vector2i(0, NOWHERE)
+	var fallback := Vector2i(0, NOWHERE)
 	for i in SHOWPIECE_TRIES:
-		var h := _hash(_seed, Vector2i(i, salt), 7)
+		var h := _hash(_seed, Vector2i(i, find.salt), 7)
 		var side := 1 if h & 1 == 0 else -1
-		var x := home + side * (near + (h >> 1) % (far - near + 1))
-		var y := _sampler.surface_y(x) + shallow + (h >> 12) % (deep - shallow + 1)
+		var x := home + side * (find.near + (h >> 1) % (find.far - find.near + 1))
+		var y := _sampler.surface_y(x) + find.shallow + (h >> 12) % (find.deep - find.shallow + 1)
 		var cell := WorldCoords.wrap_cell(Vector2i(x, y), _ring)
 		var id := _sampler.tile(cell)
 		if (id != WorldGen.Tile.DIRT and id != WorldGen.Tile.ROCK) or showpieces.has(cell):
-			continue                     # never in hard rock: a bare suit must be able to dig it out
-		if not in_wall or _beside_air(cell):
-			showpieces[cell] = item
-			return
-		if fallback.y == -99999:
+			continue                     # never in hard rock: its lock_tier alone decides what cuts it free
+		var wall_ok := not find.in_wall or _beside_air(cell)
+		if wall_ok and (not find.guarded or CreaturePosts.guard_post(cell, _ring, _sampler).y != NOWHERE):
+			return cell
+		if wall_ok and unguarded.y == NOWHERE:
+			unguarded = cell
+		if fallback.y == NOWHERE:
 			fallback = cell
-	if fallback.y != -99999:
-		showpieces[fallback] = item
+	return unguarded if unguarded.y != NOWHERE else fallback
 
 
 func _beside_air(cell: Vector2i) -> bool:

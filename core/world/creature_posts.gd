@@ -1,8 +1,8 @@
 class_name CreaturePosts
 ## Where the Zappers live (tech spec M3 section 8): a pure function of the world, like the
 ## hull sections and the showpieces. A post is open cave: air with air all round it, well
-## below the surface. One guards each of the blue and the purple showpiece, if there is
-## open cave beside it; the rest are spread through the caves all round the planet (Joey,
+## below the surface. One guards each placed find that asks for it (LootGen.guarded: the
+## blue and the purple laser), if there is open cave beside it; the rest are spread through the caves all round the planet (Joey,
 ## 2026-11-18: "more of them throughout the map"), apart from each other and away from the
 ## base.
 
@@ -23,20 +23,10 @@ static func find(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, 
 		return posts
 	# The guards: the open cell nearest each blue or purple showpiece.
 	var guarded: Array[Vector2i] = []
-	for cell: Vector2i in loot.showpieces:
-		if loot.showpieces[cell].rarity >= Rarity.RARE:
-			guarded.append(cell)
+	guarded.assign(loot.guarded)
 	guarded.sort()
 	for cell in guarded:
-		var best := Vector2i(0, -99999)
-		var best_d := 99999
-		for dy in range(-NEAR_SHOWPIECE, NEAR_SHOWPIECE + 1):
-			for dx in range(-NEAR_SHOWPIECE, NEAR_SHOWPIECE + 1):
-				var c := WorldCoords.wrap_cell(cell + Vector2i(dx, dy), ring)
-				var d := dx * dx + dy * dy
-				if d < best_d and _open(c, sampler):
-					best = c
-					best_d = d
+		var best := guard_post(cell, ring, sampler)
 		if best.y != -99999:
 			posts.append(best)
 	# The rest: seeded tries through the caves near the start.
@@ -59,6 +49,21 @@ static func find(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, 
 		if clear:
 			posts.append(c)
 	return posts
+
+
+## The open cave cell nearest a placed find, for its guard; y is -99999 if there is none
+## within NEAR_SHOWPIECE tiles.
+static func guard_post(cell: Vector2i, ring: int, sampler: WorldGen.Sampler) -> Vector2i:
+	var best := Vector2i(0, -99999)
+	var best_d := 99999
+	for dy in range(-NEAR_SHOWPIECE, NEAR_SHOWPIECE + 1):
+		for dx in range(-NEAR_SHOWPIECE, NEAR_SHOWPIECE + 1):
+			var c := WorldCoords.wrap_cell(cell + Vector2i(dx, dy), ring)
+			var d := dx * dx + dy * dy
+			if d < best_d and _open(c, sampler):
+				best = c
+				best_d = d
+	return best
 
 
 ## Open cave: the cell and the eight round it are air, and it is under the ground.

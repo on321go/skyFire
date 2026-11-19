@@ -772,7 +772,8 @@ func _pop(z: Creature, by: Astronaut) -> void:
 			pickups.drop_resource(&"gel", 1, z.pos + z.out * 10.0)
 		if z.kind == Kind.LURE:                      # the false glint turns out to hold a real part: green or blue
 			var h := LootGen._hash(Game.world_seed, z.wall, 33)
-			pickups.drop_item(Item.make(LootGen.DROP_TYPES[h % LootGen.DROP_TYPES.size()], Rarity.RARE if (h >> 8) % 5 < 2 else Rarity.UNCOMMON), z.pos + z.out * 10.0)
+			var lure_rarity := Rarity.RARE if (h >> 8) % 5 < 2 else Rarity.UNCOMMON
+			pickups.drop_item(Item.make(LootGen.kind_for(h >> 12, lure_rarity), lure_rarity), z.pos + z.out * 10.0)
 	_spill(z)
 	z.state = State.GONE
 	z.gone_for = t.zapper_respawn_s

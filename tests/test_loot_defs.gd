@@ -65,4 +65,4 @@ func test_components() -> void:
 		check(def.effect.count("%d") == 1, "%s has a card line with one number" % type)
 		check(not perks.has(def.perk), "%s perk is its own" % type)
 		perks[def.perk] = true
-	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + 1, "no stray files in data/loot (the components and loot_table.tres)")
+	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + 2, "no stray files in data/loot (the components, loot_table.tres and placed_finds.tres)")
