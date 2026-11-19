@@ -222,9 +222,15 @@ starting point for the milestone 4 spec (a new conversation).**
   drones that can levitate the parts are way better than the sky crane. We should replace
   it." So: modules go in the pack; every other ship part (hull sections and anything else
   structural) is carried by the drones; **the Sky Crane is dropped** (the bible's section 6
-  still describes it and is out of date). Left for the M4 spec: whether the drones also
-  move a whole repaired hull, or a hull only ever travels as sections; what unlocks the
-  drones; whether they work between biomes. The assistant's advice: the escort is the better game, and
+  still describes it and is out of date). Then (Joey, same day): **the drones move
+  repaired hulls and sections both; they are unlocked by the crashed ship**: "after you
+  find main crashed ship units. They activate after all 3 are found to put them together"
+  (the three buried sections: nose, cargo, engines; the base is the fourth and is never
+  lost), so the drones' first job is carrying those three to the base and assembling the
+  first ship; **they work within one biome only**, "working in one biome at a time promotes
+  flying and moving the ship to new areas". Left for the M4 spec: what "found" means
+  (detected, or dug out?); whether the hardest section (engines, about 45 down) should hold
+  a placed laser; where drones live once the ship flies away. The assistant's advice: the escort is the better game, and
   it is cheap if the robots rise **straight up** and wait under any ground until the player
   clears it (no pathfinding through diggable terrain); the deconstruct-in-place version is
   the fallback.
