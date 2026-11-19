@@ -23,7 +23,7 @@ Spec agreed by Joey 2026-11-18 with all ten decisions as recommended.
 | 8. Fusing | Done (2026-11-18). Joey: "I fused 3 grey into one green and it worked great" |
 | 9. Perks | Built (2026-11-18, late), after step 10 and the creatures. Checked by scripted runs and two stills. **Joey has not played it** |
 | 10. Zapper and stun | Built (2026-11-18), seen as stills and a scripted run. **Joey has not met one.** He judges it with the kids (decision 6: it can be cut) |
-| 11. Tuning and playtest | Not started |
+| 11. Tuning and playtest | **Playtest run 2026-11-19: the fun gate is passed** (see "Playtest with the kids, milestone 3"). The tuning it asked for is deliberately left for later, by Joey |
 
 **Step 1 (2026-11-18).** Nothing in the running game uses any of it yet.
 - `core/loot/rarity.gd` (`Rarity`: the five, power, pips, perk threshold, colour from
@@ -155,6 +155,42 @@ he agreed to the split: **"Lets do the [split], its sounds good for testing."**
   under the beam, flat on the ground, the burst with two gel drops, one gel left after the
   astronaut took the other. **Not seen:** the flicker, the fall, the burst moving, the blink.
   A flat Zapper lies under a level beam: the player has to aim down at it to finish it.
+
+**Playtest with the kids, milestone 3 (Joey, 2026-11-19).** "Play test went great!"
+- **Creatures:** "They loved the creatures and really wanted to collect them, but I said
+  that was later." (Milestone 7: befriending, pets, the Habitat.)
+- **Scan:** "They pressed scan on their own as they went adventuring." The worry recorded
+  with the pulse is answered.
+- **The ladder:** "They loved the idea of upgrading lasers to unlock new areas in the
+  [metroidvania] style."
+- **Too much, too soon:** "they got purple items within the first couple play sessions
+  which felt really powerful too early." He wants loot rates "formalized", but "after we
+  have more testing", and as part of "a longer discussion" about loot as a whole, because
+  ship upgrades will also be findable and "expand the findable loot". **Do not retune
+  unasked.** What feeds early purple today, for that discussion: the guaranteed purple
+  laser showpiece 60 to 100 tiles from the base; 3% of parts in rock and 14% in upper
+  hard rock are purple; a popped Lure can leave a blue; fusing 8 blues.
+- **Energy:** "They didn't run out of power very often as there was a lot of the blue
+  crystals that [refuelled] them. so we have to fine tune power crystals in the world."
+  The dials: `PlanetDef.glow_threshold` (0.3) and `glow_band` (how many there are; these
+  are world generation, so changing them resets every save), `Tunables.recharge_glow`
+  (30 a second standing beside one), `glow.tres` `energy` (150 when mined),
+  `glow_radius_tiles` (2). The last three reset nothing.
+- **Resources do not read as loot:** "the 3 resources that they find while digging don't
+  look distinctive enough to get them excited ... looked like garbage left over from
+  drilling and they [didn't] realize it was collectable till much later". For later, his
+  words; a colour or "a more defined look". (They are 6 px in the blueprint's own blue
+  and white; the debris a broken tile throws is the same colours.)
+- **New ideas, "a good idea we could use later":** "some type of explosive device they
+  could use to clear out a larger area of dirt and rock fast"; and **"slots under the
+  pack button they could add different devices to that could catch creatures, use a
+  [grenade-like] device, and more."** The bible's gadgets are milestone 8; a device bar
+  is new. In the roadmap.
+- **Against the spec's exit checks:** fun gate, passed. Reward rhythm, more than met
+  (too generous). The gate understood, yes. Persistence, passed on the iPhone
+  2026-11-18. **Not done:** frame rate on the oldest iPhone with 74 creatures, glints,
+  outlines and pickups (nobody has complained, nobody has measured); a real milestone 2
+  save migrating; the same loot on Mac and iOS; `tools/check.sh` on the Mac; the iPad.
 
 **Step 9, perks (2026-11-18, late).** Joey on the packs: "This is great lets go to perks".
 One perk a slot, on purple and orange parts (`SuitStats.has_perk`), seven in all.
@@ -784,14 +820,12 @@ the record, newest decisions last.
 **Milestone 2 is closed (2026-11-17)**, on the playtest recorded above its exit checks
 and Joey's agreement to close with the leftovers carried forward (listed under the exit
 checks table). **Milestone 3 is being built** (`docs/tech-spec-m3.md`, agreed 2026-11-18); see its step
-table at the top. **Every build step of milestone 3 but the last is done. Next is step 11: the tuning pass
-and the playtest with the kids, which Joey has not yet reported on. Ask how it went and
-what they made of SCAN, the locked parts and the creatures. Known gaps for step 11: the
-`LootTable` rates are not in the tuning panel (only the `Tunables` numbers are);
-`tools/check.sh` has not been run on the Mac since 2026-11-16; nothing built on
-2026-11-18 has been seen on an iPad; the bible has not been brought up to date with the
-day's decisions (the ladder, the pulse, fusing, seven slots, creatures that can be popped
-and that take resources).**
+table at the top. **Milestone 3 is built and its fun gate is passed (playtest 2026-11-19).** It is not
+formally closed: Joey has not said so, the device checks above are open, and the tuning
+the playtest asked for (loot rates, glow crystals) is his to schedule. **Start the next
+session by asking what he wants next.** The assistant's suggestion, given to him: make
+the three resources read as loot now (small, and the kids did not know they could be
+picked up), then choose between a balance pass and the milestone 4 spec.
 Offered and not done: a concept sheet of four biome skylines in two planet palettes with
 the loot colours beside them (`docs/roadmap.md`, "Decided during milestone 2"). After
 milestone 2 closes, the next piece of work is a technical spec, agreed before anything is

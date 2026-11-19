@@ -28,7 +28,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | --- | --- | --- | --- | --- |
 | 1 | Dig toy | Diggable wrap-around planet, astronaut, laser, touch controls, save, tuning panel | All of it | Yes |
 | 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | All of it; closed 2026-11-17 | Yes (`tech-spec-m2.md`) |
-| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); steps 1 to 10 of 11, with the hardness ladder, the scanner pulse and seven kinds of cave creature added on the way (2026-11-18); the tuning pass and the playtest (11) are left | Yes (`tech-spec-m3.md`) |
+| 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); steps 1 to 10 of 11, with the hardness ladder, the scanner pulse and seven kinds of cave creature added on the way (2026-11-18); the playtest passed the fun gate 2026-11-19; loot rates and glow crystals are still to tune | Yes (`tech-spec-m3.md`) |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
 | 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
 | 6 | Space | Asteroids, derelicts, second and third planets, spacewalks | Nothing | No |
@@ -64,6 +64,11 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | A ship that lands too fast breaks up into its hull sections ("That might be cool"); the bible's version is damage to one or two modules | 4, with repair |
 | The scanner as something pressed (Joey, 2026-11-18): a button sends out a visible pulse that lights up buried parts for a while, then needs pressing again; today glints simply show within range | Built in 3 (2026-11-18) |
 | A hardness ladder (Joey, 2026-11-18): every laser colour has ground it cannot cut, and only legendary cuts everything, so each laser is the key to the next level of parts | Built in 3 (2026-11-18); its particulars wait for his verdict |
+| Loot as a whole: how fast parts are found and upgraded, once ship upgrades are findable too (Joey, 2026-11-19: purple came "too early"; "a longer discussion") | Before 4's spec is agreed |
+| Glow crystals are so common that energy never runs short (playtest 2026-11-19) | 3's tuning, or with the loot discussion |
+| The three resources must look like something worth picking up (the kids took them for drilling debris) | 3, soon |
+| An explosive device to clear a larger area fast; a bar of device slots under the PACK button for it, a creature catcher "and more" (the kids, 2026-11-19; Joey: "a good idea we could use later") | New. The bible's gadgets are 8; catching creatures is 7 |
+| Collecting the creatures (the kids "really wanted to") | 7 |
 | A taller sky, to make the climb to space longer again | Any time: one number, plus cloud bands |
 | How biomes and planets are told apart (Joey asked 2026-11-17: new art in the same colours, or new colours per biome?). Advice given and accepted by Joey the same day ("all valid points and good recommendations"); a sample sheet was offered and not yet made: shape tells biomes apart (the bible's skyline per biome, plus ground pattern and decoration); each planet gets its own muted colour family; strong colours stay reserved for loot rarity, which the bible makes the one thing a young player reads by colour | 5 (biomes), 6 (planets) |
 | Engine power is the main ship upgrade: starter engines near 1,200 thrust (the ship strains and wallows), found engines pushing toward 3,200 and more (nimble, fun low down). Thrust for weight is the headline gauge; weight is the price of every module; drag belongs to the hull, not the player | 4 (Constructor and its gauges) |
