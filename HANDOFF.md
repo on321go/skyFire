@@ -217,7 +217,14 @@ starting point for the milestone 4 spec (a new conversation).**
   into a housing unit for transport." To settle in the M4 spec: which things count as
   "big" (hull sections? large modules?); how this sits with the bible's Sky Crane (M5) and
   rescue drone, which it resembles (the robots could be their small siblings, or replace
-  the crane on the home planet). The assistant's advice: the escort is the better game, and
+  the crane on the home planet). **Settled by Joey the same day:** "all ship parts count as
+  big, with the exception of the module upgrades that go inside", and "little robot like
+  drones that can levitate the parts are way better than the sky crane. We should replace
+  it." So: modules go in the pack; every other ship part (hull sections and anything else
+  structural) is carried by the drones; **the Sky Crane is dropped** (the bible's section 6
+  still describes it and is out of date). Left for the M4 spec: whether the drones also
+  move a whole repaired hull, or a hull only ever travels as sections; what unlocks the
+  drones; whether they work between biomes. The assistant's advice: the escort is the better game, and
   it is cheap if the robots rise **straight up** and wait under any ground until the player
   clears it (no pathfinding through diggable terrain); the deconstruct-in-place version is
   the fallback.

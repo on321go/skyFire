@@ -30,7 +30,7 @@ Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is
 | 2 | Launch toy | Separate scene: one ship, thrust, trajectory line, round planet from space, landing | All of it; closed 2026-11-17 | Yes (`tech-spec-m2.md`) |
 | 3 | Loot | Components in five rarities, pickups, pack, suit upgrades, depth gates, first hostile creature | A few pieces early (below); steps 1 to 10 of 11, with the hardness ladder, the scanner pulse and seven kinds of cave creature added on the way (2026-11-18); the playtest passed the fun gate 2026-11-19; loot rates and glow crystals are still to tune | Yes (`tech-spec-m3.md`) |
 | 4 | Wrecks and Constructor | Wreck generation, excavation, repair, the Constructor and its four gauges, walkable ship interior, modules | One slice early (below) | No |
-| 5 | One whole planet | Four biomes, hops, ship as base, Sky Crane, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
+| 5 | One whole planet | Four biomes, hops, ship as base, teleport pads, map, save slots. Joins digging to flight | Nothing | No |
 | 6 | Space | Asteroids, derelicts, second and third planets, spacewalks | Nothing | No |
 | 7 | Life | Creature generator, pets, Habitat, hybrids | Nothing | No |
 | 8 | Bases, gadgets, raids | Shipyard and modular hulls, ground bases, auto-miner, raids, alien parts | Nothing | No |
@@ -47,7 +47,7 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | Components that upgrade the ship; building a ship | 4 |
 | Repairing a dug-up hull | 4 |
 | Flying: launch, orbit, landing | 2, joined to the planet in 5 |
-| Moving hulls and big parts (Sky Crane) | 5 |
+| Moving hulls and big parts: little levitating robot drones, which replace the Sky Crane (Joey, 2026-11-19) | 4 |
 | Other planets, space | 6 |
 | Cutting hulls apart and welding them into new ships (Shipyard) | 8 |
 
@@ -70,7 +70,7 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | An explosive device to clear a larger area fast; a bar of device slots under the PACK button for it, a creature catcher "and more" (the kids, 2026-11-19; Joey: "a good idea we could use later") | New. The bible's gadgets are 8; catching creatures is 7 |
 | Collecting the creatures (the kids "really wanted to") | 7 |
 | Loot pace, decided 2026-11-19 (HANDOFF, "Loot and balance"): lasers placed not rolled, purple laser out of the starting area, orange off-world, glow crystals that run down and regrow, ship upgrades as pack loot with their own table, loot rates in the tuning panel | 4, first steps |
-| Big ship parts carried to the surface by little robots the player clears a path for (Joey, 2026-11-19); to square with the Sky Crane | 4 spec |
+| Every ship part except the modules fitted inside is "big" and is carried to the surface by little robot drones the player clears a path for; the Sky Crane is dropped (Joey, 2026-11-19) | 4 spec |
 | How a biome is defined and shown underground, where the skyline cannot be seen (Joey, 2026-11-19; first thoughts in HANDOFF) | 5, but 4's placed loot should allow for it |
 | A taller sky, to make the climb to space longer again | Any time: one number, plus cloud bands |
 | How biomes and planets are told apart (Joey asked 2026-11-17: new art in the same colours, or new colours per biome?). Advice given and accepted by Joey the same day ("all valid points and good recommendations"); a sample sheet was offered and not yet made: shape tells biomes apart (the bible's skyline per biome, plus ground pattern and decoration); each planet gets its own muted colour family; strong colours stay reserved for loot rarity, which the bible makes the one thing a young player reads by colour | 5 (biomes), 6 (planets) |
