@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it. --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --build opens the Constructor on a part-built ship. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it. --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -20,6 +20,7 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _build := false              # --build: modules in the store, some fitted, and the Constructor open at tick 60 with one selected
 var _yard := -1                  # --yard=T: at tick T all three sections are at the base (cargo and engines repaired), drones awake, ore in the ship
 var _assemble := -1              # --assemble=T: at tick T the nose is repaired too and ASSEMBLE is pressed; --dig=1 with it also clears the lit ground
 var _lift := &""                # --lift=ID: the drones are called to that section at tick 70, with him held beside it
@@ -73,6 +74,8 @@ func _initialize() -> void:
 			_yard = a.get_slice("=", 1).to_int()
 		if a.begins_with("--assemble="):
 			_assemble = a.get_slice("=", 1).to_int()
+		if a == "--build":
+			_build = true
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -155,6 +158,20 @@ func _physics_process(_d: float) -> bool:
 	if _assemble >= 0 and _tick == _assemble + 60 and _dig.y != -99999:
 		for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 			game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+	if _build and _tick == 60:
+		var store: PartStore = game.get("ship_parts")
+		for i in 9:
+			store.add(Item.make(Item.SHIP_TYPES[i % 3], i % 4), 1 + i % 3)
+		var built: Ship = game.get("ship")
+		built.fit(0, Item.make(&"engine", Rarity.COMMON))
+		built.fit(1, Item.make(&"engine", Rarity.UNCOMMON))
+		built.fit(3, Item.make(&"tank", Rarity.COMMON))
+		built.fit(4, Item.make(&"gyro", Rarity.RARE))
+		var con := _surf.get_node("Constructor")
+		con.call("toggle")
+		con.set("_sel_store", Vector2i(0, 2))
+		con.set("_sel_slot", 2)
+		con.call("_refresh")
 	if _hub and _tick == 60:
 		var pack: Pack = a.get("pack")
 		var suit: Suit = a.get("suit")

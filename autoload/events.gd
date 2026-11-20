@@ -24,6 +24,10 @@ signal section_lifted(index: int)
 signal section_moved(id: StringName)
 ## The crashed ship stands again, rebuilt by the drones.
 signal ship_assembled
+## BUILD was pressed at the rebuilt ship: the Constructor opens.
+signal constructor_requested
+## A module was fitted or removed.
+signal ship_changed
 ## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
 ## changes; `id` is empty when the player is not beside a section that still needs digging.
 @warning_ignore("unused_signal")

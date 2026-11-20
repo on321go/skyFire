@@ -71,6 +71,9 @@ var loot: LootGen:
 ## Saved, so nothing stolen is ever lost: going to the nest gives it back.
 var nests: Dictionary[String, Dictionary] = {}
 
+## The rebuilt ship: its hull and what is fitted in its slots (the Constructor). Saved.
+var ship := Ship.new(preload("res://data/ships/anvil.tres") as HullDef)
+
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 

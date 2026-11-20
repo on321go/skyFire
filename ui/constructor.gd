@@ -1,0 +1,289 @@
+class_name Constructor extends CanvasLayer
+## The Constructor (tech spec M4 section 6): the rebuilt ship's build screen, opened with
+## BUILD at the ship (the drones' button). On the left the hull and its slots: three for
+## engines (its three bells) and six open ones for tanks and gyros. On the right the ship's
+## store of modules, a count for every kind in every colour. Underneath, three gauges that
+## move as modules go in: Lift, Range, Handling, each a bar and a verdict in plain words.
+## Tap a module in the store (the first slot it fits is chosen for you) or tap a slot,
+## then FIT. Tap a fitted module, then REMOVE. No dragging. Nothing fitted ever makes the
+## ship worse (ShipStats), so there is no wrong move.
+## The world keeps running; Surface stops the astronaut's input while it is open. Esc or
+## gamepad B closes it.
+
+signal toggled(open: bool)
+
+const FONT_SIZE := 8
+const MARGIN := 6.0
+const SLOT := 22.0                       # a slot's frame
+const SLOT_GAP := 4.0
+const STORE_CELL := Vector2(26.0, 11.0)  # a count in the store
+const STORE_HEAD := 22.0                 # the row of pictograms over the counts
+const GAUGE_W := 96.0
+const HULL_SCALE := 0.6                  # the hull's picture is drawn this size, to leave room for its slots under it
+
+var player_id: int = 0
+var is_open: bool = false
+
+var _panel := Control.new()
+var _fit := Button.new()
+var _remove := Button.new()
+var _back := Button.new()
+var _sel_slot := -1                      # a slot of the ship, or -1
+var _sel_store := Vector2i(-1, -1)       # (index into Item.SHIP_TYPES, rarity), or (-1, -1)
+var _empty: Dictionary[StringName, Texture2D] = {}
+var _flight: FlightDef = preload("res://data/flight/launch_toy.tres")
+
+
+func _ready() -> void:
+	layer = 16
+	_panel.visible = false
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_panel.draw.connect(_draw_panel)
+	_panel.gui_input.connect(_on_panel_input)
+	add_child(_panel)
+	for b: Button in [_fit, _remove, _back]:
+		b.focus_mode = Control.FOCUS_NONE
+		SceneSwitch.dress(b)
+		_panel.add_child(b)
+	_back.text = "BACK"
+	_back.pressed.connect(toggle)
+	_fit.text = "FIT"
+	_fit.pressed.connect(_on_fit)
+	_remove.text = "REMOVE"
+	_remove.pressed.connect(_on_remove)
+	for type in Item.SHIP_TYPES:
+		_empty[type] = ImageTexture.create_from_image(ItemIconBuilder.build_image(type, Game.t.color_dim, Game.t.color_dim, Game.t.color_bg))
+	Events.constructor_requested.connect(func() -> void:
+		if not is_open:
+			toggle())
+	Game.scale_changed.connect(_layout)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+
+
+func toggle() -> void:
+	is_open = not is_open
+	_panel.visible = is_open
+	Game.pointer_over_ui = is_open
+	_sel_slot = -1
+	_sel_store = Vector2i(-1, -1)
+	_refresh()
+	toggled.emit(is_open)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_open and (event.is_action_pressed(&"ui_cancel") or event.is_action_pressed(&"hub")):
+		toggle()
+		get_viewport().set_input_as_handled()
+	elif is_open and event.is_action_pressed(&"ui_accept"):
+		if _fit.visible:
+			_on_fit()
+		elif _remove.visible:
+			_on_remove()
+		get_viewport().set_input_as_handled()
+
+
+# ---- what is selected ----
+
+func _store_item() -> Item:
+	if _sel_store.x < 0:
+		return null
+	var item := Item.make(Item.SHIP_TYPES[_sel_store.x], _sel_store.y)
+	return item if Game.ship_parts.count(item) > 0 else null
+
+
+func _on_fit() -> void:
+	var module := _store_item()
+	if module == null or not Game.ship.can_fit(_sel_slot, module) or not Game.ship_parts.take(module):
+		return
+	var old := Game.ship.fit(_sel_slot, module)
+	if old != null:
+		Game.ship_parts.add(old)                    # what was in the slot goes back into the store
+	Save.request_save()
+	Events.ship_changed.emit()
+	if _store_item() == null:
+		_sel_store = Vector2i(-1, -1)
+	_refresh()
+
+
+func _on_remove() -> void:
+	var old := Game.ship.remove(_sel_slot)
+	if old == null:
+		return
+	Game.ship_parts.add(old)
+	Save.request_save()
+	Events.ship_changed.emit()
+	_refresh()
+
+
+func _refresh() -> void:
+	var module := _store_item()
+	_fit.visible = module != null and Game.ship.can_fit(_sel_slot, module)
+	_remove.visible = not _fit.visible and Game.ship.item(_sel_slot) != null
+	_layout()
+	_panel.queue_redraw()
+
+
+# ---- layout ----
+
+func _left() -> float:
+	return Game.safe_inset().x + MARGIN
+
+
+func _top() -> float:
+	return Game.safe_inset().y + MARGIN
+
+
+## Slots 0 to 2 (engines) in a row; the six open ones in two rows of three under them.
+func _slot_rect(index: int) -> Rect2:
+	var at := Vector2(_left() + 4.0, _top() + 165.0)
+	var step := SLOT + SLOT_GAP
+	if Game.ship.hull.is_engine_slot(index):
+		return Rect2(at + Vector2(index * step, 0.0), Vector2(SLOT, SLOT))
+	var i := index - Game.ship.hull.engine_slots
+	return Rect2(at + Vector2(96.0 + (i % 3) * step, floorf(i / 3.0) * step - step * 0.5), Vector2(SLOT, SLOT))
+
+
+func _store_at() -> Vector2:
+	return Vector2(get_viewport().get_visible_rect().size.x * 0.5 + 34.0, _top() + 30.0)
+
+
+func _store_rect(kind: int, rarity: int) -> Rect2:
+	return Rect2(_store_at() + Vector2(kind * STORE_CELL.x, STORE_HEAD + rarity * STORE_CELL.y), STORE_CELL)
+
+
+func _layout() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var min_size := Hub.BUTTON_MM * Game.px_per_mm
+	for b: Button in [_fit, _remove, _back]:
+		b.custom_minimum_size = min_size
+		b.size = Vector2.ZERO
+	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
+	_fit.position = Vector2(view.x - MARGIN - _fit.size.x, view.y - MARGIN - _fit.size.y)
+	_remove.position = Vector2(view.x - MARGIN - _remove.size.x, view.y - MARGIN - _remove.size.y)
+
+
+func _on_panel_input(event: InputEvent) -> void:
+	var press := false
+	var at := Vector2.ZERO
+	if event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		press = true
+		at = (event as InputEventMouseButton).position
+	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		press = true
+		at = (event as InputEventScreenTouch).position
+	if not press:
+		return
+	for i in Game.ship.hull.slot_count():
+		if _slot_rect(i).grow(2.0).has_point(at):
+			_sel_slot = i
+			var module := _store_item()
+			if module != null and not Game.ship.can_fit(i, module):
+				_sel_store = Vector2i(-1, -1)        # that module does not go in this slot
+			_refresh()
+			return
+	for kind in Item.SHIP_TYPES.size():
+		for r in Rarity.COUNT:
+			var item := Item.make(Item.SHIP_TYPES[kind], r)
+			if _store_rect(kind, r).has_point(at) and Game.ship_parts.count(item) > 0:
+				_sel_store = Vector2i(kind, r)
+				if not Game.ship.can_fit(_sel_slot, item):
+					_sel_slot = _slot_for(item)      # the first slot it fits: an empty one if there is one
+				_refresh()
+				return
+
+
+## The slot a module would go in: the first empty one that takes it, else the one of its
+## kind's slots holding the weakest module, else -1.
+func _slot_for(module: Item) -> int:
+	var weakest := -1
+	for i in Game.ship.hull.slot_count():
+		if not Game.ship.can_fit(i, module):
+			continue
+		var there := Game.ship.item(i)
+		if there == null:
+			return i
+		if weakest < 0 or there.rarity < Game.ship.item(weakest).rarity:
+			weakest = i
+	return weakest
+
+
+# ---- drawing ----
+
+func _draw_panel() -> void:
+	var t := Game.t
+	var view := get_viewport().get_visible_rect().size
+	var font := ThemeDB.fallback_font
+	var ship := Game.ship
+	_panel.draw_rect(Rect2(Vector2.ZERO, view), Color(t.color_bg, 0.95))
+	var left := _left()
+	var top := _top()
+	_panel.draw_string(font, Vector2(left, top + 7.0), "BUILD: %s" % ship.hull.title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	# the hull
+	var hull := ArtProvider.ship_texture()
+	var hull_size := hull.get_size() * HULL_SCALE
+	_panel.draw_texture_rect(hull, Rect2(Vector2(left + (view.x * 0.5 - left - hull_size.x) * 0.5, top + 12.0), hull_size), false)
+	# its slots
+	var dim_label := t.color_dim.lightened(0.3)
+	_panel.draw_string(font, _slot_rect(0).position + Vector2(0.0, -3.0), "ENGINES", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	_panel.draw_string(font, _slot_rect(ship.hull.engine_slots).position + Vector2(0.0, -3.0), "TANKS AND GYROS", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	var module := _store_item()
+	for i in ship.hull.slot_count():
+		var r := _slot_rect(i)
+		var there := ship.item(i)
+		var icon_at := r.position + Vector2(2.0, 2.0)
+		if there != null:
+			_panel.draw_texture(ArtProvider.item_icon(there), icon_at)
+		else:
+			_panel.draw_texture(_empty[&"engine"] if ship.hull.is_engine_slot(i) else _empty[&"tank"], icon_at, Color(1.0, 1.0, 1.0, 0.45))
+		if i == _sel_slot:
+			_panel.draw_rect(r, t.color_astronaut, false, 1.0)
+		elif module != null and ship.can_fit(i, module):
+			_panel.draw_rect(r, Color(t.color_line, 0.6), false, 1.0)       # where the chosen module could go
+	# the store
+	var store := _store_at()
+	_panel.draw_string(font, Vector2(store.x, store.y - 4.0), "MODULES IN THE SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	var any := false
+	for kind in Item.SHIP_TYPES.size():
+		_panel.draw_texture(_empty[Item.SHIP_TYPES[kind]], Vector2(_store_rect(kind, 0).position.x + 4.0, store.y + 1.0))
+		for r in Rarity.COUNT:
+			var cell := _store_rect(kind, r)
+			var n := Game.ship_parts.count(Item.make(Item.SHIP_TYPES[kind], r))
+			var rc := Rarity.color(t, r)
+			any = any or n > 0
+			if n == 0:
+				_panel.draw_rect(Rect2(cell.get_center() - Vector2.ONE, Vector2(2.0, 2.0)), Color(rc, 0.3))
+			else:
+				var label := str(n)
+				var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
+				_panel.draw_string(font, Vector2(cell.get_center().x - w * 0.5, cell.end.y - 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, rc)
+			if Vector2i(kind, r) == _sel_store:
+				_panel.draw_rect(cell.grow(-0.5), t.color_astronaut, false, 1.0)
+	if not any:
+		_panel.draw_string(font, Vector2(store.x, _store_rect(0, Rarity.COUNT).position.y + 10.0), "NONE YET: THEY ARE IN THE GROUND", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	# the selected module's line, or the selected slot's
+	var shown: Item = module if module != null else ship.item(_sel_slot)
+	var line_at := Vector2(store.x, _store_rect(0, Rarity.COUNT).position.y + 22.0)
+	if shown != null:
+		var def: ComponentDef = Game.component_defs[shown.type]
+		_panel.draw_texture(ArtProvider.item_icon(shown), line_at)
+		_panel.draw_string(font, line_at + Vector2(22.0, 7.0), "%s %s" % [Rarity.NAMES[shown.rarity], def.title], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, Rarity.color(t, shown.rarity))
+		_panel.draw_string(font, line_at + Vector2(22.0, 16.0), def.effect_text(shown.rarity), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+	elif _sel_slot >= 0:
+		_panel.draw_string(font, line_at + Vector2(0.0, 7.0), "EMPTY. PICK A MODULE ABOVE", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	# the gauges
+	var stats := ShipStats.from(ship, Game.component_defs, _flight)
+	var gauges: Array = [
+		["LIFT", stats.lift / 8.0, stats.lift_word(), ShipStats.LIFT_WELL / 8.0],
+		["RANGE", stats.burn_s / 400.0, stats.range_word(), ShipStats.BURN_BACK_S / 400.0],
+		["HANDLING", stats.turn / 14.0, stats.handling_word(), ShipStats.TURN_NIMBLE / 14.0]]
+	for i in gauges.size():
+		var at := Vector2(left + 4.0, view.y - MARGIN - 44.0 + i * 14.0)
+		_panel.draw_string(font, at + Vector2(0.0, 7.0), gauges[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		var bar := Rect2(at + Vector2(48.0, 1.0), Vector2(GAUGE_W, 7.0))
+		_panel.draw_rect(bar, t.color_line, false, 1.0)
+		_panel.draw_rect(Rect2(bar.position + Vector2(1.0, 1.0), Vector2((bar.size.x - 2.0) * clampf(float(gauges[i][1]), 0.0, 1.0), bar.size.y - 2.0)), t.color_line)
+		var mark := bar.position.x + bar.size.x * float(gauges[i][3])           # where the next word begins
+		_panel.draw_line(Vector2(mark, bar.position.y - 1.0), Vector2(mark, bar.end.y + 1.0), t.color_astronaut, 1.0)
+		_panel.draw_string(font, at + Vector2(48.0 + GAUGE_W + 6.0, 7.0), gauges[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)

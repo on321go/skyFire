@@ -46,6 +46,7 @@ var _tileset: TileSet
 var _wrecks: Array[WreckArt] = []
 var _ship: WreckArt                    # the whole ship where it is assembled; drawn only once it is
 var _ship_only: Array[WreckArt] = []
+var _ship_tex: Texture2D               # the whole ship's picture, for the Constructor
 
 
 func _ready() -> void:
@@ -111,7 +112,9 @@ func _build_wrecks() -> void:
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
 	var whole := ShipSpecs.anvil()
 	var fp := ShipSpecs.footprint(whole)
-	_ship = _add_art(whole, HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400),
+	var whole_img := HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400)
+	_ship_tex = ImageTexture.create_from_image(whole_img)
+	_ship = _add_art(whole, whole_img,
 			placements.size() + 1, Structures.ship_cell(placements[0]), fp["size"], fp["solid"], 0, false)
 	_ship_only = [_ship]
 
@@ -158,6 +161,11 @@ func _add_art(spec: Dictionary, img: Image, source: int, cell: Vector2i, fp_size
 				td.add_collision_polygon(0)
 				td.set_collision_polygon_points(0, 0, box)
 	return art
+
+
+## The whole ship's picture.
+func ship_texture() -> Texture2D:
+	return _ship_tex
 
 
 ## A hull section's whole picture, upright as the ship's plan has it (not as it lies).

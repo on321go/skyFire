@@ -40,7 +40,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 13. Module definitions and icons (part 4C) | Done (2026-11-19). Joey: "Icons work frame is fine" |
 | 14. Ship model | Done (2026-11-19), **rebuilt 2026-11-20 on Joey's word: a bare hull flies, modules only add** (below). By tests; nothing to see |
 | 15. Modules in the ground | Built (2026-11-20), seen as one still of the hub. **Joey has not played it** |
-| 16. Constructor screen | **Next** |
+| 16. Constructor screen | Built (2026-11-20), seen as stills. **Joey has not used it** |
+| 17. Fly what you built | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -56,6 +57,40 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Joey on step 15 (2026-11-20):** the numbers "sound a little low for space ship
+modules. I wouldn't mind having as many of them as suit module upgrades, but in testing I
+found 2 green space ship upgrades within the first couple minutes, so we can test it and
+see." **The rate is left at one in 600 on his word; raising it is the Modules page's four
+sliders (160 to 220 would match the suit's).** So he has dug modules up in play.
+
+**Step 16, the Constructor (2026-11-20).**
+- **BUILD:** at the rebuilt ship (within `recharge_radius_px` of the old base's middle) the
+  drones' button reads BUILD (`Drones.button_state`, `do` `&"build"`,
+  `Events.constructor_requested`).
+- `ui/constructor.gd` (`Constructor`, a script-only CanvasLayer in `surface.tscn`): the
+  hull's picture (`ArtProvider.ship_texture()`, at 0.6); under it three ENGINES slots and
+  six TANKS AND GYROS slots; on the right MODULES IN THE SHIP, a count for each kind in
+  each colour; the selected module's name and line; at the bottom **LIFT, RANGE and
+  HANDLING**, each a bar with a tick where the next word begins and the verdict beside it;
+  FIT or REMOVE bottom-right, BACK top-right. **Tap a module in the store and the first
+  slot it fits is chosen** (an empty one, else the one holding the weakest); slots it
+  could go in are outlined. FIT takes it from the store and puts back what was there;
+  REMOVE returns a fitted module to the store. Enter or gamepad A does whichever button
+  shows; Esc, B or Tab closes. **No stepping through slots with arrows or a d-pad yet.**
+- `Game.ship` (a `Ship` on the Anvil hull), saved as `ship` in `meta.json` (the version
+  is still 3; absent means nothing fitted), cleared by `Save.wipe()`. `Events.ship_changed`.
+- The world keeps running behind it; `Surface` stops the astronaut's input as for the hub.
+- **Not built from the spec:** a lit bell drawn on the hull for each engine fitted; the
+  starting kit (withdrawn).
+- `shot_surface.gd --build`.
+- **Seen as stills:** the screen with two engines, a tank and a gyro fitted, a blue engine
+  chosen in the store and the third engine slot picked for it, "RARE ENGINE / THRUST
+  +1050", the gauges reading FLIES WELL, SPACE, NIMBLE, FIT showing. Everything reads at
+  8 px. **Not seen or tried:** the BUILD button at the ship; a tap on anything; FIT and
+  REMOVE by hand; the empty-store line; the slots' final position (moved down a few px
+  after the last still, so the label clears the hull's bells); a save and load of a
+  fitted ship; a phone, where the store's counts (26 x 11 px) are small.
 
 **Joey on the rebuilt model (2026-11-20): "Yes, your version looks great. I agree that
 space is going to be weird, but we will test it and come up with a solution."**

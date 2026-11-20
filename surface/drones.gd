@@ -203,7 +203,11 @@ func call_state(player: Astronaut) -> Dictionary:
 ## yard's business (repair the next delivered part, then assemble); elsewhere, a call.
 func button_state(player: Astronaut) -> Dictionary:
 	var none := {"show": false, "text": "", "ok": false, "do": &"", "arg": null}
-	if not awake or assembling or Game.ship_assembled():
+	if Game.ship_assembled():                        # the rebuilt ship: BUILD opens the Constructor
+		if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
+			return {"show": true, "text": "BUILD", "ok": true, "do": &"build", "arg": null}
+		return none
+	if not awake or assembling:
 		return none
 	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
 		for id in HANG_ORDER:
@@ -237,6 +241,9 @@ func press(what: StringName, arg: Variant) -> bool:
 			return repair(StringName(arg))
 		&"assemble":
 			return start_assembly()
+		&"build":
+			Events.constructor_requested.emit()
+			return true
 	return false
 
 

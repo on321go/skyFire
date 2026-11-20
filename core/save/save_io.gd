@@ -8,6 +8,7 @@ class_name SaveIO
 ##                 "ship_parts": { "laser:2": 4 },    and its components (PartStore.to_data(); absent in early version 2 saves)
 ##                 "nests": { "53,61": { "ore": 15 } },    what Magpies have taken, by nest (absent in early version 2 saves)
 ##                 "sections": { "cargo": { "stage": 2, "rise": 3.5 } },   SectionState.to_data(): where each buried section has got to (version 3)
+##                 "ship": { "hull": "anvil", "slots": [["engine", 0], null, ...] },   Ship.to_data(): what is fitted (absent in early version 3 saves)
 ##                 "beacons": [ [1121, 30] ],                               and the beacons left where one was lifted
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
 ##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
