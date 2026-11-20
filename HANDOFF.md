@@ -50,6 +50,25 @@ the bigger one is a little larger than the helmet.)
 at the main ship part floating but they dont do anything yet." He asked whether he needed
 to reset: no. He has not said whether the waking scene played or how they look.
 
+**Joey played step 11 (2026-11-19): the cargo came home, the nose did not, and then no
+button at the engines.** "The first part moved to the main ship part. But when I tried to
+move the nose section the drones came but didnt actually move it. they just stayed at the
+nose section. Then I went to the engine part and I didnt get the call drone button."
+- **Cause (reproduced in a still, seed 1):** the nose lies the other side of the ring's
+  seam from the base. The drones flew the short way round, so their x ran past the end of
+  the ring, and "have they arrived" measured plain distance: a whole ring away, for ever.
+  The job never left GOING. The cargo is on the base's own side, which is why it worked
+  and why the smoke test (cargo only) passed. **Fixed:** arrival is measured the short
+  way round and a drone's and a load's x are kept on the ring. **The smoke test now lifts
+  the cargo and then the nose** (60 ore left of 100, two beacons).
+- **And the missing button** was the same stuck job: the button was hidden while any job
+  ran. **Changed:** until a part is actually lifted (GOING, STANDING) the drones can be
+  called to a different section; only a part in the beam is seen through.
+- A stuck job is not saved: his game needs nothing but the new build.
+- **Lesson for this file:** anything in `surface/` that compares two x positions must go
+  the short way round (`Game.ring_distance`, `Drones._ring_dx`); seed 1's base sits right
+  at the seam, so half of everything near the start is across it.
+
 **A lift costs ore, not gel (Joey, 2026-11-19, on reading step 11):** "Can we change the
 resource to something easier to get. I dont wanna search for creatures to kill. Lets make
 it one of the easier resources to get." `Tunables.lift_ore` (20; the amount is the

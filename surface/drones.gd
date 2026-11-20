@@ -5,7 +5,8 @@ class_name Drones extends Node2D
 ## then on hover round it, their dock. One node moves and draws them all.
 ##
 ## Called to a dug-out section (the CALL DRONES button, CallButton), some of them fly to
-## it, straight through anything: they are small and they hover. One job at a time:
+## it, straight through anything: they are small and they hover. One job at a time (until a
+## part is actually lifted they can be called away to another):
 ##   GOING      on their way
 ##   STANDING   the part is carried at its narrowest (LiftPath), so it must first be stood
 ##              up where it lies: they wait over it and light the ground in the way
@@ -144,14 +145,14 @@ func _wake(with_scene: bool) -> void:
 ## send them to (-1: no button), "text", "ok": whether a press does anything}.
 func call_state(player: Astronaut) -> Dictionary:
 	var none := {"index": -1, "text": "", "ok": false}
-	if not awake or job != null:
-		return none
+	if not awake or (job != null and job.phase > Phase.STANDING):
+		return none                                  # a part in the beam is seen through; until then they can be called elsewhere
 	var t := Game.t
 	var st := Game.edits.sampler.structures
 	var cell := WorldCoords.px_to_cell(player.position)
 	var best := -1
 	for i in range(1, st.placements.size()):
-		if Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles \
+		if (job == null or job.index != i) and Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles \
 				and (best < 0 or st.distance_to(i, cell) < st.distance_to(best, cell)):
 			best = i
 	if best < 0:
@@ -168,7 +169,7 @@ func call_state(player: Astronaut) -> Dictionary:
 ## Sends them to section `index` (as call_state gave it). False if they cannot go.
 func call_to(index: int) -> bool:
 	var st := Game.edits.sampler.structures
-	if not awake or job != null or index < 1 or index >= st.placements.size() \
+	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or index < 1 or index >= st.placements.size() \
 			or Game.sections.stage(st.placements[index].id) != SectionState.DUG_OUT:
 		return false
 	_begin(index, Phase.GOING, 0.0)
@@ -202,7 +203,8 @@ func _work(delta: float) -> void:
 		Phase.GOING:
 			var there := true
 			for d in list:
-				there = there and (d.slot < 0 or d.pos.distance_to(_goal(d)) <= ARRIVED_PX)
+				var goal := _goal(d)                   # the short way round: the base and the part may be either side of the seam
+				there = there and (d.slot < 0 or Vector2(_ring_dx(goal.x, d.pos.x), goal.y - d.pos.y).length() <= ARRIVED_PX)
 			if there:
 				job.phase = Phase.STANDING
 		Phase.STANDING:
@@ -237,12 +239,12 @@ func _work(delta: float) -> void:
 		Phase.CRUISING:
 			var dx := _ring_dx(hang_px(job.id).x, job.pos.x)
 			var step := t.drone_carry_speed_tiles * tile * delta
-			job.pos.x += clampf(dx, -step, step)
+			job.pos.x = fposmod(job.pos.x + clampf(dx, -step, step), float(Game.planet.ring_px()))
 			if absf(dx) <= step:
 				job.phase = Phase.LOWERING
 		Phase.LOWERING:
 			var hang := hang_px(job.id)
-			job.pos.x += _ring_dx(hang.x, job.pos.x)
+			job.pos.x = fposmod(job.pos.x + _ring_dx(hang.x, job.pos.x), float(Game.planet.ring_px()))
 			job.pos.y = move_toward(job.pos.y, hang.y, t.drone_carry_speed_tiles * tile * 0.6 * delta)
 			if is_equal_approx(job.pos.y, hang.y):
 				_deliver()
@@ -341,6 +343,7 @@ func _fly(d: Drone, goal: Vector2, delta: float) -> void:
 	if dist < 0.01:
 		return
 	d.pos += to / dist * minf(dist, clampf(dist * DRONE_EASE, 30.0, DRONE_SPEED) * delta)
+	d.pos.x = fposmod(d.pos.x, float(Game.planet.ring_px()))
 
 
 ## The short way round the ring from `from` to `to`, in px (signed).

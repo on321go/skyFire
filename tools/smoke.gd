@@ -16,6 +16,7 @@ var _stage := 0
 var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
+var _nose_called := false
 
 const WAIT_MS := 20000        # worker threads run in real time; headless ticks do not
 
@@ -123,18 +124,24 @@ func _physics_process(_delta: float) -> bool:
 	elif _stage == 3:                       # the drones carry the cargo section home (M4 step 11)
 		var sections := _game.get("sections") as SectionState
 		_lift_ticks += 1
-		if sections.stage(&"cargo") == SectionState.AT_BASE:
+		if sections.stage(&"cargo") == SectionState.AT_BASE and not _nose_called:
+			# then the nose, which in seed 1 lies the other side of the ring's seam from the base
+			_nose_called = true
+			if not bool(_surf.get_node("Drones").call("call_to", _index_of(&"nose"))):
+				printerr("smoke: the drones would not be called to the nose")
+				_bad += 1
+		if sections.stage(&"cargo") == SectionState.AT_BASE and sections.stage(&"nose") == SectionState.AT_BASE:
 			var cargo := (_game.get("edits") as WorldEdits).sampler.structures.find(&"cargo")
 			var gone := int(_game.call("tile", cargo.cell + cargo.size / 2)) == WorldGen.Tile.AIR
 			var ore_left := int((_game.get("stored") as Dictionary).get(&"ore", 0))
-			print("smoke: the drones carried the cargo home in %d ticks; its tiles are %s; %d ore left of 100; %d beacon" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
-			if not gone or ore_left != 100 - (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 1:
-				printerr("smoke: the lift did not leave the world as it should")
+			print("smoke: the drones carried the cargo and the nose home in %d ticks; the cargo's tiles are %s; %d ore left of 100; %d beacons" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
+			if not gone or ore_left != 100 - 2 * (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 2:
+				printerr("smoke: the lifts did not leave the world as they should")
 				_bad += 1
 			quit(mini(_bad, 125))
 			return true
-		if _lift_ticks > 6000:
-			printerr("smoke: the cargo did not reach the base (stage %s, drones %s)" % [SectionState.NAMES[sections.stage(&"cargo")], _surf.get_node("Drones").get("job")])
+		if _lift_ticks > 9000:
+			printerr("smoke: the parts did not reach the base (cargo %s, nose %s)" % [SectionState.NAMES[sections.stage(&"cargo")], SectionState.NAMES[sections.stage(&"nose")]])
 			quit(1)
 			return true
 		return false
@@ -153,10 +160,7 @@ func _start_lift() -> void:
 	for id: StringName in [&"nose", &"cargo", &"engines"]:
 		sections.advance(id, SectionState.DUG_OUT)
 	var st := (_game.get("edits") as WorldEdits).sampler.structures
-	var index := 0
-	for i in st.placements.size():
-		if st.placements[i].id == &"cargo":
-			index = i
+	var index := _index_of(&"cargo")
 	var cargo := st.placements[index]
 	var rect := LiftPath.start_rect(cargo.cell, cargo.size)
 	for y in range(-40, rect.end.y):
@@ -169,6 +173,14 @@ func _start_lift() -> void:
 	if not bool(drones.call("call_to", index)):
 		printerr("smoke: the drones would not be called to the cargo")
 		_bad += 1
+
+
+func _index_of(id: StringName) -> int:
+	var st := (_game.get("edits") as WorldEdits).sampler.structures
+	for i in st.placements.size():
+		if st.placements[i].id == id:
+			return i
+	return -1
 
 
 func _next_stage() -> void:
