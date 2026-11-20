@@ -34,7 +34,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 7. Drone concept sheet (part 4B) | Done (2026-11-19). **Joey picked A, the Pod, bigger** |
 | 8. Section state and save version 3 | Done (2026-11-19), by tests. Nothing to see |
 | 9. Waking and the dock | Done (2026-11-19), seen as three stills. **Joey has not seen it; it cannot be reached in play without digging out all three sections** |
-| 10. Lift path | **Next** |
+| 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
+| 11. The lift | **Next: the first drone work that can be played** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -43,6 +44,20 @@ drawing is the drone to build at step 9 (it is only in `tools/drone_concepts.gd`
 B, C and D are liked and unused. The beam stays as drawn. (The assistant had told him the
 first A was "about half his helmet"; on the sheet it is nearer the helmet's own size, and
 the bigger one is a little larger than the helmet.)
+
+**Step 10, the lift path (2026-11-19).** `core/world/lift_path.gd` (`LiftPath`, pure;
+the world is asked through a `Callable(cell) -> bool`). `carry(size)`: a part is carried
+at its narrowest (engines 12 x 2 go up on end, 2 wide; nose 12 x 4 on its side, 4 wide;
+cargo 4 x 4 as it is). `start_rect()`: where it stands before rising, centred on where it
+lies with its foot on the bottom row. `blocked(rect, look_rows)`: the solid cells inside
+the part's rectangle and in the rows over it, lowest first (what the drones will light).
+`fits`, `room`, `may_rise(rect, clearance, cap, top_row)` (the open rows over it less the
+row kept clear under a roof; free once there is open sky over it), `open_sky`.
+`tests/test_lift_path.gd`. **A thing the spec did not say, decided here:** because the
+part is carried turned, it first has to be **stood up where it lies**, and the ground
+inside that upright rectangle is in the way like any other. For the engines lying flat
+that is a column 2 wide and 10 tall over their middle before they move at all. So step
+11 keeps a section as tiles until that rectangle is clear, and only then lifts it out.
 
 **Step 9, the drones wake (2026-11-19).**
 - `art/drone_builder.gd` (`DroneBuilder`: the bigger Pod, 13 x 12, two frames, eye open and
