@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 6 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 7 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -100,12 +100,36 @@ everything to go ok. I think we need to go over parts and ship construction a li
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
-**Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played,
-and step 6 (generators) is built. Next: step 7, the dig map** (a MAP button beside PACK, M
-on the keyboard: the planet as a ring as the flight's planet view draws it, with the
-player, the base or ship, the fabricator, each generator, and each found part not yet
-lifted, at their true place and depth: `docs/tech-spec-m4d.md` section 4). Then step 8,
-the hull sheets, version 5.
+**Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
+piece 4D-2 (steps 6 and 7, generators and the dig map) is built and not yet played. Next:
+step 8, the hull sheets, version 5** (`tools/ship_concepts.gd`: A, B, C, G, H and O on
+their tails, belly bells off, a third back thruster where there are two, M's side
+thrusters off: `docs/tech-spec-m4d.md` section 5; Joey accepts the sheets). Then 4D-4,
+free placing, steps 9 to 11.
+
+**4D step 7, the dig map (2026-11-20).** `ui/dig_map.gd` (`DigMap`, a script-only
+CanvasLayer in `surface.tscn`). **A MAP button left of PACK** (M; Back on a gamepad;
+hidden while any screen is open). The planet as a ring with **the base at the top**: the
+ground line sampled every 4 tiles (generation's line, not what has been dug), rock down
+to a bedrock circle, three faint rings at `layer_depths`. Markers at their true place
+round the ring and depth: YOU (a dot in a beating ring), BASE or SHIP (a wedge; nothing
+on a bare pad), FABRICATOR (a box), GENERATOR (a small box with a blinking lamp), SHIP
+PART (a hollow diamond: a section not yet lifted that is dug out or has hull showing,
+`WorldEdits.section_showing`, so it survives a reload). A legend bottom left lists only
+what is on the map. Any tap or key closes it; the astronaut's input is off while it is
+open; the world runs on.
+- **Depth is not to scale and cannot be:** the planet is 320 tiles deep and only 194 in
+  radius. Rows run evenly from 104 px out (row 0) to 26 px (bedrock).
+- **It is a small map of a big ring:** half a pixel a tile round the rim, so the base, the
+  fabricator and the player sit on top of one another at the start, and all three
+  sections are within the top sixth. It orients; it does not navigate. A zoomed local
+  view is the obvious next thing if he wants more from it.
+- **One part shows from the first second on seed 1:** the nose's top sticks out of the
+  ground, so by the rule it is found. Left as the rule gives it.
+- **Seen as stills** (`debug_out/map_0` to `map_3`; `shot_surface.gd --map=T`, with
+  `--found=ID`, `--wake` or `--yard`): the button; the map at the start; with the
+  fabricator and three found parts; with three generators. **Not seen or pressed by
+  anyone;** not checked on a phone's size.
 
 **Joey played the fabricator (2026-11-20, step 5): "The fabricator system and ship
 building animation was fantastic! Lets continue."** No other notes, so the hilltop site,
