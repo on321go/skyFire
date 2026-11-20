@@ -35,7 +35,7 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 8. Section state and save version 3 | Done (2026-11-19), by tests. Nothing to see |
 | 9. Waking and the dock | Done (2026-11-19), seen as three stills. **Joey has not seen it; it cannot be reached in play without digging out all three sections** |
 | 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
-| 11. The lift | Built (2026-11-19): a scripted lift in the smoke test, three stills of the engines. **Joey has not played it** |
+| 11. The lift | Done (2026-11-19). **Played by Joey: all three parts carried to the base** (after the seam fix below) |
 | 12. Beacons, yard, repair, assembly | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
@@ -49,6 +49,11 @@ the bigger one is a little larger than the helmet.)
 **Joey saw the drones in play (2026-11-19):** "I uncovered all 3 parts and see the drones
 at the main ship part floating but they dont do anything yet." He asked whether he needed
 to reset: no. He has not said whether the waking scene played or how they look.
+
+**Joey after the seam fix (2026-11-19): "that worked great and all the parts are now at
+the base location."** So all three sections have been lifted and carried home in play, on
+his own save, with no reset: step 11 is played and accepted. He has not yet said how the
+lamp, the beam, the rise or the three parts hanging over the base look; asked.
 
 **Joey played step 11 (2026-11-19): the cargo came home, the nose did not, and then no
 button at the engines.** "The first part moved to the main ship part. But when I tried to
