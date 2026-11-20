@@ -54,6 +54,18 @@ to reset: no. He has not said whether the waking scene played or how they look.
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
 
+**Joey at the yard (2026-11-19, with a screenshot of the hub): "It seems like I am not
+able to use ore that is stashed in the ship ... It shows I have enough but when I go to
+repair I still need 60 ore."** Not a bug in the paying: his hub read ore 0 (SHIP 35), ice
+0 (SHIP 188); the engines cost 60 ore and 20 ice, and he had taken the 188 (ice, the
+second icon) for ore. Repairs do draw on the ship's store. **What was wrong was the
+wording:** the greyed button gave the whole price, not what was missing. It now reads
+**ENGINES NEEDS / 25 MORE ORE** (only the resources that are short, and by how much).
+**Still true and worth fixing when he wants it:** the four resource icons in the hub and
+on the HUD have no names, and he could not tell ore from ice. His screenshot also shows
+the hub working on his Mac at 3/3 with every suit slot green: the first picture of the
+real game the assistant has seen.
+
 **Step 12, beacons, the yard, repair, assembly (2026-11-19).**
 - **Beacons** are drawn (in `Drones._draw`) at `Game.sections.beacons`: a small lit
   diamond with a slow ring, at the middle of where a part lay. The recharge and unload

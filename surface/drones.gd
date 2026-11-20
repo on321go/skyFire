@@ -210,12 +210,16 @@ func button_state(player: Astronaut) -> Dictionary:
 			if Game.sections.stage(id) == SectionState.AT_BASE:
 				var cost := Game.t.repair_cost(id)
 				var words := ""
-				var can := true
+				var short := ""                          # what the ship's store still lacks: "25 MORE ORE"
 				for kind: StringName in cost:
 					words += "%s%d %s" % ["" if words == "" else " ", cost[kind], String(kind).to_upper()]
-					can = can and int(Game.stored.get(kind, 0)) >= cost[kind]
+					var lack := cost[kind] - int(Game.stored.get(kind, 0))
+					if lack > 0:
+						short += "%s%d MORE %s" % ["" if short == "" else " ", lack, String(kind).to_upper()]
 				var name := String(id).to_upper()
-				return {"show": true, "text": ("REPAIR %s\n%s" if can else "%s NEEDS\n%s") % [name, words], "ok": can, "do": &"repair", "arg": id}
+				if short != "":
+					return {"show": true, "text": "%s NEEDS\n%s" % [name, short], "ok": false, "do": &"repair", "arg": id}
+				return {"show": true, "text": "REPAIR %s\n%s" % [name, words], "ok": true, "do": &"repair", "arg": id}
 		if Game.sections.all(_ids, SectionState.REPAIRED):
 			return {"show": true, "text": "ASSEMBLE SHIP", "ok": true, "do": &"assemble", "arg": null}
 	var state := call_state(player)
