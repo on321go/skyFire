@@ -201,3 +201,30 @@ func test_distance_to() -> void:
 	eq(st.distance_to(0, Vector2i(ring - 4, y)), 1, "one tile west, across the seam")
 	eq(st.distance_to(0, Vector2i(10, y - 2)), 6, "the larger of the two gaps")
 	eq(st.distance_to(0, Vector2i(2, y + 3 + 9)), 9, "below")
+
+
+## M4D step 8: a hull drawn lying down, stood on its tail.
+func test_on_tail() -> void:
+	var lying := {"name": "X", "rows": ["1A#2", "#ED3"], "shapes": [[4.0, 0.0, 5.0, 1.0, 4.0, 2.0]],
+		"features": [{"type": "thruster", "x": 0.1, "y": 0.5, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5},
+			{"type": "bell", "x": 1.5, "y": 2.0}, {"type": "leg", "x": 2.5, "y": 2.0}, {"type": "port", "x": 3.0, "y": 1.0},
+			{"type": "cannon", "x": 2.0, "y": 0.0, "r": 0.3, "deg": -90.0}]}
+	var up := ShipSpecs.on_tail(lying, Vector2(1.0, 0.5))
+	eq(up["rows"], ["12", "#D", "##", "4#"], "the front column is the top row; wedges turn with it; the belly's bell and the antenna are plain hull")
+	eq(up["shapes"][0], [0.0, 0.0, 1.0, -1.0, 2.0, 0.0], "the nose points up")
+	eq(up["shapes"].size(), 2, "and the one bell mounted higher than the others has a pylon")
+	var want: Array = [1.0 - ShipSpecs.PYLON_HALF, 3.5 - ShipSpecs.PYLON_ROOT, 1.0 + ShipSpecs.PYLON_HALF, 3.5 - ShipSpecs.PYLON_ROOT, 1.0 + ShipSpecs.PYLON_HALF, 3.9, 1.0 - ShipSpecs.PYLON_HALF, 3.9]
+	for i in want.size():
+		near(float(up["shapes"][1][i]), float(want[i]), 0.0001, "the pylon runs from where it is mounted down to the others' height (%d)" % i)
+	var bells := 0
+	for f: Dictionary in up["features"]:
+		check(f["type"] != "thruster" and f["type"] != "leg", "no thruster or leg is left (%s)" % f["type"])
+		if f["type"] == "bell":
+			bells += 1
+			near(float(f["y"]), 3.9, 0.0001, "every bell hangs at the height of the lowest")
+		if f["type"] == "cannon":
+			eq([f["x"], f["y"], f["deg"]], [0.0, 2.0, -180.0], "a gun that pointed up points back along the roof, now the left side")
+		if f["type"] == "port":
+			eq([f["x"], f["y"]], [1.0, 1.0], "a porthole moves with the hull")
+	eq(bells, 3, "two thrusters and the third asked for, as bells; the belly's own is gone")
+	eq(ShipSpecs.footprint(up)["size"], Vector2i(4, 8), "two cells wide, four tall, in tiles")

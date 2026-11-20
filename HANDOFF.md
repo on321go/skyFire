@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 7 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 8 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -101,11 +101,31 @@ everything to go ok. I think we need to go over parts and ship construction a li
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
-piece 4D-2 (steps 6 and 7, generators and the dig map) is built and not yet played. Next:
-step 8, the hull sheets, version 5** (`tools/ship_concepts.gd`: A, B, C, G, H and O on
-their tails, belly bells off, a third back thruster where there are two, M's side
-thrusters off: `docs/tech-spec-m4d.md` section 5; Joey accepts the sheets). Then 4D-4,
-free placing, steps 9 to 11.
+piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
+stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
+and awaits his word. Next: 4D-4, free placing: step 9, `ShipPlan`** (the model, the three
+rules, footprint, slots, and a proposal for how a custom ship's flight numbers scale:
+`docs/tech-spec-m4d.md` section 6). **Ask him first whether the v5 sheets are accepted.**
+
+**4D step 8, the hull sheets, version 5 (2026-11-20).** `tools/ship_concepts.gd` writes
+`debug_out/ship_concepts_v5.png` and `ship_variants_v5.png` (`--lying` writes the old
+sheets as they were). **A Dart, B Mule, C Kestrel, G Cruiser, H Longhaul and O Pincer
+stand on their tails** through `ShipSpecs.on_tail(spec, third)` (pure, tested in
+`test_structures.gd`): the whole spec turned a quarter turn anticlockwise (rows with
+their wedges, shapes, windows, portholes, cannons), rear thrusters turned into engine
+bells underneath, belly bells and legs dropped, antennas dropped. B, G, H and O get a
+third bell. **Added beyond the spec: pylons.** The thrusters sat at different depths
+(stepped tails, long nacelles), so as bells they hung at different heights and the ship
+stood on one or two; now every bell hangs at the height of the lowest and one mounted
+higher gets a pylon of hull down to it (C Kestrel's left one is 2.3 cells long, the
+nacelle it had). **M Bastion Raider** has lost its three side thrusters. The other eight
+are untouched. Sizes standing, in cells: Dart 2 x 4, Mule 3 x 7, Kestrel 4 x 8, Cruiser
+3 x 7, Longhaul 4 x 9, Pincer 3 x 6.
+- **Blemishes he was told of:** the Mule has a small stray loop of outline low on its
+  left, where a pylon overlaps its old roof tab; doors and cockpit glass are drawn
+  upright in their turned cells, so a door can be half way up a side; a canopy of several
+  cells no longer merges into one pane on a standing hull.
+- Nothing in the game uses these yet: the pod (step 15) is A Dart on its tail.
 
 **4D step 7, the dig map (2026-11-20).** `ui/dig_map.gd` (`DigMap`, a script-only
 CanvasLayer in `surface.tscn`). **A MAP button left of PACK** (M; Back on a gamepad;

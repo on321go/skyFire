@@ -30,6 +30,75 @@ static func anvil_blueprint() -> Dictionary[StringName, Vector2i]:
 	return {&"nose": Vector2i(0, 0), &"cargo": Vector2i(0, 2), &"base": Vector2i(2, 2), &"engines": Vector2i(0, 4)}
 
 
+## A hull drawn lying down, nose to the right, stood on its tail: nose up, sitting on the
+## thrusters at its back (Joey, 2026-11-20: "we should change them to be sitting on the
+## other set of engines for takeoff"; tech spec M4D section 5). The whole spec is turned a
+## quarter turn anticlockwise. Its rear thrusters become engine bells underneath; the bells
+## and legs it had on its belly are removed (they would stick out of its side); antennas go
+## with them. `third` adds one more bell, for a hull with only two thrusters: x is its place
+## along the tail in the lying hull's cell units down from its top (negative: none), y how
+## far forward of the hull's back edge it is mounted (negative: behind it, on a tail block).
+## So that the ship stands level, every bell hangs at the height of the lowest: one mounted
+## higher (a stepped tail, a thruster that was on a long nacelle) gets a pylon of hull down
+## to that height.
+const PYLON_HALF := 0.32          # half a pylon's width, cells
+const PYLON_ROOT := 0.2           # how far a pylon reaches up into the hull it hangs from
+static func on_tail(spec: Dictionary, third: Vector2 = Vector2(-1.0, 0.0)) -> Dictionary:
+	const TURNED := {"1": "4", "2": "1", "3": "2", "4": "3", "E": "#", "L": "#", "A": "#"}
+	var rows := PackedStringArray(spec["rows"])
+	var cols := rows[0].length()
+	var out_rows: Array = []
+	for r in cols:                                   # the lying hull's columns, front first, are the standing hull's rows
+		var line := ""
+		for c in rows.size():
+			var ch := rows[c][cols - 1 - r]
+			line += String(TURNED.get(ch, ch))
+		out_rows.append(line)
+	var shapes: Array = []
+	for flat: Array in spec.get("shapes", []):
+		shapes.append(_turn_flat(flat, cols))
+	var features: Array = []
+	var bells: Array[Vector2] = []                   # where each hangs from, standing: x along the tail, y down
+	for f: Dictionary in spec.get("features", []):
+		match f["type"]:
+			"bell", "leg":
+				pass                                     # off the belly
+			"thruster":
+				bells.append(Vector2(f["y"], cols - float(f["x"])))
+			"window":
+				features.append({"type": "window", "poly": _turn_flat(f["poly"], cols)})
+			"cannon":
+				var cannon := f.duplicate()
+				cannon["x"] = f["y"]
+				cannon["y"] = cols - float(f["x"])
+				cannon["deg"] = float(f["deg"]) - 90.0
+				features.append(cannon)
+			_:
+				var moved := f.duplicate()
+				moved["x"] = f["y"]
+				moved["y"] = cols - float(f["x"])
+				features.append(moved)
+	if third.x >= 0.0:
+		bells.append(Vector2(third.x, cols - third.y))
+	var floor_y := 0.0
+	for b in bells:
+		floor_y = maxf(floor_y, b.y)
+	for b in bells:
+		if b.y < floor_y - 0.05:
+			shapes.append([b.x - PYLON_HALF, b.y - PYLON_ROOT, b.x + PYLON_HALF, b.y - PYLON_ROOT, b.x + PYLON_HALF, floor_y, b.x - PYLON_HALF, floor_y])
+		features.append({"type": "bell", "x": b.x, "y": floor_y})
+	return {"name": spec["name"], "rows": out_rows, "shapes": shapes, "features": features}
+
+
+## A flat polygon turned with on_tail: (x, y) becomes (y, cols - x).
+static func _turn_flat(flat: Array, cols: int) -> Array:
+	var out: Array = []
+	for i in range(0, flat.size() - 1, 2):
+		out.append(flat[i + 1])
+		out.append(cols - float(flat[i]))
+	return out
+
+
 ## The 16 px tiles a spec's core fills when it lies in the world: {"size": Vector2i (tiles),
 ## "solid": PackedByteArray (row-major, 1 = filled)}. A tile counts when the hull covers at
 ## least half of it, so a 45 degree wedge cell fills three of its four tiles. Fins, engine

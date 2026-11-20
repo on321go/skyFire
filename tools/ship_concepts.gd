@@ -1,13 +1,41 @@
 extends SceneTree
 ## Concept sheets, drawn with HullBuilder at 2x with the astronaut for scale. Not in the game yet.
-##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|all
-## Writes debug_out/ship_concepts.png (base), ship_variants.png, ship_parts.png, ship_sections.png (the crashed Anvil and its four sections).
+##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|all [--lying]
+## Writes debug_out/ship_concepts_v5.png (base), ship_variants_v5.png, ship_parts.png, ship_sections.png (the crashed Anvil and its four sections).
+##
+## Sheet v5 (2026-11-20, tech spec M4D section 5): every ship takes off vertically. A Dart, B Mule,
+## C Kestrel, G Cruiser, H Longhaul and O Pincer were drawn lying down; they now stand on their tails
+## (ShipSpecs.on_tail), on the thrusters at their backs, with the bells and legs on their bellies
+## removed and a third thruster added where there were two (B, G, H, O). M Bastion Raider loses its
+## three side thrusters. The other eight are as they were. --lying writes the old sheets
+## (ship_concepts.png, v4, and ship_variants.png, v3) as they were drawn.
 ##
 ## Sheet v4 (2026-11-13): Joey's paint-overs of the v1 hulls, redrawn and corrected. The v1 bodies are the
 ## cores; his additions are the "shapes" and "features".
 
 const GAP := 22
 const SHEET_W := 1000
+## The hulls drawn lying down: where the third thruster goes on those with two (ShipSpecs.on_tail's
+## `third`: x along the tail, y forward of the back edge; x negative: it has three already).
+const ON_TAIL: Dictionary[String, Vector2] = {"A DART": Vector2(-1.0, 0.0), "B MULE": Vector2(1.55, -0.6), "C KESTREL": Vector2(-1.0, 0.0),
+	"G CRUISER": Vector2(1.27, -0.45), "H LONGHAUL": Vector2(3.5, 0.1), "O PINCER": Vector2(2.4, 0.45)}
+const SIDE_THRUSTERS_OFF: Array[String] = ["M BASTION RAIDER"]
+
+var _lying := false
+
+
+## Version 5 of a hull: stood on its tail if it was drawn lying, side thrusters off if it is the Raider.
+func _v5(spec: Dictionary) -> Dictionary:
+	var name := String(spec["name"])
+	if _lying:
+		return spec
+	if ON_TAIL.has(name):
+		return ShipSpecs.on_tail(spec, ON_TAIL[name])
+	if SIDE_THRUSTERS_OFF.has(name):
+		var out := spec.duplicate()
+		out["features"] = (spec["features"] as Array).filter(func(f: Dictionary) -> bool: return f["type"] != "thruster")
+		return out
+	return spec
 
 
 func base_hulls() -> Array[Dictionary]:
@@ -185,10 +213,18 @@ func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--sheet="):
 			which = arg.trim_prefix("--sheet=")
+		if arg == "--lying":
+			_lying = true
+	var base: Array[Dictionary] = []
+	for spec in base_hulls():
+		base.append(_v5(spec))
+	var variants: Array[Dictionary] = []
+	for spec in variant_hulls():
+		variants.append(_v5(spec))
 	if which == "base" or which == "all":
-		_sheet(base_hulls(), "ship_concepts", 1000, 100)
+		_sheet(base, "ship_concepts" if _lying else "ship_concepts_v5", 1000, 100)
 	if which == "variants" or which == "all":
-		_sheet(variant_hulls(), "ship_variants", 1000, 200)
+		_sheet(variants, "ship_variants" if _lying else "ship_variants_v5", 1000, 200)
 	if which == "parts" or which == "all":
 		_sheet(part_hulls(), "ship_parts", 760, 300)
 	if which == "sections" or which == "all":
