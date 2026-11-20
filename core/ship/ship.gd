@@ -1,0 +1,79 @@
+class_name Ship extends RefCounted
+## A hull and what is fitted in its slots (tech spec M4 section 6). Engine slots take
+## engines only; the open slots take any other module. Saved as `ship` in the save's meta.
+
+var hull: HullDef
+var _slots: Array[Item] = []
+
+
+func _init(p_hull: HullDef) -> void:
+	hull = p_hull
+	_slots.resize(hull.slot_count())
+
+
+func item(index: int) -> Item:
+	return _slots[index] if index >= 0 and index < _slots.size() else null
+
+
+## Whether this module may go in that slot (whatever is there now).
+func can_fit(index: int, module: Item) -> bool:
+	if module == null or index < 0 or index >= _slots.size() or not Item.SHIP_TYPES.has(module.type):
+		return false
+	return (module.type == &"engine") == hull.is_engine_slot(index)
+
+
+## Fits a module and returns what was in the slot (null if it was empty). If it does not
+## fit, nothing changes and the module itself is handed back.
+func fit(index: int, module: Item) -> Item:
+	if not can_fit(index, module):
+		return module
+	var old := _slots[index]
+	_slots[index] = module
+	return old
+
+
+## Empties a slot and returns what was there.
+func remove(index: int) -> Item:
+	var old := item(index)
+	if old != null:
+		_slots[index] = null
+	return old
+
+
+func modules() -> Array[Item]:
+	var out: Array[Item] = []
+	for m in _slots:
+		if m != null:
+			out.append(m)
+	return out
+
+
+## What the repaired sections bring with them (Joey, 2026-11-19): a grey engine in every
+## engine slot and one grey tank, so the first ship flies at once, and strains.
+func fit_starting_kit() -> void:
+	for i in hull.engine_slots:
+		_slots[i] = Item.make(&"engine", Rarity.COMMON)
+	if hull.open_slots > 0:
+		_slots[hull.engine_slots] = Item.make(&"tank", Rarity.COMMON)
+
+
+## The save's form: { "hull": "anvil", "slots": [["engine", 0], null, ...] }.
+func to_data() -> Dictionary:
+	var slots := []
+	for m in _slots:
+		slots.append(null if m == null else m.to_array())
+	return {"hull": String(hull.id), "slots": slots}
+
+
+## Replaces what is fitted with a saved ship's. Anything that does not fit its slot (an
+## older build's layout, a module kind not built yet) is left out. The hull is not changed.
+func load_data(data: Dictionary) -> void:
+	_slots.fill(null)
+	var slots: Variant = data.get("slots", [])
+	if not slots is Array:
+		return
+	for i in mini((slots as Array).size(), _slots.size()):
+		if slots[i] is Array:
+			var m := Item.from_array(slots[i])
+			if can_fit(i, m):
+				_slots[i] = m

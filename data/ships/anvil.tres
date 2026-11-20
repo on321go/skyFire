@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="HullDef" format=3]
+
+[ext_resource type="Script" path="res://core/ship/hull_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"anvil"
+title = "ANVIL"
+mass = 24.0
+turn_accel = 4.0
+max_spin = 1.8
+engine_slots = 3
+open_slots = 6

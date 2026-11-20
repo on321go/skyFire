@@ -37,8 +37,9 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
 | 11. The lift | Done (2026-11-19). **Played by Joey: all three parts carried to the base** (after the seam fix below) |
 | 12. Beacons, yard, repair, assembly | Built (2026-11-19): scripted in the smoke test, three stills. **Joey has not played it. It ends part 4B: the playtest is the kids rebuilding the ship** |
-| 13. Module definitions and icons (part 4C) | Built (2026-11-19). **Waiting for Joey to accept the sheet** (`debug_out/loot_sheet.png`, the bottom three rows; `module_sheet.png` is those rows alone) |
-| 14. Ship model | Next |
+| 13. Module definitions and icons (part 4C) | Done (2026-11-19). Joey: "Icons work frame is fine" |
+| 14. Ship model | Done (2026-11-19), by tests. Nothing to see |
+| 15. Modules in the ground | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -54,6 +55,40 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Step 14, the ship model (2026-11-19).** Pure, in `core/ship/`; nothing in the game
+uses it yet.
+- `HullDef` (`data/ships/anvil.tres`: mass 24, turn 4.0, spin 1.8, 3 engine slots then 6
+  open slots). `Ship` (a hull and a module or nothing per slot; engines only in engine
+  slots, tanks and gyros only in open ones; `fit` hands back what was there, or the module
+  itself if refused; `fit_starting_kit()`: three grey engines and one grey tank;
+  `to_data` / `load_data`). `ShipStats.from(ship, defs, flight_def)`: a copy of the toy's
+  `FlightDef` with `thrust`, `fuel_max`, `dry_mass`, `turn_accel` and `max_spin` replaced
+  and nothing else, plus `lift`, `burn_s`, `turn` and the three verdicts.
+- **Departures from the spec, all the assistant's:** (1) **Range is seconds of full
+  throttle** (under 45 HOP, under 100 SPACE, else SPACE AND BACK), not "fuel against what
+  a climb to space burns", which depends on lift and would need a flight to be simulated.
+  (2) **Handling is the turn power alone** (under 4.5 SLUGGISH, under 7.5 STEADY, else
+  NIMBLE), not "turn rate over mass": the flight model does not slow a heavy ship's
+  turning, and the gauge should not claim it does. (3) Two more verdicts, NO ENGINE and
+  NO FUEL. (4) The hull's mass (24) is chosen so the starting kit's lift is 1.18.
+- **What the numbers give** (lift, burn, turn; the free toy is 3.14, 120 s, 6.0):
+
+  | Fitted | Lift | Burn | Turn |
+  | --- | --- | --- | --- |
+  | Starting kit (3 grey engines, 1 grey tank) | 1.18 STRAINS | 40 s HOP | 4.0 SLUGGISH |
+  | Kit and a grey gyro | 1.17 | 40 s | 5.0 STEADY |
+  | 3 green engines, 1 tank | 1.48 STRAINS | 40 s HOP | 4.0 |
+  | 3 blue engines, 2 tanks | 1.53 FLIES WELL | 80 s SPACE | 4.0 |
+  | 3 purple engines, 1 tank | 2.37 FLIES WELL | 40 s HOP | 4.0 |
+  | 3 purple engines, 3 purple tanks, a purple gyro | 1.09 STRAINS | 240 s SPACE AND BACK | 6.0 STEADY |
+
+  **To weigh at step 18:** fuel is heavy, so range costs lift hard; the first ship very
+  likely cannot reach space on 40 s of burn (not flown); nothing on the home planet comes
+  near the free toy's 3.14, which is by design (orange engines are off-world) but is what
+  the kids are used to. The dials: `anvil.tres` `mass`, `engine.tres` `bonus`, `tank.tres`
+  `bonus` and `mass`, and the bands at the top of `ship_stats.gd`.
+- `tests/test_ship_stats.gd`.
 
 **Step 13, module definitions and icons (2026-11-19).** Nothing in the running game
 makes, finds or fits a module yet.
