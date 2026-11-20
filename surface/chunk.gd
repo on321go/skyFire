@@ -91,7 +91,7 @@ func _draw_cell(local: Vector2i, i: int) -> void:
 	var cell := WorldCoords.chunk_local_to_cell(coord, local)
 	if _wreck_art and (id == WorldGen.Tile.AIR or id == WorldGen.Tile.WRECK):
 		var art := ArtProvider.wreck_art(cell)
-		if art.x >= 0 and (id == WorldGen.Tile.AIR or Game.edits.wreck_shows(cell)):
+		if art.x >= 0 and not Game.section_gone(art.x - 1) and (id == WorldGen.Tile.AIR or Game.edits.wreck_shows(cell)):
 			set_cell(local, art.x, Vector2i(art.y, art.z))
 			return
 	if id == WorldGen.Tile.WRECK:

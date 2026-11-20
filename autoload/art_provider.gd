@@ -40,6 +40,8 @@ class WreckArt extends RefCounted:
 
 
 var _textures: Dictionary[StringName, Texture2D] = {}
+var _section_tex: Dictionary[StringName, Texture2D] = {}     # each hull section upright, for when the drones carry it
+var _section_core: Dictionary[StringName, Rect2] = {}        # where its hull (footprint) is in that picture, px
 var _tileset: TileSet
 var _wrecks: Array[WreckArt] = []
 
@@ -105,6 +107,8 @@ func _build_wrecks() -> void:
 		var img := HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
 		# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
 		var o := HullBuilder.origin_px(spec)
+		_section_tex[p.id] = ImageTexture.create_from_image(img)
+		_section_core[p.id] = Rect2(o, Vector2(ShipSpecs.footprint(spec)["size"]) * tile)
 		var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
 		var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
 		var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
@@ -140,6 +144,21 @@ func _build_wrecks() -> void:
 					td.add_collision_polygon(0)
 					td.set_collision_polygon_points(0, 0, box)
 		_wrecks.append(art)
+
+
+## A hull section's whole picture, upright as the ship's plan has it (not as it lies).
+func section_texture(id: StringName) -> Texture2D:
+	return _section_tex[id]
+
+
+## Where the section's hull is inside section_texture(id), in px.
+func section_core(id: StringName) -> Rect2:
+	return _section_core[id]
+
+
+## The cells a placed section's art covers (its footprint and what hangs off it).
+func wreck_rect(index: int) -> Rect2i:
+	return Rect2i(_wrecks[index].origin, _wrecks[index].size)
 
 
 ## The hull-section art tile that belongs at a world cell (x wraps): (TileSet source,

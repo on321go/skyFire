@@ -2,15 +2,31 @@ class_name Drones extends Node2D
 ## The little robot drones that carry the big ship parts (Joey, 2026-11-19; tech spec M4
 ## section 4). They sleep inside the crashed ship's base section until all three buried
 ## sections are dug out (SectionState), then lift out of it one after another and from
-## then on hover round it, their dock. One node moves and draws them all. Whether they
-## are awake is read from the sections, so nothing of theirs is saved.
-## Lifting and carrying are build steps 10 to 12: so far they only wake and idle.
+## then on hover round it, their dock. One node moves and draws them all.
+##
+## Called to a dug-out section (the CALL DRONES button, CallButton), some of them fly to
+## it, straight through anything: they are small and they hover. One job at a time:
+##   GOING      on their way
+##   STANDING   the part is carried at its narrowest (LiftPath), so it must first be stood
+##              up where it lies: they wait over it and light the ground in the way
+##   RISING     it is out of the ground's grip (SectionState.IN_BEAM, its tiles gone) and
+##              rises in their levitation beams as far as the shaft over it is open,
+##              waiting one tile under any roof while they light what has to be dug
+##   CLIMBING   open sky over it and clear of the ground: up to carrying height
+##   CRUISING   along over the surface to the base
+##   LOWERING   down to its place over the base, where it hangs (SectionState.AT_BASE)
+## The lamp: every tile in the way pulses bright, in the colour of the laser it needs if
+## the player's cannot cut it, and one drone's lamp sweeps over them in turn.
+## Whether they are awake, and a part's stage and how far it has risen, are read from the
+## sections, so nothing else of theirs is saved: a game closed mid-lift picks the part up
+## in its shaft at the height it had reached.
 ## Sits after Creatures in the scene, so they draw over the terrain and the base.
+
+enum Phase { GOING, STANDING, RISING, CLIMBING, CRUISING, LOWERING }
 
 const QUIET_TICKS := 30           # awake this early is a loaded game: no scene, no sound
 const CHECK_TICKS := 10           # how often the sections are looked at while asleep
-const RISE_S := 1.1               # a drone's climb out of the base to its place
-const STAGGER_S := 0.5            # one starts this long after the one before
+const STAGGER_S := 0.5            # coming out of the base, one starts this long after the one before
 const HOVER_TILES := 4.0          # how far out from the top middle of the base they hang, sideways
 const HOVER_FLAT := 0.4           # and how much of that upward: a low, wide fan, so they are in view from the ground beside the ship
 const HOVER_CLEAR_PX := 9.0       # the lowest of them clears the hull by this much
@@ -19,17 +35,42 @@ const BOB_PX := 2.0
 const SWAY_PX := 5.0
 const BLINK_EVERY_S := 3.7
 const BLINK_S := 0.12
+const DRONE_SPEED := 320.0        # px/s at most, flying to a job or home (the astronaut flies at 130): the engines are 150 tiles out, about 8 s
+const DRONE_EASE := 3.0           # they slow as they arrive: this share of what is left, a second
+const ARRIVED_PX := 5.0
+const OVER_LOAD_PX := 8.0         # a working drone's middle is this far over the top of its load
+const LOOK_TICKS := 6             # how often the ground in the way is looked at
+const HANG_LIFT_PX := 24.0        # delivered parts hang this far over the base ...
+const HANG_GAP_PX := 10.0         # ... one over another, this far apart
+const HANG_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # from the bottom up
+const BEAM_SPREAD_PX := 9.0
+const BEAM_LEN_PX := 22.0
 
 
 class Drone extends RefCounted:
 	var home: Vector2             # its place, from the dock
-	var pos: Vector2              # where it is, in world px (canonical x)
+	var pos: Vector2              # where it is, in world px
 	var phase: float
-	var out_s: float              # seconds since it started to rise; negative: still inside
+	var out_s: float              # seconds since it started out of the base; negative: still inside
+	var slot := -1                # which place over the load it has on the job; -1: not on it
+
+
+class Job extends RefCounted:
+	var index: int                # the section's place in Structures.placements
+	var id: StringName
+	var phase: int
+	var start: Rect2i             # where it stands before rising (LiftPath.start_rect), cells
+	var carry: Vector2i           # its size as carried, tiles
+	var rise: float               # tiles risen from `start`
+	var pos: Vector2              # the middle of the load, world px
+	var cruise_y: float
+	var workers: int
+	var blocked: Array[Vector2i] = []
 
 
 var list: Array[Drone] = []
 var awake: bool = false
+var job: Job
 var _dock: Vector2                # the top middle of the base section, world px
 var _ids: Array[StringName] = []
 var _tick := 0
@@ -53,7 +94,8 @@ func _physics_process(delta: float) -> void:
 		if _tick % CHECK_TICKS == 0 and Game.sections.all(_ids, SectionState.DUG_OUT):
 			_wake(_tick > QUIET_TICKS)
 		return
-	var now := Game.now()
+	if job != null:
+		_work(delta)
 	for i in list.size():
 		var d := list[i]
 		d.out_s += delta
@@ -61,18 +103,14 @@ func _physics_process(delta: float) -> void:
 			continue
 		if i >= _chimed:                             # a rising note as each one comes out
 			_chimed = i + 1
-			_chime.volume_db = Game.t.sfx_volume_db
-			_chime.pitch_scale = 1.0 + 0.18 * i
-			_chime.play()
-		var k := minf(d.out_s / RISE_S, 1.0)
-		k = 1.0 - (1.0 - k) * (1.0 - k)              # quick out of the hull, easing into place
-		var hover := Vector2(SWAY_PX * sin(now * 0.6 + d.phase), BOB_PX * sin(now * 1.9 + d.phase * 2.0))
-		d.pos = _dock + d.home * k + hover * k
+			_play(1.0 + 0.18 * i)
+		_fly(d, _goal(d), delta)
 	queue_redraw()
 
 
 ## `with_scene`: they are seen and heard coming out. Without it (a loaded game in which
-## the sections were dug out long ago) they are simply at their places.
+## the sections were dug out long ago) they are simply at their places, and a part that
+## was in the beam when the game was closed is picked up where it had got to.
 func _wake(with_scene: bool) -> void:
 	awake = true
 	var n := maxi(Game.t.drone_count, 1)
@@ -82,26 +120,297 @@ func _wake(with_scene: bool) -> void:
 		var reach := HOVER_TILES * WorldCoords.TILE_PX * (1.0 if i % 2 == 0 else 0.72)     # two rows, so they do not sit in a line
 		d.home = Vector2(sin(a) * reach, -cos(a) * reach * HOVER_FLAT - HOVER_CLEAR_PX)
 		d.phase = i * 1.7
-		d.out_s = -STAGGER_S * i if with_scene else RISE_S
-		d.pos = _dock
+		d.out_s = -STAGGER_S * i if with_scene else 0.0
+		d.pos = _dock if with_scene else _dock + d.home
 		list.append(d)
 	_chimed = 0 if with_scene else n
 	if with_scene:
 		Events.drones_woke.emit()
+		return
+	var st := Game.edits.sampler.structures
+	for i in range(1, st.placements.size()):
+		if Game.sections.stage(st.placements[i].id) == SectionState.IN_BEAM:
+			_begin(i, Phase.RISING, Game.sections.rise(st.placements[i].id))
+			for d in list:
+				if d.slot >= 0:
+					d.pos = _goal(d)
+			break
 
+
+# ---- being called ----
+
+## What the CALL DRONES button should say to this player: {"index": the section it would
+## send them to (-1: no button), "text", "ok": whether a press does anything}.
+func call_state(player: Astronaut) -> Dictionary:
+	var none := {"index": -1, "text": "", "ok": false}
+	if not awake or job != null:
+		return none
+	var t := Game.t
+	var st := Game.edits.sampler.structures
+	var cell := WorldCoords.px_to_cell(player.position)
+	var best := -1
+	for i in range(1, st.placements.size()):
+		if Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles \
+				and (best < 0 or st.distance_to(i, cell) < st.distance_to(best, cell)):
+			best = i
+	if best < 0:
+		return none
+	var p := st.placements[best]
+	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
+	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
+		return {"index": best, "text": "OUT OF RANGE", "ok": false}
+	if int(Game.stored.get(&"gel", 0)) < t.lift_gel:
+		return {"index": best, "text": "NEED %d GEL" % t.lift_gel, "ok": false}
+	return {"index": best, "text": "CALL DRONES", "ok": true}
+
+
+## Sends them to section `index` (as call_state gave it). False if they cannot go.
+func call_to(index: int) -> bool:
+	var st := Game.edits.sampler.structures
+	if not awake or job != null or index < 1 or index >= st.placements.size() \
+			or Game.sections.stage(st.placements[index].id) != SectionState.DUG_OUT:
+		return false
+	_begin(index, Phase.GOING, 0.0)
+	_play(1.5)
+	Events.drone_news.emit("DRONES COMING")
+	return true
+
+
+func _begin(index: int, phase: int, rise: float) -> void:
+	var p := Game.edits.sampler.structures.placements[index]
+	job = Job.new()
+	job.index = index
+	job.id = p.id
+	job.phase = phase
+	job.start = LiftPath.start_rect(p.cell, p.size)
+	job.carry = job.start.size
+	job.rise = rise
+	job.workers = clampi(job.carry.x, 2, list.size())
+	for i in list.size():
+		list[i].slot = i if i < job.workers else -1
+	_place_load()
+
+
+# ---- the job ----
+
+func _work(delta: float) -> void:
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
+	var top_row := -ceili(Game.planet.surface_amp) - 2
+	match job.phase:
+		Phase.GOING:
+			var there := true
+			for d in list:
+				there = there and (d.slot < 0 or d.pos.distance_to(_goal(d)) <= ARRIVED_PX)
+			if there:
+				job.phase = Phase.STANDING
+		Phase.STANDING:
+			if _tick % LOOK_TICKS == 0:
+				job.blocked = LiftPath.blocked(job.start, t.lift_look_rows, _in_the_way)
+				if LiftPath.fits(job.start, _in_the_way):
+					_lift_out()
+		Phase.RISING:
+			var rect := LiftPath.risen(job.start, floori(job.rise))
+			if _tick % LOOK_TICKS == 0:
+				job.blocked = LiftPath.blocked(rect, t.lift_look_rows, _in_the_way)
+			var target := floorf(job.rise) + LiftPath.may_rise(rect, t.lift_clearance, 1, top_row, _in_the_way)
+			if target > job.rise:
+				var before := floori(job.rise)
+				job.rise = minf(job.rise + t.lift_speed_tiles * delta, target)
+				Game.sections.set_rise(job.id, job.rise)
+				if floori(job.rise) != before:
+					Events.section_moved.emit(job.id)                # worth a save: it is a tile further up
+			_place_load()
+			var out := LiftPath.risen(job.start, floori(job.rise))
+			var ground := 1000000                                    # the highest ground under it
+			for x in range(out.position.x, out.end.x):
+				ground = mini(ground, Game.surface_y(x))
+			if out.end.y <= ground and LiftPath.open_sky(out, top_row, _in_the_way):
+				job.blocked.clear()
+				job.cruise_y = _cruise_y()
+				job.phase = Phase.CLIMBING
+		Phase.CLIMBING:
+			job.pos.y = maxf(job.pos.y - t.drone_carry_speed_tiles * tile * delta, job.cruise_y)
+			if job.pos.y <= job.cruise_y:
+				job.phase = Phase.CRUISING
+		Phase.CRUISING:
+			var dx := _ring_dx(hang_px(job.id).x, job.pos.x)
+			var step := t.drone_carry_speed_tiles * tile * delta
+			job.pos.x += clampf(dx, -step, step)
+			if absf(dx) <= step:
+				job.phase = Phase.LOWERING
+		Phase.LOWERING:
+			var hang := hang_px(job.id)
+			job.pos.x += _ring_dx(hang.x, job.pos.x)
+			job.pos.y = move_toward(job.pos.y, hang.y, t.drone_carry_speed_tiles * tile * 0.6 * delta)
+			if is_equal_approx(job.pos.y, hang.y):
+				_deliver()
+
+
+## The part is stood up and taken out of the ground: its tiles go, it is in the beam, the
+## lift is paid for, and a beacon marks where it lay.
+func _lift_out() -> void:
+	var st := Game.edits.sampler.structures
+	var p := st.placements[job.index]
+	Game.sections.advance(job.id, SectionState.IN_BEAM)
+	Game.stored[&"gel"] = maxi(int(Game.stored.get(&"gel", 0)) - Game.t.lift_gel, 0)
+	Game.sections.add_beacon(WorldCoords.wrap_cell(p.cell + p.size / 2, Game.planet.ring_tiles()))
+	for y in p.size.y:
+		for x in p.size.x:
+			if p.solid[y * p.size.x + x] != 0:
+				Game.set_tile(p.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	job.phase = Phase.RISING
+	job.blocked.clear()
+	_place_load()
+	_play(0.7)
+	Events.section_lifted.emit(job.index)
+	Events.section_moved.emit(job.id)
+	Events.drone_news.emit("LIFTING THE %s" % String(job.id).to_upper())
+
+
+func _deliver() -> void:
+	Game.sections.advance(job.id, SectionState.AT_BASE)
+	Events.section_moved.emit(job.id)
+	Events.drone_news.emit("%s AT THE SHIP" % String(job.id).to_upper())
+	_play(1.25)
+	job = null
+	for d in list:
+		d.slot = -1
+
+
+## Solid ground for the lift: the world as it is, less the part's own tiles (they go with it).
+func _in_the_way(cell: Vector2i) -> bool:
+	return Game.is_solid(cell) and Game.edits.sampler.structures.index_at(cell) != job.index
+
+
+## The load's middle while it is in its shaft, from how far it has risen.
+func _place_load() -> void:
+	if job.phase > Phase.RISING:
+		return
+	var tile := float(WorldCoords.TILE_PX)
+	job.pos = Vector2(job.start.position) * tile + Vector2(job.start.size) * tile * 0.5 - Vector2(0.0, job.rise * tile)
+
+
+## The height to carry at: Tunables.drone_carry_height tiles clear of the highest ground
+## between the shaft and the base, the short way round.
+func _cruise_y() -> float:
+	var tile := WorldCoords.TILE_PX
+	var from := floori(job.pos.x / tile)
+	var span := roundi(_ring_dx(hang_px(job.id).x, job.pos.x) / tile)
+	var highest := Game.surface_y(from)
+	for i in range(0, absi(span) + 1, 2):
+		highest = mini(highest, Game.surface_y(from + i * signi(span)))
+	return minf((highest - Game.t.drone_carry_height) * tile - job.carry.y * tile * 0.5, job.pos.y)
+
+
+## Where a delivered part hangs over the base: its middle, world px. One over another.
+func hang_px(id: StringName) -> Vector2:
+	var tile := float(WorldCoords.TILE_PX)
+	var y := _dock.y - HANG_LIFT_PX
+	for other in HANG_ORDER:
+		var h := ArtProvider.section_core(other).size.y
+		if other == id:
+			return Vector2(_dock.x, y - h * 0.5)
+		y -= h + HANG_GAP_PX
+	return Vector2(_dock.x, y - tile)
+
+
+# ---- flying ----
+
+## Where a drone wants to be: over its end of the load if it is on the job, else its
+## place in the fan over the base.
+func _goal(d: Drone) -> Vector2:
+	if job == null or d.slot < 0:
+		return _dock + d.home
+	var tile := float(WorldCoords.TILE_PX)
+	var width := job.carry.x * tile
+	var top := job.pos.y - job.carry.y * tile * 0.5
+	var mid_x := job.pos.x
+	if job.phase <= Phase.STANDING:                  # still lying where it was dug out
+		var p := Game.edits.sampler.structures.placements[job.index]
+		width = p.size.x * tile
+		top = p.cell.y * tile
+		mid_x = p.cell.x * tile + width * 0.5
+	return Vector2(mid_x - width * 0.5 + width * (d.slot + 0.5) / job.workers, top - OVER_LOAD_PX)
+
+
+func _fly(d: Drone, goal: Vector2, delta: float) -> void:
+	var to := Vector2(_ring_dx(goal.x, d.pos.x), goal.y - d.pos.y)
+	var dist := to.length()
+	if dist < 0.01:
+		return
+	d.pos += to / dist * minf(dist, clampf(dist * DRONE_EASE, 30.0, DRONE_SPEED) * delta)
+
+
+## The short way round the ring from `from` to `to`, in px (signed).
+func _ring_dx(to: float, from: float) -> float:
+	var ring := float(Game.planet.ring_px())
+	return fposmod(to - from + ring * 0.5, ring) - ring * 0.5
+
+
+func _play(pitch: float) -> void:
+	_chime.volume_db = Game.t.sfx_volume_db
+	_chime.pitch_scale = pitch
+	_chime.play()
+
+
+# ---- drawing ----
 
 func _draw() -> void:
 	var cam := get_viewport().get_camera_2d()
 	if cam == null or not awake:
 		return
-	var tex := ArtProvider.texture(ArtProvider.DRONE)
-	var size := Vector2(DroneBuilder.SIZE)
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
 	var ring := float(Game.planet.ring_px())
 	var centre := cam.get_screen_center_position()
 	var now := Game.now()
+	# the parts hanging over the base, and the one in the beam
+	for id in _ids:
+		if Game.sections.stage(id) == SectionState.AT_BASE or Game.sections.stage(id) == SectionState.REPAIRED:
+			_draw_part(id, _near(hang_px(id) + Vector2(0.0, sin(now * 1.3 + id.length()) * 1.5), centre, ring), 0.0)
+	if job != null and job.phase >= Phase.RISING:
+		var upright := ArtProvider.section_core(job.id).size / tile
+		_draw_part(job.id, _near(job.pos, centre, ring), 0.0 if Vector2i(upright) == job.carry else PI * 0.5)
+	# the ground in the way: every tile pulses, in the colour of the laser it needs if the
+	# player's cannot cut it; one drone's lamp sweeps over them in turn
+	if job != null and not job.blocked.is_empty():
+		var pulse := 0.5 + 0.5 * sin(now * 7.0)
+		var worn := Game.players[0].stats.laser_tier if not Game.players.is_empty() else 1
+		for cell in job.blocked:
+			var need := Game.tier_at(cell)
+			var c := t.color_astronaut if need <= worn else Rarity.color(t, maxi(SuitStats.rarity_for_tier(need), 0))
+			var at := _near(WorldCoords.cell_to_px(cell), centre, ring)
+			draw_rect(Rect2(at, Vector2(tile, tile)), Color(c, 0.3 + 0.4 * pulse))
+			draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(tile - 1.0, tile - 1.0)), Color(c, 0.5 + 0.5 * pulse), false, 1.0)
+		var swept := job.blocked[int(now * 4.0) % job.blocked.size()]
+		for d in list:
+			if d.slot == 0:
+				draw_dashed_line(_near(d.pos, centre, ring), _near(WorldCoords.cell_center_px(swept), centre, ring), t.color_astronaut, 1.0, 3.0)
 	for d in list:
 		if d.out_s < 0.0:
 			continue
-		var at := Vector2(d.pos.x + roundf((centre.x - d.pos.x) / ring) * ring, d.pos.y)
+		var hover := Vector2(SWAY_PX * sin(now * 0.6 + d.phase), BOB_PX * sin(now * 1.9 + d.phase * 2.0)) if d.slot < 0 else Vector2(0.0, sin(now * 5.0 + d.phase))
+		var at := _near(d.pos, centre, ring) + hover
+		if d.slot >= 0 and job != null and job.phase >= Phase.RISING:      # its levitation beam: a cone with a dotted heart
+			var from := at + Vector2(0.0, DroneBuilder.SIZE.y * 0.5)
+			var faint := Color(t.color_line, 0.45)
+			draw_line(from, from + Vector2(-BEAM_SPREAD_PX, BEAM_LEN_PX), faint, 1.0)
+			draw_line(from, from + Vector2(BEAM_SPREAD_PX, BEAM_LEN_PX), faint, 1.0)
+			draw_dashed_line(from, from + Vector2(0.0, BEAM_LEN_PX), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 9.0 + d.phase)), 1.0, 2.0)
+		var size := Vector2(DroneBuilder.SIZE)
 		var frame := DroneBuilder.Frame.BLINK if fmod(now + d.phase, BLINK_EVERY_S) < BLINK_S else DroneBuilder.Frame.OPEN
-		draw_texture_rect_region(tex, Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
+		draw_texture_rect_region(ArtProvider.texture(ArtProvider.DRONE), Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
+
+
+## A section's picture with the middle of its hull at `at`, turned by `turn`.
+func _draw_part(id: StringName, at: Vector2, turn: float) -> void:
+	var core := ArtProvider.section_core(id)
+	draw_set_transform(at.round(), turn)
+	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round())
+	draw_set_transform(Vector2.ZERO)
+
+
+## `pos` at whichever copy of it round the ring is nearest the view.
+func _near(pos: Vector2, centre: Vector2, ring: float) -> Vector2:
+	return Vector2(pos.x + roundf((centre.x - pos.x) / ring) * ring, pos.y)

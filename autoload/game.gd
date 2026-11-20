@@ -149,6 +149,12 @@ func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
 	return old
 
 
+## True once placed section `index` has been lifted out of the ground by the drones: its
+## art is no longer part of the terrain.
+func section_gone(index: int) -> bool:
+	return sections.stage(edits.sampler.structures.placements[index].id) >= SectionState.IN_BEAM
+
+
 ## Seconds on the game's clock, for things that run down and come back.
 func now() -> float:
 	return Time.get_ticks_msec() / 1000.0

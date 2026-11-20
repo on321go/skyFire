@@ -35,7 +35,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 8. Section state and save version 3 | Done (2026-11-19), by tests. Nothing to see |
 | 9. Waking and the dock | Done (2026-11-19), seen as three stills. **Joey has not seen it; it cannot be reached in play without digging out all three sections** |
 | 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
-| 11. The lift | **Next: the first drone work that can be played** |
+| 11. The lift | Built (2026-11-19): a scripted lift in the smoke test, three stills of the engines. **Joey has not played it** |
+| 12. Beacons, yard, repair, assembly | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -44,6 +45,66 @@ drawing is the drone to build at step 9 (it is only in `tools/drone_concepts.gd`
 B, C and D are liked and unused. The beam stays as drawn. (The assistant had told him the
 first A was "about half his helmet"; on the sheet it is nearer the helmet's own size, and
 the bigger one is a little larger than the helmet.)
+
+**Joey saw the drones in play (2026-11-19):** "I uncovered all 3 parts and see the drones
+at the main ship part floating but they dont do anything yet." He asked whether he needed
+to reset: no. He has not said whether the waking scene played or how they look.
+
+**Step 11, the lift (2026-11-19).**
+- **CALL DRONES** (`ui/call_button.gd`, `CallButton`, over the SCAN button; C on the
+  keyboard, Y on a gamepad): shown only while a player is within `find_radius_tiles` of a
+  section that is DUG_OUT, the drones are awake and no job is running. It reads CALL
+  DRONES, or NEED 4 GEL (the gel must be in the ship's store; a dug-out section is an
+  unload point, so standing beside it puts the pack's gel there), or OUT OF RANGE
+  (further than `drone_range_tiles` from the dock). One job at a time.
+- `surface/drones.gd` is rewritten round a `Job` with phases GOING, STANDING, RISING,
+  CLIMBING, CRUISING, LOWERING (its header says what each is). Two to four drones go (as
+  many as the load is tiles wide), at up to 320 px/s, straight through anything; the rest
+  stay at the dock. **STANDING:** they hover over the lying section and light the ground
+  inside its upright rectangle until it fits. **Lift-out:** the section's tiles are set
+  to air (ordinary edits, saved as such), it becomes IN_BEAM, `lift_gel` is taken from
+  the store, a beacon cell is recorded, `Events.section_lifted` makes `ChunkManager`
+  redraw where its art was, and `Chunk` no longer draws a lifted section's art
+  (`Game.section_gone`). **RISING:** `LiftPath.may_rise`, `lift_speed_tiles` (2.5 a
+  second), one tile kept under any roof. Then up to `drone_carry_height` (12) tiles over
+  the highest ground on the way, along at `drone_carry_speed_tiles` (8 a second, about
+  the astronaut's flying speed, so he can keep up), and down to its place over the base:
+  AT_BASE.
+- **The lamp:** every tile in the way gets a pulsing patch with a bright edge, white if
+  the player's laser can cut it, otherwise the colour of the laser it needs; a dashed ray
+  from one drone sweeps over them four a second.
+- **The beam:** under each working drone, a faint cone with a flickering dashed heart.
+- **The carried part** is the section's own picture (`ArtProvider.section_texture`,
+  `section_core`), turned a quarter if it is carried on end.
+- **Delivered parts hang one over another above the base** (cargo, engines, nose from
+  the bottom up; `Drones.hang_px`), drawn upright with a slight bob and **no beam yet**.
+  This is a first arrangement for step 12 to judge, not the yard.
+- HUD lines (`Events.drone_news`): DRONES COMING, LIFTING THE ENGINES, ENGINES AT THE SHIP.
+- **Saved:** the stage and the rise (each whole tile marks the game for an autosave). A
+  game closed with a part in the beam comes back with it in its shaft at that height and
+  the drones on it; **if it had already left the shaft it is back at the top of it**,
+  not part-way home. GOING and STANDING are not saved: call them again (no gel was spent).
+- Tunables (Drones and ship): `drone_range_tiles` 250, `lift_gel` 4, `lift_clearance` 1,
+  `lift_look_rows` 4, `lift_speed_tiles` 2.5, `drone_carry_height` 12,
+  `drone_carry_speed_tiles` 8.
+- **Checked by the smoke test** (now part of `check.sh`): sections called dug out, the
+  ground over the cargo opened by script, 10 gel in the ship, drones called; the cargo
+  reached AT_BASE in 1,848 ticks (31 s), its tiles gone, 6 gel left, one beacon.
+- **Seen as three stills** (seed 1, the engines, which lie on end there, 2 wide):
+  lifted, two drones on its top, the roof tiles over it lit and the ray on them, the HUD
+  reading LIFTING THE ENGINES; then, the shaft opened by script, rising through it with
+  the small beams under the drones. `shot_surface.gd --lift=ID --shaft=T`.
+- **Not seen or tried:** the CALL DRONES button itself (its look, its three texts, a
+  press); drones arriving; the nose and the cargo; a part standing up from lying flat (in
+  seed 1 the engines already lie on end, so nobody has seen the stand-up dig); the lamp
+  in a laser's colour; the climb, the flight home and the lowering; parts hanging over the
+  base; a save and load mid-lift; any of it moving; sounds (the chime, reused at three
+  pitches).
+- **Known rough edges:** the carried part has no collision (the astronaut passes through
+  it and cannot ride it); a drone on a 2-wide load overlaps its neighbour a little; the
+  lamp patch is translucent and may want to be stronger on a phone; the first two
+  "delivered" parts hang up to about 200 px over the base, mostly off the top of the
+  screen from the ground beside it.
 
 **Step 10, the lift path (2026-11-19).** `core/world/lift_path.gd` (`LiftPath`, pure;
 the world is asked through a `Callable(cell) -> bool`). `carry(size)`: a part is carried

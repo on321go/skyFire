@@ -54,6 +54,7 @@ func _ready() -> void:
 	Events.section_progress.connect(_on_section_progress)
 	Events.section_signal.connect(_on_section_signal)
 	Events.drones_woke.connect(_show_note.bind("DRONES ONLINE"))
+	Events.drone_news.connect(_show_note)
 	_signal.draw.connect(_draw_signal)
 	Events.resource_collected.connect(_on_resource_collected)
 	Events.pack_full.connect(_on_pack_full)

@@ -16,6 +16,12 @@ signal section_found(id: StringName)
 signal section_uncovered(id: StringName, done: int, total: int)
 ## The drones have woken (all the buried sections are dug out) and are coming out of the base.
 signal drones_woke
+## A line of news from the drones for the HUD ("LIFTING THE CARGO").
+signal drone_news(text: String)
+## A section's tiles have gone from where it lay (it is in the drones' beam): redraw there.
+signal section_lifted(index: int)
+## A section reached a new stage or rose a tile: worth a save.
+signal section_moved(id: StringName)
 ## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
 ## changes; `id` is empty when the player is not beside a section that still needs digging.
 @warning_ignore("unused_signal")

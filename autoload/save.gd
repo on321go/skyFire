@@ -34,6 +34,7 @@ func _ready() -> void:
 	Events.resource_collected.connect(func(_p: int, _k: StringName, _n: int) -> void: _dirty = true)
 	Events.item_collected.connect(func(_p: int, _i: Item) -> void: _dirty = true)
 	Events.resources_stored.connect(func(_p: int) -> void: _dirty = true)
+	Events.section_moved.connect(func(_id: StringName) -> void: _dirty = true)
 	if Game.saves_enabled:
 		load_slot(SLOT)
 

@@ -40,6 +40,19 @@ const _SELF_AND_NEIGHBOURS: Array[Vector2i] = [Vector2i.ZERO, Vector2i.UP, Vecto
 func _ready() -> void:
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.glow_changed.connect(_on_glow_changed)
+	Events.section_lifted.connect(_on_section_lifted)
+
+
+## A section has left the ground: every cell its art covered is drawn afresh (the fins and
+## bells that hung off it are not tiles, so no tile change redraws them).
+func _on_section_lifted(index: int) -> void:
+	var rect := ArtProvider.wreck_rect(index)
+	for y in range(rect.position.y, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			var c := WorldCoords.wrap_cell(Vector2i(x, y), Game.planet.ring_tiles())
+			var coord := WorldCoords.cell_to_chunk(c)
+			if _live.has(coord):
+				_live[coord].redraw(WorldCoords.cell_to_local(c))
 
 
 ## A glow crystal went dim or regrew: its chunk draws its crystals afresh.

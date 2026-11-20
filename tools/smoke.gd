@@ -14,6 +14,8 @@ var _inp: PlayerInput
 var _tick := 0
 var _stage := 0
 var _stage_ms := 0
+var _bad := 0
+var _lift_ticks := 0
 
 const WAIT_MS := 20000        # worker threads run in real time; headless ticks do not
 
@@ -115,13 +117,58 @@ func _physics_process(_delta: float) -> bool:
 		if lit < 1 or absf(given - lit * t.glow_charge) > 0.5 or not glow.is_dim(WorldCoords.wrap_cell(beside, (_game.get("planet") as PlanetDef).ring_tiles()), float(_game.call("now")), t.glow_regrow_s):
 			printerr("smoke: a glow crystal did not give exactly its charge and go dim")
 			bad += 1
-		quit(mini(bad, 125))
-		return true
-	elif Time.get_ticks_msec() - _stage_ms > WAIT_MS:
+		_bad = bad
+		_start_lift()
+		_next_stage()
+	elif _stage == 3:                       # the drones carry the cargo section home (M4 step 11)
+		var sections := _game.get("sections") as SectionState
+		_lift_ticks += 1
+		if sections.stage(&"cargo") == SectionState.AT_BASE:
+			var cargo := (_game.get("edits") as WorldEdits).sampler.structures.find(&"cargo")
+			var gone := int(_game.call("tile", cargo.cell + cargo.size / 2)) == WorldGen.Tile.AIR
+			var gel := int((_game.get("stored") as Dictionary).get(&"gel", 0))
+			print("smoke: the drones carried the cargo home in %d ticks; its tiles are %s; %d gel left of 10; %d beacon" % [_lift_ticks, "gone" if gone else "STILL THERE", gel, sections.beacons.size()])
+			if not gone or gel != 10 - (_game.get("t") as Tunables).lift_gel or sections.beacons.size() != 1:
+				printerr("smoke: the lift did not leave the world as it should")
+				_bad += 1
+			quit(mini(_bad, 125))
+			return true
+		if _lift_ticks > 6000:
+			printerr("smoke: the cargo did not reach the base (stage %s, drones %s)" % [SectionState.NAMES[sections.stage(&"cargo")], _surf.get_node("Drones").get("job")])
+			quit(1)
+			return true
+		return false
+	elif _stage < 3 and Time.get_ticks_msec() - _stage_ms > WAIT_MS:
 		printerr("smoke: chunks did not load within %d ms in stage %d" % [WAIT_MS, _stage])
 		quit(1)
 		return true
 	return false
+
+
+## The three sections are called dug out, so the drones wake; the ground over the cargo is
+## opened to the sky by script (the player's digging); there is gel in the ship; and the
+## drones are called to it as the CALL DRONES button would.
+func _start_lift() -> void:
+	var sections := _game.get("sections") as SectionState
+	for id: StringName in [&"nose", &"cargo", &"engines"]:
+		sections.advance(id, SectionState.DUG_OUT)
+	var st := (_game.get("edits") as WorldEdits).sampler.structures
+	var index := 0
+	for i in st.placements.size():
+		if st.placements[i].id == &"cargo":
+			index = i
+	var cargo := st.placements[index]
+	var rect := LiftPath.start_rect(cargo.cell, cargo.size)
+	for y in range(-40, rect.end.y):
+		for x in range(rect.position.x, rect.end.x):
+			if st.index_at(Vector2i(x, y)) < 0 and int(_game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
+				_game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	(_game.get("stored") as Dictionary)[&"gel"] = 10
+	var drones := _surf.get_node("Drones")
+	drones.call("_wake", false)
+	if not bool(drones.call("call_to", index)):
+		printerr("smoke: the drones would not be called to the cargo")
+		_bad += 1
 
 
 func _next_stage() -> void:

@@ -67,6 +67,13 @@ class_name Tunables extends Resource
 
 @export_group("Drones and ship")
 @export var drone_count: int = 4              # how many drones live in the crashed ship
+@export var drone_range_tiles: int = 250      # they fetch nothing further than this from their dock (milestone 5: the biome's edges)
+@export var lift_gel: int = 4                 # gel from the ship's store for each part lifted; 0: free
+@export var lift_clearance: int = 1           # tiles kept open over a rising part: it waits this far under any roof
+@export var lift_look_rows: int = 4           # rows over a part that the drones light when they are in its way
+@export var lift_speed_tiles: float = 2.5     # how fast a part rises in its shaft, tiles a second
+@export var drone_carry_height: int = 12      # tiles a part is carried over the highest ground on its way to the base
+@export var drone_carry_speed_tiles: float = 8.0   # how fast it is carried, tiles a second (the astronaut flies at about 8)
 
 @export_group("Creatures")
 @export var zapper_count: int = 50            # how many live in the caves all round the planet, besides the two guarding showpieces; 0 for none at all
