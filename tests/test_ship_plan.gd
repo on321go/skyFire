@@ -118,3 +118,57 @@ func test_round_trip() -> void:
 	eq(back.find(&"nose").at, Vector2i(3, 0), "where they were")
 	check(back.find(&"cargo").flip and not back.find(&"base").flip, "flipped as they were")
 	eq(back.rows(), plan.rows(), "the same ship")
+
+
+func test_parts_carry_their_own_numbers() -> void:
+	var plan := ShipPlan.anvil()
+	var total_mass := 0.0
+	for p in plan.parts:
+		total_mass += float(p.stats()["mass"])
+	near(total_mass, 10.0, 0.0001, "the sections' masses are the Anvil's")
+	eq(plan.find(&"engines").stats()["engine_slots"], 3, "the engines section brings the three engine slots")
+	near(float(plan.find(&"engines").stats()["thrust"]), 1500.0, 0.001, "and all the bare thrust")
+	near(float(plan.find(&"nose").stats()["thrust"]), 0.0, 0.001, "the nose none")
+	# a special part: a tank section that carries far more fuel than its size, and is heavy
+	var tank := {"id": &"tank", "rows": ["##", "##"], "stats": {"fuel": 30.0, "mass": 4.0}}
+	plan.add(tank, Vector2i(6, 2))
+	var def := plan.hull_def()
+	near(def.fuel, 24.0 + 30.0, 0.001, "its fuel is added as its spec says")
+	near(def.mass, 10.0 + 4.0, 0.001, "and its mass")
+	eq(def.open_slots, 7, "its cells still count towards slots (32 cells: 6.4, rounded up)")
+	near(def.turn_accel, 6.0 / sqrt(1.4), 0.001, "and the heavier ship turns more slowly")
+	near(def.thrust, 1500.0, 0.001, "with no more thrust")
+
+
+func test_one_hull_from_the_parts() -> void:
+	var spec := ShipPlan.anvil().spec("ANVIL")
+	eq(PackedStringArray(spec["rows"]), PackedStringArray(ShipSpecs.anvil()["rows"]), "the Anvil's rows")
+	eq((spec["shapes"] as Array).size(), 2, "its two fins, from the base and the cargo")
+	eq((spec["features"] as Array).size(), 1, "and the nose's window")
+	var fin: Array = []
+	for s in ShipSpecs.anvil_sections():
+		if s["id"] == &"cargo":
+			fin = s["shapes"][0]
+	# the cargo is at cell (0, 2): its fin moves down two cells
+	var moved: Array = []
+	for shape: Array in spec["shapes"]:
+		if is_equal_approx(float(shape[1]), float(fin[1]) + 2.0) and is_equal_approx(float(shape[0]), float(fin[0])):
+			moved = shape
+	check(not moved.is_empty(), "the cargo's fin is where the cargo is")
+	# flipped and moved to the right: the fin points the other way
+	var plan := ShipPlan.new()
+	plan.add({"id": &"cargo", "rows": ["#S", "#S"], "shapes": [[0.0, 0.0, -1.0, 2.0, 0.0, 2.0]], "features": [{"type": "cannon", "x": 0.0, "y": 1.0, "r": 0.3, "deg": -150.0}]}, Vector2i(4, 1), true)
+	plan.add({"id": &"hull", "rows": ["####"]}, Vector2i(0, 0))
+	var flipped := plan.spec()
+	eq(flipped["shapes"][0], [2.0 + 4.0, 2.0 + 1.0, 3.0 + 4.0, 2.0 + 1.0, 2.0 + 4.0, 0.0 + 1.0], "mirrored across its two cells, moved, wound the same way")
+	eq([flipped["features"][0]["x"], flipped["features"][0]["y"], flipped["features"][0]["deg"]], [6.0, 2.0, 330.0], "a gun on its left wall is on its right wall, pointing the other way")
+
+
+func test_feet_on_the_same_spot() -> void:
+	var base := Structures.Placement.new()
+	base.cell = Vector2i(100, 50)
+	eq(Structures.ship_cell_for(base, Structures.ANVIL_TILES), Structures.ship_cell(base), "the Anvil stands where it always did")
+	var tall := Structures.ship_cell_for(base, Vector2i(12, 14))
+	eq(tall, Structures.ship_cell(base) + Vector2i(0, -4), "a taller ship rises from the same feet")
+	var wide := Structures.ship_cell_for(base, Vector2i(28, 10))
+	eq(wide, Structures.ship_cell(base) + Vector2i(-8, 0), "a wider one spreads evenly either side")

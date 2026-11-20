@@ -52,6 +52,7 @@ func _on_section_lifted(index: int) -> void:
 			var c := WorldCoords.wrap_cell(Vector2i(x, y), Game.planet.ring_tiles())
 			var coord := WorldCoords.cell_to_chunk(c)
 			if _live.has(coord):
+				_live[coord].has_wreck_art()         # a ship of another shape may reach into a chunk the last one did not
 				_live[coord].redraw(WorldCoords.cell_to_local(c))
 
 

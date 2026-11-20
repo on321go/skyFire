@@ -81,6 +81,10 @@ var fly_built: bool = false
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 
+## The ship as a plan of parts (ShipPlan): what stands on the pad, or would if it were built.
+## The crashed Anvil until the fabricator's screen makes another.
+var plan := ShipPlan.anvil()
+
 ## The fabricator the drones set down beside the base: where it stands and the parts it holds. Saved.
 var fabricator := FabricatorState.new()
 

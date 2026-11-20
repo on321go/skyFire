@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 9 of its 17
-are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 9 and 10a of
+its 17 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -103,14 +103,54 @@ everything to go ok. I think we need to go over parts and ship construction a li
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
-and accepted; step 9, `ShipPlan`, is built. Next: step 10, a ship from a plan** (its
-picture from `HullBuilder` on the merged spec, its tiles and TileSet source rebuilt at
-BUILD, its footprint on the pad, its `HullDef` in place of `anvil.tres`, its picture in
-the launch toy; the plan saved; check: an odd Anvil built by script stands on the pad and
-flies in the smoke test: `docs/tech-spec-m4d.md` section 6). Step 10 is the hard one:
-today the ship's art, footprint and tiles are built once at start-up for the Anvil
-(`ArtProvider._build_wrecks`, `Drones._ship_rect`, `Structures.ship_cell`), and
-`Game.ship` is a `Ship` on `anvil.tres`.
+and accepted; step 9, `ShipPlan`, and step 10a are built. Next: step 10b, the plan drives
+flight and is saved:** `Game.ship`'s hull from `Game.plan.hull_def()` in place of
+`anvil.tres` (the Constructor's slots follow; modules are in the store after a take
+apart, so nothing fitted is lost); the launch toy's picture, nozzles and pivot from
+`Game.plan.spec()` (`space/flight_ship.gd` builds `ShipSpecs.anvil()` today); `plan` in
+the save's meta (absent: the Anvil; no version bump needed) loaded with a parts library,
+then `ArtProvider.rebuild_ship()` and `Drones._refresh_pad()`; check: the tower flies in
+`smoke_flight` and survives a reload. Then step 11, SNAP / FREE and FLIP on the screen.
+
+**Joey on the plan for step 10 (2026-11-20): "1 yes. 2 yes. 3 yes."** To: every part
+carries its own numbers and the ship's are their sum (his own idea: "Stats could just be
+made part specific and the total becomes your total ship stats"), with defaults from the
+part's shape; one thrust along the nose stays, so lopsided ships fly straight; step 10
+split into 10a and 10b.
+
+**4D step 10a, a ship from a plan in the digging world (2026-11-20).**
+- **`Game.plan`** (a `ShipPlan`, the Anvil until something changes it; **not saved yet**).
+- **Per-part numbers:** `ShipPlan.Part.stats()` gives a part's mass, fuel, thrust, engine
+  slots and (fractional) open slots from its cells and bells, overridden by any key in its
+  spec's `"stats"`; `hull_def()` sums them, rounds the open slots up, and takes turning
+  from the total mass. The Anvil still comes out as `anvil.tres`.
+- **One hull from the parts:** `ShipPlan.spec()` merges the rows and carries every part's
+  shapes and features to its place, mirrored if it is flipped.
+- **The picture and tiles:** `ArtProvider.rebuild_ship()` draws `Game.plan.spec()` and
+  replaces the ship's TileSet source with it (at start-up, and in `Drones._finish_build`
+  just before the tiles are set; never while a ship stands). Timed on the assistant's
+  Linux shell: 60 ms for the Anvil, 265 ms for a hull filling the 14 x 10 grid.
+  `ChunkManager` marks the chunks a new shape reaches into (`Chunk.has_wreck_art`).
+- **The pad:** `Structures.ship_cell_for(base, footprint)`: every ship's bottom middle is
+  where the Anvil's is. `Drones._refresh_pad()` takes the footprint and each part's place
+  from the plan, at start-up and when BUILD is pressed (which also needs `plan.ok()`).
+- **The build:** parts go in from the bottom up, left to right; a flipped part is drawn
+  mirrored. The standing base is still lifted first the first time.
+- `tools/smoke.gd` ends by taking the Anvil apart a second time, planning the same four
+  parts as a tower (nose, cargo under its middle, base, engines: 6 x 7 cells) and
+  building it: 14 tiles tall on the Anvil's feet, open air beside the cargo, drawn from
+  the ship's own picture. Tests: per-part numbers and a special tank part; the merged
+  spec and a flipped part's fin and gun; the pad for a taller and a wider ship.
+- **Seen as stills** (`debug_out/tower_1` to `tower_3`, `shot_surface.gd --stand=1197
+  --fab=7`): the tower part built, with the cargo flipped, and standing as one hull.
+- **Not done (10b):** the Constructor still shows `anvil.tres`'s slots and the launch toy
+  still flies the Anvil's picture whatever stands on the pad; a plan is lost on reload
+  (the game comes back with the Anvil's plan, and a standing tower's tiles would no
+  longer match its picture). **So no plan but the Anvil's can be reached in play yet:**
+  only the scripts make one.
+- **Known, and older than this step:** the bells and legs under a standing ship are
+  drawn only where the ground below its feet is open, so they show while the beams draw
+  the engines and mostly vanish when the ship becomes tiles.
 
 **4D step 9, `ShipPlan` (2026-11-20). Joey on the scaling table: "I think your
 recommendation is a good start with the table."** `core/ship/ship_plan.gd` (pure):

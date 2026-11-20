@@ -116,12 +116,25 @@ func _build_wrecks() -> void:
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
 		_section_core[p.id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
-	var whole := ShipSpecs.anvil()
+	rebuild_ship()
+
+
+## Draws the ship of Game.plan as one hull and makes it the ship's TileSet source, in
+## place of whatever ship was there, standing where that plan stands on the pad
+## (Structures.ship_cell_for). At start-up, and whenever a ship is about to be built: a
+## big hull takes a quarter of a second to draw, so never while one stands (no cell may be
+## using the source that is replaced) and never every frame.
+func rebuild_ship() -> void:
+	var t := Game.t
+	var placements := Game.edits.sampler.structures.placements
+	var whole := Game.plan.spec()
 	var fp := ShipSpecs.footprint(whole)
 	var whole_img := HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400)
 	_ship_tex = ImageTexture.create_from_image(whole_img)
-	_ship = _add_art(whole, whole_img,
-			placements.size() + 1, Structures.ship_cell(placements[0]), fp["size"], fp["solid"], 0, false)
+	var source := placements.size() + 1
+	if _tileset.has_source(source):
+		_tileset.remove_source(source)
+	_ship = _add_art(whole, whole_img, source, Structures.ship_cell_for(placements[0], fp["size"]), fp["size"], fp["solid"], 0, false)
 	_ship_only = [_ship]
 
 

@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
@@ -198,7 +198,16 @@ func _physics_process(_d: float) -> bool:
 		if _fab >= 3:
 			for cell: Vector2i in drones.call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+			if _fab == 7:                            # the four parts as a tower
+				var tower: ShipPlan = game.get("plan")
+				tower.find(&"nose").at = Vector2i(0, 0)
+				tower.find(&"cargo").at = Vector2i(2, 2)
+				tower.find(&"cargo").flip = true
+				tower.find(&"base").at = Vector2i(1, 4)
+				tower.find(&"engines").at = Vector2i(0, 6)
 			screen.call("build")
+			for cell: Vector2i in drones.call("_assembly_blocked"):
+				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
 		if _fab < 3:
 			screen.call("toggle")
 		if _fab == 1:

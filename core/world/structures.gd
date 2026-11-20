@@ -21,6 +21,7 @@ const DEPTH_SCAN := 10        # how far up or down from the wanted depth
 ## 4). In the Anvil's plan the base is 4 tiles in from the left and 4 down; the engines go
 ## under it, so it is raised by their 2 tiles and the ship's feet stand where the base's did.
 const SHIP_FROM_BASE := Vector2i(-4, -6)
+const ANVIL_TILES := Vector2i(12, 10)     # the Anvil's footprint
 
 
 class Placement extends RefCounted:
@@ -59,6 +60,14 @@ static func clear_cache() -> void:
 	_lock.lock()
 	_cache.clear()
 	_lock.unlock()
+
+
+## The top-left tile of any ship's footprint on the pad (tech spec M4D section 6): its
+## bottom middle is where the Anvil's is, so every ship's feet stand at the same height
+## and it is centred on the same column. `fp_size`: its footprint, tiles.
+static func ship_cell_for(base: Placement, fp_size: Vector2i) -> Vector2i:
+	var foot := base.cell + SHIP_FROM_BASE + Vector2i(ANVIL_TILES.x / 2, ANVIL_TILES.y)
+	return Vector2i(foot.x - fp_size.x / 2, foot.y - fp_size.y)
 
 
 ## The top-left tile of the assembled ship's footprint (ShipSpecs.footprint(ShipSpecs.anvil())).

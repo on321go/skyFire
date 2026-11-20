@@ -11,13 +11,18 @@ class_name ShipPlan extends RefCounted
 ##   3. engines (cells with a bell, 'E'), and nothing in the column under any of them.
 ##
 ## What follows from a plan: its merged rows (for HullBuilder and the footprint), and its
-## HullDef, the numbers it flies with. Those scale from the Anvil, which comes out exactly
-## as data/ships/anvil.tres has it (Joey, 2026-11-20: "a good start"):
+## HullDef, the numbers it flies with. **Every part has its own numbers and the ship's are
+## their sum** (Joey, 2026-11-20: "Stats could just be made part specific and the total
+## becomes your total ship stats"). A part's come from its shape unless its spec's "stats"
+## says otherwise (any of mass, fuel, thrust, engine_slots, open_slots: what makes a found
+## part special). From its shape, so that the Anvil comes out exactly as
+## data/ships/anvil.tres has it ("a good start"):
 ##   engine slots   one for each bell
 ##   bare thrust    THRUST_PER_BELL a bell
 ##   mass, fuel     in proportion to hull cells
-##   open slots     one for every CELLS_PER_SLOT cells, rounded up
-##   turning        falls with the square root of size
+##   open slots     a share of one for every CELLS_PER_SLOT cells; the ship's total is rounded up
+## Turning is the one number that is not a sum: it falls with the square root of the
+## ship's mass.
 
 const GRID := Vector2i(14, 10)        # hull cells: FabricatorSite.GRID_TILES in cells
 const REF_CELLS := 28.0               # the Anvil: 28 hull cells ...
@@ -61,6 +66,19 @@ class Part extends RefCounted:
 	func size() -> Vector2i:
 		var r := PackedStringArray(spec["rows"])
 		return Vector2i(r[0].length(), r.size())
+
+	## Its own numbers: {mass, fuel, thrust, engine_slots, open_slots}. From its shape,
+	## unless its spec's "stats" gives one outright. open_slots is a fraction here.
+	func stats() -> Dictionary:
+		var n := 0
+		var bells := 0
+		for row: String in spec["rows"]:
+			n += row.length() - row.count(".")
+			bells += row.count("E")
+		var out := {"mass": ShipPlan.REF_MASS * n / ShipPlan.REF_CELLS, "fuel": ShipPlan.REF_FUEL * n / ShipPlan.REF_CELLS,
+			"thrust": ShipPlan.THRUST_PER_BELL * bells, "engine_slots": bells, "open_slots": n / ShipPlan.CELLS_PER_SLOT}
+		out.merge(spec.get("stats", {}), true)
+		return out
 
 	## The grid cells its hull fills, and the character in each.
 	func cells() -> Dictionary[Vector2i, String]:
@@ -223,20 +241,68 @@ func _one_piece(owner: Dictionary[Vector2i, int]) -> bool:
 	return reached.size() == parts.size()
 
 
-## The numbers this plan flies with and the slots it has, scaled from the Anvil.
+## The numbers this plan flies with and the slots it has: the sum of its parts' own.
 func hull_def(id: StringName = &"custom", title: String = "CUSTOM") -> HullDef:
 	var def := HullDef.new()
-	var size := maxf(cell_count(), 1.0) / REF_CELLS
+	var total := {"mass": 0.0, "fuel": 0.0, "thrust": 0.0, "engine_slots": 0.0, "open_slots": 0.0}
+	for p in parts:
+		var own := p.stats()
+		for key: String in total:
+			total[key] += float(own[key])
+	var size := maxf(float(total["mass"]), 0.01) / REF_MASS
 	def.id = id
 	def.title = title
-	def.engine_slots = bells()
-	def.thrust = THRUST_PER_BELL * bells()
-	def.mass = REF_MASS * size
-	def.fuel = REF_FUEL * size
-	def.open_slots = ceili(cell_count() / CELLS_PER_SLOT)
+	def.engine_slots = roundi(total["engine_slots"])
+	def.thrust = total["thrust"]
+	def.mass = total["mass"]
+	def.fuel = total["fuel"]
+	def.open_slots = ceili(float(total["open_slots"]) - 0.0001)
 	def.turn_accel = REF_TURN / sqrt(size)
 	def.max_spin = REF_SPIN / sqrt(size)
 	return def
+
+
+## The plan as one HullBuilder spec: its merged rows, and every part's shapes and features
+## (fins, windows, bells) moved to where the part is and mirrored if it is flipped. So the
+## whole ship is drawn as one hull: one outline, one frame, panelling across the seams.
+func spec(name: String = "SHIP") -> Dictionary:
+	var origin := bounds().position
+	var shapes: Array = []
+	var features: Array = []
+	for p in parts:
+		var off := Vector2(p.at - origin)
+		var wide := float(p.size().x)
+		for flat: Array in p.spec.get("shapes", []):
+			shapes.append(_moved(flat, off, wide, p.flip))
+		for f: Dictionary in p.spec.get("features", []):
+			var g := f.duplicate()
+			if g.has("poly"):
+				g["poly"] = _moved(g["poly"], off, wide, p.flip)
+			if g.has("x"):
+				var x := float(g["x"])
+				if p.flip:
+					x = wide - x - (float(g.get("len", 0.0)) if g["type"] == "thruster" else 0.0)
+				g["x"] = x + off.x
+				g["y"] = float(g["y"]) + off.y
+			if p.flip and g.has("deg"):
+				g["deg"] = 180.0 - float(g["deg"])
+			features.append(g)
+	return {"name": name, "rows": Array(rows()), "shapes": shapes, "features": features}
+
+
+## A flat polygon of a part, in the plan's cells: mirrored across the part's width if it
+## is flipped (and wound the same way round), then moved to the part's place.
+static func _moved(flat: Array, off: Vector2, wide: float, flip: bool) -> Array:
+	var points: Array[Vector2] = []
+	for i in range(0, flat.size() - 1, 2):
+		points.append(Vector2(wide - float(flat[i]) if flip else float(flat[i]), float(flat[i + 1])) + off)
+	if flip:
+		points.reverse()
+	var out: Array = []
+	for point in points:
+		out.append(point.x)
+		out.append(point.y)
+	return out
 
 
 ## The save's form: [{ "id": "nose", "at": [0, 0], "flip": false }, ...].

@@ -17,6 +17,7 @@ var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
 var _lift_i := 0
+var _odd := false                 # the ship has been taken apart again and built as a tower
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
@@ -183,9 +184,39 @@ func _physics_process(_delta: float) -> bool:
 					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal:
 				printerr("smoke: the assembled ship or the repair bill is not as it should be")
 				_bad += 1
-			if _rebuilt:
+			if _odd:                            # the third ship: the same four parts in another shape (M4D step 10)
+				var pad := Structures.ship_cell(st.placements[0])
+				var rect := Rect2i(Structures.ship_cell_for(st.placements[0], Vector2i(12, 14)), Vector2i(12, 14))
+				var top := int(_game.call("tile", rect.position + Vector2i(5, 0)))          # the nose's antenna cell, four tiles higher than the Anvil's
+				var waist := int(_game.call("tile", rect.position + Vector2i(1, 5)))        # beside the cargo, which is alone in its rows: open air
+				var foot := int(_game.call("tile", rect.position + Vector2i(0, 13)))        # the engines' left end, on the pad's old foot row
+				var art: Vector3i = _surf.get_node("/root/ArtProvider").call("wreck_art", rect.position + Vector2i(5, 0))
+				print("smoke: the same parts built as a tower stand %d tiles tall on the Anvil's feet; tiles %s, %s, %s; drawn from the ship's own picture: %s" % [rect.size.y,
+						WorldGen.Tile.keys()[top], WorldGen.Tile.keys()[waist], WorldGen.Tile.keys()[foot], art.x > 0])
+				if rect.end.y != pad.y + 10 or top != WorldGen.Tile.WRECK or waist != WorldGen.Tile.AIR or foot != WorldGen.Tile.WRECK or art.x <= 0 \
+						or not bool(_surf.get_node("/root/ArtProvider").call("is_ship_art", art.x)):
+					printerr("smoke: a ship from another plan does not stand on the pad as its plan says")
+					_bad += 1
 				quit(mini(_bad, 125))
 				return true
+			if _rebuilt:
+				# The same parts in another shape: a tower, six cells by seven (the nose, the cargo under its
+				# middle, the base, the engines). Taken apart, planned, built.
+				var screen2 := _surf.get_node("Fabricator")
+				screen2.call("take_apart")
+				var tower: ShipPlan = _game.get("plan")
+				tower.find(&"nose").at = Vector2i(0, 0)
+				tower.find(&"cargo").at = Vector2i(2, 2)
+				tower.find(&"base").at = Vector2i(1, 4)
+				tower.find(&"engines").at = Vector2i(0, 6)
+				if not tower.ok() or not bool(screen2.call("build")):
+					printerr("smoke: the tower could not be planned and built (%s)" % tower.problems())
+					_bad += 1
+				for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
+					_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+				_odd = true
+				_lift_ticks = 0
+				return false
 			# TAKE APART (M4D step 3): the pad is bare, the parts are back in the fabricator, repaired,
 			# a fitted module is back in the store; then BUILD SHIP puts it up again for nothing.
 			var built: Ship = _game.get("ship")

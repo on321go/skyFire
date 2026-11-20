@@ -70,7 +70,6 @@ const LEG_ROWS := 8               # its feet reach this far down to ground that 
 const BEAM_SPREAD_PX := 9.0
 const BUILD_STEP_S := 1.5         # a section drawn in by the beams
 const BASE_LIFT_S := 0.8          # the standing base lifted to its place in the ship, the first time
-const BUILD_ORDER: Array[StringName] = [&"engines", &"cargo", &"base", &"nose"]     # from the bottom up
 const BUILD_WORKERS := 2
 const BUILD_OUT_PX := 12.0        # a building drone hangs this far out from the section's side ...
 const BUILD_UP_PX := 10.0         # ... and this far over the line being drawn
@@ -116,7 +115,7 @@ var assembling: bool = false      # ASSEMBLE has been pressed: waiting for the s
 var _lit: Array[Vector2i] = []    # the ground in the way of the assembly
 var _build: Array[BuildStep] = []     # the build under way; empty: none
 var _build_s := 0.0               # seconds into it
-var _places: Dictionary[StringName, Vector2i] = ShipSpecs.anvil_blueprint()
+var _places: Dictionary[StringName, Vector2i] = {}     # each part's top-left hull cell in the ship, from the plan
 var _ship_rect: Rect2i            # the assembled ship's footprint, cells
 var _ship_solid: PackedByteArray
 var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
@@ -138,9 +137,7 @@ func _ready() -> void:
 		_ids.append(st.placements[i].id)
 	var base := st.find(&"base")
 	_base_mid = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
-	var fp := ShipSpecs.footprint(ShipSpecs.anvil())
-	_ship_rect = Rect2i(Structures.ship_cell(base), fp["size"])
-	_ship_solid = fp["solid"]
+	_refresh_pad()
 	_fanfare.stream = SfxBuilder.fanfare()
 	add_child(_fanfare)
 	if Game.fabricator.is_set and not FabricatorSite.clear_of(_ship_rect, Game.planet.ring_tiles(), Game.fabricator.cell):
@@ -158,6 +155,19 @@ func _set_dock() -> void:
 	_dock = WorldCoords.cell_to_px(base.cell) + Vector2(base.size.x * WorldCoords.TILE_PX * 0.5, 0.0)
 	if Game.fabricator.is_set:
 		_dock = _fab_px() + Vector2(FabricatorBuilder.HOPPER.x, 0.0)
+
+
+## The ship's footprint on the pad and each part's place in it, from Game.plan. At the
+## start, and again whenever a build begins: the plan may have changed since. Never while
+## a ship stands (taking it apart needs the footprint it was built with).
+func _refresh_pad() -> void:
+	var fp := ShipSpecs.footprint(Game.plan.spec())
+	_ship_rect = Rect2i(Structures.ship_cell_for(Game.edits.sampler.structures.find(&"base"), fp["size"]), fp["size"])
+	_ship_solid = fp["solid"]
+	var origin := Game.plan.bounds().position
+	_places.clear()
+	for p in Game.plan.parts:
+		_places[p.id] = p.at - origin
 
 
 ## The fabricator's top-left corner, world px.
@@ -356,8 +366,9 @@ func repair(id: StringName) -> bool:
 
 ## ASSEMBLE: from now on the ship goes together the moment its footprint is clear.
 func start_assembly() -> bool:
-	if assembling or job != null or not Game.sections.all(_ids, SectionState.REPAIRED):
+	if assembling or job != null or not Game.sections.all(_ids, SectionState.REPAIRED) or not Game.plan.ok():
 		return false
+	_refresh_pad()                                   # the plan as it is now: its footprint is what must be clear
 	Game.fabricator.place(&"base")                   # the base costs nothing: the screen has done this already, a script may not have
 	Game.fabricator.repair(&"base")
 	assembling = true
@@ -443,7 +454,14 @@ func _start_build() -> void:
 	_build_s = 0.0
 	_lit.clear()
 	var at := 0.0
-	var order: Array[StringName] = BUILD_ORDER.duplicate()
+	var by_height: Array[ShipPlan.Part] = Game.plan.parts.duplicate()      # from the bottom up, left to right
+	by_height.sort_custom(func(a: ShipPlan.Part, b: ShipPlan.Part) -> bool:
+		var low_a := a.at.y + a.size().y
+		var low_b := b.at.y + b.size().y
+		return low_a > low_b or (low_a == low_b and a.at.x < b.at.x))
+	var order: Array[StringName] = []
+	for p in by_height:
+		order.append(p.id)
 	if standing:                                     # the base first, whole
 		order.erase(&"base")
 		order.push_front(&"base")
@@ -504,6 +522,7 @@ func _finish_build() -> void:
 		d.slot = -1
 	Game.sections.assemble(_ids)
 	Game.fabricator.empty()                          # its parts are the ship now
+	ArtProvider.rebuild_ship()                       # the plan drawn as one hull, cut into the ship's tiles
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
 			if _ship_solid[y * _ship_rect.size.x + x] != 0:
@@ -816,16 +835,20 @@ func _draw_build(centre: Vector2, ring: float, now: float) -> void:
 			continue
 		var tex := ArtProvider.section_texture(step.id)
 		var core := ArtProvider.section_core(step.id)
+		var part := Game.plan.find(step.id)
+		var mirrored := part != null and part.flip
+		if mirrored:                                     # where its hull is in the picture, seen mirrored
+			core.position.x = tex.get_width() - core.end.x
 		var at := _near(_built_px(step.id), centre, ring)
 		if step.lift:
 			var from := _near(WorldCoords.cell_to_px(base.cell), centre, ring)
 			at = from.lerp(at, smoothstep(0.0, 1.0, done))
-			draw_texture(tex, (at - core.position).round())
+			_draw_mirrored(tex, Rect2((at - core.position).round(), tex.get_size()), Rect2(Vector2.ZERO, tex.get_size()), mirrored)
 		else:
 			var size := tex.get_size()
 			var shown := roundf(size.y * done)           # rows of the picture drawn so far, from the bottom
 			var top_left := (at - core.position).round()
-			draw_texture_rect_region(tex, Rect2(top_left + Vector2(0.0, size.y - shown), Vector2(size.x, shown)), Rect2(0.0, size.y - shown, size.x, shown))
+			_draw_mirrored(tex, Rect2(top_left + Vector2(0.0, size.y - shown), Vector2(size.x, shown)), Rect2(0.0, size.y - shown, size.x, shown), mirrored)
 			if done < 1.0:
 				var line_y := top_left.y + size.y - shown
 				draw_line(Vector2(top_left.x, line_y), Vector2(top_left.x + size.x, line_y), Color(t.color_astronaut, 0.7 + 0.3 * sin(now * 20.0)), 1.0)
@@ -848,6 +871,14 @@ func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WH
 	var core := ArtProvider.section_core(id)
 	draw_set_transform(at.round(), turn, Vector2(scale, scale))
 	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round(), tint)
+	draw_set_transform(Vector2.ZERO)
+
+
+## A piece of a picture, left for right if `mirrored` (a flipped part).
+func _draw_mirrored(tex: Texture2D, to: Rect2, from: Rect2, mirrored: bool) -> void:
+	if mirrored:
+		draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+	draw_texture_rect_region(tex, to, from)
 	draw_set_transform(Vector2.ZERO)
 
 

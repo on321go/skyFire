@@ -81,6 +81,12 @@ func redraw(local: Vector2i) -> void:
 	_draw_cell(local, WorldGen.apron_index(local))
 
 
+## A hull's art reaches into this chunk from now on (ChunkManager: a ship of a new shape).
+func has_wreck_art() -> void:
+	_wreck_art = true
+
+
+
 ## Draws one cell from `data[i]`: a tile with its edge mask and look, or, in an air cell,
 ## sometimes a small decoration standing on the floor or hanging from the ceiling.
 ## Hull sections: a WRECK tile shows its piece of the section's art once it is uncovered
