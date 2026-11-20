@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ComponentDef" format=3]
+
+[ext_resource type="Script" path="res://core/loot/component_def.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+type = &"engine"
+title = "ENGINE"
+bonus = 420.0
+bonus_b = 0.0
+effect = "THRUST %d"
+counts = true
+mass = 1.0

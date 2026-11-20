@@ -6,6 +6,15 @@ class_name Item extends RefCounted
 ## (Six in the design bible; Joey added the shield, 2026-11-18.)
 const TYPES: Array[StringName] = [&"laser", &"jetpack", &"boots", &"battery", &"shield", &"scanner", &"pack"]
 
+## The ship's modules (tech spec M4 section 5): found, carried, stored and fused like suit
+## parts, fitted in a hull's slots, not worn. A component's type is still its kind.
+const SHIP_TYPES: Array[StringName] = [&"engine", &"tank", &"gyro"]
+## Named so that saves and the store will know them, but nothing makes or fits one yet:
+## each waits for something to act on (damage, an enemy, a second planet).
+const SHIP_TYPES_LATER: Array[StringName] = [&"ship_shield", &"weapon", &"warp"]
+## Every kind of part there is: what a save or the ship's store may hold.
+const ALL: Array[StringName] = TYPES + SHIP_TYPES + SHIP_TYPES_LATER
+
 var type: StringName
 var rarity: int
 
@@ -28,6 +37,6 @@ func to_array() -> Array:
 
 ## Null for anything that is not a known type with a rarity.
 static func from_array(a: Array) -> Item:
-	if a.size() != 2 or not TYPES.has(StringName(str(a[0]))):
+	if a.size() != 2 or not ALL.has(StringName(str(a[0]))):
 		return null
 	return make(StringName(str(a[0])), int(a[1]))

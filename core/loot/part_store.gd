@@ -76,7 +76,7 @@ func load_data(data: Dictionary) -> void:
 	_counts.clear()
 	for k: Variant in data:
 		var parts := str(k).split(":")
-		if parts.size() != 2 or not Item.TYPES.has(StringName(parts[0])) or not parts[1].is_valid_int():
+		if parts.size() != 2 or not Item.ALL.has(StringName(parts[0])) or not parts[1].is_valid_int():
 			continue
 		var n := int(data[k])
 		var rarity := parts[1].to_int()

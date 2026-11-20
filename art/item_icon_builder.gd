@@ -93,7 +93,45 @@ const PICTOGRAMS: Dictionary[StringName, PackedStringArray] = {
 		".#......#.",
 		".########.",
 	],
+	# Ship modules (Item.SHIP_TYPES): the same picture size, in a frame with cut corners.
+	&"engine": [     # an engine bell with its flame
+		"...####...",
+		"...####...",
+		"..######..",
+		"..#....#..",
+		".##....##.",
+		".#......#.",
+		"##########",
+		"...#..#...",
+		"....##....",
+		"....##....",
+	],
+	&"tank": [       # a banded drum
+		"..######..",
+		".#......#.",
+		".########.",
+		".#......#.",
+		".#......#.",
+		".########.",
+		".#......#.",
+		".#......#.",
+		".########.",
+		"..######..",
+	],
+	&"gyro": [       # a ring round its hub
+		"....##....",
+		"..######..",
+		".##....##.",
+		".#..##..#.",
+		"##.####.##",
+		"##.####.##",
+		".#..##..#.",
+		".##....##.",
+		"..######..",
+		"....##....",
+	],
 }
+const SHIP_CUT := 5            # a ship module's frame has its corners cut this deep: a plate, not a rounded square
 
 
 ## The icon. `frame` is the rarity's colour, `ink` the pictogram's, `bg` fills the inside so
@@ -105,9 +143,10 @@ static func build_image(type: StringName, frame: Color, ink: Color, bg: Color) -
 		for x in SIZE:
 			var edge_x := mini(x, last - x)
 			var edge_y := mini(y, last - y)
-			if edge_x + edge_y < 2:
-				continue                                   # the rounded corner: left clear
-			var border := edge_x == 0 or edge_y == 0 or edge_x + edge_y == 2
+			var cut := SHIP_CUT if Item.SHIP_TYPES.has(type) else 2
+			if edge_x + edge_y < cut:
+				continue                                   # the corner: left clear
+			var border := edge_x == 0 or edge_y == 0 or edge_x + edge_y == cut
 			img.set_pixel(x, y, frame if border else bg)
 	var rows: PackedStringArray = PICTOGRAMS.get(type, PackedStringArray())
 	for y in rows.size():

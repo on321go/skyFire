@@ -433,7 +433,7 @@ func _draw_panel() -> void:
 	if more != "":
 		_panel.draw_string(font, Vector2(tx, card.position.y + line_y), more, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 		line_y += 10.0
-	if Rarity.has_perk(item.rarity):                 # purple and orange: the slot's perk, in the part's colour
+	if Rarity.has_perk(item.rarity) and def.perk_text != "":     # purple and orange: the slot's perk, in the part's colour (ship modules have none)
 		_panel.draw_string(font, Vector2(tx, card.position.y + line_y), "PERK: " + def.perk_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, c)
 	if _sel_worn != &"":
 		_panel.draw_string(font, Vector2(tx, card.position.y + 57.0), "WORN", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)

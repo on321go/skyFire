@@ -37,7 +37,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
 | 11. The lift | Done (2026-11-19). **Played by Joey: all three parts carried to the base** (after the seam fix below) |
 | 12. Beacons, yard, repair, assembly | Built (2026-11-19): scripted in the smoke test, three stills. **Joey has not played it. It ends part 4B: the playtest is the kids rebuilding the ship** |
-| 13. Module definitions and icons (part 4C) | Next |
+| 13. Module definitions and icons (part 4C) | Built (2026-11-19). **Waiting for Joey to accept the sheet** (`debug_out/loot_sheet.png`, the bottom three rows; `module_sheet.png` is those rows alone) |
+| 14. Ship model | Next |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -53,6 +54,32 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Step 13, module definitions and icons (2026-11-19).** Nothing in the running game
+makes, finds or fits a module yet.
+- `Item.SHIP_TYPES` (`engine`, `tank`, `gyro`), `Item.SHIP_TYPES_LATER` (`ship_shield`,
+  `weapon`, `warp`: known to saves and the store, made by nothing; the module shield is
+  `ship_shield` because `shield` is the suit's), `Item.ALL`. `Item.from_array` and
+  `PartStore.load_data` accept `ALL`.
+- `ComponentDef` gained `counts` (the bonus is a number, not a fraction) and `mass`;
+  `load_all()` loads the modules too (`Game.component_defs`). `data/loot/engine.tres`
+  (420 thrust, mass 1.0, "THRUST %d"), `tank.tres` (8 fuel, mass 0.5, "HOLDS %d FUEL"),
+  `gyro.tres` (bonus 0.25, bonus_b 0.24, mass 0.5, "TURNS %d%% FASTER"). **The gyro's
+  numbers are shares of the hull's own turn power and top spin, not the spec's absolute
+  +1.5 and +0.6:** the same thing on a hull that turns at 6 and spins at 2.5, and it lets
+  the card say a percentage. Modules have no perks; the hub's card skips an empty perk line.
+- Icons: three pictograms (an engine bell with its flame, a banded drum, a ring round a
+  hub) and **a frame with cut corners, an octagon, where a suit part's is a rounded
+  square** (`ItemIconBuilder.SHIP_CUT`). `tools/loot_sheet.gd` draws them under the suit's.
+- `tests/test_loot_defs.gd` (`test_ship_modules`).
+- **Seen on the sheet:** the octagon is plainly different from the suit's frame in all
+  five colours; the drum and the ring read; **the engine could be taken for a bell**.
+  Not seen: any of them at the game's own size on a phone.
+
+**The ship is rebuilt in Joey's game (2026-11-19): "Ok the ship assembled. We can
+proceed."** Part 4B has been played end to end by him on his own save: three lifts, three
+repairs, assembly. The kids have not played it. He gave no word on how the yard or the
+assembly looked.
 
 **Joey at the yard (2026-11-19, with a screenshot of the hub): "It seems like I am not
 able to use ore that is stashed in the ship ... It shows I have enough but when I go to
