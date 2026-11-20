@@ -33,7 +33,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 6. Loot in the panel | Done (2026-11-19), seen as one still. **Part 4A is built.** Joey reset every game after step 5 ("each game was reset"); his verdict on the pace is awaited |
 | 7. Drone concept sheet (part 4B) | Done (2026-11-19). **Joey picked A, the Pod, bigger** |
 | 8. Section state and save version 3 | Done (2026-11-19), by tests. Nothing to see |
-| 9. Waking and the dock | **Next** |
+| 9. Waking and the dock | Done (2026-11-19), seen as three stills. **Joey has not seen it; it cannot be reached in play without digging out all three sections** |
+| 10. Lift path | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -42,6 +43,32 @@ drawing is the drone to build at step 9 (it is only in `tools/drone_concepts.gd`
 B, C and D are liked and unused. The beam stays as drawn. (The assistant had told him the
 first A was "about half his helmet"; on the sheet it is nearer the helmet's own size, and
 the bigger one is a little larger than the helmet.)
+
+**Step 9, the drones wake (2026-11-19).**
+- `art/drone_builder.gd` (`DroneBuilder`: the bigger Pod, 13 x 12, two frames, eye open and
+  blinking; `EMITTER` is where a beam will leave), `ArtProvider.DRONE`.
+- `surface/drones.gd` (`Drones`, a node in `surface.tscn` after Creatures): asleep until
+  `Game.sections` says all three buried sections are DUG_OUT (looked at every 10 ticks).
+  Then `Tunables.drone_count` (4, a new **Drones and ship** group in the panel) of them
+  lift out of the top middle of the base one after another, half a second apart, each
+  with a chime a step higher than the last, and take their places in a low wide fan over
+  the hull, where they bob, sway and blink. `Events.drones_woke`; the HUD shows **DRONES
+  ONLINE** under the parts count for 6 s. **A loaded game in which the sections were
+  already dug out has them at their places at once, with no scene and no sound** (awake
+  within the first half second counts as loaded). Nothing of theirs is saved.
+- They do nothing else yet: CALL DRONES, the beam and the lamp are steps 10 and 11.
+- `shot_surface.gd --wake=T` calls the three sections dug out at tick T.
+- **Seen as three stills** (seed 1, astronaut stood on the slope left of the base): two
+  drones out, then three, then all four in their fan over the base, HUD reading DRONES
+  ONLINE. They read as small round robots about the size of his helmet. **Not seen or
+  heard:** the rise, the bob and sway, the blink, the chimes (the digging game's chime,
+  reused, pitched up). **To know:** from where the player starts, right of and below
+  the base, the top of the base is at the very top of the screen, so the drones are
+  mostly out of view there until he climbs or jumps; the first fan (higher) was wholly
+  out of view and was lowered.
+- **How Joey can see it without digging three sections:** not possible in the game yet.
+  If he wants to judge the motion, a debug key that calls the sections dug out is a small
+  addition (the stills tool has one).
 
 **Step 8, section state and save version 3 (2026-11-19).**
 - `core/world/section_state.gd` (`SectionState`, pure; `Game.sections`): each buried

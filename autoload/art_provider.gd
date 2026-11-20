@@ -23,6 +23,7 @@ const CLINGER := &"clinger"
 const CLINGER_HIT := &"clinger_hit"
 const BURROWER := &"burrower"
 const BURROWER_HIT := &"burrower_hit"
+const DRONE := &"drone"               # DroneBuilder: two frames, eye open and blinking
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
@@ -78,6 +79,7 @@ func _ready() -> void:
 	_textures[BURROWER_HIT] = ImageTexture.create_from_image(CreatureBuilder.sheet(CreatureBuilder.BURROWER, t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER_HIT] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
+	_textures[DRONE] = ImageTexture.create_from_image(DroneBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:
 		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))
 		_textures[StringName("pickup_%s" % kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_pickup_image(kind, t.color_line, t.color_astronaut, t.color_bg))

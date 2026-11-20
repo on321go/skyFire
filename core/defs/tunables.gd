@@ -65,6 +65,9 @@ class_name Tunables extends Resource
 @export var perk_vacuum: float = 3.0          # pack perk: pickups are pulled in from this many times as far
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
+@export_group("Drones and ship")
+@export var drone_count: int = 4              # how many drones live in the crashed ship
+
 @export_group("Creatures")
 @export var zapper_count: int = 50            # how many live in the caves all round the planet, besides the two guarding showpieces; 0 for none at all
 @export var zapper_speed: float = 55.0        # px/s when it comes for you: slower than running

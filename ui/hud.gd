@@ -20,6 +20,9 @@ var _done: int = 0
 var _total: int = 0
 var _bars: int = 0              # detector signal, 0 to SIGNAL_BARS; -1 hides it (no parts left)
 var _beside := ""               # "NOSE 45%" while next to a part that is not dug out yet
+const NOTE_S := 6.0             # how long DRONES ONLINE shows
+var _note := ""                 # a line of news shown where the progress goes, when there is none
+var _note_tween: Tween
 
 const PACK_AT := Vector2(0.0, 23.0)      # from the top-left of the energy bar: under the two parts lines
 const PACK_STEP := 26.0         # px from one resource's icon to the next
@@ -50,6 +53,7 @@ func _ready() -> void:
 	Events.section_uncovered.connect(_on_section_uncovered)
 	Events.section_progress.connect(_on_section_progress)
 	Events.section_signal.connect(_on_section_signal)
+	Events.drones_woke.connect(_show_note.bind("DRONES ONLINE"))
 	_signal.draw.connect(_draw_signal)
 	Events.resource_collected.connect(_on_resource_collected)
 	Events.pack_full.connect(_on_pack_full)
@@ -86,8 +90,21 @@ func _layout() -> void:
 
 func _show_parts() -> void:
 	_parts.text = "SHIP PARTS %d/%d" % [_done, _total]
-	if _beside != "":
-		_parts.text += "\n" + _beside
+	if _beside != "" or _note != "":
+		_parts.text += "\n" + (_beside if _beside != "" else _note)
+
+
+## A line of news under the parts count for NOTE_S, the count white while it shows.
+func _show_note(text: String) -> void:
+	_note = text
+	_show_parts()
+	if _note_tween != null:
+		_note_tween.kill()
+	_note_tween = create_tween()
+	_note_tween.tween_interval(NOTE_S)
+	_note_tween.tween_callback(func() -> void:
+		_note = ""
+		_show_parts())
 
 
 func _on_section_progress(player: int, id: StringName, progress: float) -> void:

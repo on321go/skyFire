@@ -14,6 +14,8 @@ signal section_found(id: StringName)
 ## A hull section has been dug out; it is now a recharge point. `done` of `total` so far.
 @warning_ignore("unused_signal")
 signal section_uncovered(id: StringName, done: int, total: int)
+## The drones have woken (all the buried sections are dug out) and are coming out of the base.
+signal drones_woke
 ## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
 ## changes; `id` is empty when the player is not beside a section that still needs digging.
 @warning_ignore("unused_signal")
