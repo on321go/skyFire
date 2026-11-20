@@ -13,16 +13,20 @@ class_name Drones extends Node2D
 ##   RISING     it is out of the ground's grip (SectionState.IN_BEAM, its tiles gone) and
 ##              rises in their levitation beams as far as the shaft over it is open,
 ##              waiting one tile under any roof while they light what has to be dug
-##   CLIMBING   open sky over it and clear of the ground: up to carrying height
+##   SHRINKING  open sky over it and clear of the ground: they shrink it into a crate
+##              (CrateBuilder; tech spec M4D section 3), so nothing large flies over the land
+##   CLIMBING   the crate goes up to carrying height, two drones on it
 ##   CRUISING   along over the surface to the base
-##   LOWERING   down to its place over the base, where it hangs (SectionState.AT_BASE)
+##   LOWERING   down to the ground beside the base, where it is set down (SectionState.AT_BASE)
 ## The lamp: every tile in the way pulses bright, in the colour of the laser it needs if
 ## the player's cannot cut it, and one drone's lamp sweeps over them in turn.
-## At the base (the yard): delivered parts hang over it in the beam. Each is repaired for
-## resources from the ship's store (Tunables.repair_cost); with all three repaired the ship
-## is assembled where the base stands (Structures.ship_cell): the ground inside its
-## footprint is lit until it is dug and everyone stands clear, then the base's tiles and
-## the hanging parts become the whole ship (tiles, with its own art), SectionState.ASSEMBLED.
+## At the base: delivered crates stand in a row on the ground beside it (rest_px), faint
+## until repaired. Each is repaired for resources from the ship's store
+## (Tunables.repair_cost); with all three repaired the ship is assembled where the base
+## stands (Structures.ship_cell): the ground inside its footprint is lit until it is dug and
+## everyone stands clear, then the base's tiles and the crates become the whole ship (tiles,
+## with its own art), SectionState.ASSEMBLED. REPAIR and ASSEMBLE here are the stopgap
+## until the fabricator's screen and the build in beams (M4D steps 3 and 4).
 ## Where a part was lifted they leave a beacon, drawn here; the dug-out section's recharge
 ## and unload point (Salvage) stays with it.
 ## Whether they are awake, and a part's stage and how far it has risen, are read from the
@@ -30,7 +34,7 @@ class_name Drones extends Node2D
 ## in its shaft at the height it had reached.
 ## Sits after Creatures in the scene, so they draw over the terrain and the base.
 
-enum Phase { GOING, STANDING, RISING, CLIMBING, CRUISING, LOWERING }
+enum Phase { GOING, STANDING, RISING, SHRINKING, CLIMBING, CRUISING, LOWERING }
 
 const QUIET_TICKS := 30           # awake this early is a loaded game: no scene, no sound
 const CHECK_TICKS := 10           # how often the sections are looked at while asleep
@@ -48,13 +52,16 @@ const DRONE_EASE := 3.0           # they slow as they arrive: this share of what
 const ARRIVED_PX := 5.0
 const OVER_LOAD_PX := 8.0         # a working drone's middle is this far over the top of its load
 const LOOK_TICKS := 6             # how often the ground in the way is looked at
-const HANG_LIFT_PX := 24.0        # delivered parts hang this far over the base ...
-const HANG_GAP_PX := 10.0         # ... one over another, this far apart
-const HANG_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # from the bottom up
+const SHRINK_S := 1.0             # how long a part takes to shrink into its crate
+const CRATE_WORKERS := 2          # drones on a crate
+const REST_GAP_TILES := 4         # the first crate stands this many columns out from the ship's footprint (the base's fin overhangs it by nearly three) ...
+const REST_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # ... and the others beyond it, a column each, in this order
+const REST_SCAN_ROWS := 120       # how far down the ground under a crate is looked for
 const BEAM_SPREAD_PX := 9.0
 const FLASH_S := 0.7              # the white flash when the ship is assembled
 const LIFT_RESOURCE := &"ore"      # what a lift is paid in (Tunables.lift_ore of it), from the ship's store
 const BEAM_LEN_PX := 22.0
+const CRATE_BEAM_PX := 11.0
 
 
 class Drone extends RefCounted:
@@ -75,6 +82,7 @@ class Job extends RefCounted:
 	var pos: Vector2              # the middle of the load, world px
 	var cruise_y: float
 	var workers: int
+	var shrink: float             # 0: the part as it is; 1: a crate
 	var blocked: Array[Vector2i] = []
 
 
@@ -89,6 +97,7 @@ var _ship_solid: PackedByteArray
 var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
 var _fanfare := AudioStreamPlayer.new()
 var _dock: Vector2                # the top middle of the base section, world px
+var _rest_side := -1              # which side of the ship the crates stand on: -1 left, 1 right
 var _ids: Array[StringName] = []
 var _tick := 0
 var _chime := AudioStreamPlayer.new()
@@ -109,6 +118,12 @@ func _ready() -> void:
 	_fanfare.stream = SfxBuilder.fanfare()
 	add_child(_fanfare)
 	_set_dock()
+	# The crates stand on the side whose ground is nearer the level of the base's foot.
+	var off := [0, 0]
+	for i in REST_ORDER.size():
+		off[0] += absi(Game.surface_y(_rest_column(i, -1)) - base.cell.y - base.size.y)
+		off[1] += absi(Game.surface_y(_rest_column(i, 1)) - base.cell.y - base.size.y)
+	_rest_side = -1 if off[0] <= off[1] else 1
 
 
 ## The dock is the top middle of the base section, or of the whole ship once it stands.
@@ -138,7 +153,11 @@ func _physics_process(delta: float) -> void:
 		if i >= _chimed:                             # a rising note as each one comes out
 			_chimed = i + 1
 			_play(1.0 + 0.18 * i)
-		_fly(d, _goal(d), delta)
+		if d.slot >= 0 and job != null and job.phase >= Phase.CLIMBING:
+			d.pos = _goal(d)                         # holding a crate: they move as one with it (chasing it, they trailed below)
+			d.pos.x = fposmod(d.pos.x, float(Game.planet.ring_px()))
+		else:
+			_fly(d, _goal(d), delta)
 	queue_redraw()
 
 
@@ -210,7 +229,7 @@ func button_state(player: Astronaut) -> Dictionary:
 	if not awake or assembling:
 		return none
 	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
-		for id in HANG_ORDER:
+		for id in REST_ORDER:
 			if Game.sections.stage(id) == SectionState.AT_BASE:
 				var cost := Game.t.repair_cost(id)
 				var words := ""
@@ -395,23 +414,33 @@ func _work(delta: float) -> void:
 				ground = mini(ground, Game.surface_y(x))
 			if out.end.y <= ground and LiftPath.open_sky(out, top_row, _in_the_way):
 				job.blocked.clear()
+				job.phase = Phase.SHRINKING
+				_play(1.8)
+		Phase.SHRINKING:
+			job.shrink = minf(job.shrink + delta / SHRINK_S, 1.0)
+			if job.shrink >= 1.0:                    # a crate: two drones take it, the rest go home
+				job.workers = mini(CRATE_WORKERS, list.size())
+				for d in list:
+					if d.slot >= job.workers:
+						d.slot = -1
 				job.cruise_y = _cruise_y()
 				job.phase = Phase.CLIMBING
+				Events.drone_news.emit("%s PACKED" % String(job.id).to_upper())
 		Phase.CLIMBING:
 			job.pos.y = maxf(job.pos.y - t.drone_carry_speed_tiles * tile * delta, job.cruise_y)
 			if job.pos.y <= job.cruise_y:
 				job.phase = Phase.CRUISING
 		Phase.CRUISING:
-			var dx := _ring_dx(hang_px(job.id).x, job.pos.x)
+			var dx := _ring_dx(rest_px(job.id).x, job.pos.x)
 			var step := t.drone_carry_speed_tiles * tile * delta
 			job.pos.x = fposmod(job.pos.x + clampf(dx, -step, step), float(Game.planet.ring_px()))
 			if absf(dx) <= step:
 				job.phase = Phase.LOWERING
 		Phase.LOWERING:
-			var hang := hang_px(job.id)
-			job.pos.x = fposmod(job.pos.x + _ring_dx(hang.x, job.pos.x), float(Game.planet.ring_px()))
-			job.pos.y = move_toward(job.pos.y, hang.y, t.drone_carry_speed_tiles * tile * 0.6 * delta)
-			if is_equal_approx(job.pos.y, hang.y):
+			var rest := rest_px(job.id)
+			job.pos.x = fposmod(job.pos.x + _ring_dx(rest.x, job.pos.x), float(Game.planet.ring_px()))
+			job.pos.y = move_toward(job.pos.y, rest.y, t.drone_carry_speed_tiles * tile * 0.6 * delta)
+			if is_equal_approx(job.pos.y, rest.y):
 				_deliver()
 
 
@@ -464,23 +493,35 @@ func _place_load() -> void:
 func _cruise_y() -> float:
 	var tile := WorldCoords.TILE_PX
 	var from := floori(job.pos.x / tile)
-	var span := roundi(_ring_dx(hang_px(job.id).x, job.pos.x) / tile)
+	var span := roundi(_ring_dx(rest_px(job.id).x, job.pos.x) / tile)
 	var highest := Game.surface_y(from)
 	for i in range(0, absi(span) + 1, 2):
 		highest = mini(highest, Game.surface_y(from + i * signi(span)))
-	return minf((highest - Game.t.drone_carry_height) * tile - job.carry.y * tile * 0.5, job.pos.y)
+	return minf((highest - Game.t.drone_carry_height) * tile - _load_px().y * 0.5, job.pos.y)
 
 
-## Where a delivered part hangs over the base: its middle, world px. One over another.
-func hang_px(id: StringName) -> Vector2:
-	var tile := float(WorldCoords.TILE_PX)
-	var y := _dock.y - HANG_LIFT_PX
-	for other in HANG_ORDER:
-		var h := ArtProvider.section_core(other).size.y
-		if other == id:
-			return Vector2(_dock.x, y - h * 0.5)
-		y -= h + HANG_GAP_PX
-	return Vector2(_dock.x, y - tile)
+## The load's size as it is now, px: the part as carried, shrinking to its crate.
+func _load_px() -> Vector2:
+	return (Vector2(job.carry) * float(WorldCoords.TILE_PX)).lerp(Vector2(CrateBuilder.SIZE), job.shrink)
+
+
+## The column the `i`th crate stands in, on that side of the ship's footprint.
+func _rest_column(i: int, side: int) -> int:
+	var out := REST_GAP_TILES + i
+	return _ship_rect.position.x - out if side < 0 else _ship_rect.end.x - 1 + out
+
+
+## Where a delivered crate stands beside the base: its middle, world px. On whatever
+## ground is under its column now, so it comes down if that is dug away.
+func rest_px(id: StringName) -> Vector2:
+	var x := _rest_column(maxi(REST_ORDER.find(id), 0), _rest_side)
+	var y := Game.surface_y(x)
+	while Game.is_solid(Vector2i(x, y - 1)) and y > Game.surface_y(x) - REST_SCAN_ROWS:     # a hill over it that generation's line does not know of
+		y -= 1
+	while not Game.is_solid(Vector2i(x, y)) and y < Game.surface_y(x) + REST_SCAN_ROWS:
+		y += 1
+	var ring := float(Game.planet.ring_px())
+	return Vector2(fposmod((x + 0.5) * WorldCoords.TILE_PX, ring), y * WorldCoords.TILE_PX - CrateBuilder.SIZE.y * 0.5)
 
 
 # ---- flying ----
@@ -491,8 +532,8 @@ func _goal(d: Drone) -> Vector2:
 	if job == null or d.slot < 0:
 		return _dock + d.home
 	var tile := float(WorldCoords.TILE_PX)
-	var width := job.carry.x * tile
-	var top := job.pos.y - job.carry.y * tile * 0.5
+	var width := _load_px().x
+	var top := job.pos.y - _load_px().y * 0.5
 	var mid_x := job.pos.x
 	if job.phase <= Phase.STANDING:                  # still lying where it was dug out
 		var p := Game.edits.sampler.structures.placements[job.index]
@@ -534,14 +575,23 @@ func _draw() -> void:
 	var ring := float(Game.planet.ring_px())
 	var centre := cam.get_screen_center_position()
 	var now := Game.now()
-	# the parts hanging over the base, and the one in the beam
+	# the crates set down beside the base, and the load in the beam
 	for id in _ids:
-		if Game.sections.stage(id) == SectionState.AT_BASE or Game.sections.stage(id) == SectionState.REPAIRED:
-			_draw_part(id, _near(hang_px(id) + Vector2(0.0, sin(now * 1.3 + id.length()) * 1.5), centre, ring), 0.0,
-					Color.WHITE if Game.sections.stage(id) == SectionState.REPAIRED else Color(1.0, 1.0, 1.0, 0.5))     # faint until it is repaired
+		var stage := Game.sections.stage(id)
+		if stage == SectionState.AT_BASE or stage == SectionState.REPAIRED:
+			var at := _near(rest_px(id), centre, ring)
+			_draw_crate(id, at, Color.WHITE if stage == SectionState.REPAIRED else Color(1.0, 1.0, 1.0, 0.55))     # faint until it is repaired
+			if stage == SectionState.REPAIRED:       # and a small light over it once it is
+				draw_rect(Rect2(at + Vector2(-1.0, -CrateBuilder.SIZE.y * 0.5 - 4.0), Vector2(2.0, 2.0)), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 4.0 + id.length())))
 	if job != null and job.phase >= Phase.RISING:
-		var upright := ArtProvider.section_core(job.id).size / tile
-		_draw_part(job.id, _near(job.pos, centre, ring), 0.0 if Vector2i(upright) == job.carry else PI * 0.5)
+		var at := _near(job.pos, centre, ring)
+		var core := ArtProvider.section_core(job.id).size
+		var packed := smoothstep(0.6, 1.0, job.shrink)       # the crate comes up through the last of the shrinking
+		if packed < 1.0:
+			_draw_part(job.id, at, 0.0 if Vector2i(core / tile) == job.carry else PI * 0.5,
+					Color(1.0, 1.0, 1.0, 1.0 - packed), lerpf(1.0, CrateBuilder.SIZE.x / maxf(core.x, core.y), job.shrink * job.shrink * (3.0 - 2.0 * job.shrink)))
+		if packed > 0.0:
+			_draw_crate(job.id, at, Color(1.0, 1.0, 1.0, packed))
 	# the beacons left where a part was lifted: a small lit diamond with a slow ring
 	for cell in Game.sections.beacons:
 		var b := _near(WorldCoords.cell_center_px(cell), centre, ring)
@@ -550,17 +600,6 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0)]), t.color_bg)
 		draw_polyline(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0), b + Vector2(0, -4)]), t.color_line, 1.0)
 		draw_rect(Rect2(b - Vector2(1, 1), Vector2(2, 2)), t.color_astronaut)
-	# the beam the delivered parts hang in: a faint cone up from the dock with a dotted heart
-	var top_y := _dock.y
-	for id in _ids:
-		if Game.sections.stage(id) == SectionState.AT_BASE or Game.sections.stage(id) == SectionState.REPAIRED:
-			top_y = minf(top_y, hang_px(id).y)
-	if top_y < _dock.y:
-		var foot := _near(_dock, centre, ring)
-		var faint := Color(t.color_line, 0.3)
-		draw_line(foot, Vector2(foot.x - 30.0, top_y), faint, 1.0)
-		draw_line(foot, Vector2(foot.x + 30.0, top_y), faint, 1.0)
-		draw_dashed_line(foot, Vector2(foot.x, top_y), Color(t.color_astronaut, 0.35 + 0.25 * sin(now * 6.0)), 1.0, 3.0)
 	# the ground in the way: every tile pulses, in the colour of the laser it needs if the
 	# player's cannot cut it; one drone's lamp sweeps over them in turn
 	var in_the_way: Array[Vector2i] = job.blocked if job != null else _lit
@@ -585,9 +624,11 @@ func _draw() -> void:
 		if d.slot >= 0 and job != null and job.phase >= Phase.RISING:      # its levitation beam: a cone with a dotted heart
 			var from := at + Vector2(0.0, DroneBuilder.SIZE.y * 0.5)
 			var faint := Color(t.color_line, 0.45)
-			draw_line(from, from + Vector2(-BEAM_SPREAD_PX, BEAM_LEN_PX), faint, 1.0)
-			draw_line(from, from + Vector2(BEAM_SPREAD_PX, BEAM_LEN_PX), faint, 1.0)
-			draw_dashed_line(from, from + Vector2(0.0, BEAM_LEN_PX), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 9.0 + d.phase)), 1.0, 2.0)
+			var reach := lerpf(BEAM_LEN_PX, CRATE_BEAM_PX, job.shrink)      # a crate is held on a short beam
+			var spread := BEAM_SPREAD_PX * reach / BEAM_LEN_PX
+			draw_line(from, from + Vector2(-spread, reach), faint, 1.0)
+			draw_line(from, from + Vector2(spread, reach), faint, 1.0)
+			draw_dashed_line(from, from + Vector2(0.0, reach), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 9.0 + d.phase)), 1.0, 2.0)
 		var size := Vector2(DroneBuilder.SIZE)
 		var frame := DroneBuilder.Frame.BLINK if fmod(now + d.phase, BLINK_EVERY_S) < BLINK_S else DroneBuilder.Frame.OPEN
 		draw_texture_rect_region(ArtProvider.texture(ArtProvider.DRONE), Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
@@ -599,12 +640,18 @@ func _draw() -> void:
 		draw_rect(Rect2(where, Vector2(_ship_rect.size) * tile_px).grow(8.0), Color(t.color_astronaut, _flash_s / FLASH_S))
 
 
-## A section's picture with the middle of its hull at `at`, turned by `turn`.
-func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WHITE) -> void:
+## A section's picture with the middle of its hull at `at`, turned by `turn`, at `scale`.
+func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WHITE, scale: float = 1.0) -> void:
 	var core := ArtProvider.section_core(id)
-	draw_set_transform(at.round(), turn)
+	draw_set_transform(at.round(), turn, Vector2(scale, scale))
 	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round(), tint)
 	draw_set_transform(Vector2.ZERO)
+
+
+## A part's crate with its middle at `at`.
+func _draw_crate(id: StringName, at: Vector2, tint: Color = Color.WHITE) -> void:
+	var size := Vector2(CrateBuilder.SIZE)
+	draw_texture_rect_region(ArtProvider.texture(ArtProvider.CRATE), Rect2((at - size * 0.5).round(), size), Rect2(CrateBuilder.frame(id) * size.x, 0.0, size.x, size.y), tint)
 
 
 ## `pos` at whichever copy of it round the ring is nearest the view.

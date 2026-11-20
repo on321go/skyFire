@@ -17,6 +17,7 @@ var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
 var _lift_i := 0
+var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
 
 const WAIT_MS := 20000        # worker threads run in real time; headless ticks do not
@@ -125,6 +126,9 @@ func _physics_process(_delta: float) -> bool:
 	elif _stage == 3:                       # the drones carry all three sections home, one after another (M4 step 11)
 		var sections := _game.get("sections") as SectionState
 		_lift_ticks += 1
+		var carried: Variant = _surf.get_node("Drones").get("job")       # each part must be a crate before it is flown home (M4D step 1)
+		if carried != null and float(carried.get("shrink")) >= 1.0:
+			_crated[carried.get("id")] = true
 		if _lift_i < LIFT_ORDER.size() and sections.stage(LIFT_ORDER[_lift_i]) == SectionState.AT_BASE:
 			_lift_i += 1
 			if _lift_i < LIFT_ORDER.size():
@@ -136,6 +140,17 @@ func _physics_process(_delta: float) -> bool:
 			print("smoke: the drones carried the cargo, the nose (across the seam) and the engines home in %d ticks; the cargo's tiles are %s; %d ore left of 100; %d beacons" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
 			if not gone or ore_left != 100 - 3 * (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 3:
 				printerr("smoke: the lifts did not leave the world as they should")
+				_bad += 1
+			var standing := 0                   # the crates stand on solid ground, within 20 tiles of the base
+			var base := (_game.get("edits") as WorldEdits).sampler.structures.find(&"base")
+			for id: StringName in LIFT_ORDER:
+				var rest: Vector2 = _surf.get_node("Drones").call("rest_px", id)
+				var under := WorldCoords.px_to_cell(rest + Vector2(0.0, CrateBuilder.SIZE.y * 0.5 + 1.0))
+				var near := float(_game.call("ring_distance", Vector2(rest.x, 0.0), Vector2(WorldCoords.cell_to_px(base.cell).x, 0.0))) <= 20.0 * WorldCoords.TILE_PX     # sideways only: this test's own first dig is under one of them
+				standing += 1 if bool(_game.call("is_solid", under)) and not bool(_game.call("is_solid", under - Vector2i(0, 1))) and near else 0
+			print("smoke: %d of 3 parts were shrunk to crates in the air; %d of 3 crates stand on the ground beside the base" % [_crated.size(), standing])
+			if _crated.size() != 3 or standing != 3:
+				printerr("smoke: the lifts did not end with crates beside the base")
 				_bad += 1
 			_start_assembly()
 			_lift_ticks = 0

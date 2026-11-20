@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: a **draft** of 2026-11-20, not yet agreed,
-nothing in it built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; step 1 of its 17 is
+built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -99,7 +99,43 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-20, end of a very long conversation).**
+**THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
+**Part 4D's spec is agreed and its step 1 (crates) is built. Next: step 2, the fabricator's
+site and machine, save version 4 and its migration** (`docs/tech-spec-m4d.md` section 8).
+Before it, ask Joey how the crates look in play: nobody has seen them move.
+
+**Joey agreed the 4D spec (2026-11-20): "1 yes. 2 yes, great idea. 3 yes."** To three
+questions: all six assumptions of section 9 as recommended, with a grid cap of 8 x 7 hull
+cells (16 x 14 tiles) so the fabricator stands clear of the widest ship; **TAKE APART** in
+the fabricator (the assistant's addition: a standing ship goes back to repaired parts for
+nothing, its modules to the store), built at step 3; and step 1 left playable with the
+crates on the ground and the old REPAIR and ASSEMBLE kept. All of it is in the spec.
+
+**4D step 1, crates (2026-11-20).**
+- `Drones.Phase.SHRINKING`, between RISING and CLIMBING: a part that has open sky and is
+  clear of the ground is shrunk over `SHRINK_S` (1 s) into a crate (`art/crate_builder.gd`,
+  12 x 10, one frame each for cargo, engines and nose with a pictogram; `ArtProvider.CRATE`).
+  The picture scales down and the crate fades in over the last of it; the news line says
+  CARGO PACKED. Two drones carry it (`CRATE_WORKERS`), locked to it rather than chasing it
+  (chasing, they trailed below a crate), on a short beam; the others go home.
+- **No stack:** `hang_px`, the hang constants and the cone of beam over the base are gone.
+  A delivered crate is set down on the ground beside the base (`Drones.rest_px`): a column
+  each, starting `REST_GAP_TILES` (4) out from the ship's footprint, on the side whose
+  ground is nearer the level of the base's foot (seed 1: the right, down the steps, across
+  the seam). It stands on whatever ground is under its column now, so it drops (at once,
+  no fall drawn) if that is dug away. Faint until repaired; a small light over it once it is.
+- **Stopgap until steps 3 and 4:** REPAIR, ASSEMBLE and the flash are exactly as they were.
+- Nothing saved changes: a game closed with a crate in the air loads with the part at the
+  top of its shaft and shrinks it again.
+- `tools/smoke.gd` checks each part was a crate in the drones' hands and that the three
+  crates stand on solid ground beside the base. `shot_surface.gd --lift=ID --shaft=T
+  --follow` keeps him beside the load and writes four stills of the shrinking and the carry.
+- **Seen as stills** (`debug_out/crate_1` to `crate_5`): the cargo at open sky, half shrunk,
+  packed, carried by two drones, and the crates on the steps beside the base. **Not seen
+  moving by anyone:** the shrink, the carry, the setting down. Not checked: a crate set
+  down on seeds other than 1; `check.sh` on the Mac.
+
+**What follows is the previous conversation's note, kept for its record.**
 Parts 4A, 4B and 4C of milestone 4 are built and played by Joey. **Part 4D has a new spec,
 `docs/tech-spec-m4d.md`, a DRAFT: get Joey's agreement to it and to its section 9 (six
 assumptions) before building; then step 1 (crates).** It replaces section 8 and steps 19 to

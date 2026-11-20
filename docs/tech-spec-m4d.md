@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 4, part 4D (the fabricator, the map, the hulls, custom ships, sites)
 
-Nov 20, 2026 · **Draft, not yet agreed.** It replaces section 8 and steps 19 to 24 of `tech-spec-m4.md`. Written from Joey's notes and answers of 2026-11-20 (HANDOFF has his words). Parts 4A to 4C are built and played; read HANDOFF first for what exists. Section 9 lists what this draft assumed.
+Nov 20, 2026 · **Agreed by Joey 2026-11-20**, with the six assumptions of section 9 as recommended and three additions (a grid cap, TAKE APART, and how step 1 is left playable: section 9). It replaces section 8 and steps 19 to 24 of `tech-spec-m4.md`. Written from Joey's notes and answers of 2026-11-20 (HANDOFF has his words). Parts 4A to 4C are built and played; read HANDOFF first for what exists. Step 1 is built.
 
 ## 1. Why 4D changed
 
@@ -30,9 +30,9 @@ So 4D is five pieces, each ending in something to play or look at:
 
 **The crate.** A lifted part rises through its shaft as now. The moment it has open sky and is clear of the ground, the drones **shrink it** (about a second: the part's picture scales down into a small crate, 12 x 10 px, with the part's pictogram on it) and carry the crate home at carrying height. Nothing large flies over the landscape.
 
-**The fabricator and the pad.** When the drones wake they set down a **fabricator**: a small machine, 3 x 2 tiles, on the ground beside the base, on the side with the flatter ground (a pure placement, `core/world/fabricator_site.gd`, the way the base's own spot is found). It is their dock, a recharge and unload point, and it stays for good. **The pad** is where ships are built and stand: the rebuilt ship's present place (`Structures.ship_cell`). When the first ship is built the base section is taken up into it, as now; the fabricator is what remains on the ground.
+**The fabricator and the pad.** When the drones wake they set down a **fabricator**: a small machine, 3 x 2 tiles, on the ground beside the base, on the side with the flatter ground and **clear of the largest ship the blueprint grid allows: 8 x 7 hull cells, 16 x 14 tiles, the Anvil's 12 x 10 and two tiles more each way** (a pure placement, `core/world/fabricator_site.gd`, the way the base's own spot is found). It is their dock, a recharge and unload point, and it stays for good. **The pad** is where ships are built and stand: the rebuilt ship's present place (`Structures.ship_cell`). When the first ship is built the base section is taken up into it, as now; the fabricator is what remains on the ground.
 
-**The screen** (`ui/fabricator.gd`, opened with the drones' button at the fabricator, which reads FABRICATOR): on the left a **blueprint grid**, one square per hull cell (32 px in the world, drawn smaller), showing the Anvil's outline with a place for each of its four sections; on the right the **crates** the fabricator holds. Tap a crate: it snaps into its place on the blueprint, faint. Each placed part shows its repair cost; REPAIR pays it and the part goes solid. The base section is in the list from the start and costs nothing. With every place filled and repaired: **BUILD SHIP**.
+**The screen** (`ui/fabricator.gd`, opened with the drones' button at the fabricator, which reads FABRICATOR): on the left a **blueprint grid**, one square per hull cell (32 px in the world, drawn smaller), showing the Anvil's outline with a place for each of its four sections; on the right the **crates** the fabricator holds. Tap a crate: it snaps into its place on the blueprint, faint. Each placed part shows its repair cost; REPAIR pays it and the part goes solid. The base section is in the list from the start and costs nothing. With every place filled and repaired: **BUILD SHIP**. **TAKE APART** (shown while a ship stands on the pad): the ship goes back into the fabricator as its parts, repaired, for nothing, and its fitted modules go back to the store. It is what lets a ship be rebuilt in another shape, and what lets a game whose ship was assembled before the fabricator existed use the screen at all.
 
 **The build.** BUILD closes the screen. If ground is in the ship's footprint or a player stands in it, the drones light it and wait, as now. Then they build: one section at a time, bottom first (engines, then cargo and base, then nose), each drawn in from its lower edge upward over about a second and a half while two drones hold their beams on it; its tiles become solid as it completes. About six seconds in all, then the fanfare and SHIP REBUILT.
 
@@ -84,7 +84,7 @@ As `tech-spec-m4.md` section 8, with these changes:
 
 Each ends in something to see or a test, is committed on its own, and `tools/check.sh` passes before it is called ready.
 
-**4D-1** 1. **Crates:** shrink at open sky, carry, no stack. Check: stills; the smoke test's lifts end with crates. 2. **Fabricator site and machine:** placement, art, dock, save version 4 and its migration. Check: tests; a still. 3. **Fabricator screen, snap:** blueprint, crates, REPAIR. Check: stills; a scripted placing. 4. **The build in beams.** Check: stills of three moments; the smoke test builds the ship. 5. **Playtest:** Joey rebuilds the Anvil through the fabricator.
+**4D-1** 1. **Crates:** shrink at open sky, carry, no stack. Until steps 3 and 4 the crates are set down on the ground beside the base and the drones' button still offers REPAIR and ASSEMBLE, so the game can be played at every commit. Check: stills; the smoke test's lifts end with crates. **Built 2026-11-20.** 2. **Fabricator site and machine:** placement, art, dock, save version 4 and its migration. Check: tests; a still. 3. **Fabricator screen, snap:** blueprint, crates, REPAIR, TAKE APART. Check: stills; a scripted placing. 4. **The build in beams.** Check: stills of three moments; the smoke test builds the ship. 5. **Playtest:** Joey rebuilds the Anvil through the fabricator.
 
 **4D-2** 6. **Generators.** Check: a still. 7. **The map.** Check: stills at the start and with three generators.
 
@@ -94,11 +94,18 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 **4D-5** 12. **Sites** (the reset). 13. **The loot wreck and the purple laser.** 14. **Modules round sites.** 15. **The pod as a second ship.** 16. **Parts from the ground in the fabricator.** 17. **Tuning and the kids' playtest:** the milestone's fun gate.
 
-## 9. Assumed here, for Joey to confirm or change
+## 9. Assumed in the draft: all agreed by Joey, 2026-11-20
 
-1. **The fabricator is set down beside the base when the drones wake**, and the pad is where the ship stands today. The alternative is a pad somewhere flatter, away from the base.
-2. **The base section is a part like the others** (free, already "repaired") and is taken up into the first ship.
+His words: "1 yes. 2 yes, great idea. 3 yes." to three questions: all six as recommended with the grid cap; TAKE APART in step 3; crates on the ground with the old buttons kept for step 1.
+
+1. **The fabricator is set down beside the base when the drones wake**, and the pad is where the ship stands today. **Added:** it stands clear of the largest ship the grid allows, 8 x 7 hull cells (16 x 14 tiles).
+2. **The base section is a part like the others** (free, already "repaired") and is taken up into the first ship. It is the only cabin until the pod, so rule 2 of free placing puts it in every ship until then.
 3. **Free placing comes before the sites**, with only the Anvil's four parts to place, so that the hard part (a ship from a plan) is proved before the world is reset for new parts.
-4. **A custom ship's flight numbers scale with its size.** How is not designed; step 9 proposes it.
-5. **The map shows found things only**, never what is still hidden.
-6. **Two ships:** when the pod is built, only one ship stands on the pad at a time; the other is held in the fabricator as its plan.
+4. **A custom ship's flight numbers scale with its size.** Step 9 proposes how. The assistant's starting point: bare thrust for each engine part, turning that falls with the number of cells, nothing else touched.
+5. **The map shows found things only**, never what is still hidden. Found means revealed, by the rule that un-hides a section today.
+6. **Two ships:** when the pod is built, only one ship stands on the pad at a time; the other is held in the fabricator as its plan. Fitted modules stay with their ship.
+
+**Added the same day:**
+
+7. **TAKE APART** in the fabricator (section 3), built at step 3.
+8. **Step 1 leaves the game playable:** crates on the ground beside the base, REPAIR and ASSEMBLE as they were, until steps 3 and 4.

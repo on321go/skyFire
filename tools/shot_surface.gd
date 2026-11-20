@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --build opens the Constructor on a part-built ship. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it. --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --build opens the Constructor on a part-built ship. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it; --follow keeps him beside the load and writes stills of it shrinking to a crate (M4D step 1). --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -24,6 +24,9 @@ var _build := false              # --build: modules in the store, some fitted, a
 var _yard := -1                  # --yard=T: at tick T all three sections are at the base (cargo and engines repaired), drones awake, ore in the ship
 var _assemble := -1              # --assemble=T: at tick T the nose is repaired too and ASSEMBLE is pressed; --dig=1 with it also clears the lit ground
 var _lift := &""                # --lift=ID: the drones are called to that section at tick 70, with him held beside it
+var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
+var _marks := {}
+var _packed_ticks := 0
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
 var _wake := -1                  # --wake=T: at tick T all three buried sections are called dug out, so the drones wake
 var _panel := -1                 # --panel=N: open the tuning panel at tick 60 on page N (0 tuning, 1 loot)
@@ -68,6 +71,9 @@ func _initialize() -> void:
 			_wake = a.get_slice("=", 1).to_int()
 		if a.begins_with("--lift="):
 			_lift = StringName(a.get_slice("=", 1))
+		if a == "--follow":
+			_follow = true
+			_shots[999999] = true                     # not done until the crate has been seen in the air
 		if a.begins_with("--shaft="):
 			_shaft = a.get_slice("=", 1).to_int()
 		if a.begins_with("--yard="):
@@ -136,6 +142,19 @@ func _physics_process(_d: float) -> bool:
 			(game.get("stored") as Dictionary)[&"ore"] = 100
 			_surf.get_node("Drones").call("_wake", false)
 			_surf.get_node("Drones").call("call_to", index)
+		var carried: Variant = _surf.get_node("Drones").get("job")
+		if _follow and carried != null and int(carried.get("phase")) >= 2:       # RISING on: he goes with the load, and the shrinking photographs itself
+			a.position = (carried.get("pos") as Vector2) + Vector2(56.0, 0.0)
+			var shrink := float(carried.get("shrink"))
+			_packed_ticks += 1 if shrink >= 1.0 else 0
+			for mark: Array in [[0.02, 0], [0.5, 1], [0.85, 2]]:
+				if shrink >= float(mark[0]) and shrink < 1.0 and not _marks.has(mark[1]):
+					_marks[mark[1]] = true
+					_shots[_tick + 1] = true
+			if _packed_ticks == 45:
+				_shots[_tick + 1] = true
+			if _packed_ticks >= 46:
+				_shots.erase(999999)
 		if _tick == _shaft:
 			var rect := LiftPath.start_rect(part.cell, part.size)
 			for y in range(-40, rect.end.y):
