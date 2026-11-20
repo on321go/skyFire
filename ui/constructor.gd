@@ -7,6 +7,9 @@ class_name Constructor extends CanvasLayer
 ## Tap a module in the store (the first slot it fits is chosen for you) or tap a slot,
 ## then FIT. Tap a fitted module, then REMOVE. No dragging. Nothing fitted ever makes the
 ## ship worse (ShipStats), so there is no wrong move. LAUNCH flies it as it is.
+## The same screen is the ship's card away from the ship (the hub's SHIP button; Joey,
+## 2026-11-20: "see the stats of the ship outside of build mode"): slots, modules and
+## gauges to look at, with no FIT, REMOVE or LAUNCH.
 ## The world keeps running; Surface stops the astronaut's input while it is open. Esc or
 ## gamepad B closes it.
 
@@ -23,6 +26,7 @@ const HULL_SCALE := 0.6                  # the hull's picture is drawn this size
 
 var player_id: int = 0
 var is_open: bool = false
+var read_only: bool = false              # opened away from the ship: to look at, not to change
 
 var _panel := Control.new()
 var _fit := Button.new()
@@ -59,6 +63,11 @@ func _ready() -> void:
 		_empty[type] = ImageTexture.create_from_image(ItemIconBuilder.build_image(type, Game.t.color_dim, Game.t.color_dim, Game.t.color_bg))
 	Events.constructor_requested.connect(func() -> void:
 		if not is_open:
+			read_only = false
+			toggle())
+	Events.ship_card_requested.connect(func() -> void:
+		if not is_open:
+			read_only = not _at_ship()
 			toggle())
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
@@ -87,6 +96,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+## True when this player stands at the rebuilt ship (where BUILD is offered).
+func _at_ship() -> bool:
+	var base := Game.edits.sampler.structures.find(&"base")
+	var mid := WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
+	for p in Game.players:
+		if p.player_id == player_id:
+			return Game.ring_distance(p.position, mid) <= Game.t.recharge_radius_px
+	return false
+
+
 # ---- what is selected ----
 
 func _store_item() -> Item:
@@ -98,7 +117,7 @@ func _store_item() -> Item:
 
 func _on_fit() -> void:
 	var module := _store_item()
-	if module == null or not Game.ship.can_fit(_sel_slot, module) or not Game.ship_parts.take(module):
+	if read_only or module == null or not Game.ship.can_fit(_sel_slot, module) or not Game.ship_parts.take(module):
 		return
 	var old := Game.ship.fit(_sel_slot, module)
 	if old != null:
@@ -113,7 +132,7 @@ func _on_fit() -> void:
 ## Flies the ship as it is built: the launch toy, with this ship's numbers. The game is
 ## saved first; BACK TO DIGGING there returns here.
 func _on_launch() -> void:
-	if not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly():
+	if read_only or not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly():
 		return
 	toggle()
 	Save.save_now()
@@ -122,6 +141,8 @@ func _on_launch() -> void:
 
 
 func _on_remove() -> void:
+	if read_only:
+		return
 	var old := Game.ship.remove(_sel_slot)
 	if old == null:
 		return
@@ -133,8 +154,9 @@ func _on_remove() -> void:
 
 func _refresh() -> void:
 	var module := _store_item()
-	_fit.visible = module != null and Game.ship.can_fit(_sel_slot, module)
-	_remove.visible = not _fit.visible and Game.ship.item(_sel_slot) != null
+	_fit.visible = not read_only and module != null and Game.ship.can_fit(_sel_slot, module)
+	_remove.visible = not read_only and not _fit.visible and Game.ship.item(_sel_slot) != null
+	_launch.visible = not read_only
 	_layout()
 	_panel.queue_redraw()
 
@@ -234,7 +256,7 @@ func _draw_panel() -> void:
 	_panel.draw_rect(Rect2(Vector2.ZERO, view), Color(t.color_bg, 0.95))
 	var left := _left()
 	var top := _top()
-	_panel.draw_string(font, Vector2(left, top + 7.0), "BUILD: %s" % ship.hull.title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	_panel.draw_string(font, Vector2(left, top + 7.0), ("YOUR SHIP: %s   (GO TO THE SHIP TO CHANGE IT)" if read_only else "BUILD: %s") % ship.hull.title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# the hull
 	var hull := ArtProvider.ship_texture()
 	var hull_size := hull.get_size() * HULL_SCALE

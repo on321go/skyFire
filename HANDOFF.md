@@ -41,9 +41,9 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 14. Ship model | Done (2026-11-19), **rebuilt 2026-11-20 on Joey's word: a bare hull flies, modules only add** (below). By tests; nothing to see |
 | 15. Modules in the ground | Built (2026-11-20), seen as one still of the hub. **Joey has not played it** |
 | 16. Constructor screen | Built (2026-11-20), seen as stills. **Joey has not used it** |
-| 17. Fly what you built | Built (2026-11-20), by tests. **Joey has not flown it: his flight is the step's check** |
-| After 17 (Joey, 2026-11-20) | **A way to see the ship's slots and stats outside build mode** |
-| 18. Tuning and playtest | Then: the fun gate |
+| 17. Fly what you built | Done (2026-11-20). **Flown by Joey** with two green modules: "it flew fine for a starter ship" |
+| The ship's card outside build mode (Joey's ask) | Built (2026-11-20), seen as one still. **Joey has not used it** |
+| 18. Tuning and playtest | **Next: the kids fit modules and fly the ship they built. Joey's to run.** Then part 4D, which needs its own short spec first |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -59,6 +59,23 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Joey flew his built ship (2026-11-20):** "I had 2 green mods on the anvil and it flew
+fine for a starter ship. It is about the same as the toy at 1200 so its fine. The scale
+should be good as we mod. We can continue." So the dig, BUILD, LAUNCH, fly round trip
+works on his Mac, and the bottom of the ladder is accepted. (Which two modules is not
+known: two green engines would be 3,000 thrust, far from 1,200, so they may have been a
+tank and a gyro on a bare 1,500.) Nothing above green has been flown; space with strong
+engines is still the open question.
+
+**The ship's card (2026-11-20, his ask).** The hub (PACK) has a **SHIP** button beside
+BACK once the ship is rebuilt. It closes the hub and opens the Constructor's own screen:
+away from the ship as a card to look at (`Constructor.read_only`: the title reads YOUR
+SHIP: ANVIL (GO TO THE SHIP TO CHANGE IT), slots and modules can be tapped to read their
+lines, no FIT, REMOVE or LAUNCH); at the ship it is the full build screen.
+`Events.ship_card_requested`. **Seen as one still** (the card, with the slots now clear of
+the hull's bells). Not seen: the SHIP button in the hub; a tap on it. **Not done:** the
+card in the launch toy, where there is no hub.
 
 **Joey on the Constructor (2026-11-20): not what he pictured, kept.** "I though the slots
 of shaded blue squares we see inside the hulls would be filled with the modules when

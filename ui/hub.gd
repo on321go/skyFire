@@ -43,6 +43,7 @@ var _equip := Button.new()
 var _back := Button.new()
 var _fuse := Button.new()
 var _drop := Button.new()
+var _ship_card := Button.new()       # SHIP: the rebuilt ship's slots and gauges (the Constructor's screen, to look at)
 var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
 var _sel_pack: int = -1              # an index into the pack when a carried part is selected
@@ -68,10 +69,15 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_button, _equip, _back, _fuse, _drop]:
+	for b: Button in [_button, _equip, _back, _fuse, _drop, _ship_card]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 	_button.pressed.connect(toggle)
+	_ship_card.text = "SHIP"
+	_ship_card.pressed.connect(func() -> void:
+		toggle()
+		Events.ship_card_requested.emit())
+	_panel.add_child(_ship_card)
 	_back.text = "BACK"
 	_back.pressed.connect(toggle)
 	_equip.text = "EQUIP"
@@ -241,6 +247,7 @@ func _refresh() -> void:
 	var from_ship := _ship_part()
 	_equip.visible = ((_sel_pack >= 0 and _selected() != null) or from_ship != null) and Item.TYPES.has(_selected().type)     # a ship module is fitted at the ship, not worn
 	_drop.visible = _sel_pack >= 0 and _selected() != null
+	_ship_card.visible = Game.ship_assembled()
 	_fuse.visible = from_ship != null and Game.ship_parts.can_fuse(from_ship, Game.t.fuse_costs())
 	if _fuse.visible:
 		_fuse.text = "FUSE %d" % PartStore.fuse_cost(from_ship, Game.t.fuse_costs())
@@ -259,6 +266,9 @@ func _layout() -> void:
 	_back.custom_minimum_size = _button.custom_minimum_size
 	_back.size = Vector2.ZERO
 	_back.position = Vector2(view.x - inset.x - 3.0 - _back.size.x, inset.y + 3.0)
+	_ship_card.custom_minimum_size = _button.custom_minimum_size
+	_ship_card.size = Vector2.ZERO
+	_ship_card.position = Vector2(_back.position.x - 3.0 - _ship_card.size.x, inset.y + 3.0)
 	_equip.custom_minimum_size = _button.custom_minimum_size
 	_equip.size = Vector2.ZERO
 	_fuse.custom_minimum_size = _button.custom_minimum_size

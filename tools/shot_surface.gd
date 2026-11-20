@@ -168,6 +168,7 @@ func _physics_process(_d: float) -> bool:
 		built.fit(3, Item.make(&"tank", Rarity.COMMON))
 		built.fit(4, Item.make(&"gyro", Rarity.RARE))
 		var con := _surf.get_node("Constructor")
+		con.set("read_only", _dig.y != -99999)       # --dig=1,1 with --build: as the ship's card, away from the ship
 		con.call("toggle")
 		con.set("_sel_store", Vector2i(0, 2))
 		con.set("_sel_slot", 2)

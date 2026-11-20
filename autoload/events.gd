@@ -26,6 +26,8 @@ signal section_moved(id: StringName)
 signal ship_assembled
 ## BUILD was pressed at the rebuilt ship: the Constructor opens.
 signal constructor_requested
+## SHIP was pressed in the hub: the same screen, to look at (or to build, if he is at the ship).
+signal ship_card_requested
 ## A module was fitted or removed.
 signal ship_changed
 ## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
