@@ -60,6 +60,44 @@ to reset: no. He has not said whether the waking scene played or how they look.
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
 
+**Joey's notes after playtesting (2026-11-20): three things, one done, two to design.**
+"A small play test went well. But since they are used to using the toy launcher I expected
+everything to go ok. I think we need to go over parts and ship construction a little more."
+1. **Costs halved (done):** "the ore to move the modules from the spots you find them and
+   assemble after you get all 4 together seems a little monotonous. Lets half the cost of
+   all those transactions for now." `lift_ore` 10; repairs: nose 20 ore, cargo 20 ore and
+   10 ice, engines 30 ore and 10 ice.
+2. **The yard and the assembly look wrong; a fabricator instead (NOT built, to design):**
+   "I dont know if stacking all the parts on top of each other is a good idea. It looks a
+   little weird, especially after construction the ship and it just appears put together
+   after a few seconds. I thought maybe the drones shrink the parts after they are
+   extracted, and [they] get [input] into a fabrication machine you can use to construct
+   the ship. This will also translate well when we have users finding random parts and
+   assembling custom ships later. Once you assemble the parts in an easy grid like matrix
+   screen the ship will appear at the launch site with the drones using the beams to
+   create it. Just an idea and I am open to other suggestions." The assistant agrees: it
+   fixes the stack, the abrupt flash, and is the natural home for part 4D's big parts.
+   Its proposal and three questions were put to him (below in the conversation's order):
+   keep the dig and the lamp, shrink the part to a crate once it has open sky, carry the
+   crate home, no hanging stack; a Fabricator at the base with a blueprint grid (tap a
+   part, it snaps to its place; repair is paid there); BUILD plays a construction at the
+   launch site, the drones beaming the ship in section by section. Open: whether the base
+   is used up in the first ship (as built) or a fabricator and pad stay behind for good;
+   exactly when the part shrinks; tap-to-snap or free placing.
+3. **Every ship takes off vertically; some also have engines on the back (to settle
+   before the hulls are used):** "I just want to make sure that all the ships are vertical
+   take offs. I have some of the ships drawn horizontal with engines on the side and back
+   of the ship and never stated which ones were drawn horizontal. I put vertical and
+   horizontal engines on some of the designs to make them better planet hoppers and travel
+   faster at low altitudes." **What the sheets show (looked at 2026-11-20):** all fifteen
+   hulls stand on engine bells underneath, so all of them can lift off vertically as
+   drawn. **Seven also have thrusters on nacelles at the back: A Dart, B Mule, C, G, H
+   Longhaul, M Bastion Raider, O Pincer** (long bodies, nose to the right). D Anvil, E
+   Bastion, F Ark, I Javelin, J Rocket, K Anvil Wide, L Bastion Scout and N Ark Cutter
+   have bottom bells only. The flight model has one thrust, along the nose; a ship that
+   lifts on its belly and is pushed along by rear engines is a change to it, which belongs
+   with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
+
 **Joey flew his built ship (2026-11-20):** "I had 2 green mods on the anvil and it flew
 fine for a starter ship. It is about the same as the toy at 1200 so its fine. The scale
 should be good as we mod. We can continue." So the dig, BUILD, LAUNCH, fly round trip
