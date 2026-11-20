@@ -124,7 +124,7 @@ func _physics_process(_d: float) -> bool:
 		if _tick == 70:
 			for id: StringName in [&"nose", &"cargo", &"engines"]:
 				(game.get("sections") as SectionState).advance(id, SectionState.DUG_OUT)
-			(game.get("stored") as Dictionary)[&"gel"] = 10
+			(game.get("stored") as Dictionary)[&"ore"] = 100
 			_surf.get_node("Drones").call("_wake", false)
 			_surf.get_node("Drones").call("call_to", index)
 		if _tick == _shaft:

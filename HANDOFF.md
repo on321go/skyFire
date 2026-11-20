@@ -50,6 +50,15 @@ the bigger one is a little larger than the helmet.)
 at the main ship part floating but they dont do anything yet." He asked whether he needed
 to reset: no. He has not said whether the waking scene played or how they look.
 
+**A lift costs ore, not gel (Joey, 2026-11-19, on reading step 11):** "Can we change the
+resource to something easier to get. I dont wanna search for creatures to kill. Lets make
+it one of the easier resources to get." `Tunables.lift_ore` (20; the amount is the
+assistant's placeholder) replaces `lift_gel`; `Drones.LIFT_RESOURCE` is `&"ore"`; the
+button reads NEED 20 ORE. **Gel has nothing to spend it on again**, and it only comes from
+popping creatures: a use for it should be something optional. Wherever the step 11 notes
+below say gel, read ore. (His wording, "creatures to kill", for whenever the bible's
+"creatures befriended, not beaten" row is rewritten.)
+
 **Step 11, the lift (2026-11-19).**
 - **CALL DRONES** (`ui/call_button.gd`, `CallButton`, over the SCAN button; C on the
   keyboard, Y on a gamepad): shown only while a player is within `find_radius_tiles` of a

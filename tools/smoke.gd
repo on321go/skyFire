@@ -126,9 +126,9 @@ func _physics_process(_delta: float) -> bool:
 		if sections.stage(&"cargo") == SectionState.AT_BASE:
 			var cargo := (_game.get("edits") as WorldEdits).sampler.structures.find(&"cargo")
 			var gone := int(_game.call("tile", cargo.cell + cargo.size / 2)) == WorldGen.Tile.AIR
-			var gel := int((_game.get("stored") as Dictionary).get(&"gel", 0))
-			print("smoke: the drones carried the cargo home in %d ticks; its tiles are %s; %d gel left of 10; %d beacon" % [_lift_ticks, "gone" if gone else "STILL THERE", gel, sections.beacons.size()])
-			if not gone or gel != 10 - (_game.get("t") as Tunables).lift_gel or sections.beacons.size() != 1:
+			var ore_left := int((_game.get("stored") as Dictionary).get(&"ore", 0))
+			print("smoke: the drones carried the cargo home in %d ticks; its tiles are %s; %d ore left of 100; %d beacon" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
+			if not gone or ore_left != 100 - (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 1:
 				printerr("smoke: the lift did not leave the world as it should")
 				_bad += 1
 			quit(mini(_bad, 125))
@@ -163,7 +163,7 @@ func _start_lift() -> void:
 		for x in range(rect.position.x, rect.end.x):
 			if st.index_at(Vector2i(x, y)) < 0 and int(_game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 				_game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
-	(_game.get("stored") as Dictionary)[&"gel"] = 10
+	(_game.get("stored") as Dictionary)[&"ore"] = 100
 	var drones := _surf.get_node("Drones")
 	drones.call("_wake", false)
 	if not bool(drones.call("call_to", index)):

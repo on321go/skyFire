@@ -1,7 +1,7 @@
 class_name CallButton extends CanvasLayer
 ## CALL DRONES: over the SCAN button, only while the player stands beside a dug-out
 ## section the drones could fetch (Drones.call_state). It reads CALL DRONES, or why not:
-## NEED n GEL, OUT OF RANGE. Also C on the keyboard and Y on a gamepad (`call_drones`).
+## NEED n ORE, OUT OF RANGE. Also C on the keyboard and Y on a gamepad (`call_drones`).
 
 const MARGIN := 3.0
 const BUTTON_MM := Vector2(20.0, 9.0)

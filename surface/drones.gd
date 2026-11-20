@@ -44,6 +44,7 @@ const HANG_LIFT_PX := 24.0        # delivered parts hang this far over the base 
 const HANG_GAP_PX := 10.0         # ... one over another, this far apart
 const HANG_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # from the bottom up
 const BEAM_SPREAD_PX := 9.0
+const LIFT_RESOURCE := &"ore"      # what a lift is paid in (Tunables.lift_ore of it), from the ship's store
 const BEAM_LEN_PX := 22.0
 
 
@@ -159,8 +160,8 @@ func call_state(player: Astronaut) -> Dictionary:
 	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
 		return {"index": best, "text": "OUT OF RANGE", "ok": false}
-	if int(Game.stored.get(&"gel", 0)) < t.lift_gel:
-		return {"index": best, "text": "NEED %d GEL" % t.lift_gel, "ok": false}
+	if int(Game.stored.get(LIFT_RESOURCE, 0)) < t.lift_ore:
+		return {"index": best, "text": "NEED %d %s" % [t.lift_ore, String(LIFT_RESOURCE).to_upper()], "ok": false}
 	return {"index": best, "text": "CALL DRONES", "ok": true}
 
 
@@ -253,7 +254,7 @@ func _lift_out() -> void:
 	var st := Game.edits.sampler.structures
 	var p := st.placements[job.index]
 	Game.sections.advance(job.id, SectionState.IN_BEAM)
-	Game.stored[&"gel"] = maxi(int(Game.stored.get(&"gel", 0)) - Game.t.lift_gel, 0)
+	Game.stored[LIFT_RESOURCE] = maxi(int(Game.stored.get(LIFT_RESOURCE, 0)) - Game.t.lift_ore, 0)
 	Game.sections.add_beacon(WorldCoords.wrap_cell(p.cell + p.size / 2, Game.planet.ring_tiles()))
 	for y in p.size.y:
 		for x in p.size.x:

@@ -68,7 +68,7 @@ class_name Tunables extends Resource
 @export_group("Drones and ship")
 @export var drone_count: int = 4              # how many drones live in the crashed ship
 @export var drone_range_tiles: int = 250      # they fetch nothing further than this from their dock (milestone 5: the biome's edges)
-@export var lift_gel: int = 4                 # gel from the ship's store for each part lifted; 0: free
+@export var lift_ore: int = 20                # ore from the ship's store for each part lifted; 0: free (it was 4 gel until Joey, 2026-11-19: no hunting creatures to pay for a lift)
 @export var lift_clearance: int = 1           # tiles kept open over a rising part: it waits this far under any roof
 @export var lift_look_rows: int = 4           # rows over a part that the drones light when they are in its way
 @export var lift_speed_tiles: float = 2.5     # how fast a part rises in its shaft, tiles a second
