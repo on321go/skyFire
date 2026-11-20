@@ -81,6 +81,9 @@ var fly_built: bool = false
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 
+## The fabricator the drones set down beside the base: where it stands and the parts it holds. Saved.
+var fabricator := FabricatorState.new()
+
 ## Which glow crystals are run down (not saved: all are full on load).
 var glow := GlowCharge.new()
 

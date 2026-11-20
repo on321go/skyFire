@@ -141,16 +141,18 @@ func _physics_process(_delta: float) -> bool:
 			if not gone or ore_left != 100 - 3 * (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 3:
 				printerr("smoke: the lifts did not leave the world as they should")
 				_bad += 1
-			var standing := 0                   # the crates stand on solid ground, within 20 tiles of the base
-			var base := (_game.get("edits") as WorldEdits).sampler.structures.find(&"base")
-			for id: StringName in LIFT_ORDER:
-				var rest: Vector2 = _surf.get_node("Drones").call("rest_px", id)
-				var under := WorldCoords.px_to_cell(rest + Vector2(0.0, CrateBuilder.SIZE.y * 0.5 + 1.0))
-				var near := float(_game.call("ring_distance", Vector2(rest.x, 0.0), Vector2(WorldCoords.cell_to_px(base.cell).x, 0.0))) <= 20.0 * WorldCoords.TILE_PX     # sideways only: this test's own first dig is under one of them
-				standing += 1 if bool(_game.call("is_solid", under)) and not bool(_game.call("is_solid", under - Vector2i(0, 1))) and near else 0
-			print("smoke: %d of 3 parts were shrunk to crates in the air; %d of 3 crates stand on the ground beside the base" % [_crated.size(), standing])
-			if _crated.size() != 3 or standing != 3:
-				printerr("smoke: the lifts did not end with crates beside the base")
+			var fab := _game.get("fabricator") as FabricatorState          # ... and all are in the fabricator, with the base (M4D step 2)
+			var st := (_game.get("edits") as WorldEdits).sampler.structures
+			var pad := Rect2i(Structures.ship_cell(st.placements[0]), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
+			var ring := (_game.get("planet") as PlanetDef).ring_tiles()
+			var off := posmod(fab.cell.x - pad.position.x + ring / 2, ring) - ring / 2      # its left edge from the pad's, the short way round
+			var clear := off + FabricatorSite.SIZE.x <= -FabricatorSite.keep_out(pad.size.x) or off >= pad.size.x + FabricatorSite.keep_out(pad.size.x)
+			var footing := false
+			for i in FabricatorSite.SIZE.x:
+				footing = footing or bool(_game.call("is_solid", fab.cell + Vector2i(i, FabricatorSite.SIZE.y)))
+			print("smoke: %d of 3 parts were shrunk to crates in the air; the fabricator at %s (%d from the pad) holds %s" % [_crated.size(), fab.cell, off, fab.ids()])
+			if _crated.size() != 3 or not fab.is_set or not clear or not footing or fab.ids().size() != 4 or fab.state(&"base") != FabricatorState.HELD or fab.state(&"nose") != FabricatorState.HELD:
+				printerr("smoke: the lifts did not end with three crates in a fabricator standing clear of the pad")
 				_bad += 1
 			_start_assembly()
 			_lift_ticks = 0
@@ -171,6 +173,10 @@ func _physics_process(_delta: float) -> bool:
 			print("smoke: repaired and assembled in %d ticks; ship tiles %s and %s; %d ore, %d ice, %d crystal left" % [_lift_ticks,
 					WorldGen.Tile.keys()[nose_tile], WorldGen.Tile.keys()[feet_tile], stored.get(&"ore", 0), stored.get(&"ice", 0), stored.get(&"crystal", 0)])
 			var t: Tunables = _game.get("t")
+			var fab := _game.get("fabricator") as FabricatorState
+			if not fab.is_set or not fab.ids().is_empty():
+				printerr("smoke: the fabricator should stand empty once the ship is built")
+				_bad += 1
 			if nose_tile != WorldGen.Tile.WRECK or feet_tile != WorldGen.Tile.WRECK \
 					or int(stored.get(&"ore", 0)) != 500 - t.repair_nose_ore - t.repair_cargo_ore - t.repair_engines_ore \
 					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal:

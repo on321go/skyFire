@@ -211,3 +211,49 @@ func test_sections_round_trip() -> void:
 	near(back.rise(&"cargo"), 4.5, 0.0001, "where it had got to")
 	eq(back.beacons, [Vector2i(1121, 30)] as Array[Vector2i], "and its beacon")
 	_clean()
+
+
+## A version 3 save with parts hanging over the base: they are crates in the fabricator,
+## the base with them, and the machine has no place yet.
+func test_version_3_migrates() -> void:
+	var m := SaveIO.migrate({"version": 3, "seed": 1, "sections": {"cargo": {"stage": SectionState.REPAIRED},
+		"nose": {"stage": SectionState.AT_BASE}, "engines": {"stage": SectionState.IN_BEAM, "rise": 3.0}}, "beacons": [[5, 6]]}, 3)
+	eq(int(m["version"]), SaveIO.VERSION, "migrated to the current version")
+	var fab := FabricatorState.new()
+	fab.load_data(m["fabricator"])
+	check(not fab.is_set, "where it stands waits for the scene")
+	eq(fab.ids(), [&"base", &"cargo", &"nose"] as Array[StringName], "the base first, then what had been delivered")
+	eq(fab.state(&"base"), FabricatorState.HELD, "the base is a crate in the list")
+	eq(fab.state(&"cargo"), FabricatorState.REPAIRED, "a repaired section is on the blueprint, paid for")
+	eq(fab.state(&"nose"), FabricatorState.HELD, "one waiting for repair is in the list")
+	eq(fab.state(&"engines"), FabricatorState.NONE, "one still in the beam is not there yet")
+	eq(m["sections"]["engines"]["rise"], 3.0, "and the sections themselves are untouched")
+
+
+## A version 3 save whose ship already stands: the fabricator is empty.
+func test_version_3_with_a_ship_migrates() -> void:
+	var sections := {}
+	for id: String in ["nose", "cargo", "engines"]:
+		sections[id] = {"stage": SectionState.ASSEMBLED}
+	var m := SaveIO.migrate({"version": 3, "seed": 1, "sections": sections, "beacons": []}, 3)
+	var fab := FabricatorState.new()
+	fab.load_data(m["fabricator"])
+	eq(fab.ids(), [] as Array[StringName], "the parts are in the ship")
+	check(not fab.is_set, "and the machine is set down when the scene starts")
+
+
+func test_fabricator_round_trip() -> void:
+	_clean()
+	var fab := FabricatorState.new()
+	fab.set_down(Vector2i(1218, 13))
+	fab.hold(&"base")
+	fab.hold(&"cargo")
+	fab.place(&"cargo")
+	eq(SaveIO.write(DIR, {"seed": 1, "fabricator": fab.to_data()}, PackedByteArray()), OK, "write")
+	var back := FabricatorState.new()
+	back.load_data(SaveIO.read(DIR)["meta"]["fabricator"])
+	check(back.is_set, "it stands")
+	eq(back.cell, Vector2i(1218, 13), "where it stood")
+	eq(back.ids(), [&"base", &"cargo"] as Array[StringName], "holding what it held")
+	eq(back.state(&"cargo"), FabricatorState.PLACED, "as it was")
+	_clean()

@@ -1,6 +1,6 @@
 class_name SaveIO
 ## Reads and writes one save slot: a folder holding
-##   meta.json   { "version": 3, "seed": 1, "planet": "home", "gen": "<fingerprint>",
+##   meta.json   { "version": 4, "seed": 1, "planet": "home", "gen": "<fingerprint>",
 ##                 "played_s": 812.0,
 ##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0,
 ##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
@@ -10,6 +10,7 @@ class_name SaveIO
 ##                 "sections": { "cargo": { "stage": 2, "rise": 3.5 } },   SectionState.to_data(): where each buried section has got to (version 3)
 ##                 "ship": { "hull": "anvil", "slots": [["engine", 0], null, ...] },   Ship.to_data(): what is fitted (absent in early version 3 saves)
 ##                 "beacons": [ [1121, 30] ],                               and the beacons left where one was lifted
+##                 "fabricator": { "cell": [1218, 13], "parts": [["base", 0]] },   FabricatorState.to_data() (version 4)
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
 ##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
 ##   edits.bin   WorldEdits.to_bytes()
@@ -17,7 +18,7 @@ class_name SaveIO
 ## the previous save intact (tech spec section 9). No scene or autoload access: the caller
 ## passes the folder.
 
-const VERSION := 3
+const VERSION := 4
 const META := "meta.json"
 const EDITS := "edits.bin"
 
@@ -95,6 +96,29 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 			m["sections"] = {}
 		if not m.has("beacons"):
 			m["beacons"] = []
+	if from_version < 4:
+		# Version 3 (milestone 4, parts 4A to 4C): delivered sections hung over the base. Now
+		# they are crates in the fabricator: one waiting for repair is in its list, a repaired
+		# one is on the blueprint and paid for. A ship that already stands keeps standing and
+		# the fabricator is empty. Where the machine is set down is decided when the scene
+		# starts (FabricatorState): it depends on the ground.
+		if not m.has("fabricator"):
+			var parts := []
+			var built := false
+			var sections: Variant = m.get("sections", {})
+			if sections is Dictionary:
+				for key: Variant in sections:
+					var stage := int((sections[key] as Dictionary).get("stage", 0)) if sections[key] is Dictionary else 0
+					built = built or stage == SectionState.ASSEMBLED
+					if stage == SectionState.AT_BASE:
+						parts.append([str(key), FabricatorState.HELD])
+					elif stage == SectionState.REPAIRED:
+						parts.append([str(key), FabricatorState.REPAIRED])
+			if built:
+				parts = []
+			else:
+				parts.push_front(["base", FabricatorState.HELD])
+			m["fabricator"] = {"parts": parts}
 	m["version"] = VERSION
 	return m
 

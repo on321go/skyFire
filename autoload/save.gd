@@ -59,6 +59,7 @@ func load_slot(n: int) -> bool:
 	Game.ship_parts.load_data(meta.get("ship_parts", {}))
 	Game.sections.load_data(meta.get("sections", {}), meta.get("beacons", []))
 	Game.ship.load_data(meta.get("ship", {}))
+	Game.fabricator.load_data(meta.get("fabricator", {}))
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:
@@ -114,6 +115,7 @@ func save_now() -> void:
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
 		"ship": Game.ship.to_data(),
+		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
 		"seed": Game.world_seed,
 		"planet": String(Game.planet.id),
@@ -154,6 +156,7 @@ func wipe() -> void:
 	Game.nests.clear()
 	Game.sections.clear()
 	Game.ship.load_data({})
+	Game.fabricator.clear()
 	Game.glow.clear()
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())

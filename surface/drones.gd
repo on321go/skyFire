@@ -1,8 +1,10 @@
 class_name Drones extends Node2D
 ## The little robot drones that carry the big ship parts (Joey, 2026-11-19; tech spec M4
 ## section 4). They sleep inside the crashed ship's base section until all three buried
-## sections are dug out (SectionState), then lift out of it one after another and from
-## then on hover round it, their dock. One node moves and draws them all.
+## sections are dug out (SectionState), then lift out of it one after another and set the
+## fabricator down beside it (FabricatorSite, FabricatorState; tech spec M4D section 3): a
+## small machine that stays for good, drawn here, their dock from then on, and a recharge
+## and unload point. One node moves and draws them all.
 ##
 ## Called to a dug-out section (the CALL DRONES button, CallButton), some of them fly to
 ## it, straight through anything: they are small and they hover. One job at a time (until a
@@ -17,11 +19,11 @@ class_name Drones extends Node2D
 ##              (CrateBuilder; tech spec M4D section 3), so nothing large flies over the land
 ##   CLIMBING   the crate goes up to carrying height, two drones on it
 ##   CRUISING   along over the surface to the base
-##   LOWERING   down to the ground beside the base, where it is set down (SectionState.AT_BASE)
+##   LOWERING   down into the fabricator's hopper (SectionState.AT_BASE; the fabricator holds it)
 ## The lamp: every tile in the way pulses bright, in the colour of the laser it needs if
 ## the player's cannot cut it, and one drone's lamp sweeps over them in turn.
-## At the base: delivered crates stand in a row on the ground beside it (rest_px), faint
-## until repaired. Each is repaired for resources from the ship's store
+## At the base or the fabricator: each crate the fabricator holds lights a socket on it,
+## dim until repaired. Each is repaired for resources from the ship's store
 ## (Tunables.repair_cost); with all three repaired the ship is assembled where the base
 ## stands (Structures.ship_cell): the ground inside its footprint is lit until it is dug and
 ## everyone stands clear, then the base's tiles and the crates become the whole ship (tiles,
@@ -54,9 +56,10 @@ const OVER_LOAD_PX := 8.0         # a working drone's middle is this far over th
 const LOOK_TICKS := 6             # how often the ground in the way is looked at
 const SHRINK_S := 1.0             # how long a part takes to shrink into its crate
 const CRATE_WORKERS := 2          # drones on a crate
-const REST_GAP_TILES := 4         # the first crate stands this many columns out from the ship's footprint (the base's fin overhangs it by nearly three) ...
-const REST_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # ... and the others beyond it, a column each, in this order
-const REST_SCAN_ROWS := 120       # how far down the ground under a crate is looked for
+const REST_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # the order they are repaired in
+const GROUND_SCAN_ROWS := 120     # how far from generation's surface line the real ground is looked for
+const UNFOLD_S := 0.9             # the fabricator unfolding out of the ground when it is set down
+const LEG_ROWS := 8               # its feet reach this far down to ground that has been dug from under it
 const BEAM_SPREAD_PX := 9.0
 const FLASH_S := 0.7              # the white flash when the ship is assembled
 const LIFT_RESOURCE := &"ore"      # what a lift is paid in (Tunables.lift_ore of it), from the ship's store
@@ -97,7 +100,8 @@ var _ship_solid: PackedByteArray
 var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
 var _fanfare := AudioStreamPlayer.new()
 var _dock: Vector2                # the top middle of the base section, world px
-var _rest_side := -1              # which side of the ship the crates stand on: -1 left, 1 right
+var _unfold_s := UNFOLD_S         # seconds since the fabricator was set down in front of the player; negative: not yet
+var _fab_point: RechargePoint
 var _ids: Array[StringName] = []
 var _tick := 0
 var _chime := AudioStreamPlayer.new()
@@ -118,20 +122,58 @@ func _ready() -> void:
 	_fanfare.stream = SfxBuilder.fanfare()
 	add_child(_fanfare)
 	_set_dock()
-	# The crates stand on the side whose ground is nearer the level of the base's foot.
-	var off := [0, 0]
-	for i in REST_ORDER.size():
-		off[0] += absi(Game.surface_y(_rest_column(i, -1)) - base.cell.y - base.size.y)
-		off[1] += absi(Game.surface_y(_rest_column(i, 1)) - base.cell.y - base.size.y)
-	_rest_side = -1 if off[0] <= off[1] else 1
+	if Game.fabricator.is_set:
+		_add_fab_point()
 
 
-## The dock is the top middle of the base section, or of the whole ship once it stands.
+## The dock is the top of the fabricator's hopper; until it is set down, the top middle of
+## the base section.
 func _set_dock() -> void:
 	var base := Game.edits.sampler.structures.find(&"base")
 	_dock = WorldCoords.cell_to_px(base.cell) + Vector2(base.size.x * WorldCoords.TILE_PX * 0.5, 0.0)
-	if Game.ship_assembled():
-		_dock = WorldCoords.cell_to_px(_ship_rect.position) + Vector2(_ship_rect.size.x * WorldCoords.TILE_PX * 0.5, 0.0)
+	if Game.fabricator.is_set:
+		_dock = _fab_px() + Vector2(FabricatorBuilder.HOPPER.x, 0.0)
+
+
+## The fabricator's top-left corner, world px.
+func _fab_px() -> Vector2:
+	return WorldCoords.cell_to_px(Game.fabricator.cell)
+
+
+## Sets the fabricator down if it is not there yet: beside the pad, on the flatter side
+## (FabricatorSite), on the ground as it is now. It holds the base from the start, unless
+## the ship already stands.
+func _set_fabricator_down(with_scene: bool) -> void:
+	var fab := Game.fabricator
+	if not fab.is_set:
+		fab.set_down(FabricatorSite.find(_ship_rect, Game.planet.ring_tiles(), _ground_y))
+		if not Game.ship_assembled():
+			fab.hold(&"base")
+		_unfold_s = -STAGGER_S * list.size() if with_scene else UNFOLD_S
+		_add_fab_point()
+		Events.fabricator_set_down.emit()
+		Events.section_moved.emit(&"base")           # worth a save
+	_set_dock()
+
+
+func _add_fab_point() -> void:
+	if _fab_point != null:
+		return
+	_fab_point = RechargePoint.new()
+	_fab_point.position = _fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5
+	add_child(_fab_point)
+
+
+## The row of the highest solid tile in column `x` as the ground is now: generation's
+## surface line, corrected for what has been dug or stands over it.
+func _ground_y(x: int) -> int:
+	var line := Game.surface_y(x)
+	var y := line
+	while Game.is_solid(Vector2i(x, y - 1)) and y > line - GROUND_SCAN_ROWS:
+		y -= 1
+	while not Game.is_solid(Vector2i(x, y)) and y < line + GROUND_SCAN_ROWS:
+		y += 1
+	return y
 
 
 func _physics_process(delta: float) -> void:
@@ -145,6 +187,16 @@ func _physics_process(delta: float) -> void:
 	if assembling and _tick % LOOK_TICKS == 0:
 		_try_assemble()
 	_flash_s = maxf(_flash_s - delta, 0.0)
+	if _unfold_s < UNFOLD_S:
+		var before := _unfold_s
+		_unfold_s += delta
+		if before < 0.0 and _unfold_s >= 0.0:        # the last drone is out: the machine comes up
+			_play(0.6)
+			Events.drone_news.emit("FABRICATOR SET DOWN")
+	if _fab_point != null:                           # its recharge ring at whichever copy of it is nearest the view
+		var cam := get_viewport().get_camera_2d()
+		if cam != null:
+			_fab_point.position = _near(_fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5, cam.get_screen_center_position(), float(Game.planet.ring_px()))
 	for i in list.size():
 		var d := list[i]
 		d.out_s += delta
@@ -174,8 +226,11 @@ func _wake(with_scene: bool) -> void:
 		d.home = Vector2(sin(a) * reach, -cos(a) * reach * HOVER_FLAT - HOVER_CLEAR_PX)
 		d.phase = i * 1.7
 		d.out_s = -STAGGER_S * i if with_scene else 0.0
-		d.pos = _dock if with_scene else _dock + d.home
 		list.append(d)
+	var from := _dock                                # they come out of the base ...
+	_set_fabricator_down(with_scene)                 # ... and from now on the fabricator is their dock
+	for d in list:
+		d.pos = from if with_scene else _dock + d.home
 	_chimed = 0 if with_scene else n
 	if with_scene:
 		Events.drones_woke.emit()
@@ -228,7 +283,8 @@ func button_state(player: Astronaut) -> Dictionary:
 		return none
 	if not awake or assembling:
 		return none
-	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
+	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px \
+			or Game.ring_distance(player.position, _fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5) <= Game.t.recharge_radius_px:
 		for id in REST_ORDER:
 			if Game.sections.stage(id) == SectionState.AT_BASE:
 				var cost := Game.t.repair_cost(id)
@@ -278,6 +334,8 @@ func repair(id: StringName) -> bool:
 	for kind: StringName in cost:
 		Game.stored[kind] = int(Game.stored.get(kind, 0)) - cost[kind]
 	Game.sections.advance(id, SectionState.REPAIRED)
+	Game.fabricator.place(id)                        # until the fabricator's own screen (M4D step 3) does this
+	Game.fabricator.repair(id)
 	Events.section_moved.emit(id)
 	Events.resources_stored.emit(0)                  # the HUD shows the ship's totals, now lower
 	Events.drone_news.emit("%s REPAIRED" % String(id).to_upper())
@@ -322,6 +380,7 @@ func _try_assemble() -> void:
 	var st := Game.edits.sampler.structures
 	var base := st.placements[0]
 	Game.sections.assemble(_ids)
+	Game.fabricator.empty()                          # its parts are the ship now
 	for y in base.size.y:
 		for x in base.size.x:
 			var cell := base.cell + Vector2i(x, y)
@@ -467,8 +526,9 @@ func _lift_out() -> void:
 
 func _deliver() -> void:
 	Game.sections.advance(job.id, SectionState.AT_BASE)
+	Game.fabricator.hold(job.id)
 	Events.section_moved.emit(job.id)
-	Events.drone_news.emit("%s AT THE SHIP" % String(job.id).to_upper())
+	Events.drone_news.emit("%s IN THE FABRICATOR" % String(job.id).to_upper())
 	_play(1.25)
 	job = null
 	for d in list:
@@ -505,23 +565,11 @@ func _load_px() -> Vector2:
 	return (Vector2(job.carry) * float(WorldCoords.TILE_PX)).lerp(Vector2(CrateBuilder.SIZE), job.shrink)
 
 
-## The column the `i`th crate stands in, on that side of the ship's footprint.
-func _rest_column(i: int, side: int) -> int:
-	var out := REST_GAP_TILES + i
-	return _ship_rect.position.x - out if side < 0 else _ship_rect.end.x - 1 + out
-
-
-## Where a delivered crate stands beside the base: its middle, world px. On whatever
-## ground is under its column now, so it comes down if that is dug away.
-func rest_px(id: StringName) -> Vector2:
-	var x := _rest_column(maxi(REST_ORDER.find(id), 0), _rest_side)
-	var y := Game.surface_y(x)
-	while Game.is_solid(Vector2i(x, y - 1)) and y > Game.surface_y(x) - REST_SCAN_ROWS:     # a hill over it that generation's line does not know of
-		y -= 1
-	while not Game.is_solid(Vector2i(x, y)) and y < Game.surface_y(x) + REST_SCAN_ROWS:
-		y += 1
+## Where a crate is taken: its middle as it goes into the fabricator's hopper, world px.
+func rest_px(_id: StringName) -> Vector2:
 	var ring := float(Game.planet.ring_px())
-	return Vector2(fposmod((x + 0.5) * WorldCoords.TILE_PX, ring), y * WorldCoords.TILE_PX - CrateBuilder.SIZE.y * 0.5)
+	var at := _fab_px() + FabricatorBuilder.HOPPER
+	return Vector2(fposmod(at.x, ring), at.y)
 
 
 # ---- flying ----
@@ -575,14 +623,8 @@ func _draw() -> void:
 	var ring := float(Game.planet.ring_px())
 	var centre := cam.get_screen_center_position()
 	var now := Game.now()
-	# the crates set down beside the base, and the load in the beam
-	for id in _ids:
-		var stage := Game.sections.stage(id)
-		if stage == SectionState.AT_BASE or stage == SectionState.REPAIRED:
-			var at := _near(rest_px(id), centre, ring)
-			_draw_crate(id, at, Color.WHITE if stage == SectionState.REPAIRED else Color(1.0, 1.0, 1.0, 0.55))     # faint until it is repaired
-			if stage == SectionState.REPAIRED:       # and a small light over it once it is
-				draw_rect(Rect2(at + Vector2(-1.0, -CrateBuilder.SIZE.y * 0.5 - 4.0), Vector2(2.0, 2.0)), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 4.0 + id.length())))
+	_draw_fabricator(centre, ring, now)
+	# the load in the beam
 	if job != null and job.phase >= Phase.RISING:
 		var at := _near(job.pos, centre, ring)
 		var core := ArtProvider.section_core(job.id).size
@@ -646,6 +688,34 @@ func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WH
 	draw_set_transform(at.round(), turn, Vector2(scale, scale))
 	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round(), tint)
 	draw_set_transform(Vector2.ZERO)
+
+
+## The fabricator: it unfolds upward from its feet when it is set down; its feet reach
+## down to ground dug from under them; a socket is lit for each part it holds, dim until
+## the part is repaired.
+func _draw_fabricator(centre: Vector2, ring: float, now: float) -> void:
+	var fab := Game.fabricator
+	if not fab.is_set or _unfold_s <= 0.0:
+		return
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
+	var size := Vector2(FabricatorBuilder.SIZE)
+	var at := _near(_fab_px(), centre, ring)
+	var up := smoothstep(0.0, 1.0, clampf(_unfold_s / UNFOLD_S, 0.0, 1.0))
+	for foot in FabricatorBuilder.FEET:                  # legs down to whatever ground is left under each foot
+		var col := fab.cell.x + floori(foot / tile)
+		var drop := 0
+		while drop < LEG_ROWS and not Game.is_solid(Vector2i(col, fab.cell.y + FabricatorSite.SIZE.y + drop)):
+			drop += 1
+		if drop > 0:
+			draw_rect(Rect2(at + Vector2(foot - 1.0, size.y), Vector2(2.0, drop * tile)), t.color_line)
+	draw_texture_rect(ArtProvider.texture(ArtProvider.FABRICATOR), Rect2(at + Vector2(0.0, size.y * (1.0 - up)), Vector2(size.x, size.y * up)), false)
+	if up < 1.0:
+		return
+	var ids := fab.ids()
+	for i in mini(ids.size(), FabricatorBuilder.SOCKETS.size()):
+		var lit := t.color_astronaut if fab.state(ids[i]) == FabricatorState.REPAIRED or ids[i] == &"base" else t.color_line.lerp(t.color_bg, 0.25 + 0.25 * sin(now * 3.0 + i))
+		draw_rect(Rect2(at + Vector2(FabricatorBuilder.SOCKETS[i]) + Vector2.ONE, Vector2.ONE * (FabricatorBuilder.SOCKET_PX - 2)), lit)
 
 
 ## A part's crate with its middle at `at`.

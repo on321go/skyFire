@@ -169,6 +169,8 @@ func _physics_process(_d: float) -> bool:
 		for kind: StringName in [&"ore", &"ice", &"crystal"]:
 			(game.get("stored") as Dictionary)[kind] = 200
 		_surf.get_node("Drones").call("_wake", false)
+		for id: StringName in [&"cargo", &"nose", &"engines"]:
+			(game.get("fabricator") as FabricatorState).hold(id)
 		_surf.get_node("Drones").call("repair", &"cargo")
 		_surf.get_node("Drones").call("repair", &"engines")
 	if _assemble >= 0 and _tick == _assemble:

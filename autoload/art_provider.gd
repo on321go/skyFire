@@ -24,6 +24,7 @@ const CLINGER_HIT := &"clinger_hit"
 const BURROWER := &"burrower"
 const BURROWER_HIT := &"burrower_hit"
 const DRONE := &"drone"               # DroneBuilder: two frames, eye open and blinking
+const FABRICATOR := &"fabricator"     # FabricatorBuilder: the machine, its sockets empty
 const CRATE := &"crate"               # CrateBuilder: one frame for each of the crashed ship's sections
 
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
@@ -86,6 +87,7 @@ func _ready() -> void:
 	_textures[ZAPPER_HIT] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[DRONE] = ImageTexture.create_from_image(DroneBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
+	_textures[FABRICATOR] = ImageTexture.create_from_image(FabricatorBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[CRATE] = ImageTexture.create_from_image(CrateBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:
 		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))

@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; step 1 of its 17 is
-built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 and 2 of its 17
+are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -100,9 +100,50 @@ everything to go ok. I think we need to go over parts and ship construction a li
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
-**Part 4D's spec is agreed and its step 1 (crates) is built. Next: step 2, the fabricator's
-site and machine, save version 4 and its migration** (`docs/tech-spec-m4d.md` section 8).
-Before it, ask Joey how the crates look in play: nobody has seen them move.
+**Part 4D's spec is agreed and its steps 1 (crates) and 2 (the fabricator's machine, save
+version 4) are built. Next: step 3, the fabricator's screen, snap only: blueprint, crates,
+REPAIR, TAKE APART** (`docs/tech-spec-m4d.md` sections 3 and 8). Before it, ask Joey how
+the crates and the machine look in play: nobody has seen either move. He said "Ok we can
+continue" after step 1 without having reported on it, and did not answer whether the stray
+`drone_concepts.png` and `.import` in the root should be deleted (deletion is allowed in
+the folder once asked for in a session; they are still there).
+
+**4D step 2, the fabricator's site and machine (2026-11-20).**
+- `core/world/fabricator_site.gd` (`FabricatorSite.find`, pure): the machine is 3 x 2
+  tiles, set `keep_out` tiles out from the pad (4 for the Anvil: two for the widest ship
+  the grid allows, 16 x 14 tiles, two of margin), on whichever side and at whichever of 8
+  places going outward scores best: level ground under it first, then near the height of
+  the pad's foot, then near. Its feet are on the highest ground under it. **Seed 1: (1195,
+  5), on the hilltop left of the base, five tiles above the base's foot, its left foot on
+  a leg over the hill's edge.** The right side is a staircase.
+- `core/ship/fabricator_state.gd` (`FabricatorState`, `Game.fabricator`): its cell and the
+  parts it holds, each HELD, PLACED or REPAIRED. The base is HELD from the start. **Save
+  version 4** adds `fabricator`; version 3 migrates as the spec says, without a cell (the
+  machine is set down when the scene starts). `Save.wipe()` clears it.
+- `Drones`: the machine is set down in `_wake` (`_set_fabricator_down`), on the ground as
+  it is then (`_ground_y`). In the waking scene it unfolds upward once the last drone is
+  out, with FABRICATOR SET DOWN. It is the dock from then on (the drones idle over its
+  hopper, also after the ship is built), a `RechargePoint` (so packs unload there), and
+  where crates are taken: a crate is lowered into the hopper and is gone
+  (CARGO IN THE FABRICATOR). **Step 1's row of crates on the ground lasted one step:** with
+  a machine there, they go into it. Each part held lights a socket on it (six sockets),
+  bright once repaired; the base's is bright from the start. Drawn in `Drones._draw`
+  (`art/fabricator_builder.gd`, `ArtProvider.FABRICATOR`); it is not tiles, nothing
+  collides with it, and its feet grow legs (up to 8 tiles) down to ground dug from under it.
+- **Stopgap until steps 3 and 4:** REPAIR and ASSEMBLE on the drones' button, now offered
+  at the base or at the machine; `Drones.repair` also marks the part placed and repaired
+  in the fabricator, and assembling empties it. `SectionState` is still what the game reads.
+- `tests/test_fabricator.gd` (the site, the state), three more in `test_save_io.gd`.
+  `tools/smoke.gd`: the machine stands clear of the pad on solid ground, holds the base and
+  three crates after the lifts, and is empty once the ship is built.
+- **Seen as stills** (`debug_out/fabricator_1` to `3`, `--stand=1199` with `--wake` or
+  `--yard`): the machine on its hill with the drones over it, with the base's socket lit,
+  and with four. **Not seen:** it unfolding (the still at tick 240 was already whole); a
+  crate going into the hopper; the machine on any seed but 1; a real version 3 save
+  loading in the running game (the migration is tested as data only); `check.sh` on the Mac.
+- **To judge in play:** the hilltop site on seed 1. It is the level ground the rule asks
+  for, but it is a jetpack hop up from the base. If he would rather have it at the base's
+  feet, raise `FOOT_COST` or have the drones level a site.
 
 **Joey agreed the 4D spec (2026-11-20): "1 yes. 2 yes, great idea. 3 yes."** To three
 questions: all six assumptions of section 9 as recommended, with a grid cap of 8 x 7 hull
@@ -119,11 +160,8 @@ crates on the ground and the old REPAIR and ASSEMBLE kept. All of it is in the s
   CARGO PACKED. Two drones carry it (`CRATE_WORKERS`), locked to it rather than chasing it
   (chasing, they trailed below a crate), on a short beam; the others go home.
 - **No stack:** `hang_px`, the hang constants and the cone of beam over the base are gone.
-  A delivered crate is set down on the ground beside the base (`Drones.rest_px`): a column
-  each, starting `REST_GAP_TILES` (4) out from the ship's footprint, on the side whose
-  ground is nearer the level of the base's foot (seed 1: the right, down the steps, across
-  the seam). It stands on whatever ground is under its column now, so it drops (at once,
-  no fall drawn) if that is dug away. Faint until repaired; a small light over it once it is.
+  (As first built, a delivered crate stood on the ground beside the base; step 2 replaced
+  that the same day: see above.)
 - **Stopgap until steps 3 and 4:** REPAIR, ASSEMBLE and the flash are exactly as they were.
 - Nothing saved changes: a game closed with a crate in the air loads with the part at the
   top of its shaft and shrinks it again.
@@ -131,7 +169,7 @@ crates on the ground and the old REPAIR and ASSEMBLE kept. All of it is in the s
   crates stand on solid ground beside the base. `shot_surface.gd --lift=ID --shaft=T
   --follow` keeps him beside the load and writes four stills of the shrinking and the carry.
 - **Seen as stills** (`debug_out/crate_1` to `crate_5`): the cargo at open sky, half shrunk,
-  packed, carried by two drones, and the crates on the steps beside the base. **Not seen
+  packed, carried by two drones. **Not seen
   moving by anyone:** the shrink, the carry, the setting down. Not checked: a crate set
   down on seeds other than 1; `check.sh` on the Mac.
 

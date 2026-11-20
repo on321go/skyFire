@@ -16,6 +16,8 @@ signal section_found(id: StringName)
 signal section_uncovered(id: StringName, done: int, total: int)
 ## The drones have woken (all the buried sections are dug out) and are coming out of the base.
 signal drones_woke
+## The drones have set the fabricator down (FabricatorState): it is there from now on.
+signal fabricator_set_down
 ## A line of news from the drones for the HUD ("LIFTING THE CARGO").
 signal drone_news(text: String)
 ## A section's tiles have gone from where it lay (it is in the drones' beam): redraw there.
