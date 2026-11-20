@@ -105,7 +105,10 @@ piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
 and awaits his word. Next: 4D-4, free placing: step 9, `ShipPlan`** (the model, the three
 rules, footprint, slots, and a proposal for how a custom ship's flight numbers scale:
-`docs/tech-spec-m4d.md` section 6). **Ask him first whether the v5 sheets are accepted.**
+`docs/tech-spec-m4d.md` section 6). **Joey accepted the v5 sheets (2026-11-20): "These look
+awesome. The blemishes and all work great."** So the Mule's stray loop, the doors up a
+side, the lost antennas and the split canopies stay as drawn. He did not say to go on:
+the scaling proposal for step 9 was put to him and waits for his answer.
 
 **4D step 8, the hull sheets, version 5 (2026-11-20).** `tools/ship_concepts.gd` writes
 `debug_out/ship_concepts_v5.png` and `ship_variants_v5.png` (`--lying` writes the old
@@ -121,7 +124,7 @@ higher gets a pylon of hull down to it (C Kestrel's left one is 2.3 cells long, 
 nacelle it had). **M Bastion Raider** has lost its three side thrusters. The other eight
 are untouched. Sizes standing, in cells: Dart 2 x 4, Mule 3 x 7, Kestrel 4 x 8, Cruiser
 3 x 7, Longhaul 4 x 9, Pincer 3 x 6.
-- **Blemishes he was told of:** the Mule has a small stray loop of outline low on its
+- **Blemishes he was told of, and accepted:** the Mule has a small stray loop of outline low on its
   left, where a pylon overlaps its old roof tab; doors and cockpit glass are drawn
   upright in their turned cells, so a door can be half way up a side; a canopy of several
   cells no longer merges into one pane on a standing hull.
