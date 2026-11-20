@@ -41,7 +41,9 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 14. Ship model | Done (2026-11-19), **rebuilt 2026-11-20 on Joey's word: a bare hull flies, modules only add** (below). By tests; nothing to see |
 | 15. Modules in the ground | Built (2026-11-20), seen as one still of the hub. **Joey has not played it** |
 | 16. Constructor screen | Built (2026-11-20), seen as stills. **Joey has not used it** |
-| 17. Fly what you built | **Next** |
+| 17. Fly what you built | Built (2026-11-20), by tests. **Joey has not flown it: his flight is the step's check** |
+| After 17 (Joey, 2026-11-20) | **A way to see the ship's slots and stats outside build mode** |
+| 18. Tuning and playtest | Then: the fun gate |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -57,6 +59,47 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Joey on the Constructor (2026-11-20): not what he pictured, kept.** "I though the slots
+of shaded blue squares we see inside the hulls would be filled with the modules when
+added. This is using a separate panel or card that shows the modules. I don't mind it at
+all. It looks and works great its just not what i imagined. Lets keep it and maybe we just
+make believe that the shaded blue squares on the ship hulls are solar panels or some other
+kind of panels. We probably need a way for a user to see that card that has the upgraded
+slots of the ship outside the build menu, though. So they can see the stats of the ship
+outside of build mode. We can add that after step 17." **So: the screen stays; modules
+shown in the hull's own squares is his original picture (the bible's "Constructor is the
+ship's interior"), worth offering again when hulls are designed; and a ship card outside
+build mode is asked for, next after step 17.**
+
+**Step 17, fly what you built (2026-11-20).**
+- **LAUNCH** in the Constructor (bottom, under the module list): saves, sets
+  `Game.fly_built`, opens the launch toy. `launch_toy.gd` has `def`: the toy's own `DEF`,
+  or with `Game.fly_built` the built ship's (`ShipStats.from(Game.ship, ...).def`), and
+  everything in the scene flies `def`. BACK TO DIGGING returns as before. **The free
+  LAUNCH TOY button still flies the 3,200 test ship** (`SceneSwitch` clears the flag).
+- The toy's tuning panel still edits `DEF`; a built ship takes a change to the toy's
+  numbers at the panel's Restart, not live. The debug line says YOUR SHIP or TEST SHIP and
+  the thrust.
+- **Not built:** a lit bell per engine; anything on the toy's HUD saying which ship it is
+  outside debug builds; the ship is always the Anvil's picture (it is the only hull).
+- `tests/test_ship_stats.gd` flies three builds straight up with the flight model.
+  Measured, full throttle straight up, to the top of the air:
+
+  | Engines | Thrust | Space in | Fuel left | Lift once in space (x4) |
+  | --- | --- | --- | --- | --- |
+  | None | 1,500 | 23 s | 82% | 7 |
+  | One grey | 2,000 | 18 s | 86% | 9 |
+  | Three grey | 3,000 | 13 s | 90% | 13 |
+  | Three blue | 4,650 | 10 s | 92% | 19 |
+  | Three purple | 6,450 | 9 s | 94% | 26 |
+  | Three orange | 8,100 | 8 s | 95% | 33 |
+
+  The free toy today is 12 s and a lift of 13 in space. **So even the bare Anvil reaches
+  space easily, and the climb is already short at three grey; the top end in space is two
+  to three times what he flies now.** His to fly and judge; do not retune space unasked.
+- **Not seen or flown:** all of it. No still of the toy with a built ship (it looks the
+  same); the LAUNCH button's place in the Constructor; the round trip dig, launch, back.
 
 **Joey on step 15 (2026-11-20):** the numbers "sound a little low for space ship
 modules. I wouldn't mind having as many of them as suit module upgrades, but in testing I

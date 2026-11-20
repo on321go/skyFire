@@ -120,3 +120,22 @@ func test_round_trip() -> void:
 	check(back.item(0) == null, "a tank saved in an engine slot is left out")
 	check(back.item(1).same_as(Item.make(&"engine", Rarity.LEGENDARY)), "an engine in its slot is kept")
 	check(back.item(2) == null and back.item(3) == null, "rubbish and suit parts are left out")
+
+
+## Flown by the flight model itself, straight up at full throttle: every build leaves the
+## pad, the bare hull reaches space on its own fuel, and better engines get there sooner.
+func test_they_fly() -> void:
+	var times: Array[float] = []
+	for engines: Array in [[], [0, 0, 0], [3, 3, 3]]:
+		var d := _stats(_with(engines, [])).def
+		var state := FlightModel.on_pad(d)
+		var inp := FlightInput.new()
+		inp.throttle = 1.0
+		var t := 0.0
+		while t < 150.0 and FlightModel.altitude(d, state) < d.atmo_height:
+			FlightModel.step(d, state, inp, 1.0 / 60.0)
+			t += 1.0 / 60.0
+		check(FlightModel.altitude(d, state) >= d.atmo_height, "%d engines: it reaches space (in %.0f s)" % [engines.size(), t])
+		check(state.fuel > 0.0, "%d engines: with fuel left (%.0f%%)" % [engines.size(), state.fuel / d.fuel_max * 100.0])
+		times.append(t)
+	check(times[1] < times[0] and times[2] < times[1], "better engines get there sooner (%.0f, %.0f, %.0f s)" % [times[0], times[1], times[2]])

@@ -48,6 +48,11 @@ const ENDING_WORDS: Dictionary[int, String] = {
 @onready var _hud: CanvasLayer = $Hud
 @onready var _touch: CanvasLayer = $Touch
 
+## The numbers being flown: the toy's own (DEF), or, when LAUNCH was pressed at the rebuilt
+## ship (Game.fly_built), the built ship's: DEF with its thrust, fuel burn, weight and
+## turning replaced (ShipStats). The tuning panel always edits DEF; a built ship takes a
+## change of the toy's numbers at the next Restart.
+var def: FlightDef = DEF
 var _input_source := FlightInputSource.new()
 var _marker := Node2D.new()
 var _worst_ms: float = 0.0
@@ -80,8 +85,9 @@ func _enter_tree() -> void:
 	panel.set(&"defaults", _def_defaults)
 	panel.set(&"override_path", OVERRIDE_PATH)
 	panel.set(&"restart_only", true)
-	(get_node(^"PlanetView") as PlanetView).def = DEF
-	(get_node(^"Ship") as FlightShip).def = DEF
+	def = ShipStats.from(Game.ship, Game.component_defs, DEF).def if Game.fly_built else DEF
+	(get_node(^"PlanetView") as PlanetView).def = def
+	(get_node(^"Ship") as FlightShip).def = def
 
 
 func _exit_tree() -> void:
@@ -91,10 +97,10 @@ func _exit_tree() -> void:
 func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
-	_input_source.def = DEF
+	_input_source.def = def
 	add_child(_input_source)
 	_line.ship = _ship
-	_line.def = DEF
+	_line.def = def
 	_line.ending_changed.connect(_on_ending_changed)
 	_sound_escape.stream = SfxBuilder.fanfare()
 	_sound_orbit.stream = SfxBuilder.chime()
@@ -123,8 +129,8 @@ func _ready() -> void:
 	_touch.connect(&"planet_view_pressed", _toggle_planet_view)
 	_info.visible = OS.is_debug_build()
 	_camera.target = _ship
-	_camera.space_at = DEF.atmo_height
-	_camera.planet_radius = DEF.radius()
+	_camera.space_at = def.atmo_height
+	_camera.planet_radius = def.radius()
 	_marker.draw.connect(_draw_marker)
 	add_child(_marker)
 	_camera.make_current()
@@ -142,9 +148,9 @@ func _process(delta: float) -> void:
 		_window_s = 0.0
 	# Strongest on the pad at full power, fading as the air thins, none in space.
 	# Re-entry shakes harder than the engines do.
-	var heat := FlightModel.reentry_heat(DEF, _ship.state)
-	_camera.shake = maxf(DEF.shake_px * _ship.power() * _ship.air(), DEF.shake_px * 1.6 * heat)
-	_reentry.update(_ship.position, StripMap.vel_to_strip(DEF, _ship.state.pos, _ship.state.vel), heat)
+	var heat := FlightModel.reentry_heat(def, _ship.state)
+	_camera.shake = maxf(def.shake_px * _ship.power() * _ship.air(), def.shake_px * 1.6 * heat)
+	_reentry.update(_ship.position, StripMap.vel_to_strip(def, _ship.state.pos, _ship.state.vel), heat)
 	_camera.height = -_ship.strip.y
 	_view.ship_x = _ship.position.x
 	_view.round_view = _camera.far               # the round planet comes with the planet view
@@ -152,8 +158,8 @@ func _process(delta: float) -> void:
 	_engine_sound(delta)
 	_info.text = _info_text()
 	var s := _ship.state
-	_hud.set(&"fuel", s.fuel / DEF.fuel_max)
-	_hud.set(&"height", FlightModel.altitude(DEF, s))
+	_hud.set(&"fuel", s.fuel / def.fuel_max)
+	_hud.set(&"height", FlightModel.altitude(def, s))
 	_hud.set(&"speed", s.vel.length())
 	_hud.set(&"throttle", _ship.input.throttle)
 	_hud.set(&"status", _status_text())
@@ -230,7 +236,7 @@ func _engine_sound(delta: float) -> void:
 		_sound_engine.stop()
 		return
 	if _sound_engine.stream != null:
-		var in_space := FlightModel.space_share(DEF, FlightModel.altitude(DEF, _ship.state))
+		var in_space := FlightModel.space_share(def, FlightModel.altitude(def, _ship.state))
 		_sound_engine.volume_db = lerpf(ENGINE_DB.x, ENGINE_DB.y, power) + ENGINE_SPACE_DB * in_space + Game.t.sfx_volume_db
 		_sound_engine.pitch_scale = lerpf(ENGINE_PITCH.x, ENGINE_PITCH.y, power)
 		if not _sound_engine.playing:
@@ -277,15 +283,15 @@ func _message_text() -> String:
 	var s := _ship.state
 	if _needs_tow():
 		return "OUT OF FUEL"
-	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / DEF.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < DEF.fuel_max else ""
+	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max else ""
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
 		return landing if refuelling == "" else landing + "  -  " + refuelling
 	if s.landed:
 		return refuelling
 	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
-	if DEF.assist_landing and FlightModel.altitude(DEF, s) < DEF.assist_height and s.vel.dot(s.pos) < 0.0 \
-			and s.vel.length() > DEF.safe_speed and Time.get_ticks_msec() % 600 < 400:
+	if def.assist_landing and FlightModel.altitude(def, s) < def.assist_height and s.vel.dot(s.pos) < 0.0 \
+			and s.vel.length() > def.safe_speed and Time.get_ticks_msec() % 600 < 400:
 		return "TOO FAST"
 	return ""
 
@@ -309,9 +315,9 @@ func _status_text() -> String:
 		status = "ON THE GROUND" if s.ignition <= 0.0 else ("ENGINES LIT" if s.ignition >= 1.0 else "IGNITION %d%%" % roundi(s.ignition * 100.0))
 	elif s.fuel <= 0.0:
 		status = "OUT OF FUEL"
-	elif FlightModel.altitude(DEF, s) > DEF.atmo_height:
+	elif FlightModel.altitude(def, s) > def.atmo_height:
 		status = "IN SPACE"
-	elif FlightModel.reentry_heat(DEF, s) > 0.03:
+	elif FlightModel.reentry_heat(def, s) > 0.03:
 		status = "RE-ENTRY"
 	if ENDING_WORDS.has(_line.ending):
 		status += "  -  " + ENDING_WORDS[_line.ending]
@@ -321,5 +327,5 @@ func _status_text() -> String:
 ## Debug builds only: the keys, and the frame rate.
 func _info_text() -> String:
 	var keys := "" if _touch.visible else "W/S throttle  X cut  A/D turn  M planet view  H tow  R pad  L line\n"
-	return keys + "%d fps  worst %.0f ms (2s)  tilt %d" % [
+	return keys + "%s  thrust %d  %d fps  worst %.0f ms (2s)  tilt %d" % ["YOUR SHIP" if Game.fly_built else "TEST SHIP", roundi(def.thrust),
 		roundi(Engine.get_frames_per_second()), _shown_worst_ms, roundi(rad_to_deg(FlightModel.tilt(_ship.state)))]

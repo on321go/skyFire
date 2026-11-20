@@ -52,4 +52,5 @@ func _place() -> void:
 
 func _on_pressed() -> void:
 	Save.save_now()                              # does nothing unless a dig scene with players is running
+	Game.fly_built = false                       # this button's flight is the toy's own test ship
 	get_tree().change_scene_to_file.call_deferred(target_scene)

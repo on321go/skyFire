@@ -74,6 +74,10 @@ var nests: Dictionary[String, Dictionary] = {}
 ## The rebuilt ship: its hull and what is fitted in its slots (the Constructor). Saved.
 var ship := Ship.new(preload("res://data/ships/anvil.tres") as HullDef)
 
+## The launch toy flies the built ship (LAUNCH in the Constructor), not its own test ship
+## (the free LAUNCH TOY button, which Joey kept, 2026-11-19).
+var fly_built: bool = false
+
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 

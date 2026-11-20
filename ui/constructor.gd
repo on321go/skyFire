@@ -6,7 +6,7 @@ class_name Constructor extends CanvasLayer
 ## move as modules go in: Lift, Range, Handling, each a bar and a verdict in plain words.
 ## Tap a module in the store (the first slot it fits is chosen for you) or tap a slot,
 ## then FIT. Tap a fitted module, then REMOVE. No dragging. Nothing fitted ever makes the
-## ship worse (ShipStats), so there is no wrong move.
+## ship worse (ShipStats), so there is no wrong move. LAUNCH flies it as it is.
 ## The world keeps running; Surface stops the astronaut's input while it is open. Esc or
 ## gamepad B closes it.
 
@@ -28,6 +28,7 @@ var _panel := Control.new()
 var _fit := Button.new()
 var _remove := Button.new()
 var _back := Button.new()
+var _launch := Button.new()
 var _sel_slot := -1                      # a slot of the ship, or -1
 var _sel_store := Vector2i(-1, -1)       # (index into Item.SHIP_TYPES, rarity), or (-1, -1)
 var _empty: Dictionary[StringName, Texture2D] = {}
@@ -42,10 +43,12 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_fit, _remove, _back]:
+	for b: Button in [_fit, _remove, _back, _launch]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
+	_launch.text = "LAUNCH"
+	_launch.pressed.connect(_on_launch)
 	_back.text = "BACK"
 	_back.pressed.connect(toggle)
 	_fit.text = "FIT"
@@ -107,6 +110,17 @@ func _on_fit() -> void:
 	_refresh()
 
 
+## Flies the ship as it is built: the launch toy, with this ship's numbers. The game is
+## saved first; BACK TO DIGGING there returns here.
+func _on_launch() -> void:
+	if not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly():
+		return
+	toggle()
+	Save.save_now()
+	Game.fly_built = true
+	get_tree().change_scene_to_file.call_deferred("res://space/launch_toy.tscn")
+
+
 func _on_remove() -> void:
 	var old := Game.ship.remove(_sel_slot)
 	if old == null:
@@ -156,9 +170,10 @@ func _store_rect(kind: int, rarity: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_fit, _remove, _back]:
+	for b: Button in [_fit, _remove, _back, _launch]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
+	_launch.position = Vector2(_store_at().x, view.y - MARGIN - _launch.size.y)
 	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
 	_fit.position = Vector2(view.x - MARGIN - _fit.size.x, view.y - MARGIN - _fit.size.y)
 	_remove.position = Vector2(view.x - MARGIN - _remove.size.x, view.y - MARGIN - _remove.size.y)
