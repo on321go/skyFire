@@ -1,8 +1,9 @@
 # Sky-Fire — HANDOFF
 
-Living status doc. Read this first in any new session, then `docs/roadmap.md` and
-`docs/tech-spec-m4.md` (milestone 4: **agreed 2026-11-19**, nothing in it is built; its build
-steps are section 9). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+Living status doc. Read this first in any new session, then `docs/roadmap.md`,
+`docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
+to 17) and `docs/tech-spec-m4d.md` (part 4D: a **draft** of 2026-11-20, not yet agreed,
+nothing in it built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -97,6 +98,18 @@ everything to go ok. I think we need to go over parts and ship construction a li
    have bottom bells only. The flight model has one thrust, along the nose; a ship that
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
+
+**THE NEXT SESSION STARTS HERE (written 2026-11-20, end of a very long conversation).**
+Parts 4A, 4B and 4C of milestone 4 are built and played by Joey. **Part 4D has a new spec,
+`docs/tech-spec-m4d.md`, a DRAFT: get Joey's agreement to it and to its section 9 (six
+assumptions) before building; then step 1 (crates).** It replaces section 8 and steps 19 to
+24 of `tech-spec-m4.md`. His three last answers, all in it: leftover engines on the lying
+hulls are removed and a third back thruster added where there are two ("remove and add a
+third"); the three rules for free placing "are fine to start"; snap-only fabricator first,
+free placing as its own step ("yes"). Still open from earlier and not in any spec: space
+with strong engines (unflown above green; do not retune unasked); names under the resource
+icons (offered, unanswered); the module rate (left at one in 600 on his word); the stray
+`drone_concepts.png` and `.import` in the project's root, which he should delete.
 
 **Joey's answers and a correction on the hulls (2026-11-20, with the two sheets attached,
 which he calls ship_concepts_v4 and ship_variants_v3: they are `debug_out/ship_concepts.png`
