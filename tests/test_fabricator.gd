@@ -3,6 +3,7 @@ extends "res://tests/suite.gd"
 
 const PAD := Rect2i(100, 20, 12, 10)      # an Anvil standing with its feet on row 30
 const RING := 1216
+const KEEP := 10                          # FabricatorSite.keep_out(12)
 
 
 func _flat(_x: int) -> int:
@@ -10,33 +11,36 @@ func _flat(_x: int) -> int:
 
 
 func test_clear_of_the_widest_ship() -> void:
-	eq(FabricatorSite.keep_out(12), 4, "an Anvil's pad: two tiles for the widest ship, two of margin")
-	eq(FabricatorSite.keep_out(16), 2, "the widest ship: the margin alone")
-	eq(FabricatorSite.keep_out(20), 2, "and never less")
+	eq(FabricatorSite.keep_out(12), 10, "an Anvil's pad: eight tiles for the widest ship (28), two of margin")
+	eq(FabricatorSite.keep_out(28), 2, "the widest ship: the margin alone")
+	eq(FabricatorSite.keep_out(40), 2, "and never less")
 	var cell := FabricatorSite.find(PAD, RING, _flat)
-	eq(cell, Vector2i(100 - 4 - 3, 28), "on flat ground: the nearest place, left first, its feet on the ground")
+	eq(cell, Vector2i(100 - KEEP - 3, 28), "on flat ground: the nearest place, left first, its feet on the ground")
+	check(FabricatorSite.clear_of(PAD, RING, cell), "which is clear of the pad")
+	check(not FabricatorSite.clear_of(PAD, RING, Vector2i(100 - 4 - 3, 28)), "where it stood when ships were 8 cells wide is not")
+	check(FabricatorSite.clear_of(PAD, RING, Vector2i(112 + KEEP, 28)) and not FabricatorSite.clear_of(PAD, RING, Vector2i(112 + KEEP - 1, 28)), "and the same on the right")
 
 
 func test_the_flatter_side() -> void:
 	# a staircase going up to the left of the pad, level ground to its right
 	var cell := FabricatorSite.find(PAD, RING, func(x: int) -> int: return 30 if x >= 100 else 30 - (100 - x))
-	eq(cell, Vector2i(112 + 4, 28), "the level side")
+	eq(cell, Vector2i(112 + KEEP, 28), "the level side")
 	# level on the left, a pit on the right
 	cell = FabricatorSite.find(PAD, RING, func(x: int) -> int: return 30 if x < 112 else 45)
-	eq(cell.x, 93, "not down a pit")
+	eq(cell.x, 100 - KEEP - 3, "not down a pit")
 
 
 func test_further_out_for_level_ground() -> void:
 	# both sides step under the nearest place; three level columns begin two tiles further out on the right
-	var cell := FabricatorSite.find(PAD, RING, func(x: int) -> int: return 30 if x >= 118 else (30 if x >= 100 else 20 + (x % 3) * 4) + (x % 2))
-	eq(cell, Vector2i(118, 28), "it goes out to where it can stand level")
+	var cell := FabricatorSite.find(PAD, RING, func(x: int) -> int: return 30 if x >= 124 else (30 if x >= 100 else 20 + (x % 3) * 4) + (x % 2))
+	eq(cell, Vector2i(124, 28), "it goes out to where it can stand level")
 
 
 func test_never_inside_the_keep_out() -> void:
 	for seed_x in 40:
 		var ground := func(x: int) -> int: return 30 + ((x * 7 + seed_x * 13) % 5) - 2
 		var cell := FabricatorSite.find(PAD, RING, ground)
-		check(cell.x + FabricatorSite.SIZE.x <= PAD.position.x - 4 or cell.x >= PAD.end.x + 4, "clear of the pad and the widest ship (%d)" % seed_x)
+		check(FabricatorSite.clear_of(PAD, RING, cell), "clear of the pad and the widest ship (%d)" % seed_x)
 		var top := 1 << 30
 		for i in FabricatorSite.SIZE.x:
 			top = mini(top, int(ground.call(cell.x + i)))
@@ -46,7 +50,8 @@ func test_never_inside_the_keep_out() -> void:
 func test_across_the_seam() -> void:
 	var pad := Rect2i(RING - 14, 20, 12, 10)             # its right edge two tiles short of the seam
 	var cell := FabricatorSite.find(pad, RING, func(x: int) -> int: return 30 if x >= RING - 14 else 12)
-	eq(cell, Vector2i(2, 28), "the place to its right is the other side of the seam, x wrapped")
+	eq(cell, Vector2i(KEEP - 2, 28), "the place to its right is the other side of the seam, x wrapped")
+	check(FabricatorSite.clear_of(pad, RING, cell), "and counts as clear across it")
 
 
 func test_parts_go_one_way() -> void:

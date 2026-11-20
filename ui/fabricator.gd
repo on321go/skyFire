@@ -1,7 +1,7 @@
 class_name Fabricator extends CanvasLayer
 ## The fabricator's screen (tech spec M4D section 3), opened with FABRICATOR at the machine
 ## (the drones' button). Snap only for now. On the left the blueprint: a grid of hull
-## cells, as large as any ship may be (FabricatorSite.GRID_TILES), with the Anvil's four
+## cells, as large as any ship may be (FabricatorSite.GRID_TILES: 14 x 10), with the Anvil's four
 ## places outlined. On the right the parts, a crate each: one still in the ground, one in
 ## the machine's list (tap it, or its place, and it snaps onto the blueprint, faint), one
 ## placed (REPAIR pays for it from the ship's store and it goes solid; the base costs
@@ -15,7 +15,7 @@ signal toggled(open: bool)
 
 const FONT_SIZE := 8
 const MARGIN := 6.0
-const GRID_PX := Vector2(160.0, 140.0)   # the room the blueprint grid has; a hull cell is as big as fits (20 px for 8 x 7)
+const GRID_PX := Vector2(224.0, 160.0)   # the room the blueprint grid has; a hull cell is as big as fits (16 px for 14 x 10)
 const ROW_H := 26.0                      # a part's row in the list
 const ROW_W := 190.0
 

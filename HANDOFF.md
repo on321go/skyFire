@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 4 of its 17
-are built, step 5 is Joey's playtest). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 6 of its 17
+are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -100,19 +100,42 @@ everything to go ok. I think we need to go over parts and ship construction a li
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
-**Part 4D's spec is agreed and piece 4D-1 is built: steps 1 (crates), 2 (the fabricator's
-machine, save version 4), 3 (its screen) and 4 (the build in beams). Next: step 5, Joey
-rebuilds the Anvil through the fabricator and says how it looks and plays; then step 6
-(generators) and 7 (the dig map).**
-Nobody has seen any of steps 1 to 4 move: Joey said "Ok we can continue" after step 1 and
+**Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played,
+and step 6 (generators) is built. Next: step 7, the dig map** (a MAP button beside PACK, M
+on the keyboard: the planet as a ring as the flight's planet view draws it, with the
+player, the base or ship, the fabricator, each generator, and each found part not yet
+lifted, at their true place and depth: `docs/tech-spec-m4d.md` section 4). Then step 8,
+the hull sheets, version 5.
+
+**Joey played the fabricator (2026-11-20, step 5): "The fabricator system and ship
+building animation was fantastic! Lets continue."** No other notes, so the hilltop site,
+the screen and TAKE APART stand as built. **And on the grid cap: "Lets raise it before
+step 9 as recommended."** Done the same hour: `FabricatorSite.GRID_TILES` is 28 x 20 (14
+x 10 hull cells), the machine stands 10 tiles out from the Anvil's pad instead of 4
+(**seed 1: (8, 10), on the slope right of the base, across the seam, its left foot on a
+three-tile leg**), and **a machine a save already has inside the new keep-out is moved
+out when the scene starts** (`Drones._ready`, `FabricatorSite.clear_of`): his own will
+have moved from the hilltop. He has not seen the new site. The screen's grid is 14 x 10
+at 16 px a cell (`GRID_PX` 224 x 160), the Anvil half the size it was drawn at step 3.
+
+**4D step 6, generators (2026-11-20).** What `SectionState.beacons` holds is drawn as a
+small generator (`art/generator_builder.gd`, 10 x 12, a box on two feet with a blinking
+lamp, `ArtProvider.GENERATOR`) standing on the first floor under where the part's middle
+was (looked for each frame, up to 24 rows down, so it comes down with the floor), with
+the slow ring the beacon had. The lit diamond is gone. Nothing saved changes, and the
+recharge and unload point is still Salvage's, at the part's old middle. **Seen as one
+still** (`debug_out/generator.png`: on the floor of the cargo's hole). Not seen: one in
+play; the nose's and the engines'.
+
+What follows is the record of steps 1 to 4. Before the playtest nobody had seen them move: Joey said "Ok we can continue" after step 1 and
 "The location is fine for now, we can adjust if testing shows it to be a problem. Lets
 contnue" after step 2 (the machine's hilltop site on seed 1), both from the stills. He has
 not answered whether the stray
 `drone_concepts.png` and `.import` in the root should be deleted (deletion is allowed in
 the folder once asked for in a session; they are still there).
 
-**Open question put to Joey after step 3 (2026-11-20), unanswered: the grid cap is too
-small for five of the fifteen concept hulls.** He asked whether the screen is "scalable to
+**The question put to Joey after step 3 (2026-11-20), since answered (above): the grid cap
+was too small for five of the fifteen concept hulls.** He asked whether the screen is "scalable to
 smaller, larger on thinner ships". Smaller and thinner fit as they are. But the cap he
 agreed, 8 x 7 hull cells, was the assistant's number and it had not measured the sheets:
 E Bastion and M Bastion Raider are 10 x 6, F Ark is 13 x 7, and on their tails H Longhaul

@@ -147,7 +147,7 @@ func _physics_process(_delta: float) -> bool:
 			var pad := Rect2i(Structures.ship_cell(st.placements[0]), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
 			var ring := (_game.get("planet") as PlanetDef).ring_tiles()
 			var off := posmod(fab.cell.x - pad.position.x + ring / 2, ring) - ring / 2      # its left edge from the pad's, the short way round
-			var clear := off + FabricatorSite.SIZE.x <= -FabricatorSite.keep_out(pad.size.x) or off >= pad.size.x + FabricatorSite.keep_out(pad.size.x)
+			var clear := FabricatorSite.clear_of(pad, ring, fab.cell)
 			var footing := false
 			for i in FabricatorSite.SIZE.x:
 				footing = footing or bool(_game.call("is_solid", fab.cell + Vector2i(i, FabricatorSite.SIZE.y)))

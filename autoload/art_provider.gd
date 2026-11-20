@@ -24,6 +24,7 @@ const CLINGER_HIT := &"clinger_hit"
 const BURROWER := &"burrower"
 const BURROWER_HIT := &"burrower_hit"
 const DRONE := &"drone"               # DroneBuilder: two frames, eye open and blinking
+const GENERATOR := &"generator"       # GeneratorBuilder: two frames, lamp bright and dim
 const FABRICATOR := &"fabricator"     # FabricatorBuilder: the machine, its sockets empty
 const CRATE := &"crate"               # CrateBuilder: one frame for each of the crashed ship's sections
 
@@ -87,6 +88,7 @@ func _ready() -> void:
 	_textures[ZAPPER_HIT] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_astronaut, t.color_astronaut, t.color_astronaut, t.color_bg))
 	_textures[ZAPPER] = ImageTexture.create_from_image(CreatureBuilder.zapper_image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[DRONE] = ImageTexture.create_from_image(DroneBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
+	_textures[GENERATOR] = ImageTexture.create_from_image(GeneratorBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[FABRICATOR] = ImageTexture.create_from_image(FabricatorBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	_textures[CRATE] = ImageTexture.create_from_image(CrateBuilder.image(t.color_line, t.color_astronaut, t.color_dim, t.color_bg))
 	for kind in Pack.RESOURCES:

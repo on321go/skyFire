@@ -34,8 +34,9 @@ class_name Drones extends Node2D
 ## with its own art), SectionState.ASSEMBLED. A game closed mid-build opens with a bare
 ## pad and the parts in the fabricator, ready to build again.
 ## take_apart() undoes it: the ship's tiles go and its parts are in the fabricator again.
-## Where a part was lifted they leave a beacon, drawn here; the dug-out section's recharge
-## and unload point (Salvage) stays with it.
+## Where a part was lifted they leave a small generator (SectionState.beacons; tech spec
+## M4D section 4), drawn here standing on the floor under where the part lay; the dug-out
+## section's recharge and unload point (Salvage) stays with it.
 ## Whether they are awake, and a part's stage and how far it has risen, are read from the
 ## sections, so nothing else of theirs is saved: a game closed mid-lift picks the part up
 ## in its shaft at the height it had reached.
@@ -64,6 +65,7 @@ const CRATE_WORKERS := 2          # drones on a crate
 const REST_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # the order they are repaired in
 const GROUND_SCAN_ROWS := 120     # how far from generation's surface line the real ground is looked for
 const UNFOLD_S := 0.9             # the fabricator unfolding out of the ground when it is set down
+const GENERATOR_DROP_ROWS := 24   # a generator stands on the first floor within this many rows under where its part's middle was
 const LEG_ROWS := 8               # its feet reach this far down to ground that has been dug from under it
 const BEAM_SPREAD_PX := 9.0
 const BUILD_STEP_S := 1.5         # a section drawn in by the beams
@@ -141,6 +143,9 @@ func _ready() -> void:
 	_ship_solid = fp["solid"]
 	_fanfare.stream = SfxBuilder.fanfare()
 	add_child(_fanfare)
+	if Game.fabricator.is_set and not FabricatorSite.clear_of(_ship_rect, Game.planet.ring_tiles(), Game.fabricator.cell):
+		# set down when ships could be no wider than 8 cells: it moves out, clear of the widest there can be now
+		Game.fabricator.set_down(FabricatorSite.find(_ship_rect, Game.planet.ring_tiles(), _ground_y))
 	_set_dock()
 	if Game.fabricator.is_set:
 		_add_fab_point()
@@ -752,14 +757,19 @@ func _draw() -> void:
 					Color(1.0, 1.0, 1.0, 1.0 - packed), lerpf(1.0, CrateBuilder.SIZE.x / maxf(core.x, core.y), job.shrink * job.shrink * (3.0 - 2.0 * job.shrink)))
 		if packed > 0.0:
 			_draw_crate(job.id, at, Color(1.0, 1.0, 1.0, packed))
-	# the beacons left where a part was lifted: a small lit diamond with a slow ring
+	# the generators left where a part was lifted: each stands on the floor under where the
+	# part lay, its lamp blinking, with a slow ring
+	var gen := Vector2(GeneratorBuilder.SIZE)
 	for cell in Game.sections.beacons:
-		var b := _near(WorldCoords.cell_center_px(cell), centre, ring)
+		var floor_y := cell.y
+		while floor_y < cell.y + GENERATOR_DROP_ROWS and not Game.is_solid(Vector2i(cell.x, floor_y)):
+			floor_y += 1
+		var foot := _near(Vector2((cell.x + 0.5) * tile, floor_y * tile), centre, ring)
+		var lamp := foot + Vector2(0.0, -gen.y + 1.0)
 		var beat := fmod(now * 0.7 + cell.x * 0.13, 1.0)
-		draw_arc(b, 3.0 + 9.0 * beat, 0.0, TAU, 16, Color(t.color_line, 0.7 * (1.0 - beat)), 1.0)
-		draw_colored_polygon(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0)]), t.color_bg)
-		draw_polyline(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0), b + Vector2(0, -4)]), t.color_line, 1.0)
-		draw_rect(Rect2(b - Vector2(1, 1), Vector2(2, 2)), t.color_astronaut)
+		draw_arc(lamp, 3.0 + 9.0 * beat, 0.0, TAU, 16, Color(t.color_line, 0.7 * (1.0 - beat)), 1.0)
+		var frame := GeneratorBuilder.Frame.BRIGHT if beat < 0.6 else GeneratorBuilder.Frame.DIM
+		draw_texture_rect_region(ArtProvider.texture(ArtProvider.GENERATOR), Rect2((foot - Vector2(gen.x * 0.5, gen.y)).round(), gen), Rect2(frame * gen.x, 0.0, gen.x, gen.y))
 	# the ground in the way: every tile pulses, in the colour of the laser it needs if the
 	# player's cannot cut it; one drone's lamp sweeps over them in turn
 	var in_the_way: Array[Vector2i] = job.blocked if job != null else _lit

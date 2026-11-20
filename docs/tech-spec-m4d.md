@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 4, part 4D (the fabricator, the map, the hulls, custom ships, sites)
 
-Nov 20, 2026 · **Agreed by Joey 2026-11-20**, with the six assumptions of section 9 as recommended and three additions (a grid cap, TAKE APART, and how step 1 is left playable: section 9). It replaces section 8 and steps 19 to 24 of `tech-spec-m4.md`. Written from Joey's notes and answers of 2026-11-20 (HANDOFF has his words). Parts 4A to 4C are built and played; read HANDOFF first for what exists. Steps 1 to 4 are built; step 5 is Joey's playtest.
+Nov 20, 2026 · **Agreed by Joey 2026-11-20**, with the six assumptions of section 9 as recommended and three additions (a grid cap, TAKE APART, and how step 1 is left playable: section 9). It replaces section 8 and steps 19 to 24 of `tech-spec-m4.md`. Written from Joey's notes and answers of 2026-11-20 (HANDOFF has his words). Parts 4A to 4C are built and played; read HANDOFF first for what exists. Steps 1 to 6 are built (step 5, his playtest: "fantastic"). **The grid cap was raised to 14 x 10 hull cells (28 x 20 tiles) on his word the same day**, so every hull on the concept sheets fits; where this spec says 8 x 7 or 16 x 14, read that.
 
 ## 1. Why 4D changed
 
@@ -86,7 +86,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 **4D-1** 1. **Crates:** shrink at open sky, carry, no stack. Until steps 3 and 4 the crates are set down on the ground beside the base and the drones' button still offers REPAIR and ASSEMBLE, so the game can be played at every commit. Check: stills; the smoke test's lifts end with crates. **Built 2026-11-20.** 2. **Fabricator site and machine:** placement, art, dock, save version 4 and its migration. From here the crates go into the machine (a socket on it lights for each) instead of standing on the ground; REPAIR and ASSEMBLE stay on the drones' button, at the base or the machine, until steps 3 and 4. Check: tests; a still. **Built 2026-11-20.** 3. **Fabricator screen, snap:** blueprint, crates, REPAIR, TAKE APART. BUILD SHIP still ends in the flash until step 4. **Built 2026-11-20.** Check: stills; a scripted placing. 4. **The build in beams.** As built: the first time, the standing base is lifted whole to its place (0.8 s) and the other three are drawn in; a rebuild draws all four in. Nothing is solid until the last is done, and the build waits while a player is in the way. Check: stills of three moments; the smoke test builds the ship. **Built 2026-11-20.** 5. **Playtest:** Joey rebuilds the Anvil through the fabricator.
 
-**4D-2** 6. **Generators.** Check: a still. 7. **The map.** Check: stills at the start and with three generators.
+**4D-2** 6. **Generators.** Check: a still. **Built 2026-11-20.** 7. **The map.** Check: stills at the start and with three generators.
 
 **4D-3** 8. **Hull sheets, version 5.** Check: Joey accepts them.
 
