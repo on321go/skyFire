@@ -32,4 +32,8 @@ grep "^smoke:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_flight:" "$LOG"
+# A ship built to another plan, flown as built.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd -- --tower >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_flight:" "$LOG"
 echo "check.sh: OK"

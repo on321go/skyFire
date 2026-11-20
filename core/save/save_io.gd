@@ -9,6 +9,7 @@ class_name SaveIO
 ##                 "nests": { "53,61": { "ore": 15 } },    what Magpies have taken, by nest (absent in early version 2 saves)
 ##                 "sections": { "cargo": { "stage": 2, "rise": 3.5 } },   SectionState.to_data(): where each buried section has got to (version 3)
 ##                 "ship": { "hull": "anvil", "slots": [["engine", 0], null, ...] },   Ship.to_data(): what is fitted (absent in early version 3 saves)
+##                 "plan": [ { "id": "nose", "at": [0, 0], "flip": false } ],   ShipPlan.to_data(): the ship's parts and their places (absent: the Anvil as it crashed)
 ##                 "beacons": [ [1121, 30] ],                               and the beacons left where one was lifted
 ##                 "fabricator": { "cell": [1218, 13], "parts": [["base", 0]] },   FabricatorState.to_data() (version 4)
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },

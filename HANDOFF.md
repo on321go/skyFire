@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 9 and 10a of
-its 17 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 10 of its 17
+are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -103,14 +103,40 @@ everything to go ok. I think we need to go over parts and ship construction a li
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
-and accepted; step 9, `ShipPlan`, and step 10a are built. Next: step 10b, the plan drives
-flight and is saved:** `Game.ship`'s hull from `Game.plan.hull_def()` in place of
-`anvil.tres` (the Constructor's slots follow; modules are in the store after a take
-apart, so nothing fitted is lost); the launch toy's picture, nozzles and pivot from
-`Game.plan.spec()` (`space/flight_ship.gd` builds `ShipSpecs.anvil()` today); `plan` in
-the save's meta (absent: the Anvil; no version bump needed) loaded with a parts library,
-then `ArtProvider.rebuild_ship()` and `Drones._refresh_pad()`; check: the tower flies in
-`smoke_flight` and survives a reload. Then step 11, SNAP / FREE and FLIP on the screen.
+and accepted; steps 9 and 10 (`ShipPlan`, and a ship from a plan: built, flown, saved) are
+built. Next: step 11, SNAP / FREE and FLIP on the fabricator's screen** (in FREE a tapped
+part is carried and dropped on any grid square, a second tap picks a placed part up
+again, FLIP mirrors the part in hand; `ShipPlan.problems()` shown in words and BUILD SHIP
+greyed until it is empty; the screen edits `Game.plan`, which today it only reads as the
+Anvil's blueprint through `ShipSpecs.anvil_blueprint()`: `docs/tech-spec-m4d.md` section
+6). Its check is Joey building a ship of his own shape: **that is the first time a plan
+other than the Anvil's can be reached in play.** Joey will look again at the bells and
+legs under a standing ship ("Ill check the engine bells and legs in a test again, but I
+havent noticed").
+
+**4D step 10b, the plan drives flight and is saved (2026-11-20).**
+- **Slots and numbers:** `Game.refresh_ship_hull()` gives `Game.ship` the plan's
+  `hull_def()` (`Ship.set_hull`; a fitted module with no slot left goes back to the
+  store). Called when a save is loaded, when a ship is built, and on New game. The
+  crashed ship's own layout is still id `anvil`, title ANVIL; anything else is `custom`,
+  YOUR OWN SHIP. The Constructor lays engine slots out in rows of three as well as open
+  ones, so more than three bells have somewhere to go (not seen: no such ship exists yet).
+- **Flight:** `FlightShip` draws `Game.plan.spec()` when `Game.fly_built` (the free
+  LAUNCH TOY still flies `ShipSpecs.anvil()`); its nozzles, pivot and half-width come
+  from the same rows, as they did.
+- **Saved:** `plan` in the save's meta (`ShipPlan.to_data()`; absent means the Anvil, so
+  **no version bump and no reset**), loaded against `ShipSpecs.library()` (the Anvil's
+  four sections for now; the sites add to it), then `refresh_ship_hull()` and
+  `ArtProvider.rebuild_ship()` before anything is drawn.
+- **Checks:** `tools/check.sh` has a stage more, `smoke_flight.gd -- --tower`: the tower
+  flown as built has its own picture (216 x 284), 1,500 bare thrust, and is 164 px up
+  after six seconds at full throttle. `tools/plan_reload.gd` (two runs with `-- --save`,
+  `--write` then `--read`; it wipes the machine's save slot at both ends, so never where
+  a real game lives): the tower with its cargo flipped and a blue engine fitted is built,
+  saved, and after a reload stands as saved, 9 checks of 9. Run once by hand on the
+  assistant's Linux shell; it is not part of `check.sh`.
+- **Not seen by anyone:** a built custom ship in the launch toy's window; the Constructor
+  on a hull that is not the Anvil's.
 
 **Joey on the plan for step 10 (2026-11-20): "1 yes. 2 yes. 3 yes."** To: every part
 carries its own numbers and the ship's are their sum (his own idea: "Stats could just be

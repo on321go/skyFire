@@ -523,6 +523,7 @@ func _finish_build() -> void:
 	Game.sections.assemble(_ids)
 	Game.fabricator.empty()                          # its parts are the ship now
 	ArtProvider.rebuild_ship()                       # the plan drawn as one hull, cut into the ship's tiles
+	Game.refresh_ship_hull()                         # and its slots and numbers
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
 			if _ship_solid[y * _ship_rect.size.x + x] != 0:

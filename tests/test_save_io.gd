@@ -259,3 +259,19 @@ func test_fabricator_round_trip() -> void:
 	eq(back.ids(), [&"base", &"cargo"] as Array[StringName], "holding what it held")
 	eq(back.state(&"cargo"), FabricatorState.PLACED, "as it was")
 	_clean()
+
+
+func test_plan_round_trip() -> void:
+	_clean()
+	var plan := ShipPlan.anvil()
+	plan.find(&"cargo").at = Vector2i(2, 2)
+	plan.find(&"cargo").flip = true
+	plan.find(&"base").at = Vector2i(1, 4)
+	plan.find(&"engines").at = Vector2i(0, 6)
+	eq(SaveIO.write(DIR, {"seed": 1, "plan": plan.to_data()}, PackedByteArray()), OK, "write")
+	var back := ShipPlan.new()
+	back.load_data(SaveIO.read(DIR)["meta"]["plan"], ShipSpecs.library())
+	eq(back.rows(), plan.rows(), "the same ship comes back from the file")
+	check(back.find(&"cargo").flip, "with its flipped part")
+	check(not SaveIO.migrate({"version": 3, "seed": 1}, 3).has("plan"), "a save from before plans has none: the game takes that as the Anvil")
+	_clean()

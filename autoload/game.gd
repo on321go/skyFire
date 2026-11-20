@@ -85,6 +85,16 @@ var sections := SectionState.new()
 ## The crashed Anvil until the fabricator's screen makes another.
 var plan := ShipPlan.anvil()
 
+## The ship's hull follows the plan: its slots and the numbers it flies with (ShipPlan.hull_def).
+## After a plan is loaded, and when a ship is built. A module that no longer has a slot goes
+## back to the store. The crashed ship's own layout is still called the Anvil.
+func refresh_ship_hull() -> void:
+	var is_anvil := plan.to_data() == ShipPlan.anvil().to_data()
+	for module in ship.set_hull(plan.hull_def(&"anvil" if is_anvil else &"custom", "ANVIL" if is_anvil else "YOUR OWN SHIP")):
+		ship_parts.add(module)
+	Events.ship_changed.emit()
+
+
 ## The fabricator the drones set down beside the base: where it stands and the parts it holds. Saved.
 var fabricator := FabricatorState.new()
 

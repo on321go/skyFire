@@ -172,3 +172,19 @@ func test_feet_on_the_same_spot() -> void:
 	eq(tall, Structures.ship_cell(base) + Vector2i(0, -4), "a taller ship rises from the same feet")
 	var wide := Structures.ship_cell_for(base, Vector2i(28, 10))
 	eq(wide, Structures.ship_cell(base) + Vector2i(-8, 0), "a wider one spreads evenly either side")
+
+
+func test_a_ship_changes_hull() -> void:
+	var ship := Ship.new(ShipPlan.anvil().hull_def())
+	check(ship.fit(0, Item.make(&"engine", 1)) == null, "an engine in the first engine slot")
+	check(ship.fit(2, Item.make(&"engine", 0)) == null, "and one in the third")
+	check(ship.fit(3, Item.make(&"tank", 2)) == null, "a tank in the first open slot")
+	# a pod: one bell, one open slot. Slot 0 is still an engine slot, slot 1 is now open.
+	var pod := ShipPlan.new()
+	pod.add({"id": &"pod", "cabin": true, "rows": ["##", "#E"]}, Vector2i.ZERO)
+	var loose := ship.set_hull(pod.hull_def())
+	eq(ship.hull.slot_count(), 2, "two slots now")
+	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
+	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
+	eq(ship.modules().size(), 1, "one module fitted")
+	eq(ShipSpecs.library().size(), 4, "the parts library is the Anvil's four sections for now")

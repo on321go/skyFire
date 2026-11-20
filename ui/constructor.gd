@@ -171,12 +171,14 @@ func _top() -> float:
 	return Game.safe_inset().y + MARGIN
 
 
-## Slots 0 to 2 (engines) in a row; the six open ones in two rows of three under them.
+## The engine slots in rows of three; the open ones in rows of three beside them. (The
+## Anvil: three engines in a row, six open in two rows. A ship built to another plan has
+## as many of each as its parts give it.)
 func _slot_rect(index: int) -> Rect2:
 	var at := Vector2(_left() + 4.0, _top() + 165.0)
 	var step := SLOT + SLOT_GAP
 	if Game.ship.hull.is_engine_slot(index):
-		return Rect2(at + Vector2(index * step, 0.0), Vector2(SLOT, SLOT))
+		return Rect2(at + Vector2((index % 3) * step, floorf(index / 3.0) * step), Vector2(SLOT, SLOT))
 	var i := index - Game.ship.hull.engine_slots
 	return Rect2(at + Vector2(96.0 + (i % 3) * step, floorf(i / 3.0) * step - step * 0.5), Vector2(SLOT, SLOT))
 

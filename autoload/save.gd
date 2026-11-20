@@ -58,6 +58,15 @@ func load_slot(n: int) -> bool:
 	Game.stored.clear()
 	Game.ship_parts.load_data(meta.get("ship_parts", {}))
 	Game.sections.load_data(meta.get("sections", {}), meta.get("beacons", []))
+	var saved_plan: Variant = meta.get("plan")       # absent (a save from before plans): the Anvil
+	Game.plan = ShipPlan.anvil()
+	if saved_plan is Array:
+		var plan := ShipPlan.new()
+		plan.load_data(saved_plan, ShipSpecs.library())
+		if not plan.parts.is_empty():
+			Game.plan = plan
+	Game.refresh_ship_hull()                         # its slots, before what is fitted in them
+	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
 	Game.ship.load_data(meta.get("ship", {}))
 	Game.fabricator.load_data(meta.get("fabricator", {}))
 	Game.nests.clear()
@@ -115,6 +124,7 @@ func save_now() -> void:
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
 		"ship": Game.ship.to_data(),
+		"plan": Game.plan.to_data(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
 		"seed": Game.world_seed,
@@ -155,6 +165,9 @@ func wipe() -> void:
 	Game.ship_parts.load_data({})
 	Game.nests.clear()
 	Game.sections.clear()
+	Game.plan = ShipPlan.anvil()
+	Game.refresh_ship_hull()
+	ArtProvider.rebuild_ship()
 	Game.ship.load_data({})
 	Game.fabricator.clear()
 	Game.glow.clear()

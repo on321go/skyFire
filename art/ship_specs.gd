@@ -100,6 +100,14 @@ static func _turn_flat(flat: Array, cols: int) -> Array:
 	return out
 
 
+## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).
+static func library() -> Dictionary[StringName, Dictionary]:
+	var out: Dictionary[StringName, Dictionary] = {}
+	for spec in anvil_sections():
+		out[spec["id"]] = spec
+	return out
+
+
 ## The 16 px tiles a spec's core fills when it lies in the world: {"size": Vector2i (tiles),
 ## "solid": PackedByteArray (row-major, 1 = filled)}. A tile counts when the hull covers at
 ## least half of it, so a 45 degree wedge cell fills three of its four tiles. Fins, engine

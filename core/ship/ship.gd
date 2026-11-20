@@ -11,6 +11,24 @@ func _init(p_hull: HullDef) -> void:
 	_slots.resize(hull.slot_count())
 
 
+## Another hull under the same ship (a ship built to another plan). Whatever is fitted
+## that no longer fits its slot is handed back, for the store.
+func set_hull(p_hull: HullDef) -> Array[Item]:
+	var loose: Array[Item] = []
+	var old := _slots.duplicate()
+	hull = p_hull
+	_slots.clear()
+	_slots.resize(hull.slot_count())
+	for i in old.size():
+		if old[i] == null:
+			continue
+		if can_fit(i, old[i]):
+			_slots[i] = old[i]
+		else:
+			loose.append(old[i])
+	return loose
+
+
 func item(index: int) -> Item:
 	return _slots[index] if index >= 0 and index < _slots.size() else null
 

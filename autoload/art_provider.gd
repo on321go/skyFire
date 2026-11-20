@@ -125,6 +125,8 @@ func _build_wrecks() -> void:
 ## big hull takes a quarter of a second to draw, so never while one stands (no cell may be
 ## using the source that is replaced) and never every frame.
 func rebuild_ship() -> void:
+	if _tileset == null:
+		return                                       # not ready yet: _ready builds it from the plan as it is then
 	var t := Game.t
 	var placements := Game.edits.sampler.structures.placements
 	var whole := Game.plan.spec()

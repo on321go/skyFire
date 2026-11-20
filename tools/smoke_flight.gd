@@ -8,6 +8,7 @@ extends SceneTree
 ## Scripts run with -s compile before autoloads exist, so the scene's nodes are reached
 ## through Node and get() (see tools/smoke.gd).
 
+var _tower := false               # --tower: fly a ship built to another plan and stop
 var _toy: Node2D
 var _ship: Node2D
 var _cam: Camera2D
@@ -32,6 +33,16 @@ var _drawn := PackedVector2Array()
 
 
 func _initialize() -> void:
+	_tower = "--tower" in OS.get_cmdline_user_args()
+	if _tower:                                   # a ship built to another plan, flown as built (M4D step 10b)
+		var game := root.get_node("Game")
+		var plan: ShipPlan = game.get("plan")
+		plan.find(&"nose").at = Vector2i(0, 0)
+		plan.find(&"cargo").at = Vector2i(2, 2)
+		plan.find(&"base").at = Vector2i(1, 4)
+		plan.find(&"engines").at = Vector2i(0, 6)
+		game.call("refresh_ship_hull")
+		game.set("fly_built", true)
 	_toy = (load("res://space/launch_toy.tscn") as PackedScene).instantiate()
 	root.add_child(_toy)
 	_ship = _toy.get_node("Ship")
@@ -51,8 +62,36 @@ func _check(ok: bool, what: String) -> void:
 		_fails.append(what)
 
 
+## The tower: its own picture, its own numbers, and it climbs.
+func _fly_tower() -> bool:
+	var s: FlightState = _ship.get("state")
+	var def: FlightDef = _toy.get("def")
+	_inp.turn = 0.0
+	_inp.throttle = 1.0
+	if _tick < 360:
+		return false
+	var plan: ShipPlan = root.get_node("Game").get("plan")
+	var want := HullBuilder.build(plan.spec(), Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 400).get_size()
+	var got := Vector2i.ZERO
+	for child in _ship.get_children():
+		if child is Sprite2D:
+			got = Vector2i((child as Sprite2D).texture.get_size())
+	var height := FlightModel.altitude(def, s)
+	print("smoke_flight: the tower flies as built: picture %s, thrust %.0f, %.0f px up after six seconds" % [got, def.thrust, height])
+	_check(got == want, "the launch toy flies the tower's own picture (%s, not %s)" % [want, got])
+	_check(want.y > 7 * HullBuilder.CELL, "which is seven cells tall")
+	_check(is_equal_approx(def.thrust, 1500.0), "on its own bare thrust (%.0f)" % def.thrust)
+	_check(height > 100.0, "and it climbs (%.0f px)" % height)
+	for f in _fails:
+		printerr("smoke_flight: FAILED: " + f)
+	quit(mini(_fails.size(), 125))
+	return true
+
+
 func _physics_process(_delta: float) -> bool:
 	_tick += 1
+	if _tower:
+		return _fly_tower()
 	var s: FlightState = _ship.get("state")
 	var height := FlightModel.altitude(_def, s)
 	_top = maxf(_top, height)
