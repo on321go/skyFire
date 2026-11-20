@@ -1,5 +1,6 @@
 extends "res://tests/suite.gd"
 ## Milestone 4, step 14: a hull, what is fitted in it, and what that ship can do.
+## (Rewritten 2026-11-20: a bare hull flies, and modules only ever add.)
 
 var _hull := load("res://data/ships/anvil.tres") as HullDef
 var _defs := ComponentDef.load_all()
@@ -8,6 +9,15 @@ var _flight := load("res://data/flight/launch_toy.tres") as FlightDef
 
 func _stats(ship: Ship) -> ShipStats:
 	return ShipStats.from(ship, _defs, _flight)
+
+
+func _with(engines: Array, open: Array) -> Ship:
+	var ship := Ship.new(_hull)
+	for i in engines.size():
+		ship.fit(i, Item.make(&"engine", int(engines[i])))
+	for i in open.size():
+		ship.fit(_hull.engine_slots + i, open[i])
+	return ship
 
 
 func test_the_anvil() -> void:
@@ -34,101 +44,71 @@ func test_what_fits_where() -> void:
 	check(ship.remove(3) == null, "an empty slot gives nothing")
 
 
-func test_an_empty_hull_cannot_fly() -> void:
+## Joey, 2026-11-20: the Anvil with no modules flies, roughly, at 1,500 thrust.
+func test_a_bare_hull_flies_roughly() -> void:
 	var s := _stats(Ship.new(_hull))
-	check(not s.can_fly(), "no engine, no fuel")
-	eq(s.lift_word(), "NO ENGINE", "the lift gauge says why")
-	eq(s.range_word(), "NO FUEL", "and the range gauge")
-	eq(s.handling_word(), "SLUGGISH", "and with no gyro it turns badly")
-	near(s.def.dry_mass, _hull.mass, 0.0001, "it weighs what the hull weighs")
+	check(s.can_fly(), "it flies with nothing fitted")
+	near(s.def.thrust, 1500.0, 0.001, "on the hull's own 1,500")
+	check(s.lift > 1.3 and s.lift < 1.6, "lift about one and a half (%.2f)" % s.lift)
+	eq(s.lift_word(), "STRAINS", "the gauge says it strains")
+	near(s.burn_s, _flight.fuel_max / _flight.burn_rate, 0.001, "the toy's fuel, lasting as long as the toy's")
+	eq(s.range_word(), "SPACE", "enough to reach space")
+	near(s.turn, _flight.turn_accel, 0.0001, "and it turns as the toy does")
+	eq(s.handling_word(), "STEADY", "steady")
 
 
-## The repaired sections' modules (Joey, 2026-11-19): it flies at once, and strains.
-func test_the_starting_kit() -> void:
-	var ship := Ship.new(_hull)
-	ship.fit_starting_kit()
-	eq(ship.modules().size(), 4, "three engines and a tank")
-	var s := _stats(ship)
-	check(s.can_fly(), "it flies")
-	check(s.lift >= 1.15 and s.lift <= 1.3, "lift between 1.15 and 1.3 (%.2f)" % s.lift)
-	eq(s.lift_word(), "STRAINS", "the gauge says so")
-	near(s.def.thrust, 1260.0, 0.001, "three grey engines")
-	near(s.def.fuel_max, 8.0, 0.001, "one grey tank")
-	eq(s.range_word(), "HOP", "eight fuel is a hop")
+## "A couple lower level modules gets them to the 3.14 pretty quick": three grey engines
+## are about the free toy's Anvil; blue is well past it, purple twice it and more.
+func test_the_engine_ladder() -> void:
+	var toy := _flight.thrust / ((_flight.dry_mass + _flight.fuel_max) * _flight.flight_gravity)
+	var grey := _stats(_with([0, 0, 0], []))
+	check(absf(grey.lift - toy) < 0.3, "three grey engines are about the toy (%.2f against %.2f)" % [grey.lift, toy])
+	eq(grey.lift_word(), "FLIES WELL", "and fly well")
+	var one := _stats(_with([0], []))
+	near(one.def.thrust, 2000.0, 0.001, "the first grey engine alone is felt: 1,500 to 2,000")
+	var last := 0.0
+	for r in Rarity.COUNT:
+		var s := _stats(_with([r, r, r], []))
+		check(s.def.thrust > last, "%s engines beat the colour before (%d)" % [Rarity.NAMES[r], s.def.thrust])
+		last = s.def.thrust
+	check(_stats(_with([2, 2, 2], [])).def.thrust > _flight.thrust * 1.3, "blue is well past the toy")
+	check(_stats(_with([3, 3, 3], [])).def.thrust >= _flight.thrust * 2.0, "purple is twice the toy")
+	eq(_stats(_with([3, 3, 3], [])).lift_word(), "ROCKET", "and is a rocket")
+	check(_stats(_with([4, 4, 4], [])).def.thrust >= _stats(_with([3, 3, 3], [])).def.thrust * 1.2, "orange is a clear step on")
 
 
-func test_each_module_moves_its_own_gauge() -> void:
-	var base := Ship.new(_hull)
-	base.fit_starting_kit()
-	var a := _stats(base)
-	# a better engine: more thrust, the same fuel and turning
-	var ship := Ship.new(_hull)
-	ship.fit_starting_kit()
-	ship.fit(0, Item.make(&"engine", Rarity.EPIC))
-	var b := _stats(ship)
-	near(b.def.thrust, a.def.thrust + 420.0, 0.001, "a purple engine is two grey ones")
-	check(b.lift > a.lift, "more lift")
-	near(b.def.fuel_max, a.def.fuel_max, 0.0001, "the fuel is untouched")
-	near(b.turn, a.turn, 0.0001, "and the turning")
-	near(b.def.dry_mass, a.def.dry_mass, 0.0001, "and a better engine weighs no more")
-	# another tank: more range, more weight, so less lift
-	ship = Ship.new(_hull)
-	ship.fit_starting_kit()
-	ship.fit(4, Item.make(&"tank", Rarity.COMMON))
-	b = _stats(ship)
-	near(b.burn_s, a.burn_s * 2.0, 0.001, "twice the burn")
-	check(b.lift < a.lift, "and heavier: less lift (%.2f)" % b.lift)
-	near(b.def.thrust, a.def.thrust, 0.0001, "the thrust is untouched")
-	# a gyro: turning, and its own small weight
-	ship = Ship.new(_hull)
-	ship.fit_starting_kit()
-	ship.fit(4, Item.make(&"gyro", Rarity.COMMON))
-	b = _stats(ship)
-	near(b.turn, _hull.turn_accel * 1.25, 0.0001, "a grey gyro turns it a quarter faster")
-	near(b.def.max_spin, _hull.max_spin * 1.24, 0.0001, "and spins it faster")
-	near(b.def.dry_mass, a.def.dry_mass + 0.5, 0.0001, "for half a unit of weight")
-	near(b.def.fuel_max, a.def.fuel_max, 0.0001, "the fuel is untouched")
+func test_each_module_moves_only_its_own_gauge() -> void:
+	var a := _stats(Ship.new(_hull))
+	var b := _stats(_with([1], []))
+	check(b.lift > a.lift, "an engine: more lift")
+	near(b.burn_s, a.burn_s, 0.0001, "the same burn")
+	near(b.turn, a.turn, 0.0001, "the same turning")
+	b = _stats(_with([], [Item.make(&"tank", Rarity.COMMON)]))
+	near(b.burn_s, a.burn_s * 1.25, 0.001, "a grey tank: the fuel lasts a quarter longer")
+	near(b.lift, a.lift, 0.0001, "and the ship is no heavier for it")
+	near(b.def.fuel_max, a.def.fuel_max, 0.0001, "it carries the same fuel")
+	near(b.turn, a.turn, 0.0001, "the same turning")
+	b = _stats(_with([], [Item.make(&"gyro", Rarity.COMMON)]))
+	near(b.turn, _hull.turn_accel * 1.25, 0.0001, "a grey gyro: it turns a quarter faster")
+	near(b.def.max_spin, _hull.max_spin * 1.24, 0.0001, "and spins faster")
+	near(b.lift, a.lift, 0.0001, "the same lift")
+	near(b.burn_s, a.burn_s, 0.0001, "the same burn")
+	# nothing fitted ever makes a ship worse
+	var full := _stats(_with([0, 0, 0], [Item.make(&"tank", 0), Item.make(&"tank", 0), Item.make(&"gyro", 0), Item.make(&"gyro", 0), Item.make(&"tank", 3), Item.make(&"gyro", 3)]))
+	check(full.lift > a.lift and full.burn_s > a.burn_s and full.turn > a.turn, "a full ship beats a bare one on every gauge")
+	eq(full.range_word(), "SPACE AND BACK", "three tanks: space and back")
+	eq(full.handling_word(), "NIMBLE", "three gyros: nimble")
 
 
 func test_only_those_numbers_change() -> void:
-	var ship := Ship.new(_hull)
-	ship.fit_starting_kit()
-	var d := _stats(ship).def
+	var d := _stats(_with([0, 0, 0], [Item.make(&"tank", 1)])).def
 	check(d != _flight, "the toy's own numbers are not written on")
-	for name: String in ["ring_px", "flight_gravity", "atmo_height", "drag", "burn_rate", "space_thrust", "space_burn", "reentry_pull", "safe_speed", "aim_gain"]:
+	for name: String in ["ring_px", "flight_gravity", "atmo_height", "drag", "space_thrust", "space_burn", "reentry_pull", "safe_speed", "aim_gain"]:
 		eq(d.get(name), _flight.get(name), "%s is the toy's" % name)
 
 
-func test_verdict_bands() -> void:
-	# too many tanks for grey engines
-	var ship := Ship.new(_hull)
-	ship.fit_starting_kit()
-	for i in range(4, 6):
-		ship.fit(i, Item.make(&"tank", Rarity.COMMON))
-	var s := _stats(ship)
-	check(not s.can_fly(), "three full grey tanks are too much for three grey engines (lift %.2f)" % s.lift)
-	eq(s.lift_word(), "TOO HEAVY TO LIFT OFF", "and the gauge says so")
-	eq(s.range_word(), "SPACE AND BACK", "though the range would be there")
-	# purple engines carry them
-	for i in 3:
-		ship.fit(i, Item.make(&"engine", Rarity.EPIC))
-	s = _stats(ship)
-	check(s.can_fly(), "purple engines lift it (%.2f)" % s.lift)
-	# the best a home-planet ship can be with one tank
-	ship = Ship.new(_hull)
-	for i in 3:
-		ship.fit(i, Item.make(&"engine", Rarity.EPIC))
-	ship.fit(3, Item.make(&"tank", Rarity.COMMON))
-	ship.fit(4, Item.make(&"gyro", Rarity.EPIC))
-	ship.fit(5, Item.make(&"gyro", Rarity.EPIC))
-	s = _stats(ship)
-	eq(s.lift_word(), "FLIES WELL", "three purple engines and one tank (lift %.2f)" % s.lift)
-	eq(s.handling_word(), "NIMBLE", "two purple gyros (%.1f)" % s.turn)
-
-
 func test_round_trip() -> void:
-	var ship := Ship.new(_hull)
-	ship.fit_starting_kit()
+	var ship := _with([0, 0, 0], [Item.make(&"tank", 0)])
 	ship.fit(5, Item.make(&"gyro", Rarity.RARE))
 	var json := JSON.new()
 	eq(json.parse(JSON.stringify(ship.to_data())), OK, "it is JSON")

@@ -79,13 +79,13 @@ func test_ship_modules() -> void:
 		if def == null:
 			continue
 		eq(def.type, type, "type matches file")
-		check(def.title != "" and def.bonus > 0.0 and def.mass > 0.0, "%s has a title, a number and a mass" % type)
+		check(def.title != "" and def.bonus > 0.0, "%s has a title and a number" % type)
 		eq(def.effect.count("%d"), 1, "%s has a card line with one number" % type)
 		eq(def.perk, &"", "%s has no perk" % type)
 		check(ItemIconBuilder.PICTOGRAMS.has(type), "%s has a pictogram" % type)
-	eq(defs[&"engine"].effect_text(Rarity.COMMON), "THRUST 420", "a grey engine")
-	eq(defs[&"engine"].effect_text(Rarity.LEGENDARY), "THRUST 1050", "an orange one")
-	eq(defs[&"tank"].effect_text(Rarity.EPIC), "HOLDS 16 FUEL", "a purple tank")
+	eq(defs[&"engine"].effect_text(Rarity.COMMON), "THRUST +500", "a grey engine")
+	eq(defs[&"engine"].effect_text(Rarity.LEGENDARY), "THRUST +2200", "an orange one, on the engine's own ladder")
+	eq(defs[&"tank"].effect_text(Rarity.EPIC), "FUEL LASTS 50% LONGER", "a purple tank")
 	eq(defs[&"gyro"].effect_text(Rarity.UNCOMMON), "TURNS 31% FASTER", "a green gyro")
 	# they are saved and stored like any part; the ones for later are known but nothing more
 	check(Item.make(&"engine", 2).same_as(Item.from_array(["engine", 2.0])), "an engine round-trips through the save's form")

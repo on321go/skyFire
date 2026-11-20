@@ -10,9 +10,10 @@ class_name ComponentDef extends Resource
 ##   shield   bonus: the share of a hit's energy cost it soaks up.
 ##   scanner  bonus: scan range and the hull-section detector's range.   bonus_b: how long a scan stays on.
 ##   pack     bonus: component slots (a count, rounded).   bonus_b: per stack (a count).
-## A ship module's numbers are read by ShipStats; each also has a `mass`, its price in Lift.
-##   engine   bonus: thrust (a number).
-##   tank     bonus: fuel held (a number).
+## A ship module's numbers are read by ShipStats. A hull flies with nothing fitted; each
+## module adds to one thing and costs nothing else (Joey, 2026-11-20).
+##   engine   ladder: the thrust it adds at each colour (its own ladder: the usual one is too flat).
+##   tank     bonus: how much longer the fuel lasts, as a share.
 ##   gyro     bonus: turn power, as a share of the hull's own.   bonus_b: top spin, the same way.
 
 @export var type: StringName               # one of Item.TYPES; matches the file name
@@ -23,14 +24,25 @@ class_name ComponentDef extends Resource
 @export var perk: StringName               # purple and orange only (Rarity.has_perk)
 @export var perk_text: String              # the card's line for the perk
 @export var counts: bool = false           # the bonus is a number in its own right (thrust, fuel), not a fraction
-@export var mass: float = 0.0              # ship modules: what it adds to the ship's weight
+@export var mass: float = 0.0              # ship modules: what it adds to the ship's weight (none of them weighs anything yet)
+## The bonus at each rarity, grey to orange, for a part whose colours are further apart
+## than Rarity.POWER makes them. Empty: bonus times the rarity's power, as usual.
+@export var ladder: PackedFloat32Array = []
 
 
 ## The card's line for a part of this kind and rarity: its bonus times the rarity's power,
 ## as a percentage, or as a count for the pack.
 func effect_text(rarity: int) -> String:
-	var amount := bonus * Rarity.power(rarity)
-	return effect % roundi(amount if type == &"pack" or counts else amount * 100.0)
+	var a := amount(rarity)
+	return effect % roundi(a if type == &"pack" or counts else a * 100.0)
+
+
+## What a part of this kind and rarity adds: its own ladder's number if it has one, else
+## its bonus times the rarity's power.
+func amount(rarity: int) -> float:
+	if ladder.size() == Rarity.COUNT:
+		return ladder[clampi(rarity, 0, Rarity.COUNT - 1)]
+	return bonus * Rarity.power(rarity)
 
 
 ## Every definition, by type.

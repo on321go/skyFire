@@ -6,8 +6,7 @@
 script = ExtResource("1")
 type = &"engine"
 title = "ENGINE"
-bonus = 420.0
-bonus_b = 0.0
-effect = "THRUST %d"
+bonus = 500.0
+effect = "THRUST +%d"
 counts = true
-mass = 1.0
+ladder = PackedFloat32Array(500, 750, 1050, 1650, 2200)

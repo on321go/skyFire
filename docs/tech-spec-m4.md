@@ -117,6 +117,8 @@ All in `Tunables` (a Ship group) and the panel.
 
 ## 5. Part 4C: modules
 
+**Changed by Joey 2026-11-20, after step 14 (his words are in HANDOFF): a bare hull flies, and modules only ever add.** The Anvil with nothing fitted has 1,500 thrust, the toy's fuel and the toy's turning: the first flight is rough, and every module found is felt at once. Engines add thrust on a ladder of their own (grey 500, green 750, blue 1,050, purple 1,650, orange 2,200 each; three grey are about the free toy's 3,200, three purple twice it). Tanks make the fuel last longer and weigh nothing. Gyros raise the hull's turning by a share. No module has a mass. **There is no starting kit** (decision 4 is withdrawn). The table and the paragraphs below, and section 6's `ShipStats` line, gauge bands and starting kit, are the first version.
+
 **Three kinds in this milestone** (answer 6, cut down: decision 3).
 
 | Module | Gauge | At power 1.0 (grey) | Mass |

@@ -6,8 +6,5 @@
 script = ExtResource("1")
 type = &"tank"
 title = "FUEL TANK"
-bonus = 8.0
-bonus_b = 0.0
-effect = "HOLDS %d FUEL"
-counts = true
-mass = 0.5
+bonus = 0.25
+effect = "FUEL LASTS %d%% LONGER"

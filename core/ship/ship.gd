@@ -48,15 +48,6 @@ func modules() -> Array[Item]:
 	return out
 
 
-## What the repaired sections bring with them (Joey, 2026-11-19): a grey engine in every
-## engine slot and one grey tank, so the first ship flies at once, and strains.
-func fit_starting_kit() -> void:
-	for i in hull.engine_slots:
-		_slots[i] = Item.make(&"engine", Rarity.COMMON)
-	if hull.open_slots > 0:
-		_slots[hull.engine_slots] = Item.make(&"tank", Rarity.COMMON)
-
-
 ## The save's form: { "hull": "anvil", "slots": [["engine", 0], null, ...] }.
 func to_data() -> Dictionary:
 	var slots := []

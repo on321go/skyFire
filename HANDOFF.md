@@ -38,7 +38,7 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 11. The lift | Done (2026-11-19). **Played by Joey: all three parts carried to the base** (after the seam fix below) |
 | 12. Beacons, yard, repair, assembly | Built (2026-11-19): scripted in the smoke test, three stills. **Joey has not played it. It ends part 4B: the playtest is the kids rebuilding the ship** |
 | 13. Module definitions and icons (part 4C) | Done (2026-11-19). Joey: "Icons work frame is fine" |
-| 14. Ship model | Done (2026-11-19), by tests. Nothing to see |
+| 14. Ship model | Done (2026-11-19), **rebuilt 2026-11-20 on Joey's word: a bare hull flies, modules only add** (below). By tests; nothing to see |
 | 15. Modules in the ground | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
@@ -56,7 +56,59 @@ to reset: no. He has not said whether the waking scene played or how they look.
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
 
-**Step 14, the ship model (2026-11-19).** Pure, in `core/ship/`; nothing in the game
+**Step 14 was rebuilt on Joey's word (2026-11-20): a bare hull flies, modules only add.**
+- **What he said**, on reading step 14's table: "I envisioned the lowest level of the ship
+  to have the 1200 thrust ... a couple grey engines would be 1200, then the other colors
+  could boost it way past the toy level ... blue would get us to the current toy level and
+  purple would double it plus perks. orange would be also a noticeable jump ... I want
+  flying to be super fun when you are fully upgraded, but at grays and greens its slower
+  and harder to move in flight, but still fun ... The anvil is a mid tier ship and 6 slots
+  is not a lot of room ... having to add many purple engine buffs seems a little harsh for
+  kids ... the focus needs to be on fun factor ... I dont want players to slog through
+  unfun flying and then not press on and play." The assistant agreed the model was wrong
+  (the kit was the unfun 1,200 ship; fuel's weight punished range; the usual ladder was
+  too flat) and pointed out that 1,200 was the thrust he had found unfun. **His answer:**
+  "Even though the 1200 was not fun, It is fine as the starting anvil with no modules.
+  That way as you first fly and things are rough you will instantly see a change when
+  adding upgrade modules ... Or we can start at 1500 for the no module anvil and a couple
+  lower level modules gets them to the 3.14 pretty quick ... That puts the emphasis on
+  finding modules which is what we want."
+- **Built so (the numbers are the assistant's, from his targets):** `HullDef` has its own
+  `thrust` (Anvil **1,500**), `fuel` (24, the toy's), `mass` (10, the toy's), `turn_accel`
+  6 and `max_spin` 2.5 (the toy's). **Engines add thrust on their own ladder**
+  (`ComponentDef.ladder`, `amount(rarity)`; `engine.tres`: 500, 750, 1,050, 1,650, 2,200).
+  **Tanks make the fuel last longer** (`tank.tres` bonus 0.25: the burn rate is divided by
+  1 plus the tanks' shares) and add no fuel and no weight. Gyros as before. **No module
+  has a mass. No starting kit** (`Ship.fit_starting_kit` is gone; spec decision 4 withdrawn).
+- **What it gives** (the free toy is 3,200, lift 3.14):
+
+  | Engines | Thrust | Lift | Gauge |
+  | --- | --- | --- | --- |
+  | None | 1,500 | 1.47 | STRAINS |
+  | One grey | 2,000 | 1.96 | STRAINS |
+  | Two grey | 2,500 | 2.45 | FLIES WELL |
+  | Three grey | 3,000 | 2.94 | FLIES WELL |
+  | Three green | 3,750 | 3.68 | ROCKET |
+  | Three blue | 4,650 | 4.56 | ROCKET |
+  | Three purple | 6,450 | 6.32 | ROCKET |
+  | Three orange | 8,100 | 7.94 | ROCKET |
+
+  A bare Anvil burns for 120 s (SPACE) and turns at 6 (STEADY). Bands: lift under 2.0
+  STRAINS, under 3.5 FLIES WELL, else ROCKET; burn under 100 s HOP, under 200 SPACE, else
+  SPACE AND BACK; turn under 5 SLUGGISH, under 8 STEADY, else NIMBLE.
+- **Not his exact ladder:** he first put blue at the toy's level; his second message has
+  "a couple lower level modules" reach it, which is what was built (three grey). Blue is
+  1.45 times the toy, purple twice. One line in `engine.tres` if he wants it otherwise.
+- **Risk told to him, unanswered and unflown:** thrust is multiplied by 4 above the air
+  (`space_thrust`), so three purple engines are a lift of about 25 in space. To be flown
+  at step 17 before anything is tuned. **Do not retune space unasked.**
+- **Engine perks at purple** ("purple would double it plus perks") are wanted and not
+  designed.
+- **Fuel as a resource** (his "resource depletion for fuel", "more fuel gathering or even
+  upgraded fuel from space stuff kids can mine"): not in this milestone; refuelling stays
+  free on landing. In the roadmap's spirit: a bonus later, never a cost that strands.
+
+**Step 14 as first built (2026-11-19), superseded above.** Pure, in `core/ship/`; nothing in the game
 uses it yet.
 - `HullDef` (`data/ships/anvil.tres`: mass 24, turn 4.0, spin 1.8, 3 engine slots then 6
   open slots). `Ship` (a hull and a module or nothing per slot; engines only in engine

@@ -9,5 +9,3 @@ title = "GYRO"
 bonus = 0.25
 bonus_b = 0.24
 effect = "TURNS %d%% FASTER"
-counts = false
-mass = 0.5

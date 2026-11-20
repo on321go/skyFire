@@ -6,8 +6,10 @@
 script = ExtResource("1")
 id = &"anvil"
 title = "ANVIL"
-mass = 24.0
-turn_accel = 4.0
-max_spin = 1.8
+mass = 10.0
+thrust = 1500.0
+fuel = 24.0
+turn_accel = 6.0
+max_spin = 2.5
 engine_slots = 3
 open_slots = 6
