@@ -16,7 +16,8 @@ var _stage := 0
 var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
-var _nose_called := false
+var _lift_i := 0
+const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
 
 const WAIT_MS := 20000        # worker threads run in real time; headless ticks do not
 
@@ -121,27 +122,49 @@ func _physics_process(_delta: float) -> bool:
 		_bad = bad
 		_start_lift()
 		_next_stage()
-	elif _stage == 3:                       # the drones carry the cargo section home (M4 step 11)
+	elif _stage == 3:                       # the drones carry all three sections home, one after another (M4 step 11)
 		var sections := _game.get("sections") as SectionState
 		_lift_ticks += 1
-		if sections.stage(&"cargo") == SectionState.AT_BASE and not _nose_called:
-			# then the nose, which in seed 1 lies the other side of the ring's seam from the base
-			_nose_called = true
-			if not bool(_surf.get_node("Drones").call("call_to", _index_of(&"nose"))):
-				printerr("smoke: the drones would not be called to the nose")
-				_bad += 1
-		if sections.stage(&"cargo") == SectionState.AT_BASE and sections.stage(&"nose") == SectionState.AT_BASE:
+		if _lift_i < LIFT_ORDER.size() and sections.stage(LIFT_ORDER[_lift_i]) == SectionState.AT_BASE:
+			_lift_i += 1
+			if _lift_i < LIFT_ORDER.size():
+				_call_to(LIFT_ORDER[_lift_i])
+		if _lift_i == LIFT_ORDER.size():
 			var cargo := (_game.get("edits") as WorldEdits).sampler.structures.find(&"cargo")
 			var gone := int(_game.call("tile", cargo.cell + cargo.size / 2)) == WorldGen.Tile.AIR
 			var ore_left := int((_game.get("stored") as Dictionary).get(&"ore", 0))
-			print("smoke: the drones carried the cargo and the nose home in %d ticks; the cargo's tiles are %s; %d ore left of 100; %d beacons" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
-			if not gone or ore_left != 100 - 2 * (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 2:
+			print("smoke: the drones carried the cargo, the nose (across the seam) and the engines home in %d ticks; the cargo's tiles are %s; %d ore left of 100; %d beacons" % [_lift_ticks, "gone" if gone else "STILL THERE", ore_left, sections.beacons.size()])
+			if not gone or ore_left != 100 - 3 * (_game.get("t") as Tunables).lift_ore or sections.beacons.size() != 3:
 				printerr("smoke: the lifts did not leave the world as they should")
+				_bad += 1
+			_start_assembly()
+			_lift_ticks = 0
+			_next_stage()
+		elif _lift_ticks > 12000:
+			printerr("smoke: the parts did not reach the base (cargo %s, nose %s, engines %s)" % [SectionState.NAMES[sections.stage(&"cargo")], SectionState.NAMES[sections.stage(&"nose")], SectionState.NAMES[sections.stage(&"engines")]])
+			quit(1)
+			return true
+		return false
+	elif _stage == 4:                       # repaired and assembled: the whole ship stands (M4 step 12)
+		_lift_ticks += 1
+		if bool(_game.call("ship_assembled")):
+			var st := (_game.get("edits") as WorldEdits).sampler.structures
+			var ship := Structures.ship_cell(st.placements[0])
+			var nose_tile := int(_game.call("tile", ship + Vector2i(5, 0)))          # where there was sky over the base
+			var feet_tile := int(_game.call("tile", ship + Vector2i(0, 9)))          # the ship's left foot
+			var stored: Dictionary = _game.get("stored")
+			print("smoke: repaired and assembled in %d ticks; ship tiles %s and %s; %d ore, %d ice, %d crystal left" % [_lift_ticks,
+					WorldGen.Tile.keys()[nose_tile], WorldGen.Tile.keys()[feet_tile], stored.get(&"ore", 0), stored.get(&"ice", 0), stored.get(&"crystal", 0)])
+			var t: Tunables = _game.get("t")
+			if nose_tile != WorldGen.Tile.WRECK or feet_tile != WorldGen.Tile.WRECK \
+					or int(stored.get(&"ore", 0)) != 500 - t.repair_nose_ore - t.repair_cargo_ore - t.repair_engines_ore \
+					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal:
+				printerr("smoke: the assembled ship or the repair bill is not as it should be")
 				_bad += 1
 			quit(mini(_bad, 125))
 			return true
-		if _lift_ticks > 9000:
-			printerr("smoke: the parts did not reach the base (cargo %s, nose %s)" % [SectionState.NAMES[sections.stage(&"cargo")], SectionState.NAMES[sections.stage(&"nose")]])
+		if _lift_ticks > 600:
+			printerr("smoke: the ship was not assembled")
 			quit(1)
 			return true
 		return false
@@ -152,27 +175,50 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-## The three sections are called dug out, so the drones wake; the ground over the cargo is
-## opened to the sky by script (the player's digging); there is gel in the ship; and the
-## drones are called to it as the CALL DRONES button would.
+## The three sections are called dug out, so the drones wake; there is ore in the ship; and
+## they are called to the first, as the CALL DRONES button would.
 func _start_lift() -> void:
 	var sections := _game.get("sections") as SectionState
-	for id: StringName in [&"nose", &"cargo", &"engines"]:
+	for id: StringName in LIFT_ORDER:
 		sections.advance(id, SectionState.DUG_OUT)
+	(_game.get("stored") as Dictionary)[&"ore"] = 100
+	_surf.get_node("Drones").call("_wake", false)
+	_call_to(LIFT_ORDER[0])
+
+
+## The ground over a section is opened to the sky by script (the player's digging), and
+## the drones are called to it.
+func _call_to(id: StringName) -> void:
 	var st := (_game.get("edits") as WorldEdits).sampler.structures
-	var index := _index_of(&"cargo")
-	var cargo := st.placements[index]
-	var rect := LiftPath.start_rect(cargo.cell, cargo.size)
+	var part := st.placements[_index_of(id)]
+	var rect := LiftPath.start_rect(part.cell, part.size)
 	for y in range(-40, rect.end.y):
 		for x in range(rect.position.x, rect.end.x):
 			if st.index_at(Vector2i(x, y)) < 0 and int(_game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 				_game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
-	(_game.get("stored") as Dictionary)[&"ore"] = 100
-	var drones := _surf.get_node("Drones")
-	drones.call("_wake", false)
-	if not bool(drones.call("call_to", index)):
-		printerr("smoke: the drones would not be called to the cargo")
+	if not bool(_surf.get_node("Drones").call("call_to", _index_of(id))):
+		printerr("smoke: the drones would not be called to the %s" % id)
 		_bad += 1
+
+
+## Each delivered part is repaired from a full store, ASSEMBLE is pressed, the ground in
+## the ship's footprint is dug by script and the astronaut is moved well clear.
+func _start_assembly() -> void:
+	var drones := _surf.get_node("Drones")
+	var stored: Dictionary = _game.get("stored")
+	for kind: StringName in [&"ore", &"ice", &"crystal"]:
+		stored[kind] = 500
+	for id: StringName in LIFT_ORDER:
+		if not bool(drones.call("repair", id)):
+			printerr("smoke: the %s could not be repaired" % id)
+			_bad += 1
+	_a.position.x -= 640.0
+	_a.set("velocity", Vector2.ZERO)
+	if not bool(drones.call("start_assembly")):
+		printerr("smoke: assembly would not start")
+		_bad += 1
+	for cell: Vector2i in drones.call("_assembly_blocked"):
+		_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
 
 
 func _index_of(id: StringName) -> int:

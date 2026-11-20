@@ -44,6 +44,8 @@ var _section_tex: Dictionary[StringName, Texture2D] = {}     # each hull section
 var _section_core: Dictionary[StringName, Rect2] = {}        # where its hull (footprint) is in that picture, px
 var _tileset: TileSet
 var _wrecks: Array[WreckArt] = []
+var _ship: WreckArt                    # the whole ship where it is assembled; drawn only once it is
+var _ship_only: Array[WreckArt] = []
 
 
 func _ready() -> void:
@@ -90,12 +92,11 @@ func _ready() -> void:
 
 ## Draws each placed hull section (Structures) turned the way it lies, and adds it to the
 ## TileSet as its own source: one tile per 16 px of the picture, with collision on the tiles
-## the section's footprint fills. Built for Game.world_seed at start-up.
+## the section's footprint fills. Built for Game.world_seed at start-up. The last source is
+## the whole ship, standing where the drones assemble it (Structures.ship_cell): its tiles
+## are only asked for once it is assembled.
 func _build_wrecks() -> void:
 	var t := Game.t
-	var tile := WorldCoords.TILE_PX
-	var half := tile * 0.5
-	var box := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
 	var specs := ShipSpecs.anvil_sections()
 	var placements := Game.edits.sampler.structures.placements
 	for i in placements.size():
@@ -105,45 +106,58 @@ func _build_wrecks() -> void:
 			if s["id"] == p.id:
 				spec = s
 		var img := HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
-		# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
-		var o := HullBuilder.origin_px(spec)
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
-		_section_core[p.id] = Rect2(o, Vector2(ShipSpecs.footprint(spec)["size"]) * tile)
-		var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
-		var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
-		var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
-		canvas.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), off)
-		var core := Rect2i(o + off, Vector2i(ShipSpecs.footprint(spec)["size"]) * tile)   # the footprint, in canvas pixels
-		# The same mirror and quarter turns as Structures.turned.
-		if p.flip:
-			canvas.flip_x()
-			core.position.x = size.x - core.end.x
-		for k in p.turns:
-			canvas.rotate_90(CLOCKWISE)
-			core = Rect2i(size.y - core.end.y, core.position.x, core.size.y, core.size.x)
-			size = Vector2i(size.y, size.x)
-		assert(core.size == p.size * tile, "section art and footprint disagree")
-		var art := WreckArt.new()
-		art.source = i + 1
-		art.size = size / tile
-		art.origin = p.cell - core.position / tile
-		art.has.resize(art.size.x * art.size.y)
-		var src := TileSetAtlasSource.new()
-		src.texture = ImageTexture.create_from_image(canvas)
-		src.texture_region_size = Vector2i(tile, tile)
-		_tileset.add_source(src, art.source)
-		for ay in art.size.y:
-			for ax in art.size.x:
-				if canvas.get_region(Rect2i(ax * tile, ay * tile, tile, tile)).is_invisible():
-					continue
-				art.has[ay * art.size.x + ax] = 1
-				src.create_tile(Vector2i(ax, ay))
-				var f := Vector2i(ax, ay) - core.position / tile          # this tile in the footprint grid
-				if f.x >= 0 and f.y >= 0 and f.x < p.size.x and f.y < p.size.y and p.solid[f.y * p.size.x + f.x] != 0:
-					var td := src.get_tile_data(Vector2i(ax, ay), 0)
-					td.add_collision_polygon(0)
-					td.set_collision_polygon_points(0, 0, box)
-		_wrecks.append(art)
+		_section_core[p.id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
+		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
+	var whole := ShipSpecs.anvil()
+	var fp := ShipSpecs.footprint(whole)
+	_ship = _add_art(whole, HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400),
+			placements.size() + 1, Structures.ship_cell(placements[0]), fp["size"], fp["solid"], 0, false)
+	_ship_only = [_ship]
+
+
+## One hull picture cut into tiles as a TileSet source, its footprint's top-left at `cell`.
+func _add_art(spec: Dictionary, img: Image, source: int, cell: Vector2i, fp_size: Vector2i, solid: PackedByteArray, turns: int, flip: bool) -> WreckArt:
+	var tile := WorldCoords.TILE_PX
+	var half := tile * 0.5
+	var box := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
+	# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
+	var o := HullBuilder.origin_px(spec)
+	var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
+	var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
+	var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	canvas.blit_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), off)
+	var core := Rect2i(o + off, Vector2i(ShipSpecs.footprint(spec)["size"]) * tile)   # the footprint, in canvas pixels
+	# The same mirror and quarter turns as Structures.turned.
+	if flip:
+		canvas.flip_x()
+		core.position.x = size.x - core.end.x
+	for k in turns:
+		canvas.rotate_90(CLOCKWISE)
+		core = Rect2i(size.y - core.end.y, core.position.x, core.size.y, core.size.x)
+		size = Vector2i(size.y, size.x)
+	assert(core.size == fp_size * tile, "section art and footprint disagree")
+	var art := WreckArt.new()
+	art.source = source
+	art.size = size / tile
+	art.origin = WorldCoords.wrap_cell(cell - core.position / tile, Game.planet.ring_tiles())
+	art.has.resize(art.size.x * art.size.y)
+	var src := TileSetAtlasSource.new()
+	src.texture = ImageTexture.create_from_image(canvas)
+	src.texture_region_size = Vector2i(tile, tile)
+	_tileset.add_source(src, art.source)
+	for ay in art.size.y:
+		for ax in art.size.x:
+			if canvas.get_region(Rect2i(ax * tile, ay * tile, tile, tile)).is_invisible():
+				continue
+			art.has[ay * art.size.x + ax] = 1
+			src.create_tile(Vector2i(ax, ay))
+			var f := Vector2i(ax, ay) - core.position / tile          # this tile in the footprint grid
+			if f.x >= 0 and f.y >= 0 and f.x < fp_size.x and f.y < fp_size.y and solid[f.y * fp_size.x + f.x] != 0:
+				var td := src.get_tile_data(Vector2i(ax, ay), 0)
+				td.add_collision_polygon(0)
+				td.set_collision_polygon_points(0, 0, box)
+	return art
 
 
 ## A hull section's whole picture, upright as the ship's plan has it (not as it lies).
@@ -157,15 +171,23 @@ func section_core(id: StringName) -> Rect2:
 
 
 ## The cells a placed section's art covers (its footprint and what hangs off it).
+## `index` one past the last placement is the assembled ship.
 func wreck_rect(index: int) -> Rect2i:
-	return Rect2i(_wrecks[index].origin, _wrecks[index].size)
+	var w := _ship if index >= _wrecks.size() else _wrecks[index]
+	return Rect2i(w.origin, w.size)
+
+
+## True for the TileSet source that is the assembled ship (always shown, never hidden as ground).
+func is_ship_art(source: int) -> bool:
+	return source == _ship.source
 
 
 ## The hull-section art tile that belongs at a world cell (x wraps): (TileSet source,
 ## atlas x, atlas y), or WRECK_NONE. Covers footprint tiles and the parts that hang off them.
 func wreck_art(cell: Vector2i) -> Vector3i:
 	var ring := Game.planet.ring_tiles()
-	for w in _wrecks:
+	var all := _ship_only if Game.ship_assembled() else _wrecks     # assembled, the sections are all part of it
+	for w in all:
 		var dy := cell.y - w.origin.y
 		if dy < 0 or dy >= w.size.y:
 			continue
@@ -178,7 +200,7 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 ## True when any section's art reaches into the square of `side` tiles whose top-left is `origin`.
 func wreck_near(origin: Vector2i, side: int) -> bool:
 	var ring := Game.planet.ring_tiles()
-	for w in _wrecks:
+	for w: WreckArt in _wrecks + [_ship]:        # the ship's place too, whether or not it stands there yet
 		if w.origin.y >= origin.y + side or w.origin.y + w.size.y <= origin.y:
 			continue
 		if posmod(w.origin.x - origin.x, ring) < side or posmod(origin.x - w.origin.x, ring) < w.size.x:

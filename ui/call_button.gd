@@ -1,7 +1,8 @@
 class_name CallButton extends CanvasLayer
-## CALL DRONES: over the SCAN button, only while the player stands beside a dug-out
-## section the drones could fetch (Drones.call_state). It reads CALL DRONES, or why not:
-## NEED n ORE, OUT OF RANGE. Also C on the keyboard and Y on a gamepad (`call_drones`).
+## The drones' button, over the SCAN button, shown only when there is something to ask of
+## them (Drones.button_state). Beside a dug-out section: CALL DRONES, or why not (NEED n
+## ORE, OUT OF RANGE). At the ship: REPAIR a delivered part and what it costs, then
+## ASSEMBLE SHIP. Also C on the keyboard and Y on a gamepad (`call_drones`).
 
 const MARGIN := 3.0
 const BUTTON_MM := Vector2(20.0, 9.0)
@@ -11,7 +12,8 @@ const LOOK_TICKS := 6
 var player_id: int = 0
 
 var _button := Button.new()
-var _index := -1
+var _do := &""
+var _arg: Variant
 var _tick := 0
 
 
@@ -38,9 +40,9 @@ func _ready() -> void:
 
 func _on_pressed() -> void:
 	var drones := get_node_or_null(^"../Drones") as Drones
-	if drones != null and _index >= 0 and drones.call_to(_index):
+	if drones != null and _do != &"" and drones.press(_do, _arg):
 		_button.visible = false
-		_index = -1
+		_do = &""
 
 
 func _physics_process(_delta: float) -> void:
@@ -50,15 +52,17 @@ func _physics_process(_delta: float) -> void:
 	if _tick % LOOK_TICKS != 0:
 		return
 	var drones := get_node_or_null(^"../Drones") as Drones
-	var state := {"index": -1, "text": "", "ok": false}
+	var state := {"show": false, "text": "", "ok": false, "do": &"", "arg": null}
 	for p in Game.players:
 		if p.player_id == player_id and drones != null:
-			state = drones.call_state(p)
-	_index = state["index"]
-	_button.visible = _index >= 0
+			state = drones.button_state(p)
+	_do = state["do"] if state["show"] else &""
+	_arg = state["arg"]
+	_button.visible = state["show"]
 	_button.disabled = not state["ok"]
 	if _button.text != state["text"]:
 		_button.text = state["text"]
+		_place()                                     # two lines and long costs need a bigger button
 
 
 ## Bottom-right, over the SCAN button, inside the display's safe area.
@@ -69,5 +73,6 @@ func _place() -> void:
 		var safe := DisplayServer.get_display_safe_area()
 		inset = Vector2(maxf(DisplayServer.window_get_size().x - safe.end.x, 0.0), maxf(DisplayServer.window_get_size().y - safe.end.y, 0.0)) / Game.pixel_scale
 	_button.custom_minimum_size = BUTTON_MM * Game.px_per_mm
-	_button.size = _button.custom_minimum_size
+	_button.size = Vector2.ZERO                       # as small as its text and its minimum allow
+	_button.size = _button.get_combined_minimum_size()
 	_button.position = view - inset - Vector2(MARGIN, MARGIN) - _button.size - Vector2(0.0, SCAN_MM * Game.px_per_mm + MARGIN)

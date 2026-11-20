@@ -73,6 +73,12 @@ class_name Tunables extends Resource
 @export var lift_look_rows: int = 4           # rows over a part that the drones light when they are in its way
 @export var lift_speed_tiles: float = 2.5     # how fast a part rises in its shaft, tiles a second
 @export var drone_carry_height: int = 12      # tiles a part is carried over the highest ground on its way to the base
+@export var repair_nose_ore: int = 40          # what repairing each delivered section costs, from the ship's store (placeholders: Joey, 2026-11-19)
+@export var repair_cargo_ore: int = 40
+@export var repair_cargo_ice: int = 20
+@export var repair_engines_ore: int = 60
+@export var repair_engines_ice: int = 20
+@export var repair_engines_crystal: int = 0     # the spec had 20, but crystal only lies below row 250, in ground that needs the purple laser: nobody rebuilding the first ship can have any
 @export var drone_carry_speed_tiles: float = 8.0   # how fast it is carried, tiles a second (the astronaut flies at about 8)
 
 @export_group("Creatures")
@@ -173,6 +179,23 @@ class_name Tunables extends Resource
 @export var color_epic: Color = Color("c070ff")
 @export var color_legendary: Color = Color("ff9d3a")
 @export var astronaut_look: int = 1          # AstronautSpriteBuilder.Look the player starts in: 0 blue, 1 white outline, 2 white solid
+
+
+## What repairing a delivered section costs: { resource: count }, zeros left out.
+func repair_cost(id: StringName) -> Dictionary[StringName, int]:
+	var all: Dictionary[StringName, int] = {}
+	match id:
+		&"nose":
+			all = {&"ore": repair_nose_ore}
+		&"cargo":
+			all = {&"ore": repair_cargo_ore, &"ice": repair_cargo_ice}
+		&"engines":
+			all = {&"ore": repair_engines_ore, &"ice": repair_engines_ice, &"crystal": repair_engines_crystal}
+	var cost: Dictionary[StringName, int] = {}
+	for kind: StringName in all:
+		if all[kind] > 0:
+			cost[kind] = all[kind]
+	return cost
 
 
 ## What fusing costs, by the rarity of the parts going in (PartStore.fuse_cost).

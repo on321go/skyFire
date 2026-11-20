@@ -18,6 +18,13 @@ class_name Drones extends Node2D
 ##   LOWERING   down to its place over the base, where it hangs (SectionState.AT_BASE)
 ## The lamp: every tile in the way pulses bright, in the colour of the laser it needs if
 ## the player's cannot cut it, and one drone's lamp sweeps over them in turn.
+## At the base (the yard): delivered parts hang over it in the beam. Each is repaired for
+## resources from the ship's store (Tunables.repair_cost); with all three repaired the ship
+## is assembled where the base stands (Structures.ship_cell): the ground inside its
+## footprint is lit until it is dug and everyone stands clear, then the base's tiles and
+## the hanging parts become the whole ship (tiles, with its own art), SectionState.ASSEMBLED.
+## Where a part was lifted they leave a beacon, drawn here; the dug-out section's recharge
+## and unload point (Salvage) stays with it.
 ## Whether they are awake, and a part's stage and how far it has risen, are read from the
 ## sections, so nothing else of theirs is saved: a game closed mid-lift picks the part up
 ## in its shaft at the height it had reached.
@@ -45,6 +52,7 @@ const HANG_LIFT_PX := 24.0        # delivered parts hang this far over the base 
 const HANG_GAP_PX := 10.0         # ... one over another, this far apart
 const HANG_ORDER: Array[StringName] = [&"cargo", &"engines", &"nose"]     # from the bottom up
 const BEAM_SPREAD_PX := 9.0
+const FLASH_S := 0.7              # the white flash when the ship is assembled
 const LIFT_RESOURCE := &"ore"      # what a lift is paid in (Tunables.lift_ore of it), from the ship's store
 const BEAM_LEN_PX := 22.0
 
@@ -73,6 +81,13 @@ class Job extends RefCounted:
 var list: Array[Drone] = []
 var awake: bool = false
 var job: Job
+var assembling: bool = false      # ASSEMBLE has been pressed: waiting for the ship's footprint to be clear
+var _lit: Array[Vector2i] = []    # the ground in the way of the assembly
+var _flash_s := 0.0
+var _ship_rect: Rect2i            # the assembled ship's footprint, cells
+var _ship_solid: PackedByteArray
+var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
+var _fanfare := AudioStreamPlayer.new()
 var _dock: Vector2                # the top middle of the base section, world px
 var _ids: Array[StringName] = []
 var _tick := 0
@@ -87,7 +102,21 @@ func _ready() -> void:
 	for i in range(1, st.placements.size()):
 		_ids.append(st.placements[i].id)
 	var base := st.find(&"base")
+	_base_mid = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
+	var fp := ShipSpecs.footprint(ShipSpecs.anvil())
+	_ship_rect = Rect2i(Structures.ship_cell(base), fp["size"])
+	_ship_solid = fp["solid"]
+	_fanfare.stream = SfxBuilder.fanfare()
+	add_child(_fanfare)
+	_set_dock()
+
+
+## The dock is the top middle of the base section, or of the whole ship once it stands.
+func _set_dock() -> void:
+	var base := Game.edits.sampler.structures.find(&"base")
 	_dock = WorldCoords.cell_to_px(base.cell) + Vector2(base.size.x * WorldCoords.TILE_PX * 0.5, 0.0)
+	if Game.ship_assembled():
+		_dock = WorldCoords.cell_to_px(_ship_rect.position) + Vector2(_ship_rect.size.x * WorldCoords.TILE_PX * 0.5, 0.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -98,6 +127,9 @@ func _physics_process(delta: float) -> void:
 		return
 	if job != null:
 		_work(delta)
+	if assembling and _tick % LOOK_TICKS == 0:
+		_try_assemble()
+	_flash_s = maxf(_flash_s - delta, 0.0)
 	for i in list.size():
 		var d := list[i]
 		d.out_s += delta
@@ -164,6 +196,128 @@ func call_state(player: Astronaut) -> Dictionary:
 	if int(Game.stored.get(LIFT_RESOURCE, 0)) < t.lift_ore:
 		return {"index": best, "text": "NEED %d %s" % [t.lift_ore, String(LIFT_RESOURCE).to_upper()], "ok": false}
 	return {"index": best, "text": "CALL DRONES", "ok": true}
+
+
+## What the drones' button should offer this player: {"show", "text", "ok" (a press does
+## something), "do" (&"call", &"repair" or &"assemble"), "arg"}. At the ship it is the
+## yard's business (repair the next delivered part, then assemble); elsewhere, a call.
+func button_state(player: Astronaut) -> Dictionary:
+	var none := {"show": false, "text": "", "ok": false, "do": &"", "arg": null}
+	if not awake or assembling or Game.ship_assembled():
+		return none
+	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
+		for id in HANG_ORDER:
+			if Game.sections.stage(id) == SectionState.AT_BASE:
+				var cost := Game.t.repair_cost(id)
+				var words := ""
+				var can := true
+				for kind: StringName in cost:
+					words += "%s%d %s" % ["" if words == "" else " ", cost[kind], String(kind).to_upper()]
+					can = can and int(Game.stored.get(kind, 0)) >= cost[kind]
+				var name := String(id).to_upper()
+				return {"show": true, "text": ("REPAIR %s\n%s" if can else "%s NEEDS\n%s") % [name, words], "ok": can, "do": &"repair", "arg": id}
+		if Game.sections.all(_ids, SectionState.REPAIRED):
+			return {"show": true, "text": "ASSEMBLE SHIP", "ok": true, "do": &"assemble", "arg": null}
+	var state := call_state(player)
+	if state["index"] < 0:
+		return none
+	return {"show": true, "text": state["text"], "ok": state["ok"], "do": &"call", "arg": state["index"]}
+
+
+## A press of the button, with what button_state gave. False if nothing came of it.
+func press(what: StringName, arg: Variant) -> bool:
+	match what:
+		&"call":
+			return call_to(int(arg))
+		&"repair":
+			return repair(StringName(arg))
+		&"assemble":
+			return start_assembly()
+	return false
+
+
+## Pays for a delivered section's repair out of the ship's store. False if it is not
+## waiting for one or the store is short.
+func repair(id: StringName) -> bool:
+	if Game.sections.stage(id) != SectionState.AT_BASE:
+		return false
+	var cost := Game.t.repair_cost(id)
+	for kind: StringName in cost:
+		if int(Game.stored.get(kind, 0)) < cost[kind]:
+			return false
+	for kind: StringName in cost:
+		Game.stored[kind] = int(Game.stored.get(kind, 0)) - cost[kind]
+	Game.sections.advance(id, SectionState.REPAIRED)
+	Events.section_moved.emit(id)
+	Events.resources_stored.emit(0)                  # the HUD shows the ship's totals, now lower
+	Events.drone_news.emit("%s REPAIRED" % String(id).to_upper())
+	_play(1.1)
+	return true
+
+
+## ASSEMBLE: from now on the ship goes together the moment its footprint is clear.
+func start_assembly() -> bool:
+	if assembling or job != null or not Game.sections.all(_ids, SectionState.REPAIRED):
+		return false
+	assembling = true
+	_try_assemble()
+	return true
+
+
+## The ground inside the ship's footprint that is not the base itself.
+func _assembly_blocked() -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	var st := Game.edits.sampler.structures
+	for y in _ship_rect.size.y:
+		for x in _ship_rect.size.x:
+			var cell := _ship_rect.position + Vector2i(x, y)
+			if _ship_solid[y * _ship_rect.size.x + x] != 0 and Game.is_solid(cell) and st.index_at(cell) != 0:
+				out.append(cell)
+	return out
+
+
+func _try_assemble() -> void:
+	_lit = _assembly_blocked()
+	var tile := float(WorldCoords.TILE_PX)
+	var keep_out := Rect2(Vector2(_ship_rect.position) * tile, Vector2(_ship_rect.size) * tile).grow(tile)
+	var someone := false
+	for p in Game.players:
+		var at := Vector2(_base_mid.x + _ring_dx(p.position.x, _base_mid.x), p.position.y)
+		someone = someone or keep_out.has_point(at)
+	if not _lit.is_empty() or someone:
+		if _tick % 180 < LOOK_TICKS:                 # said again every three seconds
+			Events.drone_news.emit("CLEAR THE LIT GROUND" if not _lit.is_empty() else "STAND CLEAR OF THE SHIP")
+		return
+	# The base's tiles and the hanging parts become the whole ship.
+	var st := Game.edits.sampler.structures
+	var base := st.placements[0]
+	Game.sections.assemble(_ids)
+	for y in base.size.y:
+		for x in base.size.x:
+			var cell := base.cell + Vector2i(x, y)
+			if base.solid[y * base.size.x + x] != 0 and not _in_ship(cell):
+				Game.set_tile(cell, WorldGen.Tile.AIR, -1)
+	for y in _ship_rect.size.y:
+		for x in _ship_rect.size.x:
+			if _ship_solid[y * _ship_rect.size.x + x] != 0:
+				Game.set_tile(_ship_rect.position + Vector2i(x, y), WorldGen.Tile.WRECK, -1)
+	assembling = false
+	_lit.clear()
+	_flash_s = FLASH_S
+	_set_dock()
+	Events.section_lifted.emit(0)                    # the base's art goes ...
+	Events.section_lifted.emit(st.placements.size()) # ... and the ship's is drawn
+	for id in _ids:
+		Events.section_moved.emit(id)
+	Events.ship_assembled.emit()
+	Events.drone_news.emit("SHIP REBUILT")
+	_fanfare.volume_db = Game.t.sfx_volume_db
+	_fanfare.play()
+
+
+func _in_ship(cell: Vector2i) -> bool:
+	var d := Vector2i(posmod(cell.x - _ship_rect.position.x, Game.planet.ring_tiles()), cell.y - _ship_rect.position.y)
+	return d.x < _ship_rect.size.x and d.y >= 0 and d.y < _ship_rect.size.y and _ship_solid[d.y * _ship_rect.size.x + d.x] != 0
 
 
 ## Sends them to section `index` (as call_state gave it). False if they cannot go.
@@ -372,24 +526,45 @@ func _draw() -> void:
 	# the parts hanging over the base, and the one in the beam
 	for id in _ids:
 		if Game.sections.stage(id) == SectionState.AT_BASE or Game.sections.stage(id) == SectionState.REPAIRED:
-			_draw_part(id, _near(hang_px(id) + Vector2(0.0, sin(now * 1.3 + id.length()) * 1.5), centre, ring), 0.0)
+			_draw_part(id, _near(hang_px(id) + Vector2(0.0, sin(now * 1.3 + id.length()) * 1.5), centre, ring), 0.0,
+					Color.WHITE if Game.sections.stage(id) == SectionState.REPAIRED else Color(1.0, 1.0, 1.0, 0.5))     # faint until it is repaired
 	if job != null and job.phase >= Phase.RISING:
 		var upright := ArtProvider.section_core(job.id).size / tile
 		_draw_part(job.id, _near(job.pos, centre, ring), 0.0 if Vector2i(upright) == job.carry else PI * 0.5)
+	# the beacons left where a part was lifted: a small lit diamond with a slow ring
+	for cell in Game.sections.beacons:
+		var b := _near(WorldCoords.cell_center_px(cell), centre, ring)
+		var beat := fmod(now * 0.7 + cell.x * 0.13, 1.0)
+		draw_arc(b, 3.0 + 9.0 * beat, 0.0, TAU, 16, Color(t.color_line, 0.7 * (1.0 - beat)), 1.0)
+		draw_colored_polygon(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0)]), t.color_bg)
+		draw_polyline(PackedVector2Array([b + Vector2(0, -4), b + Vector2(3, 0), b + Vector2(0, 4), b + Vector2(-3, 0), b + Vector2(0, -4)]), t.color_line, 1.0)
+		draw_rect(Rect2(b - Vector2(1, 1), Vector2(2, 2)), t.color_astronaut)
+	# the beam the delivered parts hang in: a faint cone up from the dock with a dotted heart
+	var top_y := _dock.y
+	for id in _ids:
+		if Game.sections.stage(id) == SectionState.AT_BASE or Game.sections.stage(id) == SectionState.REPAIRED:
+			top_y = minf(top_y, hang_px(id).y)
+	if top_y < _dock.y:
+		var foot := _near(_dock, centre, ring)
+		var faint := Color(t.color_line, 0.3)
+		draw_line(foot, Vector2(foot.x - 30.0, top_y), faint, 1.0)
+		draw_line(foot, Vector2(foot.x + 30.0, top_y), faint, 1.0)
+		draw_dashed_line(foot, Vector2(foot.x, top_y), Color(t.color_astronaut, 0.35 + 0.25 * sin(now * 6.0)), 1.0, 3.0)
 	# the ground in the way: every tile pulses, in the colour of the laser it needs if the
 	# player's cannot cut it; one drone's lamp sweeps over them in turn
-	if job != null and not job.blocked.is_empty():
+	var in_the_way: Array[Vector2i] = job.blocked if job != null else _lit
+	if not in_the_way.is_empty():
 		var pulse := 0.5 + 0.5 * sin(now * 7.0)
 		var worn := Game.players[0].stats.laser_tier if not Game.players.is_empty() else 1
-		for cell in job.blocked:
+		for cell in in_the_way:
 			var need := Game.tier_at(cell)
 			var c := t.color_astronaut if need <= worn else Rarity.color(t, maxi(SuitStats.rarity_for_tier(need), 0))
 			var at := _near(WorldCoords.cell_to_px(cell), centre, ring)
 			draw_rect(Rect2(at, Vector2(tile, tile)), Color(c, 0.3 + 0.4 * pulse))
 			draw_rect(Rect2(at + Vector2(0.5, 0.5), Vector2(tile - 1.0, tile - 1.0)), Color(c, 0.5 + 0.5 * pulse), false, 1.0)
-		var swept := job.blocked[int(now * 4.0) % job.blocked.size()]
+		var swept := in_the_way[int(now * 4.0) % in_the_way.size()]
 		for d in list:
-			if d.slot == 0:
+			if d.slot == 0 or (job == null and d == list[0]):
 				draw_dashed_line(_near(d.pos, centre, ring), _near(WorldCoords.cell_center_px(swept), centre, ring), t.color_astronaut, 1.0, 3.0)
 	for d in list:
 		if d.out_s < 0.0:
@@ -407,11 +582,17 @@ func _draw() -> void:
 		draw_texture_rect_region(ArtProvider.texture(ArtProvider.DRONE), Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
 
 
+	if _flash_s > 0.0:                               # the ship going together: a white flash over where it stands
+		var tile_px := float(WorldCoords.TILE_PX)
+		var where := _near(Vector2(_ship_rect.position) * tile_px, centre, ring)
+		draw_rect(Rect2(where, Vector2(_ship_rect.size) * tile_px).grow(8.0), Color(t.color_astronaut, _flash_s / FLASH_S))
+
+
 ## A section's picture with the middle of its hull at `at`, turned by `turn`.
-func _draw_part(id: StringName, at: Vector2, turn: float) -> void:
+func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WHITE) -> void:
 	var core := ArtProvider.section_core(id)
 	draw_set_transform(at.round(), turn)
-	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round())
+	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round(), tint)
 	draw_set_transform(Vector2.ZERO)
 
 

@@ -152,7 +152,17 @@ func set_tile(cell: Vector2i, id: int, by_player: int) -> int:
 ## True once placed section `index` has been lifted out of the ground by the drones: its
 ## art is no longer part of the terrain.
 func section_gone(index: int) -> bool:
-	return sections.stage(edits.sampler.structures.placements[index].id) >= SectionState.IN_BEAM
+	var placed := edits.sampler.structures.placements
+	if index >= placed.size():
+		return false                     # the assembled ship's own art
+	if index == 0:
+		return ship_assembled()          # the base goes when the ship is rebuilt round it
+	return sections.stage(placed[index].id) >= SectionState.IN_BEAM
+
+
+## True once the drones have put the crashed ship back together.
+func ship_assembled() -> bool:
+	return sections.stage(&"nose") == SectionState.ASSEMBLED
 
 
 ## Seconds on the game's clock, for things that run down and come back.

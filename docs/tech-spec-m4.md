@@ -107,7 +107,7 @@ res://
 | --- | --- |
 | Nose | 40 ore |
 | Cargo | 40 ore, 20 ice |
-| Engines | 60 ore, 20 crystal |
+| Engines | 60 ore, 20 crystal. **Built as 60 ore, 20 ice (2026-11-19):** crystal only lies below row 250, in ground that needs the purple laser, so it cannot be a cost of the first ship |
 
 All in `Tunables` (a Ship group) and the panel.
 

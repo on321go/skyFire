@@ -17,6 +17,10 @@ const BASE_LEVEL_WEIGHT := 4  # level ground under the base matters this much mo
 const TIP_SCAN := 6           # how far sideways the nose may move to find flat ground
 const X_SCAN := 24            # how far sideways from the wanted spot a buried section may move
 const DEPTH_SCAN := 10        # how far up or down from the wanted depth
+## Where the rebuilt ship's top-left tile is, from the base section's (tech spec M4 section
+## 4). In the Anvil's plan the base is 4 tiles in from the left and 4 down; the engines go
+## under it, so it is raised by their 2 tiles and the ship's feet stand where the base's did.
+const SHIP_FROM_BASE := Vector2i(-4, -6)
 
 
 class Placement extends RefCounted:
@@ -55,6 +59,11 @@ static func clear_cache() -> void:
 	_lock.lock()
 	_cache.clear()
 	_lock.unlock()
+
+
+## The top-left tile of the assembled ship's footprint (ShipSpecs.footprint(ShipSpecs.anvil())).
+static func ship_cell(base: Placement) -> Vector2i:
+	return base.cell + SHIP_FROM_BASE
 
 
 ## Index into `placements` of the section filling this cell (x wraps), or -1.

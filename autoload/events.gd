@@ -22,6 +22,8 @@ signal drone_news(text: String)
 signal section_lifted(index: int)
 ## A section reached a new stage or rose a tile: worth a save.
 signal section_moved(id: StringName)
+## The crashed ship stands again, rebuilt by the drones.
+signal ship_assembled
 ## How far the section nearest to a player is dug out, 0 to 1 (1 = dug out). Fired when it
 ## changes; `id` is empty when the player is not beside a section that still needs digging.
 @warning_ignore("unused_signal")

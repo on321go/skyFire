@@ -36,7 +36,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 9. Waking and the dock | Done (2026-11-19), seen as three stills. **Joey has not seen it; it cannot be reached in play without digging out all three sections** |
 | 10. Lift path | Done (2026-11-19), by tests. Nothing to see |
 | 11. The lift | Done (2026-11-19). **Played by Joey: all three parts carried to the base** (after the seam fix below) |
-| 12. Beacons, yard, repair, assembly | **Next** |
+| 12. Beacons, yard, repair, assembly | Built (2026-11-19): scripted in the smoke test, three stills. **Joey has not played it. It ends part 4B: the playtest is the kids rebuilding the ship** |
+| 13. Module definitions and icons (part 4C) | Next |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -49,6 +50,58 @@ the bigger one is a little larger than the helmet.)
 **Joey saw the drones in play (2026-11-19):** "I uncovered all 3 parts and see the drones
 at the main ship part floating but they dont do anything yet." He asked whether he needed
 to reset: no. He has not said whether the waking scene played or how they look.
+
+**Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
+great."** He did not answer how the three parts hanging over the base look.
+
+**Step 12, beacons, the yard, repair, assembly (2026-11-19).**
+- **Beacons** are drawn (in `Drones._draw`) at `Game.sections.beacons`: a small lit
+  diamond with a slow ring, at the middle of where a part lay. The recharge and unload
+  point there was never removed (it is Salvage's).
+- **The yard:** delivered parts hang one over another above the base (step 11's
+  arrangement, kept), in a faint cone of beam rising from the dock. **A part not yet
+  repaired is drawn faint, a repaired one solid.**
+- **The drones' button** (`CallButton`, now fed by `Drones.button_state` / `press`): at
+  the ship (within `recharge_radius_px` of the base's middle) it offers **REPAIR <PART>**
+  with the cost on a second line, for the next delivered part (cargo, engines, nose), or
+  **<PART> NEEDS** with the cost, greyed, when the ship's store is short; with all three
+  repaired, **ASSEMBLE SHIP**. Elsewhere it is CALL DRONES as before.
+- **Repair costs** (`Tunables.repair_cost(id)`, five numbers in Drones and ship): nose 40
+  ore; cargo 40 ore and 20 ice; **engines 60 ore and 20 ice. The spec said 20 crystal:
+  changed by the assistant, because crystal only lies below row 250, in ground that needs
+  the purple laser, so nobody rebuilding the first ship can have any**
+  (`repair_engines_crystal` is there at 0). Joey has been told; his to overrule.
+- **Assembly:** ASSEMBLE sets `Drones.assembling`. Every 6 ticks: the solid ground inside
+  the ship's footprint that is not the base (`_assembly_blocked`) is lit like a lift's, and
+  the HUD says CLEAR THE LIT GROUND or, if a player is inside the footprint plus a tile,
+  STAND CLEAR OF THE SHIP, every three seconds. When both are clear: the base's tiles
+  outside the ship go to air, every footprint tile becomes WRECK (ordinary edits, saved),
+  the sections are ASSEMBLED, a white flash, the fanfare, SHIP REBUILT.
+- **Where it stands:** `Structures.ship_cell(base)` = the base's cell + (-4, -6): the
+  base is raised by the engines' two tiles, so the ship's feet are where the base's were.
+  The footprint (`ShipSpecs.footprint(ShipSpecs.anvil())`) is 12 x 10 with the nose's
+  corners cut: **a solid block; there is no way inside and nothing to do at it yet**
+  (BUILD and LAUNCH are part 4C).
+- **Its art** is one more TileSet source (`ArtProvider._ship`, built at start-up by
+  `_add_art`, which the section loop now shares), asked for only when
+  `Game.ship_assembled()`; `Game.section_gone(0)` hides the base's own art then.
+  `ArtProvider.wreck_rect(n)` and `is_ship_art`. The drones' dock moves to the ship's top.
+- `Events.ship_assembled`. `shot_surface.gd --yard=T --assemble=T`.
+- **The smoke test now runs the whole of part 4B:** three lifts (cargo; nose across the
+  seam; engines up a 45-tile shaft), three repairs, assembly: about 6,500 ticks of game
+  time, a few seconds of real time.
+- **Seen as three stills** (seed 1, astronaut on the slope left of the base): the parts
+  stacked over the base with ENGINES REPAIRED on the HUD (the nose is off the top of the
+  screen); three lit tiles left of the base with the ray on them and CLEAR THE LIT
+  GROUND; the whole Anvil standing, four drones over it, SHIP REBUILT.
+- **Not seen or tried:** the button's repair and assemble texts (the astronaut was out of
+  its range in the stills); faint against solid parts; STAND CLEAR; the flash; the
+  fanfare; a save and load of an assembled ship; anything moving; a phone.
+- **Rough edges:** pickups lying inside the footprint are walled in when it is assembled;
+  the recharge point stays at the old base's middle (inside the ship, two tiles low);
+  a new game's start position would be inside an assembled ship's footprint, which cannot
+  happen (a new game is never assembled) but matters if assembly is ever debug-triggered
+  at the start; drones still have no job after the ship is built.
 
 **Joey after the seam fix (2026-11-19): "that worked great and all the parts are now at
 the base location."** So all three sections have been lifted and carried home in play, on
