@@ -170,6 +170,46 @@ func _refresh_pad() -> void:
 		_places[p.id] = p.at - origin
 
 
+## A tester's short cut (the tuning panel's Give parts, Shift+G in a debug build; Joey,
+## 2026-11-20: "test some parts and build a ship without going to find parts"). Every
+## buried part still in the ground is dug out where it lies, taken out of the ground with
+## its generator left behind, and put in the fabricator as a crate, exactly as if it had
+## been found, dug out and lifted: no lift is paid for. The ship's store is topped up to
+## DEBUG_STORE of each resource and DEBUG_MODULES go into it. Parts already lifted, a part
+## in the beam, and a ship that already stands are left as they are. Returns how many
+## parts it moved.
+const DEBUG_STORE := 200
+const DEBUG_MODULES: Array[Array] = [[&"engine", 1], [&"engine", 1], [&"engine", 2], [&"tank", 1], [&"tank", 0], [&"gyro", 1]]
+func debug_give_parts() -> int:
+	var st := Game.edits.sampler.structures
+	var moved := 0
+	for i in range(1, st.placements.size()):
+		var p := st.placements[i]
+		if Game.sections.stage(p.id) >= SectionState.IN_BEAM or (job != null and job.index == i):
+			continue
+		for d in p.around:                           # dug out all round, as the player would leave it: Salvage counts it found
+			Game.set_tile(p.cell + d, WorldGen.Tile.AIR, -1)
+		Game.sections.advance(p.id, SectionState.DUG_OUT)
+		Game.sections.advance(p.id, SectionState.IN_BEAM)
+		Game.sections.add_beacon(WorldCoords.wrap_cell(p.cell + p.size / 2, Game.planet.ring_tiles()))
+		for y in p.size.y:
+			for x in p.size.x:
+				if p.solid[y * p.size.x + x] != 0:
+					Game.set_tile(p.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+		Game.sections.advance(p.id, SectionState.AT_BASE)
+		Game.fabricator.hold(p.id)
+		Events.section_lifted.emit(i)
+		Events.section_moved.emit(p.id)
+		moved += 1
+	for kind in Pack.RESOURCES:
+		Game.stored[kind] = maxi(int(Game.stored.get(kind, 0)), DEBUG_STORE)
+	for m: Array in DEBUG_MODULES:
+		Game.ship_parts.add(Item.make(m[0], m[1]))
+	Events.resources_stored.emit(0)
+	Events.drone_news.emit("TEST: %d PARTS IN THE FABRICATOR" % moved if moved > 0 else "TEST: RESOURCES AND MODULES ADDED")
+	return moved
+
+
 ## The fabricator's top-left corner, world px.
 func _fab_px() -> Vector2:
 	return WorldCoords.cell_to_px(Game.fabricator.cell)

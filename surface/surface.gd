@@ -110,6 +110,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_astronaut.set_energy(_astronaut.stats.energy_max)       # debug refill until the pod exists (step 10)
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_L and OS.is_debug_build():
 		_astronaut.look += 1                           # debug: L tries the next astronaut look
+	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_G and key.shift_pressed and OS.is_debug_build():
+		($Drones as Drones).debug_give_parts()         # debug: Shift+G puts the ship's parts in the fabricator
 	if key != null and key.pressed and not key.echo and key.physical_keycode == KEY_N and key.shift_pressed and OS.is_debug_build():
 		Save.wipe()                                    # debug: Shift+N starts a new game
 		get_tree().reload_current_scene()

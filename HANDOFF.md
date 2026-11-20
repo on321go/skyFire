@@ -114,6 +114,21 @@ other than the Anvil's can be reached in play.** Joey will look again at the bel
 legs under a standing ship ("Ill check the engine bells and legs in a test again, but I
 havent noticed").
 
+**A tester's short cut, asked for by Joey before step 11 (2026-11-20): "can I get the
+ability to test some parts and build a ship without going to find parts?"** The tuning
+panel in the digging game has **Give parts** (also Shift+G in a debug build):
+`Drones.debug_give_parts()`. Every buried section still in the ground is dug out all
+round where it lies (so Salvage counts it and the HUD reads 3/3), taken out of the
+ground, its generator left, and put in the fabricator as a crate: no shaft, no lift, no
+ore paid. The drones wake a moment later and set the fabricator down. The ship's store
+is topped up to 200 of each resource, and two green engines, a blue engine, a green and
+a grey tank and a green gyro go into it (again each press). Parts already lifted, one in
+the beam, and a standing ship are left alone. Checked by a one-off script from a new
+game: three parts moved, a second press moves none, the fabricator holds all four, and
+the ship builds through the screen. **It works on a real save and cannot be undone**
+(New game is the way back); it is in the panel on every build, not only debug ones.
+Seen as one still (`debug_out/panel_give_parts.png`: the button in the panel's top row).
+
 **4D step 10b, the plan drives flight and is saved (2026-11-20).**
 - **Slots and numbers:** `Game.refresh_ship_hull()` gives `Game.ship` the plan's
   `hull_def()` (`Ship.set_hull`; a fitted module with no slot left goes back to the

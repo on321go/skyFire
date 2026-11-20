@@ -7,6 +7,9 @@ extends CanvasLayer
 ##             it at start-up.
 ##   Reset:    back to the project's defaults, and forgets the saved changes.
 ##   New game: wipes the save slot and restarts the scene.
+##   Give parts (the digging game only): a tester's short cut. Every buried ship part is
+##          put in the fabricator as if dug out and lifted, the ship's store gets
+##          resources, and a few ship modules go in with them.
 ## The game keeps running behind it. A number shown in white differs from its default.
 ## In the digging game a second row of buttons chooses what is being edited: TUNING (the
 ## game's Tunables), LOOT (the LootTable: how often the ground holds a suit part and how
@@ -107,7 +110,10 @@ func _build() -> void:
 	_root.add_child(column)
 	var buttons := HBoxContainer.new()
 	column.add_child(buttons)
-	for b: Array in [["Save", _on_save], ["Reset", _on_reset], ["Restart" if restart_only else "New game", _on_new_game], ["Close", _toggle]]:
+	var row: Array = [["Save", _on_save], ["Reset", _on_reset], ["Restart" if restart_only else "New game", _on_new_game], ["Close", _toggle]]
+	if not restart_only:                         # the digging game: a tester's short cut to the fabricator (Joey, 2026-11-20)
+		row.insert(3, ["Give parts", _on_give_parts])
+	for b: Array in row:
 		var button := Button.new()
 		button.text = b[0]
 		button.focus_mode = Control.FOCUS_NONE
@@ -261,6 +267,15 @@ func _on_reset() -> void:
 	_refresh()
 	Game.apply_scale()
 	Game.scale_changed.emit()
+
+
+## A tester's short cut (Drones.debug_give_parts): the ship's buried parts are in the
+## fabricator, with resources and a few modules, without digging for any of it.
+func _on_give_parts() -> void:
+	var drones := get_tree().current_scene.get_node_or_null(^"Drones") as Drones if get_tree().current_scene != null else null
+	if drones != null:
+		drones.debug_give_parts()
+	_toggle()
 
 
 func _on_new_game() -> void:
