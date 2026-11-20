@@ -25,6 +25,7 @@ class_name ShipPlan extends RefCounted
 ## ship's mass.
 
 const GRID := Vector2i(14, 10)        # hull cells: FabricatorSite.GRID_TILES in cells
+const SNAP_AT := Vector2i(4, 2)       # where SNAP puts the Anvil's top-left: the middle of the grid
 const REF_CELLS := 28.0               # the Anvil: 28 hull cells ...
 const REF_MASS := 10.0                # ... weigh this ...
 const REF_FUEL := 24.0                # ... carry this ...
@@ -94,13 +95,30 @@ class Part extends RefCounted:
 var parts: Array[Part] = []
 
 
-## The crashed Anvil as it was built: its four sections in their drawn places.
-static func anvil() -> ShipPlan:
+## The crashed Anvil as it was built: its four sections in their drawn places, its
+## top-left cell at `at` (SNAP_AT: in the middle of the grid, where snapping puts it).
+static func anvil(at: Vector2i = Vector2i.ZERO) -> ShipPlan:
 	var plan := ShipPlan.new()
 	var places := ShipSpecs.anvil_blueprint()
 	for spec in ShipSpecs.anvil_sections():
-		plan.add(spec, places[spec["id"]])
+		plan.add(spec, at + places[spec["id"]])
 	return plan
+
+
+## True if this is the Anvil as it crashed, wherever on the grid it sits.
+func is_anvil() -> bool:
+	if parts.size() != 4 or rows() != ShipPlan.anvil().rows():
+		return false
+	for p in parts:
+		if p.flip or not ShipSpecs.anvil_blueprint().has(p.id):
+			return false
+	return true
+
+
+## Slides every part by the same amount.
+func shift(by: Vector2i) -> void:
+	for p in parts:
+		p.at += by
 
 
 ## Puts a part on the plan. Nothing is checked here: problems() says what is wrong.

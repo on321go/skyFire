@@ -69,7 +69,7 @@ func toggle() -> void:
 
 
 func _process(_delta: float) -> void:
-	_button.visible = not is_open and not Game.pointer_over_ui      # out of the way of the hub and the other screens
+	_button.visible = not is_open and not _screen_open()             # out of the way of the hub and the other screens
 	if _button.visible:
 		_layout()
 	if is_open:
@@ -81,7 +81,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
 			toggle()
 			get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"dig_map") and not Game.pointer_over_ui:
+	elif event.is_action_pressed(&"dig_map") and not _screen_open():
 		toggle()
 		get_viewport().set_input_as_handled()
 
@@ -89,6 +89,16 @@ func _unhandled_input(event: InputEvent) -> void:
 func _on_panel_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
 		toggle()
+
+
+## True while the hub, the Constructor, the fabricator's screen or the tuning panel is open.
+func _screen_open() -> bool:
+	for path: NodePath in [^"../Hub", ^"../Constructor", ^"../Fabricator"]:
+		var screen := get_node_or_null(path)
+		if screen != null and bool(screen.get(&"is_open")):
+			return true
+	var panel := get_node_or_null(^"../TuningPanel")
+	return panel != null and bool(panel.get(&"visible"))
 
 
 ## Left of the PACK button, the same size.

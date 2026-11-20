@@ -161,12 +161,13 @@ func _set_dock() -> void:
 ## start, and again whenever a build begins: the plan may have changed since. Never while
 ## a ship stands (taking it apart needs the footprint it was built with).
 func _refresh_pad() -> void:
-	var fp := ShipSpecs.footprint(Game.plan.spec())
+	var plan := Game.pad_plan()
+	var fp := ShipSpecs.footprint(plan.spec())
 	_ship_rect = Rect2i(Structures.ship_cell_for(Game.edits.sampler.structures.find(&"base"), fp["size"]), fp["size"])
 	_ship_solid = fp["solid"]
-	var origin := Game.plan.bounds().position
+	var origin := plan.bounds().position
 	_places.clear()
-	for p in Game.plan.parts:
+	for p in plan.parts:
 		_places[p.id] = p.at - origin
 
 
@@ -174,7 +175,8 @@ func _refresh_pad() -> void:
 ## 2026-11-20: "test some parts and build a ship without going to find parts"). Every
 ## buried part still in the ground is dug out where it lies, taken out of the ground with
 ## its generator left behind, and put in the fabricator as a crate, exactly as if it had
-## been found, dug out and lifted: no lift is paid for. The ship's store is topped up to
+## been found, dug out and lifted: no lift is paid for. With them comes the test set of
+## extra parts (ShipSpecs.test_parts), which exist nowhere else yet. The ship's store is topped up to
 ## DEBUG_STORE of each resource and DEBUG_MODULES go into it. Parts already lifted, a part
 ## in the beam, and a ship that already stands are left as they are. Returns how many
 ## parts it moved.
@@ -201,6 +203,9 @@ func debug_give_parts() -> int:
 		Events.section_lifted.emit(i)
 		Events.section_moved.emit(p.id)
 		moved += 1
+	for spec in ShipSpecs.test_parts():              # the test set, unless it is in the list or in the standing ship already
+		if not (Game.ship_assembled() and Game.plan.find(spec["id"]) != null) and Game.fabricator.hold(spec["id"]):
+			moved += 1
 	for kind in Pack.RESOURCES:
 		Game.stored[kind] = maxi(int(Game.stored.get(kind, 0)), DEBUG_STORE)
 	for m: Array in DEBUG_MODULES:
@@ -383,10 +388,11 @@ func press(what: StringName, arg: Variant) -> bool:
 	return false
 
 
-## Pays for a delivered section's repair out of the ship's store. False if it is not
-## waiting for one or the store is short.
+## Pays for the repair of a part on the blueprint out of the ship's store (the
+## fabricator's screen has placed it). A part that costs nothing is simply ready. False if
+## it is not waiting for one or the store is short.
 func repair(id: StringName) -> bool:
-	if Game.sections.stage(id) != SectionState.AT_BASE:
+	if Game.fabricator.state(id) != FabricatorState.PLACED:
 		return false
 	var cost := Game.t.repair_cost(id)
 	for kind: StringName in cost:
@@ -394,23 +400,33 @@ func repair(id: StringName) -> bool:
 			return false
 	for kind: StringName in cost:
 		Game.stored[kind] = int(Game.stored.get(kind, 0)) - cost[kind]
-	Game.sections.advance(id, SectionState.REPAIRED)
-	Game.fabricator.place(id)                        # the fabricator's screen has placed it already; a script may not have
 	Game.fabricator.repair(id)
+	if _ids.has(id):
+		Game.sections.advance(id, SectionState.REPAIRED)
 	Events.section_moved.emit(id)
-	Events.resources_stored.emit(0)                  # the HUD shows the ship's totals, now lower
-	Events.drone_news.emit("%s REPAIRED" % String(id).to_upper())
-	_play(1.1)
+	if not cost.is_empty():
+		Events.resources_stored.emit(0)              # the HUD shows the ship's totals, now lower
+		Events.drone_news.emit("%s REPAIRED" % String(id).to_upper())
+		_play(1.1)
+	return true
+
+
+## True when the blueprint may be built: the plan breaks no rule and every part on it is
+## paid for.
+func plan_ready() -> bool:
+	if not Game.plan.ok():
+		return false
+	for p in Game.plan.parts:
+		if Game.fabricator.state(p.id) != FabricatorState.REPAIRED:
+			return false
 	return true
 
 
 ## ASSEMBLE: from now on the ship goes together the moment its footprint is clear.
 func start_assembly() -> bool:
-	if assembling or job != null or not Game.sections.all(_ids, SectionState.REPAIRED) or not Game.plan.ok():
+	if assembling or job != null or Game.ship_assembled() or not plan_ready():
 		return false
 	_refresh_pad()                                   # the plan as it is now: its footprint is what must be clear
-	Game.fabricator.place(&"base")                   # the base costs nothing: the screen has done this already, a script may not have
-	Game.fabricator.repair(&"base")
 	assembling = true
 	_try_assemble()
 	return true
@@ -420,8 +436,14 @@ func start_assembly() -> bool:
 ## as its parts, repaired, for nothing; its fitted modules go back to the store; the pad is
 ## bare. False if no ship stands.
 func take_apart() -> bool:
-	if not Game.ship_assembled() or assembling or not Game.sections.take_apart(_ids):     # `assembling` covers a build under way
+	if not Game.ship_assembled() or assembling:      # `assembling` covers a build under way
 		return false
+	var in_ship: Array[StringName] = []              # the crashed ship's sections that are in this one
+	for id in _ids:
+		if Game.sections.stage(id) == SectionState.ASSEMBLED:
+			in_ship.append(id)
+	Game.sections.take_apart(in_ship)
+	Game.fabricator.ship_built = false
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
 			if _ship_solid[y * _ship_rect.size.x + x] != 0:
@@ -431,9 +453,8 @@ func take_apart() -> bool:
 		if module != null:
 			Game.ship_parts.add(module)
 	Game.fabricator.base_taken = true
-	Game.fabricator.hold_repaired(&"base")
-	for id in _ids:
-		Game.fabricator.hold_repaired(id)
+	for p in Game.plan.parts:                        # every part of it, paid for; the plan stays on the blueprint
+		Game.fabricator.hold_repaired(p.id)
 	Events.section_lifted.emit(Game.edits.sampler.structures.placements.size())     # the ship's art goes
 	for id in _ids:
 		Events.section_moved.emit(id)
@@ -482,6 +503,7 @@ func _start_build() -> void:
 	var st := Game.edits.sampler.structures
 	var base := st.placements[0]
 	var standing := not Game.fabricator.base_taken
+	var lifted := standing and Game.plan.find(&"base") != null     # into the ship; otherwise it is simply crated
 	if standing:
 		for y in base.size.y:
 			for x in base.size.x:
@@ -502,14 +524,14 @@ func _start_build() -> void:
 	var order: Array[StringName] = []
 	for p in by_height:
 		order.append(p.id)
-	if standing:                                     # the base first, whole
+	if lifted:                                       # the base first, whole
 		order.erase(&"base")
 		order.push_front(&"base")
 	for id in order:
 		var step := BuildStep.new()
 		step.id = id
 		step.from_s = at
-		step.lift = standing and id == &"base"
+		step.lift = lifted and id == &"base"
 		step.length_s = BASE_LIFT_S if step.lift else BUILD_STEP_S
 		at += step.length_s
 		_build.append(step)
@@ -560,8 +582,15 @@ func _finish_build() -> void:
 	_build.clear()
 	for d in list:
 		d.slot = -1
-	Game.sections.assemble(_ids)
-	Game.fabricator.empty()                          # its parts are the ship now
+	var in_ship: Array[StringName] = []              # the crashed ship's sections that are in this one
+	var gone: Array[StringName] = []
+	for p in Game.plan.parts:
+		gone.append(p.id)
+		if _ids.has(p.id):
+			in_ship.append(p.id)
+	Game.sections.assemble(in_ship)
+	Game.fabricator.release(gone)                    # those parts are the ship now; the rest stay in the list
+	Game.fabricator.ship_built = true
 	ArtProvider.rebuild_ship()                       # the plan drawn as one hull, cut into the ship's tiles
 	Game.refresh_ship_hull()                         # and its slots and numbers
 	for y in _ship_rect.size.y:

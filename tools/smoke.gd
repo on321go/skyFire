@@ -17,6 +17,7 @@ var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
 var _lift_i := 0
+var _own := false                 # and again, as a ship of the tester's own from the test parts
 var _odd := false                 # the ship has been taken apart again and built as a tower
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
 var _crated := {}                # the parts seen as crates in the drones' hands
@@ -176,12 +177,12 @@ func _physics_process(_delta: float) -> bool:
 					WorldGen.Tile.keys()[nose_tile], WorldGen.Tile.keys()[feet_tile], stored.get(&"ore", 0), stored.get(&"ice", 0), stored.get(&"crystal", 0)])
 			var t: Tunables = _game.get("t")
 			var fab := _game.get("fabricator") as FabricatorState
-			if not fab.is_set or not fab.ids().is_empty():
+			if not _own and (not fab.is_set or not fab.ids().is_empty()):
 				printerr("smoke: the fabricator should stand empty once the ship is built")
 				_bad += 1
-			if nose_tile != WorldGen.Tile.WRECK or feet_tile != WorldGen.Tile.WRECK \
+			if not _own and (nose_tile != WorldGen.Tile.WRECK or feet_tile != WorldGen.Tile.WRECK \
 					or not _rebuilt and int(stored.get(&"ore", 0)) != 500 - t.repair_nose_ore - t.repair_cargo_ore - t.repair_engines_ore \
-					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal:
+					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal):
 				printerr("smoke: the assembled ship or the repair bill is not as it should be")
 				_bad += 1
 			if _odd:                            # the third ship: the same four parts in another shape (M4D step 10)
@@ -196,6 +197,41 @@ func _physics_process(_delta: float) -> bool:
 				if rect.end.y != pad.y + 10 or top != WorldGen.Tile.WRECK or waist != WorldGen.Tile.AIR or foot != WorldGen.Tile.WRECK or art.x <= 0 \
 						or not bool(_surf.get_node("/root/ArtProvider").call("is_ship_art", art.x)):
 					printerr("smoke: a ship from another plan does not stand on the pad as its plan says")
+					_bad += 1
+				# Free placing (M4D step 11): the tower is taken apart, the tester's short cut hands over the
+				# test parts, the Anvil's parts come off the blueprint, and a ship is put together from
+				# test parts alone on the screen, tap by tap: a spire on a cockpit on a tank on an engine
+				# block, a wing each side, one of them flipped.
+				var free_screen := _surf.get_node("Fabricator")
+				free_screen.call("take_apart")
+				_surf.get_node("Drones").call("debug_give_parts")
+				free_screen.call("set_free", true)
+				for id: StringName in [&"nose", &"cargo", &"base", &"engines"]:
+					free_screen.call("lift", id)
+				for step: Array in [[&"cockpit", Vector2i(7, 3), false], [&"tank", Vector2i(7, 5), false], [&"block", Vector2i(6, 6), false],
+						[&"wing", Vector2i(5, 5), false], [&"wing2", Vector2i(8, 5), true], [&"spire", Vector2i(7, 1), false]]:
+					free_screen.call("tap", step[0])
+					if step[2]:
+						free_screen.call("flip")
+					free_screen.call("tap_cell", step[1])
+				var own: ShipPlan = _game.get("plan")
+				if own.rows() != PackedStringArray(["1##2", "1CC2", "#D##", "#SS#", "#SS#", "E#E."]) or not own.find(&"wing2").flip or not bool(free_screen.call("build")):
+					printerr("smoke: a ship of the tester's own could not be placed and built: %s %s" % [own.rows(), own.problems()])
+					_bad += 1
+				for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
+					_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+				_odd = false
+				_own = true
+				_lift_ticks = 0
+				return false
+			if _own:                            # that ship stands, and the Anvil's parts are still in the fabricator
+				var hull: HullDef = (_game.get("ship") as Ship).hull
+				var left := fab.ids()
+				var sections_now := _game.get("sections") as SectionState
+				print("smoke: a ship of test parts alone, placed by taps, stands: %d engine slots, %.0f thrust; still in the fabricator: %s" % [hull.engine_slots, hull.thrust, left])
+				if hull.id != &"custom" or hull.engine_slots != 2 or not is_equal_approx(hull.thrust, 1000.0) or left.size() != 6 or not left.has(&"nose") or not left.has(&"booster") \
+						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"cockpit"):
+					printerr("smoke: the tester's own ship is not as it was placed")
 					_bad += 1
 				quit(mini(_bad, 125))
 				return true

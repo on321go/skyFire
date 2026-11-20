@@ -1,9 +1,10 @@
 class_name FabricatorState extends RefCounted
 ## The fabricator (tech spec M4D section 3): where it stands once the drones have set it
 ## down, and the parts it holds. A part in it is
-##   HELD      a crate in its list
+##   HELD      a crate in its list, not paid for
 ##   PLACED    on the blueprint, faint, not yet paid for
-##   REPAIRED  on the blueprint and paid for
+##   REPAIRED  paid for. On the blueprint or back in the list: which, the plan says
+##             (Game.plan holds the parts that are on the blueprint and where)
 ## The crashed ship's base is in the list from the start. When a ship is built the parts
 ## go into it and the list is empty; the machine stays. Saved as `fabricator` in the
 ## save's meta (version 4): { "cell": [x, y], "parts": [["base", 0], ["cargo", 2]] },
@@ -18,6 +19,7 @@ const NONE := -1
 var cell := Vector2i.ZERO             # its top-left tile; meaningless until is_set
 var is_set := false
 var base_taken := false               # a ship has been built: the base is part of it, or a crate in here
+var ship_built := false               # a ship stands on the pad now
 var _ids: Array[StringName] = []      # in the order they came
 var _state: Dictionary[StringName, int] = {}
 
@@ -87,6 +89,13 @@ func ready_to_build() -> bool:
 	return not _ids.is_empty()
 
 
+## These parts have gone into a ship; the rest stay in the list.
+func release(gone: Array[StringName]) -> void:
+	for id in gone:
+		_ids.erase(id)
+		_state.erase(id)
+
+
 ## The ship is built: the parts are in it. The machine stays where it is.
 func empty() -> void:
 	_ids.clear()
@@ -98,6 +107,7 @@ func clear() -> void:
 	cell = Vector2i.ZERO
 	is_set = false
 	base_taken = false
+	ship_built = false
 
 
 func to_data() -> Dictionary:
@@ -109,6 +119,8 @@ func to_data() -> Dictionary:
 		out["cell"] = [cell.x, cell.y]
 	if base_taken:
 		out["base_taken"] = true
+	if ship_built:
+		out["ship_built"] = true
 	return out
 
 
@@ -116,6 +128,7 @@ func to_data() -> Dictionary:
 func load_data(data: Dictionary) -> void:
 	clear()
 	base_taken = bool(data.get("base_taken", false))
+	ship_built = bool(data.get("ship_built", false))
 	var at: Variant = data.get("cell")
 	if at is Array and (at as Array).size() == 2:
 		set_down(Vector2i(int(at[0]), int(at[1])))

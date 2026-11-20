@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
@@ -170,7 +170,32 @@ func _physics_process(_d: float) -> bool:
 				for x in range(rect.position.x, rect.end.x):
 					if st.index_at(Vector2i(x, y)) < 0 and int(game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 						game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
-	if _fab >= 0 and _tick == 70:
+	if _fab >= 8 and _tick == 70:                    # free placing (M4D step 11): Give parts, FREE, a ship of test parts put down tap by tap
+		var free_screen := _surf.get_node("Fabricator")
+		_surf.get_node("Drones").call("debug_give_parts")
+		_surf.get_node("Drones").call("_wake", false)
+		free_screen.call("set_free", true)
+		var steps: Array = [[&"cockpit", Vector2i(7, 3), false], [&"tank", Vector2i(7, 5), false], [&"block", Vector2i(6, 6), false],
+			[&"wing", Vector2i(5, 5), false], [&"wing2", Vector2i(8, 5), true], [&"spire", Vector2i(7, 1), false]]
+		if _fab == 8:                                # part way: no engines yet, a wing in hand over where it will go
+			steps.resize(2)
+		for step: Array in steps:
+			free_screen.call("tap", step[0])
+			if step[2]:
+				free_screen.call("flip")
+			free_screen.call("tap_cell", step[1])
+		if _fab == 8:
+			free_screen.call("toggle")
+			free_screen.call("tap", &"wing2")
+			free_screen.call("flip")
+			free_screen.set("_hover", Vector2i(8, 5))
+		elif _fab == 10:
+			free_screen.call("build")
+			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
+				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+		else:
+			free_screen.call("toggle")
+	elif _fab >= 0 and _tick == 70:
 		var sections := game.get("sections") as SectionState
 		var fab := game.get("fabricator") as FabricatorState
 		var screen := _surf.get_node("Fabricator")
@@ -239,11 +264,13 @@ func _physics_process(_d: float) -> bool:
 		_surf.get_node("Drones").call("_wake", false)
 		for id: StringName in [&"cargo", &"nose", &"engines"]:
 			(game.get("fabricator") as FabricatorState).hold(id)
-		_surf.get_node("Drones").call("repair", &"cargo")
-		_surf.get_node("Drones").call("repair", &"engines")
+		for id: StringName in [&"base", &"cargo", &"engines"]:
+			_surf.get_node("Fabricator").call("tap", id)
+			_surf.get_node("Fabricator").call("repair", id)
 	if _assemble >= 0 and _tick == _assemble:
-		_surf.get_node("Drones").call("repair", &"nose")
-		_surf.get_node("Drones").call("start_assembly")
+		_surf.get_node("Fabricator").call("tap", &"nose")
+		_surf.get_node("Fabricator").call("repair", &"nose")
+		_surf.get_node("Fabricator").call("build")
 	if _assemble >= 0 and _tick == _assemble + 60 and _dig.y != -99999:
 		for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 			game.call("set_tile", cell, WorldGen.Tile.AIR, -1)

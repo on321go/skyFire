@@ -39,7 +39,7 @@ var _fx: RocketFx
 
 func _ready() -> void:
 	var t := Game.t
-	var spec := Game.plan.spec() if Game.fly_built else ShipSpecs.anvil()      # the ship as built, or the free toy's Anvil
+	var spec := Game.pad_plan().spec() if Game.fly_built else ShipSpecs.anvil()      # the ship as built, or the free toy's Anvil
 	var rows := PackedStringArray(spec["rows"])
 	var core := Vector2(rows[0].length(), rows.size()) * HullBuilder.CELL
 	_pivot_up = core.y * 0.5 + BELL_PX

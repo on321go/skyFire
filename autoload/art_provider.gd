@@ -116,6 +116,9 @@ func _build_wrecks() -> void:
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
 		_section_core[p.id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
+	for extra in ShipSpecs.test_parts():                 # parts that are never in the ground: a picture each, for the fabricator and the build
+		_section_tex[extra["id"]] = ImageTexture.create_from_image(HullBuilder.build(extra, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 500))
+		_section_core[extra["id"]] = Rect2(HullBuilder.origin_px(extra), Vector2(ShipSpecs.footprint(extra)["size"]) * WorldCoords.TILE_PX)
 	rebuild_ship()
 
 
@@ -129,7 +132,7 @@ func rebuild_ship() -> void:
 		return                                       # not ready yet: _ready builds it from the plan as it is then
 	var t := Game.t
 	var placements := Game.edits.sampler.structures.placements
-	var whole := Game.plan.spec()
+	var whole := Game.pad_plan().spec()
 	var fp := ShipSpecs.footprint(whole)
 	var whole_img := HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400)
 	_ship_tex = ImageTexture.create_from_image(whole_img)

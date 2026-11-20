@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 10 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 11 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -103,16 +103,70 @@ everything to go ok. I think we need to go over parts and ship construction a li
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
-and accepted; steps 9 and 10 (`ShipPlan`, and a ship from a plan: built, flown, saved) are
-built. Next: step 11, SNAP / FREE and FLIP on the fabricator's screen** (in FREE a tapped
-part is carried and dropped on any grid square, a second tap picks a placed part up
-again, FLIP mirrors the part in hand; `ShipPlan.problems()` shown in words and BUILD SHIP
-greyed until it is empty; the screen edits `Game.plan`, which today it only reads as the
-Anvil's blueprint through `ShipSpecs.anvil_blueprint()`: `docs/tech-spec-m4d.md` section
-6). Its check is Joey building a ship of his own shape: **that is the first time a plan
-other than the Anvil's can be reached in play.** Joey will look again at the bells and
-legs under a standing ship ("Ill check the engine bells and legs in a test again, but I
-havent noticed").
+and accepted; piece 4D-4 (steps 9 to 11: `ShipPlan`, a ship from a plan, SNAP / FREE and
+FLIP) is built. **Its check is Joey building a ship of his own shape: not done yet. Ask
+him how it went before anything else.** Next after that: 4D-5, the sites, starting with
+step 12, which **changes the world's structures and resets every save: tell Joey before
+it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
+check the engine bells and legs in a test again, but I havent noticed").
+
+**Joey on Give parts (2026-11-20): "I never got any new parts beyond the anvil parts ...
+no matter how many times I added parts I only got anvil parts to select."** He had
+expected new parts to try; there were none in the game (the assistant had said so only
+in a last line). Answered by building step 11 and a test set of parts the same hour.
+
+**4D step 11, SNAP / FREE and FLIP, and the test parts (2026-11-20).**
+- **What "on the blueprint" means now:** `Game.plan` holds exactly the parts on the
+  blueprint and where (it is empty in a new game); `FabricatorState` says only whether a
+  part is paid for (HELD, PLACED: on the plan unpaid, REPAIRED: paid, on the plan or back
+  in the list). `Game.pad_plan()` is the plan, or the Anvil while the plan is empty, for
+  everything that needs a size or a picture. **A ship stands** when
+  `FabricatorState.ship_built` (saved); `SectionState.ASSEMBLED` is kept only for the
+  crashed ship's sections that are in the ship, and a ship need have none of them.
+- **A ship need not use every part.** `Drones.plan_ready()`: the plan breaks no rule and
+  every part on it is paid for. Building releases those parts from the fabricator; the
+  rest stay in its list. Taking apart brings back exactly the ship's parts, paid for, and
+  leaves the plan on the blueprint. If the standing base is not in the first ship's plan
+  it is simply crated when the build starts.
+- **The screen** (`ui/fabricator.gd`, rewritten): a mode button beside BACK reading SNAP
+  or FREE, and FLIP beside it in FREE. **SNAP** as before (the Anvil's outline in the
+  middle of the grid, `ShipPlan.SNAP_AT`; a test part answers SWITCH TO FREE TO PLACE THAT
+  PART). **FREE:** tap a part's row and it is in hand (IN HAND; a mouse shows it under the
+  pointer, a finger does not); tap a grid square and it is put down with its middle
+  there; tap a part on the blueprint to choose it and again to take it in hand; tap its
+  row to put it back in the list. FLIP mirrors the part in hand or the chosen part where
+  it lies. Going back to SNAP is refused while anything is off the Anvil's outline. The
+  screen opens in FREE by itself when the blueprint is not the Anvil's.
+- **The list** is two columns of small rows (twelve fit): the Anvil's four always, then
+  whatever else the fabricator holds. STILL IN THE GROUND, TAP TO PLACE, IN HAND, NEEDS
+  REPAIR, ON THE PLAN; with a ship standing, IN THE SHIP or SPARE.
+- **The bottom line** says the first thing wrong with the plan in `ShipPlan.problems()`'s
+  words, or READY: BUILD SHIP. BUILD SHIP only shows when nothing is.
+- **The test parts** (`ShipSpecs.test_parts()`, in `ShipSpecs.library()`): BOOSTER and
+  BOOSTER 2 (one cell wide, three tall, a bell), ENGINE BLOCK (three wide, two bells),
+  FUEL TANK (2 x 2, 20 fuel of its own), SPIRE (a nose, four wide), WING and WING 2 (a
+  delta fin on a two-cell post), COCKPIT (a second cabin, 4 x 2). They cost nothing to
+  repair, share the cargo's crate picture, and exist nowhere but `Give parts`, which now
+  hands them over with the Anvil's. They are stand-ins: step 16 replaces them with parts
+  from the ground.
+- **Old saves:** `Game.reconcile_plan()` on load. Checked by hand on the assistant's
+  shell with three doctored saves: parts part-way through the old screen keep their
+  places (now in the middle of the grid); a standing Anvil stays standing and is marked
+  built; four repaired parts with no plan are the Anvil on the blueprint. No reset.
+- **Also fixed:** the MAP button showed over the fabricator's screen (the tuning panel
+  resets `Game.pointer_over_ui` every frame, so the map now asks the screens themselves).
+- `tools/smoke.gd` ends with a ship of test parts alone, placed tap by tap (a spire on a
+  cockpit on a tank on an engine block, a wing each side, one flipped): built, 2 engine
+  slots, 1,000 thrust, and the Anvil's four parts and the two boosters still in the
+  fabricator. Tests: the Anvil anywhere on the grid; every test part draws; a ship of
+  them and its numbers; parts that stay behind.
+- **Seen as stills** (`debug_out/free_1` to `free_4`, `shot_surface.gd --fab=8`, `9`,
+  `10`): a flipped wing in hand with FLIP and FREE showing; the whole ship READY; the
+  build; the ship standing. **Not done by anyone:** a real tap or drag of the mouse on
+  the screen; the screen on a phone (the rows are 21 px tall).
+- **Not built:** the Constructor on a ship with many slots is untested beyond layout; a
+  flipped part's picture in the crate; picking a part up with anything but two taps;
+  moving the whole blueprint; a part in hand shown on touch before it is put down.
 
 **A tester's short cut, asked for by Joey before step 11 (2026-11-20): "can I get the
 ability to test some parts and build a ship without going to find parts?"** The tuning

@@ -81,18 +81,50 @@ var fly_built: bool = false
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 
-## The ship as a plan of parts (ShipPlan): what stands on the pad, or would if it were built.
-## The crashed Anvil until the fabricator's screen makes another.
-var plan := ShipPlan.anvil()
+## The ship as a plan of parts (ShipPlan): the parts on the fabricator's blueprint and
+## where, which is what stands on the pad once it is built. Empty until parts are placed.
+var plan := ShipPlan.new()
 
 ## The ship's hull follows the plan: its slots and the numbers it flies with (ShipPlan.hull_def).
 ## After a plan is loaded, and when a ship is built. A module that no longer has a slot goes
 ## back to the store. The crashed ship's own layout is still called the Anvil.
 func refresh_ship_hull() -> void:
-	var is_anvil := plan.to_data() == ShipPlan.anvil().to_data()
-	for module in ship.set_hull(plan.hull_def(&"anvil" if is_anvil else &"custom", "ANVIL" if is_anvil else "YOUR OWN SHIP")):
+	var is_anvil := plan.parts.is_empty() or plan.is_anvil()
+	for module in ship.set_hull(pad_plan().hull_def(&"anvil" if is_anvil else &"custom", "ANVIL" if is_anvil else "YOUR OWN SHIP")):
 		ship_parts.add(module)
 	Events.ship_changed.emit()
+
+
+## The plan to draw and measure a ship from: the blueprint's, or the Anvil while nothing
+## is on the blueprint (the pad still needs a size and the ship a picture).
+func pad_plan() -> ShipPlan:
+	return plan if not plan.parts.is_empty() else ShipPlan.anvil(ShipPlan.SNAP_AT)
+
+
+## Brings a loaded game's plan into step with its fabricator. A save from before free
+## placing had the whole Anvil in its plan whatever had been delivered: parts that are not
+## on the blueprint come off the plan, and one that is on the blueprint without a place
+## gets its place in the Anvil (or goes back to the list if it has none). A standing ship
+## with no plan is the Anvil.
+func reconcile_plan() -> void:
+	if ship_assembled():
+		fabricator.ship_built = true
+		if plan.parts.is_empty():
+			plan = ShipPlan.anvil(ShipPlan.SNAP_AT)
+		return
+	if plan.to_data() == ShipPlan.anvil().to_data():     # as old saves had it: at the grid's corner. To where SNAP puts it
+		plan.shift(ShipPlan.SNAP_AT)
+	for p: ShipPlan.Part in plan.parts.duplicate():
+		if fabricator.state(p.id) < FabricatorState.PLACED:
+			plan.remove(p.id)
+	var places := ShipSpecs.anvil_blueprint()
+	for id in fabricator.ids():
+		if fabricator.state(id) != FabricatorState.PLACED or plan.find(id) != null:
+			continue                                 # a paid-for part off the plan is simply back in the list
+		if places.has(id) and ShipSpecs.library().has(id):
+			plan.add(ShipSpecs.library()[id], ShipPlan.SNAP_AT + places[id])
+		else:
+			fabricator.unplace(id)
 
 
 ## The fabricator the drones set down beside the base: where it stands and the parts it holds. Saved.
@@ -192,7 +224,7 @@ func section_gone(index: int) -> bool:
 
 ## True once the drones have put the crashed ship back together.
 func ship_assembled() -> bool:
-	return sections.stage(&"nose") == SectionState.ASSEMBLED
+	return fabricator.ship_built or sections.stage(&"nose") == SectionState.ASSEMBLED     # the second: a save from before ships of any plan
 
 
 ## Seconds on the game's clock, for things that run down and come back.

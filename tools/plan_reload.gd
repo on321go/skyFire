@@ -36,13 +36,15 @@ func _physics_process(_delta: float) -> bool:
 		if _tick == 30:
 			var fab := game.get("fabricator") as FabricatorState
 			for id: StringName in [&"nose", &"cargo", &"engines"]:
-				for to: int in [SectionState.DUG_OUT, SectionState.IN_BEAM, SectionState.AT_BASE, SectionState.REPAIRED]:
+				for to: int in [SectionState.DUG_OUT, SectionState.IN_BEAM, SectionState.AT_BASE]:
 					sections.advance(id, to)
 			_surf.get_node("Drones").call("_wake", false)
+			for kind: StringName in [&"ore", &"ice", &"crystal"]:
+				(game.get("stored") as Dictionary)[kind] = 500
 			for id: StringName in [&"base", &"nose", &"cargo", &"engines"]:
 				fab.hold(id)
-				fab.place(id)
-				fab.repair(id)
+				_surf.get_node("Fabricator").call("tap", id)
+				_surf.get_node("Fabricator").call("repair", id)
 			var plan: ShipPlan = game.get("plan")
 			plan.find(&"nose").at = Vector2i(0, 0)
 			plan.find(&"cargo").at = Vector2i(2, 2)

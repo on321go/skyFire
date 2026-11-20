@@ -187,4 +187,50 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
 	eq(ship.modules().size(), 1, "one module fitted")
-	eq(ShipSpecs.library().size(), 4, "the parts library is the Anvil's four sections for now")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size(), "the parts library is the Anvil's four sections and the test set")
+
+
+func test_the_anvil_anywhere() -> void:
+	var plan := ShipPlan.anvil(ShipPlan.SNAP_AT)
+	check(plan.is_anvil(), "the Anvil in the middle of the grid is still the Anvil")
+	check(plan.ok(), "and fits there")
+	eq(plan.bounds(), Rect2i(ShipPlan.SNAP_AT, Vector2i(6, 5)), "centred: four cells in from each side, two from the top")
+	plan.find(&"cargo").flip = true
+	check(not plan.is_anvil(), "with a part flipped it is not")
+	plan = ShipPlan.anvil()
+	plan.shift(Vector2i(3, 1))
+	check(plan.is_anvil() and plan.find(&"nose").at == Vector2i(3, 1), "slid, every part moves together")
+	plan.remove(&"nose")
+	check(not plan.is_anvil(), "three parts are not the Anvil")
+	check(not ShipPlan.new().is_anvil(), "nor is nothing")
+
+
+func test_the_test_parts() -> void:
+	var seen := {}
+	for spec in ShipSpecs.test_parts():
+		check(not seen.has(spec["id"]) and not ShipSpecs.anvil_blueprint().has(spec["id"]), "%s has an id of its own" % spec["id"])
+		seen[spec["id"]] = true
+		var width := String(spec["rows"][0]).length()
+		for row: String in spec["rows"]:
+			eq(row.length(), width, "%s: every row is as wide as the first" % spec["id"])
+		check(HullBuilder.build(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_width() > 0, "%s can be drawn" % spec["id"])
+	# a ship of test parts alone: a cockpit on a tank on an engine block, a booster each side, one of them flipped
+	var lib := ShipSpecs.library()
+	var plan := ShipPlan.new()
+	plan.add(lib[&"cockpit"], Vector2i(5, 1))
+	plan.add(lib[&"tank"], Vector2i(6, 3))
+	plan.add(lib[&"block"], Vector2i(5, 6))
+	plan.add(lib[&"booster"], Vector2i(8, 3), true)
+	plan.add(lib[&"booster2"], Vector2i(5, 3))
+	eq(plan.problems(), PackedStringArray([ShipPlan.BLOCKED]), "a booster over the engine block's bell is refused: %s" % plan.problems())
+	plan.find(&"booster").at = Vector2i(10, 3)
+	plan.find(&"booster2").at = Vector2i(3, 3)
+	eq(plan.problems(), PackedStringArray([ShipPlan.APART]), "moved out, the boosters touch nothing and the block hangs loose: %s" % plan.problems())
+	plan.remove(&"booster")
+	plan.remove(&"booster2")
+	plan.find(&"block").at = Vector2i(5, 5)
+	check(plan.ok(), "the cockpit, the tank and the engine block alone are a ship: %s" % plan.problems())
+	var def := plan.hull_def()
+	eq(def.engine_slots, 2, "two bells")
+	near(def.fuel, 24.0 * 8.0 / 28.0 + 20.0 + 24.0 * 3.0 / 28.0, 0.001, "the tank's own fuel, and the others' by their size")
+	check(ShipSpecs.footprint(plan.spec())["size"] == Vector2i(8, 10), "four cells wide, five tall, in tiles")

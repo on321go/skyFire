@@ -61,14 +61,13 @@ func load_slot(n: int) -> bool:
 	var saved_plan: Variant = meta.get("plan")       # absent (a save from before plans): the Anvil
 	Game.plan = ShipPlan.anvil()
 	if saved_plan is Array:
-		var plan := ShipPlan.new()
-		plan.load_data(saved_plan, ShipSpecs.library())
-		if not plan.parts.is_empty():
-			Game.plan = plan
+		Game.plan = ShipPlan.new()
+		Game.plan.load_data(saved_plan, ShipSpecs.library())
+	Game.fabricator.load_data(meta.get("fabricator", {}))
+	Game.reconcile_plan()                            # the plan holds what is on the blueprint, no more
 	Game.refresh_ship_hull()                         # its slots, before what is fitted in them
 	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
 	Game.ship.load_data(meta.get("ship", {}))
-	Game.fabricator.load_data(meta.get("fabricator", {}))
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:
@@ -165,11 +164,11 @@ func wipe() -> void:
 	Game.ship_parts.load_data({})
 	Game.nests.clear()
 	Game.sections.clear()
-	Game.plan = ShipPlan.anvil()
+	Game.plan = ShipPlan.new()
+	Game.fabricator.clear()
 	Game.refresh_ship_hull()
 	ArtProvider.rebuild_ship()
 	Game.ship.load_data({})
-	Game.fabricator.clear()
 	Game.glow.clear()
 	SaveIO.wipe(slot_dir(SLOT))
 	Game.edits.load_bytes(PackedByteArray())

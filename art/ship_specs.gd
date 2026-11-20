@@ -100,10 +100,28 @@ static func _turn_flat(flat: Array, cols: int) -> Array:
 	return out
 
 
+## A test set of parts for free placing (Joey, 2026-11-20: "test some parts and build a
+## ship without going to find parts"), handed out by the tuning panel's Give parts until
+## the buried sites bring real ones. They cost nothing to repair. Each is a part like any
+## other: its numbers come from its shape (ShipPlan.Part.stats) unless "stats" says more.
+static func test_parts() -> Array[Dictionary]:
+	var P := ShipParts
+	var top := Vector2(2.0, 0.25)
+	return [
+		{"id": &"booster", "name": "BOOSTER", "rows": ["2", "#", "E"]},
+		{"id": &"booster2", "name": "BOOSTER 2", "rows": ["2", "#", "E"]},
+		{"id": &"block", "name": "ENGINE BLOCK", "rows": ["E#E"]},
+		{"id": &"tank", "name": "FUEL TANK", "rows": ["SS", "SS"], "stats": {"fuel": 20.0}},
+		{"id": &"spire", "name": "SPIRE", "rows": ["1##2"], "shapes": [P.place(P.SPIRE, top, 0.62)], "features": P.spire_windows(top, 0.62, 0, false)},
+		{"id": &"wing", "name": "WING", "rows": ["#", "#"], "shapes": [P.place(P.DELTA, Vector2(0.0, 0.0), 0.66)]},
+		{"id": &"wing2", "name": "WING 2", "rows": ["#", "#"], "shapes": [P.place(P.DELTA, Vector2(0.0, 0.0), 0.66)]},
+		{"id": &"cockpit", "name": "COCKPIT", "cabin": true, "rows": ["1CC2", "#D##"]}]
+
+
 ## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).
 static func library() -> Dictionary[StringName, Dictionary]:
 	var out: Dictionary[StringName, Dictionary] = {}
-	for spec in anvil_sections():
+	for spec in anvil_sections() + test_parts():
 		out[spec["id"]] = spec
 	return out
 

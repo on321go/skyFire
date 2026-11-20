@@ -127,3 +127,18 @@ func test_blueprint_is_the_anvil() -> void:
 	for row in whole:
 		hull += row.length() - row.count(".")
 	eq(filled, hull, "and together they are all of it")
+
+
+func test_some_parts_go_into_the_ship() -> void:
+	var fab := FabricatorState.new()
+	for id: StringName in [&"base", &"nose", &"tank"]:
+		fab.hold_repaired(id)
+	fab.release([&"base", &"nose"] as Array[StringName])
+	fab.ship_built = true
+	eq(fab.ids(), [&"tank"] as Array[StringName], "the part that was not on the plan stays in the list")
+	eq(fab.state(&"nose"), FabricatorState.NONE, "the others are in the ship")
+	var back := FabricatorState.new()
+	back.load_data(fab.to_data())
+	check(back.ship_built, "that a ship stands is saved")
+	back.clear()
+	check(not back.ship_built, "and a new game has none")
