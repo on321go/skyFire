@@ -171,3 +171,43 @@ func test_fingerprint() -> void:
 	var moved := _planet.duplicate() as PlanetDef
 	moved.wreck_dist = PackedInt32Array([40, 90, 300])
 	check(a != WorldGen.fingerprint(moved, 1), "moving a hull section changes it")
+
+
+## A milestone 3 save (version 2): everything kept, and no section has gone anywhere.
+func test_version_2_migrates() -> void:
+	_clean()
+	DirAccess.make_dir_recursive_absolute(DIR)
+	var f := FileAccess.open(DIR.path_join(SaveIO.META), FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 2, "seed": 1, "planet": "home", "gen": "abc", "played_s": 900,
+		"players": [{"x": 10.0, "y": 20.0, "energy": 300.0, "pack": {"resources": {"ore": 4}, "items": [["laser", 1]]}, "suit": []}],
+		"stored": {"ore": 57}, "ship_parts": {"laser:2": 4}, "ground": []}))
+	f.close()
+	var got := SaveIO.read(DIR)
+	check(got["ok"], "version 2 fixture reads")
+	var meta: Dictionary = got["meta"]
+	eq(int(meta["version"]), SaveIO.VERSION, "migrated to the current version")
+	eq(meta["sections"], {}, "no section has been moved")
+	eq(meta["beacons"], [], "no beacons")
+	eq(int(meta["stored"]["ore"]), 57, "the ship's ore is kept")
+	eq(int(meta["ship_parts"]["laser:2"]), 4, "and its parts")
+	var s := SectionState.new()
+	s.load_data(meta["sections"], meta["beacons"])
+	eq(s.stage(&"engines"), SectionState.BURIED, "every section starts where the world put it")
+	_clean()
+
+
+func test_sections_round_trip() -> void:
+	_clean()
+	var s := SectionState.new()
+	s.advance(&"cargo", SectionState.DUG_OUT)
+	s.advance(&"cargo", SectionState.IN_BEAM)
+	s.set_rise(&"cargo", 4.5)
+	s.add_beacon(Vector2i(1121, 30))
+	eq(SaveIO.write(DIR, {"seed": 1, "sections": s.to_data(), "beacons": s.beacons_to_data()}, PackedByteArray()), OK, "write")
+	var meta: Dictionary = SaveIO.read(DIR)["meta"]
+	var back := SectionState.new()
+	back.load_data(meta["sections"], meta["beacons"])
+	eq(back.stage(&"cargo"), SectionState.IN_BEAM, "the cargo is still in the beam")
+	near(back.rise(&"cargo"), 4.5, 0.0001, "where it had got to")
+	eq(back.beacons, [Vector2i(1121, 30)] as Array[Vector2i], "and its beacon")
+	_clean()

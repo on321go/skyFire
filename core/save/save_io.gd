@@ -1,12 +1,14 @@
 class_name SaveIO
 ## Reads and writes one save slot: a folder holding
-##   meta.json   { "version": 2, "seed": 1, "planet": "home", "gen": "<fingerprint>",
+##   meta.json   { "version": 3, "seed": 1, "planet": "home", "gen": "<fingerprint>",
 ##                 "played_s": 812.0,
 ##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0,
 ##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
 ##                 "stored": { "ore": 57 },           what the ship holds
 ##                 "ship_parts": { "laser:2": 4 },    and its components (PartStore.to_data(); absent in early version 2 saves)
 ##                 "nests": { "53,61": { "ore": 15 } },    what Magpies have taken, by nest (absent in early version 2 saves)
+##                 "sections": { "cargo": { "stage": 2, "rise": 3.5 } },   SectionState.to_data(): where each buried section has got to (version 3)
+##                 "beacons": [ [1121, 30] ],                               and the beacons left where one was lifted
 ##                 "ground": [ { "x": .., "y": .., "res": "ore", "n": 1 },
 ##                             { "x": .., "y": .., "item": ["laser", 3] } ] }   pickups lying in the world
 ##   edits.bin   WorldEdits.to_bytes()
@@ -14,7 +16,7 @@ class_name SaveIO
 ## the previous save intact (tech spec section 9). No scene or autoload access: the caller
 ## passes the folder.
 
-const VERSION := 2
+const VERSION := 3
 const META := "meta.json"
 const EDITS := "edits.bin"
 
@@ -85,6 +87,13 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 			m["stored"] = {}
 		if not m.has("ground"):
 			m["ground"] = []
+	if from_version < 3:
+		# Version 2 (milestone 3): the sections were only ever tiles. Nothing has been lifted:
+		# every section is where the world put it, and Salvage reads "dug out" from the tiles.
+		if not m.has("sections"):
+			m["sections"] = {}
+		if not m.has("beacons"):
+			m["beacons"] = []
 	m["version"] = VERSION
 	return m
 

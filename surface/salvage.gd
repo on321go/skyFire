@@ -110,6 +110,7 @@ func _uncover(i: int) -> void:
 	_found[i] = true
 	var st := Game.edits.sampler.structures
 	var p := st.placements[i]
+	Game.sections.advance(p.id, SectionState.DUG_OUT)        # no effect on a section already further along
 	var point := RechargePoint.new()
 	point.position = WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	_homes[i] = point.position.x

@@ -67,6 +67,9 @@ var loot: LootGen:
 ## Saved, so nothing stolen is ever lost: going to the nest gives it back.
 var nests: Dictionary[String, Dictionary] = {}
 
+## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
+var sections := SectionState.new()
+
 ## Which glow crystals are run down (not saved: all are full on load).
 var glow := GlowCharge.new()
 

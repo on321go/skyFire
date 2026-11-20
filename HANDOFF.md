@@ -31,8 +31,37 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 4. Fuse costs | Done (2026-11-19), seen as two stills. **Joey has not played it** |
 | 5. Glow crystals | Done (2026-11-19), seen as two stills. **Joey was told to reset every game here (New game in the tuning panel, on each device) and play the pace; he has not reported back** |
 | 6. Loot in the panel | Done (2026-11-19), seen as one still. **Part 4A is built.** Joey reset every game after step 5 ("each game was reset"); his verdict on the pace is awaited |
-| 7. Drone concept sheet (part 4B) | Sheet made (2026-11-19): `tools/drone_concepts.gd` writes `debug_out/drone_concepts.png`. **Waiting for Joey to pick a look** |
-| 8. Section state and save version 3 | Next, once he has picked |
+| 7. Drone concept sheet (part 4B) | Done (2026-11-19). **Joey picked A, the Pod, bigger** |
+| 8. Section state and save version 3 | Done (2026-11-19), by tests. Nothing to see |
+| 9. Waking and the dock | **Next** |
+
+**Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
+make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
+you said. Beam look fine." The sheet has a fifth column, **A POD, BIGGER (13 x 12)**: that
+drawing is the drone to build at step 9 (it is only in `tools/drone_concepts.gd` so far).
+B, C and D are liked and unused. The beam stays as drawn. (The assistant had told him the
+first A was "about half his helmet"; on the sheet it is nearer the helmet's own size, and
+the bigger one is a little larger than the helmet.)
+
+**Step 8, section state and save version 3 (2026-11-19).**
+- `core/world/section_state.gd` (`SectionState`, pure; `Game.sections`): each buried
+  section is BURIED, DUG_OUT, IN_BEAM (with `rise`, tiles above where it lay), AT_BASE,
+  REPAIRED or ASSEMBLED; `advance()` moves exactly one stage forward, `assemble()` takes
+  all three from REPAIRED at once; `beacons` (cells). A section it has not heard of is
+  BURIED.
+- **Save version 3:** `sections` and `beacons` in `meta.json`. Version 2 migrates with
+  both empty; `Salvage._uncover` marks a section DUG_OUT when the tiles say so, so a loaded
+  milestone 3 game comes right by itself. `Save.wipe()` clears them. The `gen` fingerprint
+  is untouched: no save is reset.
+- **Nothing reads the state yet** beyond that one line in `Salvage`: lifting, the yard and
+  assembly are steps 9 to 12. The spec's `ship` and `yard` keys come with steps 16 and 24.
+- `tests/test_section_state.gd`; `tests/test_save_io.gd` (a version 2 fixture, a round trip).
+- **Not checked:** a real save written and read by the running game (a headless run with
+  `-- --save` wrote nothing on quit this time; the wiring in `autoload/save.gd` is three
+  lines beside the ship's parts, which do save).
+- **A stray file to deal with:** `drone_concepts.png` and its `.import` appeared in the
+  project's root when the sheet was sent to Joey in the chat. Not committed. Godot has
+  imported it as a texture; it should be deleted (the sheet lives in `debug_out/`).
 
 **Joey on the pace, after resetting every game (2026-11-19):** "Energy felt good. They did
 get the green laser in the first play through, actually most of their suit places were
