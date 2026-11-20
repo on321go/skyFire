@@ -98,6 +98,37 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
+**Joey's answers and a correction on the hulls (2026-11-20, with the two sheets attached,
+which he calls ship_concepts_v4 and ship_variants_v3: they are `debug_out/ship_concepts.png`
+and `ship_variants.png`). NOTHING HERE IS BUILT; it is the input to the part 4D spec.**
+- **A fabricator and a launch pad stay behind for good: yes.**
+- **A map when digging:** "We should have a map view like we do during flying, but when
+  digging. It should show the main anvil base at start, and the 3 parts you find that also
+  leave behind small generators. We may need to leave behind small generators when other
+  ship parts are found as well so the user can keep track of where things are on the
+  planet and orient themselves by these locations." So the beacons are **generators** in
+  his words, every lifted part leaves one, and the map (roadmap: milestone 5) is wanted now.
+- **A part shrinks at open sky:** "shrink at open sky works." The shaft dig stays.
+- **Placing in the fabricator:** "Lets have a button that toggles free place [or] snap to
+  grid. That way we can allow for customization." **This is custom ships** (the bible's
+  Shipyard, milestone 8) arriving in milestone 4: see the assistant's reply for what it
+  costs and the staging it proposed.
+- **The hulls, corrected. The assistant had it wrong** (it read the back thrusters as extra
+  push for a ship lifting on its belly). His words: "I envision A, B, C, G and H to be
+  drawn horizontal, as the nose of the ship is horizontal. So, we should change them to be
+  sitting on the other set of engines for takeoff. When flying the nose of those ships
+  will be pointing horizontal as currently drawn ... the need for the extra pair of
+  thrusters on the side is not really needed. Unless for planet hopping they can engage to
+  give the ship more lift at lower height. Or, we can just remove them, or add more to the
+  back when they are moved to a vertical position." And on the variants: "only the last
+  ship [O Pincer] is drawn horizontal and would need to be positioned vertical when taking
+  off." **So: A Dart, B Mule, C, G, H Longhaul and O Pincer stand on their tails on the
+  pad, nose up, on the thrusters at their backs, and fly nose-first like every other ship.
+  That is exactly the flight model as it is (one thrust, along the nose): no change to
+  it.** Their belly bells are the "extra" ones: to remove, or keep for a later low-altitude
+  lift. M Bastion Raider is vertical as drawn (fork up, bells underneath); its three
+  thrusters on the side are the same kind of extra.
+
 **Joey flew his built ship (2026-11-20):** "I had 2 green mods on the anvil and it flew
 fine for a starter ship. It is about the same as the toy at 1200 so its fine. The scale
 should be good as we mod. We can continue." So the dig, BUILD, LAUNCH, fly round trip
