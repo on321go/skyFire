@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 8 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 9 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -103,9 +103,32 @@ everything to go ok. I think we need to go over parts and ship construction a li
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
-and awaits his word. Next: 4D-4, free placing: step 9, `ShipPlan`** (the model, the three
-rules, footprint, slots, and a proposal for how a custom ship's flight numbers scale:
-`docs/tech-spec-m4d.md` section 6). **Joey accepted the v5 sheets (2026-11-20): "These look
+and accepted; step 9, `ShipPlan`, is built. Next: step 10, a ship from a plan** (its
+picture from `HullBuilder` on the merged spec, its tiles and TileSet source rebuilt at
+BUILD, its footprint on the pad, its `HullDef` in place of `anvil.tres`, its picture in
+the launch toy; the plan saved; check: an odd Anvil built by script stands on the pad and
+flies in the smoke test: `docs/tech-spec-m4d.md` section 6). Step 10 is the hard one:
+today the ship's art, footprint and tiles are built once at start-up for the Anvil
+(`ArtProvider._build_wrecks`, `Drones._ship_rect`, `Structures.ship_cell`), and
+`Game.ship` is a `Ship` on `anvil.tres`.
+
+**4D step 9, `ShipPlan` (2026-11-20). Joey on the scaling table: "I think your
+recommendation is a good start with the table."** `core/ship/ship_plan.gd` (pure):
+parts, each a spec, a grid cell and a flip; `ShipPlan.anvil()` is the crashed ship as
+built. `problems()` gives what is wrong in the player's words (KEEP EVERY PART INSIDE THE
+GRID, TWO PARTS ARE IN THE SAME PLACE, EVERY PART MUST TOUCH ANOTHER, THE SHIP NEEDS A
+CABIN, THE SHIP NEEDS ENGINES, NOTHING CAN BE UNDER AN ENGINE); `ok()`. `rows()` is the
+merged hull for `HullBuilder` and `ShipSpecs.footprint`; `hull_def()` the numbers (the
+table: 500 thrust and an engine slot a bell; mass 10 and fuel 24 for 28 cells, in
+proportion; an open slot for every 5 cells, rounded up; turning 6.0 and spin 2.5 over the
+square root of size). A flipped part's rows are mirrored with their wedges. The base's
+spec is marked `"cabin": true`. `to_data` / `load_data(data, library)`.
+`tests/test_ship_plan.gd`: the Anvil's plan is the Anvil cell for cell and number for
+number; a ship of twice the cells and five bells; each rule broken in turn; corners do
+not join; two joined pairs are not one ship; flip; round trip. **Nothing in the game
+uses it yet and nothing is saved.** Not done here: a plan's shapes and features (fins,
+windows) placed and mirrored for the picture; that is step 10.
+ **Joey accepted the v5 sheets (2026-11-20): "These look
 awesome. The blemishes and all work great."** So the Mule's stray loop, the doors up a
 side, the lost antennas and the split canopies stay as drawn. He did not say to go on:
 the scaling proposal for step 9 was put to him and waits for his answer.

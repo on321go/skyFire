@@ -13,9 +13,10 @@ static func anvil() -> Dictionary:
 ## The crashed Anvil cut along cell seams into four hull sections (cut B, Joey 2026-11-13).
 ## The base stays at spawn; the nose, cargo and engines are buried (core/world/structures.gd).
 ## The right fin stays on the cabin wall it is welded to; the left fin goes with the cargo.
+## "cabin": a ship must have one such part (ShipPlan's rule 2).
 static func anvil_sections() -> Array[Dictionary]:
 	return [
-		{"id": &"base", "name": "BASE", "rows": ["##W#", "D#CC"],
+		{"id": &"base", "name": "BASE", "cabin": true, "rows": ["##W#", "D#CC"],
 			"shapes": [ShipParts.place(ShipParts.DELTA, Vector2(4.0, 0.0), 1.0, 0, true)]},
 		{"id": &"nose", "name": "NOSE", "rows": [".1AA2.", "1####2"],
 			"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]},
