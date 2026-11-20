@@ -15,7 +15,7 @@ steps are section 9). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its bu
 that. Lets just put it in the plan"): **4A pace** (steps 1 to 6), **4B drones and the
 first ship** (7 to 12), **4C modules and the Constructor** (13 to 18), **4D sites** (19 to
 24, outline only: it gets its own short spec). **Agreed by Joey 2026-11-19 with all nine
-decisions of its section 11 as recommended** (his words are quoted there). **Part 4A is being built; the step table is below.** Two things to carry:
+decisions of its section 11 as recommended** (his words are quoted there). **Part 4A (steps 1 to 6) is built; part 4B starts at step 7, in a new conversation.** Before it, ask Joey how the pace played on the reset games. Two things to carry:
 - **Tell him before step 5 and before step 20**: each needs every game reset ("reset is
   fine, just let me know at that point").
 - **His fusing answer was "10 grey, equal 1 green, 20 green equal 1 blue".** It does not
@@ -30,7 +30,28 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 3. The gate and orange | Done (2026-11-19), by tests and the census only. **Not seen on screen, not played** |
 | 4. Fuse costs | Done (2026-11-19), seen as two stills. **Joey has not played it** |
 | 5. Glow crystals | Done (2026-11-19), seen as two stills. **Joey was told to reset every game here (New game in the tuning panel, on each device) and play the pace; he has not reported back** |
-| 6. Loot in the panel | **Next** |
+| 6. Loot in the panel | Done (2026-11-19), seen as one still. **Part 4A is built.** Joey reset every game after step 5 ("each game was reset"); his verdict on the pace is awaited |
+| 7. Drone concept sheet (part 4B) | **Next, in a new conversation** |
+
+**Step 6, loot rates in the tuning panel (2026-11-19).**
+- In the digging game the panel has a second row of buttons, **Tuning** and **Loot**
+  (`TuningPanel.pages`, `show_page(i)`). Loot edits `Game.loot_table`: the four rates,
+  `deep_from`, and each mix as five sliders (`mix_dirt[0]` to `[4]`: grey to orange, 0 to
+  100). Save, Reset and the white "changed" numbers work on the page showing; loot is
+  saved to `user://loot_override.json` (`Game.LOOT_OVERRIDE_PATH`) and applied at start-up
+  like the tunables. `Game.loot_table_defaults` is what Reset goes back to.
+- `TunableOverrides` now lists a `PackedInt32Array` as one whole number per entry
+  (`value()`, `put()`); the panel reads and writes through those.
+- The launch toy's panel is unchanged: handed its one `target`, it has no second row.
+- **A change takes effect at once** on undug ground everywhere (`LootGen` reads the same
+  table): a glint already on screen can change or vanish. No save is touched. An orange
+  weight raised here still comes out purple on the home planet (`PlanetDef.max_rarity`).
+- **Not built from the spec's line:** the MODULES page (step 15, when modules exist).
+- `tests/test_tunable_overrides.gd` (lists; a changed mix changes what is rolled).
+  `shot_surface.gd --panel=N`.
+- **Seen as one still:** the Loot page, both buttons, the first eleven sliders with their
+  numbers. **Not seen or tried:** a finger or mouse on it, Save and Reset by hand, the
+  page on a phone (the panel has never been judged on one).
 
 **Step 5, glow crystals run down (2026-11-19).**
 - `core/loot/glow_charge.gd` (`GlowCharge`, pure; `Game.glow`): a charge per crystal cell,

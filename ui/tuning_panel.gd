@@ -8,6 +8,9 @@ extends CanvasLayer
 ##   Reset:    back to the project's defaults, and forgets the saved changes.
 ##   New game: wipes the save slot and restarts the scene.
 ## The game keeps running behind it. A number shown in white differs from its default.
+## In the digging game a second row of buttons chooses what is being edited: TUNING (the
+## game's Tunables) or LOOT (the LootTable: how often the ground holds a part and how rare
+## it is; saved to its own file). Save and Reset act on the page that is showing.
 ## Colours are not listed. A few values are only read when the scene starts
 ## (astronaut_look, spawn_offset): use New game after changing them.
 
@@ -22,6 +25,9 @@ var override_path := OVERRIDE_PATH
 ## The third button. False: "New game" wipes the save slot and restarts the scene. True:
 ## "Restart" only restarts the scene (for values that are read when it starts).
 var restart_only: bool = false
+## The things this panel can edit, when there is more than one: { title, target, defaults,
+## path }. Filled in _ready for the digging game; a panel handed its `target` has one page.
+var pages: Array[Dictionary] = []
 const WIDTH_FRACTION := 0.5
 const FONT_SIZE := 8
 
@@ -30,6 +36,8 @@ var _sliders: Dictionary[String, Range] = {}
 var _checks: Dictionary[String, CheckBox] = {}
 var _values: Dictionary[String, Label] = {}
 var _touches: Dictionary[int, bool] = {}
+var _rows: VBoxContainer
+var _tabs: Array[Button] = []
 
 
 func _ready() -> void:
@@ -38,6 +46,9 @@ func _ready() -> void:
 	if target == null:
 		target = Game.t
 		defaults = Game.t_defaults
+		pages = [
+			{"title": "Tuning", "target": Game.t, "defaults": Game.t_defaults, "path": OVERRIDE_PATH},
+			{"title": "Loot", "target": Game.loot_table, "defaults": Game.loot_table_defaults, "path": Game.LOOT_OVERRIDE_PATH}]
 	_build()
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
@@ -101,6 +112,18 @@ func _build() -> void:
 		button.focus_mode = Control.FOCUS_NONE
 		button.pressed.connect(b[1])
 		buttons.add_child(button)
+	if pages.size() > 1:                         # what is being edited
+		var tabs := HBoxContainer.new()
+		column.add_child(tabs)
+		for i in pages.size():
+			var tab := Button.new()
+			tab.text = pages[i]["title"]
+			tab.toggle_mode = true
+			tab.button_pressed = i == 0
+			tab.focus_mode = Control.FOCUS_NONE
+			tab.pressed.connect(show_page.bind(i))
+			tabs.add_child(tab)
+			_tabs.append(tab)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -109,6 +132,31 @@ func _build() -> void:
 	rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	rows.add_theme_constant_override(&"separation", 0)
 	scroll.add_child(rows)
+	_rows = rows
+	_build_rows()
+
+
+## Shows another of `pages`: its numbers replace the rows.
+func show_page(i: int) -> void:
+	target = pages[i]["target"]
+	defaults = pages[i]["defaults"]
+	override_path = pages[i]["path"]
+	for n in _tabs.size():
+		_tabs[n].set_pressed_no_signal(n == i)
+	_build_rows()
+	_refresh()
+
+
+## A row for every number and switch of `target`, under its group's heading.
+func _build_rows() -> void:
+	var t := Game.t
+	var rows := _rows
+	for child in rows.get_children():
+		rows.remove_child(child)
+		child.queue_free()
+	_sliders.clear()
+	_checks.clear()
+	_values.clear()
 	var group := ""
 	for p in TunableOverrides.props(target):
 		var name: String = p["name"]
@@ -137,7 +185,11 @@ func _build() -> void:
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.focus_mode = Control.FOCUS_NONE
-		_set_range(slider, defaults.get(name), p["type"] == TYPE_INT)
+		if p.get("entry", false):                # one weight of a mix: 0 is allowed, and a 0 can be raised
+			slider.step = 1.0
+			slider.max_value = 100.0
+		else:
+			_set_range(slider, TunableOverrides.value(defaults, name), p["type"] == TYPE_INT)
 		slider.value_changed.connect(_on_changed.bind(name, group))
 		row.add_child(slider)
 		_sliders[name] = slider
@@ -173,22 +225,22 @@ func _set_range(slider: Range, default: float, whole: bool) -> void:
 ## Controls from the current values, without firing their change signals.
 func _refresh() -> void:
 	for name: String in _sliders:
-		_sliders[name].set_value_no_signal(target.get(name))
+		_sliders[name].set_value_no_signal(TunableOverrides.value(target, name))
 		_show_value(name)
 	for name: String in _checks:
 		_checks[name].set_pressed_no_signal(target.get(name))
 
 
 func _show_value(name: String) -> void:
-	var v: Variant = target.get(name)
+	var v: Variant = TunableOverrides.value(target, name)
 	var label := _values[name]
 	label.text = str(v) if v is int else String.num(v, 3)
-	label.add_theme_color_override(&"font_color", Game.t.color_astronaut if v != defaults.get(name) else Game.t.color_line)
+	label.add_theme_color_override(&"font_color", Game.t.color_astronaut if v != TunableOverrides.value(defaults, name) else Game.t.color_line)
 
 
 func _on_changed(value: Variant, name: String, group: String) -> void:
-	var is_whole := typeof(target.get(name)) == TYPE_INT
-	target.set(name, roundi(value) if is_whole else value)
+	var is_whole := typeof(TunableOverrides.value(target, name)) == TYPE_INT
+	TunableOverrides.put(target, name, roundi(value) if is_whole else value)
 	if _values.has(name):
 		_show_value(name)
 	if group == "Touch" or group == "Camera and scaling":      # these are laid out, not read every tick

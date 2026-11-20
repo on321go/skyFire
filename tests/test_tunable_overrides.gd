@@ -63,3 +63,37 @@ func test_bad_values_are_skipped() -> void:
 	var before := t.run_speed
 	eq(TunableOverrides.apply(t, {"run_speed": "fast", "no_such_number": 3.0, "haptics": 1.0}), 0, "wrong kinds and unknown names")
 	near(t.run_speed, before, 0.0001, "run_speed untouched")
+
+
+## The loot rates: a list of whole numbers is one number per entry.
+func test_loot_table_lists() -> void:
+	var defaults := LootTable.new()
+	var t := LootTable.new()
+	var names: Array[String] = []
+	for p in TunableOverrides.props(t):
+		names.append(p["name"])
+		eq(p["type"], TYPE_INT, "%s is a whole number" % p["name"])
+	check(names.has("one_in_dirt") and names.has("deep_from"), "the rates are listed")
+	check(names.has("mix_dirt[0]") and names.has("mix_deep[4]") and not names.has("mix_deep[5]"), "and each mix as five entries")
+	eq(TunableOverrides.value(t, "mix_rock[1]"), defaults.mix_rock[1], "an entry reads its own number")
+	TunableOverrides.put(t, "mix_rock[3]", 9)
+	TunableOverrides.put(t, "one_in_hard", 50)
+	eq(t.mix_rock[3], 9, "an entry is written")
+	eq(defaults.mix_rock[3], LootTable.new().mix_rock[3], "and the defaults' own list is not touched")
+	eq(TunableOverrides.diff(t, defaults), {"mix_rock[3]": 9, "one_in_hard": 50}, "two changes")
+	var back := LootTable.new()
+	eq(TunableOverrides.apply(back, {"mix_rock[3]": 9.0, "one_in_hard": 50.0, "mix_rock[9]": 1.0}), 2, "applied from a file; an entry that does not exist is skipped")
+	eq(back.mix_rock[3], 9, "the entry arrived")
+	TunableOverrides.copy(back, defaults)
+	eq(TunableOverrides.diff(back, defaults), {}, "copy resets the lists too")
+	# and the change is what the ground rolls from
+	var all_purple := LootTable.new()
+	for i in 5:
+		TunableOverrides.put(all_purple, "mix_dirt[%d]" % i, 100 if i == Rarity.EPIC else 0)
+	var found := 0
+	for i in 20000:
+		var item := LootGen.roll(all_purple, 1, Vector2i(i % 1216, i / 1216), WorldGen.Tile.DIRT)
+		if item != null:
+			found += 1
+			eq(item.rarity, Rarity.EPIC, "a changed mix changes what is rolled")
+	check(found > 20, "the sample held parts (%d)" % found)

@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -20,6 +20,7 @@ var _want := -1
 var _drops := 1
 var _walk := false
 var _hub := false
+var _panel := -1                 # --panel=N: open the tuning panel at tick 60 on page N (0 tuning, 1 loot)
 var _energy := -1.0              # --energy=E: his suit energy is set to E at tick 60 (with --cell beside glow crystals, he drains them)
 var _store := Vector2i(-1, -1)   # --store=K,R with --hub: select kind K (index into Item.TYPES) of rarity R in the ship's store, holding 12 of it
 var _wear_type := &""            # --wear=TYPE:R: wear a part of that type and rarity
@@ -55,6 +56,8 @@ func _initialize() -> void:
 			_store = Vector2i(a.get_slice("=", 1).get_slice(",", 0).to_int(), a.get_slice("=", 1).get_slice(",", 1).to_int())
 		if a.begins_with("--energy="):
 			_energy = a.get_slice("=", 1).to_float()
+		if a.begins_with("--panel="):
+			_panel = a.get_slice("=", 1).to_int()
 		if a == "--hub":
 			_hub = true
 		if a == "--walk":
@@ -90,6 +93,10 @@ func _physics_process(_d: float) -> bool:
 	inp.interact_pressed = _tick == _scan
 	if _energy >= 0.0 and _tick == 60:
 		a.call("set_energy", _energy)
+	if _panel >= 0 and _tick == 60:
+		_surf.get_node("TuningPanel").call("_toggle")
+		if _panel > 0:
+			_surf.get_node("TuningPanel").call("show_page", _panel)
 	if _hub and _tick == 60:
 		var pack: Pack = a.get("pack")
 		var suit: Suit = a.get("suit")
