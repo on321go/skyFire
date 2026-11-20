@@ -31,7 +31,28 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 4. Fuse costs | Done (2026-11-19), seen as two stills. **Joey has not played it** |
 | 5. Glow crystals | Done (2026-11-19), seen as two stills. **Joey was told to reset every game here (New game in the tuning panel, on each device) and play the pace; he has not reported back** |
 | 6. Loot in the panel | Done (2026-11-19), seen as one still. **Part 4A is built.** Joey reset every game after step 5 ("each game was reset"); his verdict on the pace is awaited |
-| 7. Drone concept sheet (part 4B) | **Next, in a new conversation** |
+| 7. Drone concept sheet (part 4B) | Sheet made (2026-11-19): `tools/drone_concepts.gd` writes `debug_out/drone_concepts.png`. **Waiting for Joey to pick a look** |
+| 8. Section state and save version 3 | Next, once he has picked |
+
+**Joey on the pace, after resetting every game (2026-11-19):** "Energy felt good. They did
+get the green laser in the first play through, actually most of their suit places were
+green within the first play through, but that felt ok. We might need to adjust later, but
+for now it feels good, and as we start adding space ship upgrades and parts there will be
+more to do and collect. Crystal recharge also felt ok." **So part 4A is accepted as built;
+do not retune.** Not yet reported: whether anyone has found the blue laser's cave, the
+purple boxes round purple parts, fusing at 10 / 20 / 30. He chose to carry on with 4B in
+the same conversation.
+
+**Step 7, the drone concept sheet (2026-11-19).** Four looks in the blueprint's two
+colours, each beside the astronaut at the game's scale, three times enlarged, and at
+work: two holding the cargo section in levitation beams (a cone with a dotted bright
+heart) under a rock roof, one with its lamp (a dashed bright ray) on the tile to dig,
+which is drawn bright-edged with a bright checker. **A POD** (9 x 8, round, one big eye),
+**B SAUCER** (11 x 7, flat with a dome), **C LANTERN** (7 x 11, tall, a lamp with a hook),
+**D TWIN** (13 x 7, two hover rings). **Seen by the assistant:** all four read at three
+times; at the game's scale they are very small beside the astronaut (about half his
+helmet) and A and C read best there; the lit tile is unmistakable; the beam cone is
+faint. Drawings only: nothing moves and none of it is in the game.
 
 **Step 6, loot rates in the tuning panel (2026-11-19).**
 - In the digging game the panel has a second row of buttons, **Tuning** and **Loot**
