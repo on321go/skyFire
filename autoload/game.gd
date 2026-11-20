@@ -107,6 +107,11 @@ func pad_plan() -> ShipPlan:
 ## gets its place in the Anvil (or goes back to the list if it has none). A standing ship
 ## with no plan is the Anvil.
 func reconcile_plan() -> void:
+	var unknown: Array[StringName] = []              # parts of a test kit that is no more
+	for id in fabricator.ids():
+		if not ShipSpecs.library().has(id):
+			unknown.append(id)
+	fabricator.release(unknown)
 	if ship_assembled():
 		fabricator.ship_built = true
 		if plan.parts.is_empty():

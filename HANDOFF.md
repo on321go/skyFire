@@ -104,11 +104,63 @@ everything to go ok. I think we need to go over parts and ship construction a li
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
 and accepted; piece 4D-4 (steps 9 to 11: `ShipPlan`, a ship from a plan, SNAP / FREE and
-FLIP) is built. **Its check is Joey building a ship of his own shape: not done yet. Ask
-him how it went before anything else.** Next after that: 4D-5, the sites, starting with
+FLIP) is built, **and was reworked after Joey's first try at building (below): ask him
+how the second kit and the new screen play before anything else, and get his answers to
+the three open points there.** Next after that: 4D-5, the sites, starting with
 step 12, which **changes the world's structures and resets every save: tell Joey before
 it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
 check the engine bells and legs in a test again, but I havent noticed").
+
+**Joey built ships with step 11 (2026-11-20) and it was not fun. His words, in full
+where they decide something:** "this was pretty hard to make a ship and really suffered
+on the fun level. First the parts on the anvil are made in such a way that its almost
+impossible to build another ship with them. The base and Cargo piece both had wings
+attached and base being an extra interior area only made for a very strange looking mid
+section that didn't go with any other nose. I also had 2 smaller wings and a booster
+that looked cool, but couldn't match up with anything unless I overlapped them which
+wasn't available. It just became an [im]possible game of tetris that was un-win-able.
+Also, once a part was placed on the grid, to remove it, I had to select it, move it to
+the edge not connected to anything, then select a new part. That sucked. Why not just
+have a remove option? Or allow me to press it again to remove it which worked well when
+it wasn't attached? ... I also got a message once saying I couldn't build because I had
+no cabin (i believe) but I had a nose and cargo area. ... I think we need to remove
+wings from hulls, and make hulls 1, 2 or 3 stacks long. SO, you can make a ship as wide
+or slim as you want. I dont think the grid is high enough either. Using the boosters at
+the back of the ship became impossible with the nose I chose because they were so long.
+... If we are keeping wings attached to interior pieces we need them to be stackable,
+on top of other interior pieces so they work better." He said he was attaching a
+picture of the parts; none arrived.
+
+**What was changed for it, the same hour (committed; nobody has used it):**
+- **Test kit, version 2** (`ShipSpecs.test_parts()`, 25 parts; the first eight are gone
+  and a save that holds them drops them on load). Its rules: nothing is drawn outside a
+  part's own cells but an engine's bell (tested: no `shapes`, and each picture is no
+  bigger than its cells); every part is one, two or three cells wide; wings, fins and
+  boosters are parts of their own for the sides (FLIP for the right). NOSE 1, 2, 3 (each
+  a cabin); HULL 1, 2, 3 (two of each), CABIN 2, CARGO 2, CARGO 3, FUEL TANK 2, all two
+  cells tall; ENGINE 1 (two), 2, 3, one cell tall with a bell a cell; FIN, WING, BIG WING,
+  BOOSTER (two of each). **"1, 2 or 3 stacks long" was read as one, two or three cells
+  wide; he has not confirmed that reading.**
+- **The grid is 14 x 16** (`ShipPlan.GRID`; 12 px a cell on the screen; `SNAP_AT` (4, 5)).
+- **A nose is a cabin:** the Anvil's nose is marked `cabin` as well as its base, and the
+  message reads THE SHIP NEEDS A NOSE OR CABIN WITH A WINDOW.
+- **The screen in FREE:** a part cannot be put down over another or off the grid (NO
+  ROOM THERE: TRY ANOTHER SQUARE, and it stays in hand); tap a part on the blueprint to
+  choose it, tap an empty square and it moves there, tap it again or press **REMOVE** and
+  it is back among the parts; FLIP refuses if the mirrored part would not fit. The parts
+  on the right are **tiles with a small diagram of each part's cells** (seven across),
+  not rows of words; the chosen part's name and state are written under the grid.
+- **A build takes eight seconds at most** however many parts (`BUILD_MOST_S`).
+- `tools/smoke.gd` builds a ship of the kit by taps (a three-wide nose, hull, cargo bay
+  and engines, a big wing and a booster each side: 5 engine slots, 2,500 thrust), and
+  checks a refused put-down, a move and a second-tap remove on the way.
+- **Seen as stills** (`debug_out/free_1`, `free_2`, `free_4`, `fabricator_screen_1`).
+- **Not done, and his to decide:** (1) **overlapping parts** is still not allowed: the
+  kit is meant to make it unnecessary; (2) **the crashed Anvil's own four sections still
+  have their fins and odd shapes**, so they still build nothing but the Anvil well.
+  Re-cutting them (plain three-wide pieces, the fins as parts of their own to find)
+  changes the world's structures and resets every save, like step 12; proposed to him as
+  part of that reset. (3) Dragging instead of two taps.
 
 **Joey on Give parts (2026-11-20): "I never got any new parts beyond the anvil parts ...
 no matter how many times I added parts I only got anvil parts to select."** He had

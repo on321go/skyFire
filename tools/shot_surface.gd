@@ -175,10 +175,10 @@ func _physics_process(_d: float) -> bool:
 		_surf.get_node("Drones").call("debug_give_parts")
 		_surf.get_node("Drones").call("_wake", false)
 		free_screen.call("set_free", true)
-		var steps: Array = [[&"cockpit", Vector2i(7, 3), false], [&"tank", Vector2i(7, 5), false], [&"block", Vector2i(6, 6), false],
-			[&"wing", Vector2i(5, 5), false], [&"wing2", Vector2i(8, 5), true], [&"spire", Vector2i(7, 1), false]]
+		var steps: Array = [[&"nose3", Vector2i(6, 4), false], [&"hull3", Vector2i(6, 6), false], [&"cargo3", Vector2i(6, 8), false], [&"bigwing", Vector2i(4, 7), false],
+			[&"engine3", Vector2i(6, 9), false], [&"bigwingb", Vector2i(9, 7), true], [&"booster", Vector2i(2, 8), false], [&"boosterb", Vector2i(10, 8), false]]
 		if _fab == 8:                                # part way: no engines yet, a wing in hand over where it will go
-			steps.resize(2)
+			steps.resize(4)
 		for step: Array in steps:
 			free_screen.call("tap", step[0])
 			if step[2]:
@@ -186,9 +186,9 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("tap_cell", step[1])
 		if _fab == 8:
 			free_screen.call("toggle")
-			free_screen.call("tap", &"wing2")
+			free_screen.call("tap", &"bigwingb")
 			free_screen.call("flip")
-			free_screen.set("_hover", Vector2i(8, 5))
+			free_screen.set("_hover", Vector2i(9, 7))
 		elif _fab == 10:
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):

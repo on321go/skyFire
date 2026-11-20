@@ -69,6 +69,7 @@ const GENERATOR_DROP_ROWS := 24   # a generator stands on the first floor within
 const LEG_ROWS := 8               # its feet reach this far down to ground that has been dug from under it
 const BEAM_SPREAD_PX := 9.0
 const BUILD_STEP_S := 1.5         # a section drawn in by the beams
+const BUILD_MOST_S := 8.0         # a ship of many parts is drawn faster, a part: the whole build takes no longer than this
 const BASE_LIFT_S := 0.8          # the standing base lifted to its place in the ship, the first time
 const BUILD_WORKERS := 2
 const BUILD_OUT_PX := 12.0        # a building drone hangs this far out from the section's side ...
@@ -532,7 +533,7 @@ func _start_build() -> void:
 		step.id = id
 		step.from_s = at
 		step.lift = lifted and id == &"base"
-		step.length_s = BASE_LIFT_S if step.lift else BUILD_STEP_S
+		step.length_s = BASE_LIFT_S if step.lift else minf(BUILD_STEP_S, BUILD_MOST_S / order.size())
 		at += step.length_s
 		_build.append(step)
 	for i in list.size():

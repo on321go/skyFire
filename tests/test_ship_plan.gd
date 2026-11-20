@@ -78,7 +78,9 @@ func test_one_piece() -> void:
 func test_cabin_and_engines() -> void:
 	var plan := ShipPlan.anvil()
 	plan.remove(&"base")
-	check(plan.problems().has(ShipPlan.NO_CABIN), "no cabin without the base")
+	check(not plan.problems().has(ShipPlan.NO_CABIN), "the nose has a window: it is a cabin too")
+	plan.remove(&"nose")
+	check(plan.problems().has(ShipPlan.NO_CABIN), "no cabin without the base or the nose")
 	check(not plan.remove(&"base"), "it was only there once")
 	plan = ShipPlan.anvil()
 	plan.remove(&"engines")
@@ -214,23 +216,44 @@ func test_the_test_parts() -> void:
 		for row: String in spec["rows"]:
 			eq(row.length(), width, "%s: every row is as wide as the first" % spec["id"])
 		check(HullBuilder.build(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_width() > 0, "%s can be drawn" % spec["id"])
-	# a ship of test parts alone: a cockpit on a tank on an engine block, a booster each side, one of them flipped
+	# what you see is what it fills: no picture reaches past its own cells, but for a bell underneath
+	for spec in ShipSpecs.test_parts():
+		var size := Vector2i(String(spec["rows"][0]).length(), (spec["rows"] as Array).size()) * HullBuilder.CELL
+		var picture := HullBuilder.build(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_size()
+		var bells := 0
+		for row: String in spec["rows"]:
+			bells += row.count("E")
+		check(picture.x <= size.x + 2 * HullBuilder.PAD, "%s is no wider than its cells (%d px for %d)" % [spec["id"], picture.x, size.x])
+		check(picture.y <= size.y + 2 * HullBuilder.PAD + (28 if bells > 0 else 0), "%s is no taller than its cells and its bell (%d px for %d)" % [spec["id"], picture.y, size.y])
+		check(not spec.has("shapes"), "%s has no shape hanging off it" % spec["id"])
+	# a ship of the kit alone: a nose on a hull on a cargo bay on three engines, a big wing and a booster each side
 	var lib := ShipSpecs.library()
 	var plan := ShipPlan.new()
-	plan.add(lib[&"cockpit"], Vector2i(5, 1))
-	plan.add(lib[&"tank"], Vector2i(6, 3))
-	plan.add(lib[&"block"], Vector2i(5, 6))
-	plan.add(lib[&"booster"], Vector2i(8, 3), true)
-	plan.add(lib[&"booster2"], Vector2i(5, 3))
-	eq(plan.problems(), PackedStringArray([ShipPlan.BLOCKED]), "a booster over the engine block's bell is refused: %s" % plan.problems())
-	plan.find(&"booster").at = Vector2i(10, 3)
-	plan.find(&"booster2").at = Vector2i(3, 3)
-	eq(plan.problems(), PackedStringArray([ShipPlan.APART]), "moved out, the boosters touch nothing and the block hangs loose: %s" % plan.problems())
-	plan.remove(&"booster")
-	plan.remove(&"booster2")
-	plan.find(&"block").at = Vector2i(5, 5)
-	check(plan.ok(), "the cockpit, the tank and the engine block alone are a ship: %s" % plan.problems())
+	plan.add(lib[&"nose3"], Vector2i(5, 3))
+	plan.add(lib[&"hull3"], Vector2i(5, 5))
+	plan.add(lib[&"cargo3"], Vector2i(5, 7))
+	plan.add(lib[&"engine3"], Vector2i(5, 9))
+	check(plan.ok(), "a nose, a hull, a cargo bay and engines, all three wide, are a ship: %s" % plan.problems())
+	plan.add(lib[&"bigwing"], Vector2i(3, 6))
+	plan.add(lib[&"bigwingb"], Vector2i(8, 6), true)
+	plan.add(lib[&"booster"], Vector2i(2, 7))
+	plan.add(lib[&"boosterb"], Vector2i(10, 7))
+	check(plan.ok(), "with a wing and a booster each side: %s" % plan.problems())
+	eq(plan.bounds(), Rect2i(2, 3, 9, 7), "nine cells wide, seven tall")
 	var def := plan.hull_def()
-	eq(def.engine_slots, 2, "two bells")
-	near(def.fuel, 24.0 * 8.0 / 28.0 + 20.0 + 24.0 * 3.0 / 28.0, 0.001, "the tank's own fuel, and the others' by their size")
-	check(ShipSpecs.footprint(plan.spec())["size"] == Vector2i(8, 10), "four cells wide, five tall, in tiles")
+	eq(def.engine_slots, 5, "three bells and a booster each side")
+	near(def.thrust, 2500.0, 0.001, "500 a bell")
+	# a slim one from the same kit: one cell wide
+	var slim := ShipPlan.new()
+	slim.add(lib[&"nose1"], Vector2i(6, 2))
+	slim.add(lib[&"hull1"], Vector2i(6, 3))
+	slim.add(lib[&"hull1b"], Vector2i(6, 5))
+	slim.add(lib[&"engine1"], Vector2i(6, 7))
+	check(slim.ok(), "one cell wide is a ship too: %s" % slim.problems())
+	eq(slim.bounds().size, Vector2i(1, 6), "a needle")
+	# the Anvil's nose is a cabin now: a nose and engines need no base
+	var bare := ShipPlan.new()
+	for section in ShipSpecs.anvil_sections():
+		if section["id"] == &"nose" or section["id"] == &"engines":
+			bare.add(section, Vector2i(4, 5 if section["id"] == &"nose" else 7))
+	check(bare.ok(), "the Anvil's nose on its engines may be built: %s" % bare.problems())

@@ -7,7 +7,7 @@ class_name ShipPlan extends RefCounted
 ## What may be built (problems(): empty means it may; the words are shown to the player):
 ##   every part inside the grid, and no two parts in the same cell;
 ##   1. every part joined to the rest along an edge (the ship is one piece);
-##   2. a cabin (a part whose spec says "cabin": the Anvil's base, a pod's);
+##   2. a cabin: a part with a window to fly from (its spec says "cabin": a nose, a cabin);
 ##   3. engines (cells with a bell, 'E'), and nothing in the column under any of them.
 ##
 ## What follows from a plan: its merged rows (for HullBuilder and the footprint), and its
@@ -24,8 +24,8 @@ class_name ShipPlan extends RefCounted
 ## Turning is the one number that is not a sum: it falls with the square root of the
 ## ship's mass.
 
-const GRID := Vector2i(14, 10)        # hull cells: FabricatorSite.GRID_TILES in cells
-const SNAP_AT := Vector2i(4, 2)       # where SNAP puts the Anvil's top-left: the middle of the grid
+const GRID := Vector2i(14, 16)        # hull cells: FabricatorSite.GRID_TILES in cells. It was 10 tall until Joey built on it (2026-11-20: "I dont think the grid is high enough")
+const SNAP_AT := Vector2i(4, 5)       # where SNAP puts the Anvil's top-left: the middle of the grid
 const REF_CELLS := 28.0               # the Anvil: 28 hull cells ...
 const REF_MASS := 10.0                # ... weigh this ...
 const REF_FUEL := 24.0                # ... carry this ...
@@ -37,7 +37,7 @@ const CELLS_PER_SLOT := 5.0
 const OUTSIDE := "KEEP EVERY PART INSIDE THE GRID"
 const OVERLAP := "TWO PARTS ARE IN THE SAME PLACE"
 const APART := "EVERY PART MUST TOUCH ANOTHER"
-const NO_CABIN := "THE SHIP NEEDS A CABIN"
+const NO_CABIN := "THE SHIP NEEDS A NOSE OR CABIN WITH A WINDOW"
 const NO_ENGINES := "THE SHIP NEEDS ENGINES"
 const BLOCKED := "NOTHING CAN BE UNDER AN ENGINE"
 

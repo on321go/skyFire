@@ -13,12 +13,14 @@ static func anvil() -> Dictionary:
 ## The crashed Anvil cut along cell seams into four hull sections (cut B, Joey 2026-11-13).
 ## The base stays at spawn; the nose, cargo and engines are buried (core/world/structures.gd).
 ## The right fin stays on the cabin wall it is welded to; the left fin goes with the cargo.
-## "cabin": a ship must have one such part (ShipPlan's rule 2).
+## "cabin": a ship must have one such part (ShipPlan's rule 2): one with a window to fly
+## from. The nose counts as well as the base (Joey, 2026-11-20: refused "because I had no
+## cabin ... but I had a nose and cargo area").
 static func anvil_sections() -> Array[Dictionary]:
 	return [
 		{"id": &"base", "name": "BASE", "cabin": true, "rows": ["##W#", "D#CC"],
 			"shapes": [ShipParts.place(ShipParts.DELTA, Vector2(4.0, 0.0), 1.0, 0, true)]},
-		{"id": &"nose", "name": "NOSE", "rows": [".1AA2.", "1####2"],
+		{"id": &"nose", "name": "NOSE", "cabin": true, "rows": [".1AA2.", "1####2"],
 			"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]},
 		{"id": &"cargo", "name": "CARGO", "rows": ["#S", "#S"],
 			"shapes": [ShipParts.place(ShipParts.DELTA, Vector2(0.0, 0.0))]},
@@ -100,22 +102,50 @@ static func _turn_flat(flat: Array, cols: int) -> Array:
 	return out
 
 
-## A test set of parts for free placing (Joey, 2026-11-20: "test some parts and build a
-## ship without going to find parts"), handed out by the tuning panel's Give parts until
-## the buried sites bring real ones. They cost nothing to repair. Each is a part like any
-## other: its numbers come from its shape (ShipPlan.Part.stats) unless "stats" says more.
+## A test kit of parts for free placing, handed out by the tuning panel's Give parts until
+## the buried sites bring real ones. Version 2, after Joey built with the first (2026-11-20:
+## "an impossible game of tetris"; "remove wings from hulls, and make hulls 1, 2 or 3
+## stacks long. SO, you can make a ship as wide or slim as you want"). Its rules:
+##   - **what you see is what it fills:** nothing is drawn outside a part's own cells but
+##     the bell under an engine. No fins or spires hanging over the neighbours' squares.
+##   - **everything is one, two or three cells wide**, so any nose sits on any body of its
+##     width and bodies stack to any height: slim, wide, or stepped.
+##   - **wings, fins and boosters are parts of their own**, for the sides.
+## Each is a part like any other: its numbers come from its shape (ShipPlan.Part.stats)
+## unless "stats" says more. "cabin": it has a window to fly from (ShipPlan's rule 2).
+## Several of a kind have ids of their own (hull2, hull2b): a part is one thing.
 static func test_parts() -> Array[Dictionary]:
-	var P := ShipParts
-	var top := Vector2(2.0, 0.25)
-	return [
-		{"id": &"booster", "name": "BOOSTER", "rows": ["2", "#", "E"]},
-		{"id": &"booster2", "name": "BOOSTER 2", "rows": ["2", "#", "E"]},
-		{"id": &"block", "name": "ENGINE BLOCK", "rows": ["E#E"]},
-		{"id": &"tank", "name": "FUEL TANK", "rows": ["SS", "SS"], "stats": {"fuel": 20.0}},
-		{"id": &"spire", "name": "SPIRE", "rows": ["1##2"], "shapes": [P.place(P.SPIRE, top, 0.62)], "features": P.spire_windows(top, 0.62, 0, false)},
-		{"id": &"wing", "name": "WING", "rows": ["#", "#"], "shapes": [P.place(P.DELTA, Vector2(0.0, 0.0), 0.66)]},
-		{"id": &"wing2", "name": "WING 2", "rows": ["#", "#"], "shapes": [P.place(P.DELTA, Vector2(0.0, 0.0), 0.66)]},
-		{"id": &"cockpit", "name": "COCKPIT", "cabin": true, "rows": ["1CC2", "#D##"]}]
+	var kinds: Array[Dictionary] = [
+		# noses, each with its canopy
+		{"id": &"nose1", "name": "NOSE 1", "cabin": true, "rows": ["C"]},
+		{"id": &"nose2", "name": "NOSE 2", "cabin": true, "rows": ["12", "CC"]},
+		{"id": &"nose3", "name": "NOSE 3", "cabin": true, "rows": ["1#2", "CCC"]},
+		# bodies: two cells tall, one to three wide
+		{"id": &"hull1", "name": "HULL 1", "rows": ["#", "#"], "count": 2},
+		{"id": &"hull2", "name": "HULL 2", "rows": ["W#", "##"], "count": 2},
+		{"id": &"hull3", "name": "HULL 3", "rows": ["#W#", "###"], "count": 2},
+		{"id": &"cabin2", "name": "CABIN 2", "cabin": true, "rows": ["W#", "D#"]},
+		{"id": &"cargo2", "name": "CARGO 2", "rows": ["SS", "SS"]},
+		{"id": &"cargo3", "name": "CARGO 3", "rows": ["SSS", "SSS"]},
+		{"id": &"tank2", "name": "FUEL TANK 2", "rows": ["TT", "##"], "stats": {"fuel": 20.0}},
+		# engines: one cell tall, a bell under every cell
+		{"id": &"engine1", "name": "ENGINE 1", "rows": ["E"], "count": 2},
+		{"id": &"engine2", "name": "ENGINE 2", "rows": ["EE"]},
+		{"id": &"engine3", "name": "ENGINE 3", "rows": ["EEE"]},
+		# for the sides: drawn for the left, FLIP for the right
+		{"id": &"fin", "name": "FIN", "rows": ["1"], "count": 2},
+		{"id": &"wing", "name": "WING", "rows": ["1", "#"], "count": 2},
+		{"id": &"bigwing", "name": "BIG WING", "rows": [".1", "1#", "##"], "count": 2},
+		{"id": &"booster", "name": "BOOSTER", "rows": ["T", "#", "E"], "count": 2}]
+	var out: Array[Dictionary] = []
+	for kind in kinds:
+		for n in int(kind.get("count", 1)):
+			var part := kind.duplicate()
+			part.erase("count")
+			if n > 0:
+				part["id"] = StringName("%s%s" % [kind["id"], "bcdef"[n - 1]])
+			out.append(part)
+	return out
 
 
 ## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).

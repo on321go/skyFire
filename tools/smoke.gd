@@ -200,22 +200,34 @@ func _physics_process(_delta: float) -> bool:
 					_bad += 1
 				# Free placing (M4D step 11): the tower is taken apart, the tester's short cut hands over the
 				# test parts, the Anvil's parts come off the blueprint, and a ship is put together from
-				# test parts alone on the screen, tap by tap: a spire on a cockpit on a tank on an engine
-				# block, a wing each side, one of them flipped.
+				# test parts alone on the screen, tap by tap: a nose on a hull on a cargo bay on three
+				# engines, a big wing and a booster each side, one wing flipped.
 				var free_screen := _surf.get_node("Fabricator")
 				free_screen.call("take_apart")
 				_surf.get_node("Drones").call("debug_give_parts")
 				free_screen.call("set_free", true)
 				for id: StringName in [&"nose", &"cargo", &"base", &"engines"]:
 					free_screen.call("lift", id)
-				for step: Array in [[&"cockpit", Vector2i(7, 3), false], [&"tank", Vector2i(7, 5), false], [&"block", Vector2i(6, 6), false],
-						[&"wing", Vector2i(5, 5), false], [&"wing2", Vector2i(8, 5), true], [&"spire", Vector2i(7, 1), false]]:
+				for step: Array in [[&"nose3", Vector2i(6, 4), false], [&"hull3", Vector2i(6, 6), false], [&"cargo3", Vector2i(6, 8), false], [&"engine3", Vector2i(6, 9), false],
+						[&"bigwing", Vector2i(4, 7), false], [&"bigwingb", Vector2i(9, 7), true], [&"booster", Vector2i(2, 8), false], [&"boosterb", Vector2i(10, 8), false]]:
 					free_screen.call("tap", step[0])
 					if step[2]:
 						free_screen.call("flip")
 					free_screen.call("tap_cell", step[1])
 				var own: ShipPlan = _game.get("plan")
-				if own.rows() != PackedStringArray(["1##2", "1CC2", "#D##", "#SS#", "#SS#", "E#E."]) or not own.find(&"wing2").flip or not bool(free_screen.call("build")):
+				# a part put down on another is refused and stays in hand; a chosen part moves to an empty
+				# square; a second tap on it takes it off the blueprint
+				free_screen.call("tap", &"hull2")
+				free_screen.call("tap_cell", Vector2i(6, 6))
+				var refused: bool = own.find(&"hull2") == null and StringName(free_screen.get("_hand")) == &"hull2"
+				free_screen.call("tap_cell", Vector2i(1, 1))
+				free_screen.call("tap_cell", Vector2i(1, 13))
+				var moved_to := own.find(&"hull2").at if own.find(&"hull2") != null else Vector2i(-1, -1)
+				free_screen.call("tap_cell", Vector2i(1, 13))
+				if not refused or moved_to != Vector2i(0, 12) or own.find(&"hull2") != null:
+					printerr("smoke: putting down, moving and removing a part did not go as the taps said (refused %s, moved to %s)" % [refused, moved_to])
+					_bad += 1
+				if own.bounds() != Rect2i(2, 3, 9, 7) or not own.find(&"bigwingb").flip or not bool(free_screen.call("build")):
 					printerr("smoke: a ship of the tester's own could not be placed and built: %s %s" % [own.rows(), own.problems()])
 					_bad += 1
 				for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
@@ -228,9 +240,9 @@ func _physics_process(_delta: float) -> bool:
 				var hull: HullDef = (_game.get("ship") as Ship).hull
 				var left := fab.ids()
 				var sections_now := _game.get("sections") as SectionState
-				print("smoke: a ship of test parts alone, placed by taps, stands: %d engine slots, %.0f thrust; still in the fabricator: %s" % [hull.engine_slots, hull.thrust, left])
-				if hull.id != &"custom" or hull.engine_slots != 2 or not is_equal_approx(hull.thrust, 1000.0) or left.size() != 6 or not left.has(&"nose") or not left.has(&"booster") \
-						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"cockpit"):
+				print("smoke: a ship of test parts alone, placed by taps, stands: %d engine slots, %.0f thrust; %d parts still in the fabricator" % [hull.engine_slots, hull.thrust, left.size()])
+				if hull.id != &"custom" or hull.engine_slots != 5 or not is_equal_approx(hull.thrust, 2500.0) or left.size() != 4 + ShipSpecs.test_parts().size() - 8 or not left.has(&"nose") or not left.has(&"hull2") \
+						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"nose3"):
 					printerr("smoke: the tester's own ship is not as it was placed")
 					_bad += 1
 				quit(mini(_bad, 125))

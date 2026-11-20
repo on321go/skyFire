@@ -5,7 +5,7 @@ class_name FabricatorSite
 ## caller says where the ground is.
 
 const SIZE := Vector2i(3, 2)          # the machine, tiles
-const GRID_TILES := Vector2i(28, 20)  # the largest ship the blueprint allows: 14 x 10 hull cells, every hull on the concept sheets (F Ark is 13 x 7; H Longhaul on its tail 4 x 9). It was 8 x 7 until Joey, 2026-11-20
+const GRID_TILES := Vector2i(28, 32)  # the largest ship the blueprint allows: 14 x 16 hull cells (ShipPlan.GRID). Only its width matters here: a ship may be as tall as it likes
 const MARGIN := 2                     # tiles kept between that ship and the machine
 const REACH := 8                      # how many places are tried on each side, going outward
 const STEP_COST := 4.0                # a tile of unevenness under the machine weighs this much ...
