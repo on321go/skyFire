@@ -15,7 +15,7 @@ signal toggled(open: bool)
 
 const FONT_SIZE := 8
 const MARGIN := 6.0
-const CELL := 20.0                       # a hull cell on the blueprint, px (HullBuilder.CELL in the world)
+const GRID_PX := Vector2(160.0, 140.0)   # the room the blueprint grid has; a hull cell is as big as fits (20 px for 8 x 7)
 const ROW_H := 26.0                      # a part's row in the list
 const ROW_W := 190.0
 
@@ -192,6 +192,12 @@ func _top() -> float:
 	return Game.safe_inset().y + MARGIN
 
 
+## A hull cell on the blueprint, px: whole pixels, as big as the grid's room allows.
+func _cell_px() -> float:
+	var cells := _grid_cells()
+	return floorf(minf(GRID_PX.x / cells.x, GRID_PX.y / cells.y))
+
+
 func _grid_cells() -> Vector2i:
 	return FabricatorSite.GRID_TILES * WorldCoords.TILE_PX / HullBuilder.CELL
 
@@ -205,8 +211,8 @@ func _place_rect(id: StringName) -> Rect2:
 	var plan := Vector2i.ZERO                        # the blueprint's size, cells
 	for other: StringName in _places:
 		plan = plan.max(_places[other] + _cells(other))
-	var from := _grid_at() + Vector2((_grid_cells() - plan) / 2) * CELL
-	return Rect2(from + Vector2(_places[id]) * CELL, Vector2(_cells(id)) * CELL)
+	var from := _grid_at() + Vector2((_grid_cells() - plan) / 2) * _cell_px()
+	return Rect2(from + Vector2(_places[id]) * _cell_px(), Vector2(_cells(id)) * _cell_px())
 
 
 ## A part's size in hull cells.
@@ -270,14 +276,14 @@ func _draw_panel() -> void:
 	_panel.draw_rect(Rect2(Vector2.ZERO, view), Color(t.color_bg, 0.95))
 	_panel.draw_string(font, Vector2(_left(), _top() + 7.0), "FABRICATOR", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# the blueprint grid: a frame and a dot at every cell corner
-	var grid := Rect2(_grid_at(), Vector2(_grid_cells()) * CELL)
+	var grid := Rect2(_grid_at(), Vector2(_grid_cells()) * _cell_px())
 	_panel.draw_rect(grid, Color(t.color_dim, 0.25))
 	_panel.draw_rect(grid, t.color_dim.lightened(0.15), false, 1.0)
 	for y in range(1, _grid_cells().y):
 		for x in range(1, _grid_cells().x):
-			_panel.draw_rect(Rect2(grid.position + Vector2(x, y) * CELL - Vector2(0.5, 0.5), Vector2.ONE), dim_label)
+			_panel.draw_rect(Rect2(grid.position + Vector2(x, y) * _cell_px() - Vector2(0.5, 0.5), Vector2.ONE), dim_label)
 	# each part in its place: outlined while it is not there, faint once placed, solid once paid for
-	var k := CELL / HullBuilder.CELL
+	var k := _cell_px() / HullBuilder.CELL
 	for id in _order:
 		var r := _place_rect(id)
 		var state := FabricatorState.REPAIRED if built else fab.state(id)

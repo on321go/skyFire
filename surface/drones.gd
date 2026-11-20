@@ -26,9 +26,13 @@ class_name Drones extends Node2D
 ## (ui/fabricator.gd, FABRICATOR on the drones' button at the machine) places the parts,
 ## has them repaired here for resources from the ship's store (Tunables.repair_cost), and
 ## with all of them repaired has the ship assembled on the pad (Structures.ship_cell): the
-## ground inside its footprint is lit until it is dug and everyone stands clear, then the
-## base's tiles and the crates become the whole ship (tiles, with its own art),
-## SectionState.ASSEMBLED. The flash is the stopgap until the build in beams (M4D step 4).
+## ground inside its footprint is lit until it is dug and everyone stands clear, then they
+## build it in their beams, a section at a time from the bottom up (BuildStep; about six
+## seconds, held up while anyone is in the way): the standing base is lifted to its place
+## the first time, and every other section is drawn in from its lower edge. Until the
+## last is done the sections are only pictures; then they become the whole ship (tiles,
+## with its own art), SectionState.ASSEMBLED. A game closed mid-build opens with a bare
+## pad and the parts in the fabricator, ready to build again.
 ## take_apart() undoes it: the ship's tiles go and its parts are in the fabricator again.
 ## Where a part was lifted they leave a beacon, drawn here; the dug-out section's recharge
 ## and unload point (Salvage) stays with it.
@@ -62,7 +66,13 @@ const GROUND_SCAN_ROWS := 120     # how far from generation's surface line the r
 const UNFOLD_S := 0.9             # the fabricator unfolding out of the ground when it is set down
 const LEG_ROWS := 8               # its feet reach this far down to ground that has been dug from under it
 const BEAM_SPREAD_PX := 9.0
-const FLASH_S := 0.7              # the white flash when the ship is assembled
+const BUILD_STEP_S := 1.5         # a section drawn in by the beams
+const BASE_LIFT_S := 0.8          # the standing base lifted to its place in the ship, the first time
+const BUILD_ORDER: Array[StringName] = [&"engines", &"cargo", &"base", &"nose"]     # from the bottom up
+const BUILD_WORKERS := 2
+const BUILD_OUT_PX := 12.0        # a building drone hangs this far out from the section's side ...
+const BUILD_UP_PX := 10.0         # ... and this far over the line being drawn
+const BUILD_NEAR_PX := 40.0       # its beam is on once it is this near its place
 const LIFT_RESOURCE := &"ore"      # what a lift is paid in (Tunables.lift_ore of it), from the ship's store
 const BEAM_LEN_PX := 22.0
 const CRATE_BEAM_PX := 11.0
@@ -74,6 +84,13 @@ class Drone extends RefCounted:
 	var phase: float
 	var out_s: float              # seconds since it started out of the base; negative: still inside
 	var slot := -1                # which place over the load it has on the job; -1: not on it
+
+
+class BuildStep extends RefCounted:
+	var id: StringName
+	var from_s: float             # when it begins, seconds into the build
+	var length_s: float
+	var lift: bool                # the standing base, raised whole; otherwise drawn in from the bottom
 
 
 class Job extends RefCounted:
@@ -95,7 +112,9 @@ var awake: bool = false
 var job: Job
 var assembling: bool = false      # ASSEMBLE has been pressed: waiting for the ship's footprint to be clear
 var _lit: Array[Vector2i] = []    # the ground in the way of the assembly
-var _flash_s := 0.0
+var _build: Array[BuildStep] = []     # the build under way; empty: none
+var _build_s := 0.0               # seconds into it
+var _places: Dictionary[StringName, Vector2i] = ShipSpecs.anvil_blueprint()
 var _ship_rect: Rect2i            # the assembled ship's footprint, cells
 var _ship_solid: PackedByteArray
 var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
@@ -185,9 +204,10 @@ func _physics_process(delta: float) -> void:
 		return
 	if job != null:
 		_work(delta)
-	if assembling and _tick % LOOK_TICKS == 0:
+	if not _build.is_empty():
+		_work_build(delta)
+	elif assembling and _tick % LOOK_TICKS == 0:
 		_try_assemble()
-	_flash_s = maxf(_flash_s - delta, 0.0)
 	if _unfold_s < UNFOLD_S:
 		var before := _unfold_s
 		_unfold_s += delta
@@ -344,7 +364,7 @@ func start_assembly() -> bool:
 ## as its parts, repaired, for nothing; its fitted modules go back to the store; the pad is
 ## bare. False if no ship stands.
 func take_apart() -> bool:
-	if not Game.ship_assembled() or assembling or not Game.sections.take_apart(_ids):
+	if not Game.ship_assembled() or assembling or not Game.sections.take_apart(_ids):     # `assembling` covers a build under way
 		return false
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
@@ -381,37 +401,111 @@ func _assembly_blocked() -> Array[Vector2i]:
 
 func _try_assemble() -> void:
 	_lit = _assembly_blocked()
-	var tile := float(WorldCoords.TILE_PX)
-	var keep_out := Rect2(Vector2(_ship_rect.position) * tile, Vector2(_ship_rect.size) * tile).grow(tile)
-	var someone := false
-	for p in Game.players:
-		var at := Vector2(_base_mid.x + _ring_dx(p.position.x, _base_mid.x), p.position.y)
-		someone = someone or keep_out.has_point(at)
-	if not _lit.is_empty() or someone:
+	if not _lit.is_empty() or _someone_in_the_way():
 		if _tick % 180 < LOOK_TICKS:                 # said again every three seconds
 			Events.drone_news.emit("CLEAR THE LIT GROUND" if not _lit.is_empty() else "STAND CLEAR OF THE SHIP")
 		return
-	# The base's tiles and the hanging parts become the whole ship.
+	_start_build()
+
+
+## True while a player is in or right beside the ship's footprint.
+func _someone_in_the_way() -> bool:
+	var tile := float(WorldCoords.TILE_PX)
+	var keep_out := Rect2(Vector2(_ship_rect.position) * tile, Vector2(_ship_rect.size) * tile).grow(tile)
+	for p in Game.players:
+		if keep_out.has_point(Vector2(_base_mid.x + _ring_dx(p.position.x, _base_mid.x), p.position.y)):
+			return true
+	return false
+
+
+## The pad is clear: the build begins. The base, if it still stands as the world made it,
+## leaves the ground for good (its tiles go; from here it is a picture in the beams, and
+## the pad is as a ship taken apart leaves it) and is lifted to its place first; then each
+## other section is drawn in, bottom first.
+func _start_build() -> void:
 	var st := Game.edits.sampler.structures
 	var base := st.placements[0]
+	var standing := not Game.fabricator.base_taken
+	if standing:
+		for y in base.size.y:
+			for x in base.size.x:
+				if base.solid[y * base.size.x + x] != 0:
+					Game.set_tile(base.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+		Game.fabricator.base_taken = true
+		Events.section_lifted.emit(0)                # the base's art goes from the terrain
+		Events.section_moved.emit(&"base")
+	_build.clear()
+	_build_s = 0.0
+	_lit.clear()
+	var at := 0.0
+	var order: Array[StringName] = BUILD_ORDER.duplicate()
+	if standing:                                     # the base first, whole
+		order.erase(&"base")
+		order.push_front(&"base")
+	for id in order:
+		var step := BuildStep.new()
+		step.id = id
+		step.from_s = at
+		step.lift = standing and id == &"base"
+		step.length_s = BASE_LIFT_S if step.lift else BUILD_STEP_S
+		at += step.length_s
+		_build.append(step)
+	for i in list.size():
+		list[i].slot = i if i < BUILD_WORKERS else -1
+	_play(0.9)
+	Events.drone_news.emit("BUILDING THE SHIP")
+
+
+## The build goes on while nobody is in the way; when the last section is done the
+## pictures become the ship.
+func _work_build(delta: float) -> void:
+	if _someone_in_the_way():
+		if _tick % 180 == 0:
+			Events.drone_news.emit("STAND CLEAR OF THE SHIP")
+		return
+	var before := _build_step()
+	_build_s += delta
+	var last := _build[_build.size() - 1]
+	if _build_s >= last.from_s + last.length_s:
+		_finish_build()
+	elif _build_step() != before:
+		_play(1.0 + 0.15 * _build.find(_build_step()))   # a rising note as each section begins
+
+
+## The step being worked on now.
+func _build_step() -> BuildStep:
+	var now := _build[0]
+	for step in _build:
+		if _build_s >= step.from_s:
+			now = step
+	return now
+
+
+## How far a step has got, 0 to 1.
+func _build_done(step: BuildStep) -> float:
+	return clampf((_build_s - step.from_s) / step.length_s, 0.0, 1.0)
+
+
+## Where a section's hull is in the standing ship: its top-left, world px.
+func _built_px(id: StringName) -> Vector2:
+	return Vector2(_ship_rect.position) * float(WorldCoords.TILE_PX) + Vector2(_places[id]) * float(HullBuilder.CELL)
+
+
+## The pictures become the whole ship: tiles, with its own art.
+func _finish_build() -> void:
+	var st := Game.edits.sampler.structures
+	_build.clear()
+	for d in list:
+		d.slot = -1
 	Game.sections.assemble(_ids)
 	Game.fabricator.empty()                          # its parts are the ship now
-	for y in base.size.y:
-		for x in base.size.x:
-			var cell := base.cell + Vector2i(x, y)
-			if base.solid[y * base.size.x + x] != 0 and not _in_ship(cell) and not Game.fabricator.base_taken:
-				Game.set_tile(cell, WorldGen.Tile.AIR, -1)
-	Game.fabricator.base_taken = true
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
 			if _ship_solid[y * _ship_rect.size.x + x] != 0:
 				Game.set_tile(_ship_rect.position + Vector2i(x, y), WorldGen.Tile.WRECK, -1)
 	assembling = false
-	_lit.clear()
-	_flash_s = FLASH_S
 	_set_dock()
-	Events.section_lifted.emit(0)                    # the base's art goes ...
-	Events.section_lifted.emit(st.placements.size()) # ... and the ship's is drawn
+	Events.section_lifted.emit(st.placements.size()) # the ship's art is drawn
 	for id in _ids:
 		Events.section_moved.emit(id)
 	Events.ship_assembled.emit()
@@ -593,6 +687,12 @@ func rest_px(_id: StringName) -> Vector2:
 ## Where a drone wants to be: over its end of the load if it is on the job, else its
 ## place in the fan over the base.
 func _goal(d: Drone) -> Vector2:
+	if not _build.is_empty() and d.slot >= 0:        # building: one either side of the section, just over the line being drawn
+		var step := _build_step()
+		var core := ArtProvider.section_core(step.id).size
+		var at := _built_px(step.id)
+		var line_y := at.y + core.y * (1.0 - _build_done(step)) if not step.lift else at.y
+		return Vector2(at.x - BUILD_OUT_PX if d.slot == 0 else at.x + core.x + BUILD_OUT_PX, line_y - BUILD_UP_PX)
 	if job == null or d.slot < 0:
 		return _dock + d.home
 	var tile := float(WorldCoords.TILE_PX)
@@ -640,6 +740,8 @@ func _draw() -> void:
 	var centre := cam.get_screen_center_position()
 	var now := Game.now()
 	_draw_fabricator(centre, ring, now)
+	if not _build.is_empty():
+		_draw_build(centre, ring, now)
 	# the load in the beam
 	if job != null and job.phase >= Phase.RISING:
 		var at := _near(job.pos, centre, ring)
@@ -679,7 +781,7 @@ func _draw() -> void:
 			continue
 		var hover := Vector2(SWAY_PX * sin(now * 0.6 + d.phase), BOB_PX * sin(now * 1.9 + d.phase * 2.0)) if d.slot < 0 else Vector2(0.0, sin(now * 5.0 + d.phase))
 		var at := _near(d.pos, centre, ring) + hover
-		if d.slot >= 0 and job != null and job.phase >= Phase.RISING:      # its levitation beam: a cone with a dotted heart
+		if d.slot >= 0 and job != null and job.phase >= Phase.RISING and _build.is_empty():      # its levitation beam: a cone with a dotted heart
 			var from := at + Vector2(0.0, DroneBuilder.SIZE.y * 0.5)
 			var faint := Color(t.color_line, 0.45)
 			var reach := lerpf(BEAM_LEN_PX, CRATE_BEAM_PX, job.shrink)      # a crate is held on a short beam
@@ -692,10 +794,43 @@ func _draw() -> void:
 		draw_texture_rect_region(ArtProvider.texture(ArtProvider.DRONE), Rect2((at - size * 0.5).round(), size), Rect2(frame * size.x, 0.0, size.x, size.y))
 
 
-	if _flash_s > 0.0:                               # the ship going together: a white flash over where it stands
-		var tile_px := float(WorldCoords.TILE_PX)
-		var where := _near(Vector2(_ship_rect.position) * tile_px, centre, ring)
-		draw_rect(Rect2(where, Vector2(_ship_rect.size) * tile_px).grow(8.0), Color(t.color_astronaut, _flash_s / FLASH_S))
+## The ship being built: the sections done so far whole, the one in hand either rising
+## to its place (the base, the first time) or drawn up to a bright line from its lower
+## edge, with the two builders' beams on the ends of that line.
+func _draw_build(centre: Vector2, ring: float, now: float) -> void:
+	var t := Game.t
+	var base := Game.edits.sampler.structures.placements[0]
+	for step in _build:
+		var done := _build_done(step)
+		if _build_s < step.from_s:
+			continue
+		var tex := ArtProvider.section_texture(step.id)
+		var core := ArtProvider.section_core(step.id)
+		var at := _near(_built_px(step.id), centre, ring)
+		if step.lift:
+			var from := _near(WorldCoords.cell_to_px(base.cell), centre, ring)
+			at = from.lerp(at, smoothstep(0.0, 1.0, done))
+			draw_texture(tex, (at - core.position).round())
+		else:
+			var size := tex.get_size()
+			var shown := roundf(size.y * done)           # rows of the picture drawn so far, from the bottom
+			var top_left := (at - core.position).round()
+			draw_texture_rect_region(tex, Rect2(top_left + Vector2(0.0, size.y - shown), Vector2(size.x, shown)), Rect2(0.0, size.y - shown, size.x, shown))
+			if done < 1.0:
+				var line_y := top_left.y + size.y - shown
+				draw_line(Vector2(top_left.x, line_y), Vector2(top_left.x + size.x, line_y), Color(t.color_astronaut, 0.7 + 0.3 * sin(now * 20.0)), 1.0)
+		if done < 1.0:                                   # the builders' beams
+			var left := at.x if step.lift else at.x - core.position.x
+			var right := left + (core.size.x if step.lift else tex.get_size().x)
+			var y := at.y + (core.size.y if step.lift else core.size.y * (1.0 - done))
+			for d in list:
+				var goal := _goal(d)
+				if d.slot < 0 or Vector2(_ring_dx(goal.x, d.pos.x), goal.y - d.pos.y).length() > BUILD_NEAR_PX:
+					continue                             # no beam until it is at its place: they start out at the fabricator
+				var from := _near(d.pos, centre, ring) + Vector2(0.0, DroneBuilder.SIZE.y * 0.5)
+				var to := Vector2(left if d.slot == 0 else right, y)
+				draw_line(from, to, Color(t.color_line, 0.45), 1.0)
+				draw_dashed_line(from, to.lerp(Vector2((left + right) * 0.5, y), 0.3), Color(t.color_astronaut, 0.6 + 0.4 * sin(now * 9.0 + d.phase)), 1.0, 2.0)
 
 
 ## A section's picture with the middle of its hull at `at`, turned by `turn`, at `scale`.

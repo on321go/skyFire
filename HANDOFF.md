@@ -2,8 +2,8 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 3 of its 17
-are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 4 of its 17
+are built, step 5 is Joey's playtest). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
 
@@ -100,16 +100,55 @@ everything to go ok. I think we need to go over parts and ship construction a li
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
-**Part 4D's spec is agreed and its steps 1 (crates), 2 (the fabricator's machine, save
-version 4) and 3 (its screen) are built. Next: step 4, the build in beams** (the ship drawn
-in section by section, bottom first, about six seconds, in place of the flash:
-`docs/tech-spec-m4d.md` section 3), **then step 5, Joey's playtest of the whole fabricator.**
-Nobody has seen any of steps 1 to 3 move: Joey said "Ok we can continue" after step 1 and
+**Part 4D's spec is agreed and piece 4D-1 is built: steps 1 (crates), 2 (the fabricator's
+machine, save version 4), 3 (its screen) and 4 (the build in beams). Next: step 5, Joey
+rebuilds the Anvil through the fabricator and says how it looks and plays; then step 6
+(generators) and 7 (the dig map).**
+Nobody has seen any of steps 1 to 4 move: Joey said "Ok we can continue" after step 1 and
 "The location is fine for now, we can adjust if testing shows it to be a problem. Lets
 contnue" after step 2 (the machine's hilltop site on seed 1), both from the stills. He has
 not answered whether the stray
 `drone_concepts.png` and `.import` in the root should be deleted (deletion is allowed in
 the folder once asked for in a session; they are still there).
+
+**Open question put to Joey after step 3 (2026-11-20), unanswered: the grid cap is too
+small for five of the fifteen concept hulls.** He asked whether the screen is "scalable to
+smaller, larger on thinner ships". Smaller and thinner fit as they are. But the cap he
+agreed, 8 x 7 hull cells, was the assistant's number and it had not measured the sheets:
+E Bastion and M Bastion Raider are 10 x 6, F Ark is 13 x 7, and on their tails H Longhaul
+is 4 x 9 and C Kestrel 4 x 8. A cap of 14 x 10 cells takes every hull on the sheets. The
+screen already sizes its cells to the cap (`Fabricator._cell_px`: 20 px at 8 x 7, 11 px at
+14 x 10). The cost of raising it: `FabricatorSite.GRID_TILES` is what keeps the machine
+clear of the pad, so the machine would stand 10 tiles out instead of 4 (a new site on
+every seed; a machine already set down in a save stays where it is), and a 28-tile-wide
+ship needs that much ground cleared on the pad. Recommended to him: raise it before step
+9, when plans make it matter. **Do not change `GRID_TILES` without his word.**
+
+**4D step 4, the build in beams (2026-11-20).**
+- BUILD SHIP, the lit ground and STAND CLEAR are as before. Once the pad is clear,
+  `Drones._start_build`: **the standing base leaves the ground for good** (all its tiles
+  to air, `base_taken`), and a list of `BuildStep`s runs. **The first build:** the base
+  is lifted whole to its place two tiles up (0.8 s), then engines, cargo and nose are
+  each drawn in from the lower edge upward over 1.5 s (5.3 s in all). **A rebuild after
+  TAKE APART:** engines, cargo, base, nose, all drawn in (6 s). A bright line marks the
+  edge being drawn; two drones hang either side of it with a beam each on its ends (the
+  beam comes on once a drone is near its place: they fly over from the fabricator); a
+  rising note as each section begins; BUILDING THE SHIP, then the fanfare and SHIP REBUILT.
+  **The flash is gone.**
+- **Until the last section is done the sections are pictures, not tiles:** nothing is
+  solid, and the build stops while a player is in or beside the footprint (STAND CLEAR OF
+  THE SHIP every three seconds). Then `_finish_build` does what the flash did: tiles, the
+  ship's own art, `SectionState.ASSEMBLED`, the fabricator emptied.
+- **A game closed mid-build** opens with a bare pad and all four parts REPAIRED in the
+  fabricator: BUILD SHIP again. Nothing about a build is saved.
+- The pictures are the sections' own (`ArtProvider.section_texture`); the finished ship is
+  `HullBuilder`'s whole-Anvil picture, so the seams change a little at the last moment.
+- **Seen as stills** (`debug_out/build_1` to `build_6`, `shot_surface.gd --stand=1199
+  --fab=6`): the base lifted, the engines half drawn with the bright line and two beams,
+  the cargo, the nose, the built ship, and a rebuild part way. **Not seen moving by
+  anyone.** The smoke test builds in 320 ticks and rebuilds in 361.
+- **Not built:** sound beyond the notes; any dust or sparks; the ship's card or BUILD
+  during a build (hidden, as with no ship).
 
 **4D step 3, the fabricator's screen (2026-11-20).**
 - `ui/fabricator.gd` (`Fabricator`, a script-only CanvasLayer in `surface.tscn`, as the
@@ -127,7 +166,7 @@ the folder once asked for in a session; they are still there).
   the base, which costs nothing, is READY at once. A placed part chosen shows
   **REPAIR CARGO / 20 ORE 10 ICE** bottom right (or CARGO NEEDS / 5 MORE ORE, greyed);
   it pays through `Drones.repair`. All four ready: **BUILD SHIP**, which closes the screen
-  and calls `Drones.start_assembly` (lit ground, stand clear, **the flash, until step 4**).
+  and calls `Drones.start_assembly` (lit ground, stand clear, then the build: step 4).
   Enter or gamepad A presses whichever button shows; Esc, B or Tab closes.
 - **TAKE APART** (shown while a ship stands; `Drones.take_apart`): the ship's tiles go to
   air, `SectionState.take_apart` puts the three sections back to REPAIRED, the base and

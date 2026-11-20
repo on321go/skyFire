@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built; 4 is 3 taken apart again, the screen closed (the bare pad)
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
 var _wake := -1                  # --wake=T: at tick T all three buried sections are called dug out, so the drones wake
 var _panel := -1                 # --panel=N: open the tuning panel at tick 60 on page N (0 tuning, 1 loot)
@@ -192,15 +192,18 @@ func _physics_process(_d: float) -> bool:
 		if _fab >= 3:
 			for cell: Vector2i in drones.call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
-			a.position.x -= 400.0
 			screen.call("build")
-		if _fab != 4:
+		if _fab < 3:
 			screen.call("toggle")
 		if _fab == 1:
 			screen.call("tap", &"cargo")
-	if _fab == 4 and _tick == 90:
-		a.position.x += 400.0
+	if _fab == 3 and _tick == 440:                   # the build takes about five and a half seconds
+		_surf.get_node("Fabricator").call("toggle")
+	if _fab == 4 and _tick == 440:
 		_surf.get_node("Fabricator").call("take_apart")
+	if _fab == 6 and _tick == 440:                   # taken apart and built again: every section is drawn in
+		_surf.get_node("Fabricator").call("take_apart")
+		_surf.get_node("Fabricator").call("build")
 	if _yard >= 0 and _tick == _yard:
 		var sections := game.get("sections") as SectionState
 		for id: StringName in [&"nose", &"cargo", &"engines"]:
