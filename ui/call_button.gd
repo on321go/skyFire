@@ -1,8 +1,8 @@
 class_name CallButton extends CanvasLayer
 ## The drones' button, over the SCAN button, shown only when there is something to ask of
 ## them (Drones.button_state). Beside a dug-out section: CALL DRONES, or why not (NEED n
-## ORE, OUT OF RANGE). At the ship: REPAIR a delivered part and what it costs, then
-## ASSEMBLE SHIP. Also C on the keyboard and Y on a gamepad (`call_drones`).
+## ORE, OUT OF RANGE). At the fabricator: FABRICATOR, its screen. At the rebuilt ship:
+## BUILD, the Constructor. Also C on the keyboard and Y on a gamepad (`call_drones`).
 
 const MARGIN := 3.0
 const BUTTON_MM := Vector2(20.0, 9.0)

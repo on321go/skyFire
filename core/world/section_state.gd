@@ -71,6 +71,19 @@ func assemble(ids: Array[StringName]) -> bool:
 	return true
 
 
+## The ship is taken apart (the fabricator's TAKE APART): every one of `ids` is REPAIRED
+## again, ready to be built. The one way a section goes back. False unless all are ASSEMBLED.
+func take_apart(ids: Array[StringName]) -> bool:
+	if ids.is_empty():
+		return false
+	for id in ids:
+		if stage(id) != ASSEMBLED:
+			return false
+	for id in ids:
+		_stage[id] = REPAIRED
+	return true
+
+
 ## Leaves a beacon; the same cell twice is one beacon.
 func add_beacon(cell: Vector2i) -> void:
 	if not beacons.has(cell):

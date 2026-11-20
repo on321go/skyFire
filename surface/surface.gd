@@ -58,6 +58,7 @@ func _ready() -> void:
 			_camera.nudge())
 	_hub.toggled.connect(_on_hub_toggled)
 	($Constructor as Constructor).toggled.connect(_on_hub_toggled)
+	($Fabricator as Fabricator).toggled.connect(_on_hub_toggled)
 	_hub.drop_requested.connect(func(item: Item) -> void: ($Pickups as Pickups).put_down(item, _astronaut.position))
 	Game.scale_changed.connect(_place_stats)
 	_place_stats()

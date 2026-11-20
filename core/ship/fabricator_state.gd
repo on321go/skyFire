@@ -6,7 +6,9 @@ class_name FabricatorState extends RefCounted
 ##   REPAIRED  on the blueprint and paid for
 ## The crashed ship's base is in the list from the start. When a ship is built the parts
 ## go into it and the list is empty; the machine stays. Saved as `fabricator` in the
-## save's meta (version 4): { "cell": [x, y], "parts": [["base", 0], ["cargo", 2]] }.
+## save's meta (version 4): { "cell": [x, y], "parts": [["base", 0], ["cargo", 2]] },
+## with "base_taken": true once a ship has been built: the base section no longer stands
+## on the pad as the world made it, whether or not a ship stands there now.
 ## A save without a cell (one migrated from version 3) gets its machine set down when the
 ## scene starts: where depends on the ground, which a migration cannot see.
 
@@ -15,6 +17,7 @@ const NONE := -1
 
 var cell := Vector2i.ZERO             # its top-left tile; meaningless until is_set
 var is_set := false
+var base_taken := false               # a ship has been built: the base is part of it, or a crate in here
 var _ids: Array[StringName] = []      # in the order they came
 var _state: Dictionary[StringName, int] = {}
 
@@ -40,6 +43,15 @@ func hold(id: StringName) -> bool:
 		return false
 	_ids.append(id)
 	_state[id] = HELD
+	return true
+
+
+## Takes a part in already on the blueprint and paid for (a ship taken apart). False if
+## it already holds that part.
+func hold_repaired(id: StringName) -> bool:
+	if not hold(id):
+		return false
+	_state[id] = REPAIRED
 	return true
 
 
@@ -85,6 +97,7 @@ func clear() -> void:
 	empty()
 	cell = Vector2i.ZERO
 	is_set = false
+	base_taken = false
 
 
 func to_data() -> Dictionary:
@@ -94,12 +107,15 @@ func to_data() -> Dictionary:
 	var out := {"parts": parts}
 	if is_set:
 		out["cell"] = [cell.x, cell.y]
+	if base_taken:
+		out["base_taken"] = true
 	return out
 
 
 ## Anything malformed is skipped; a part named twice is held once.
 func load_data(data: Dictionary) -> void:
 	clear()
+	base_taken = bool(data.get("base_taken", false))
 	var at: Variant = data.get("cell")
 	if at is Array and (at as Array).size() == 2:
 		set_down(Vector2i(int(at[0]), int(at[1])))

@@ -1,4 +1,4 @@
-[gd_scene load_steps=23 format=3]
+[gd_scene load_steps=24 format=3]
 
 [ext_resource type="Script" path="res://surface/surface.gd" id="1"]
 [ext_resource type="Script" path="res://surface/chunk_manager.gd" id="2"]
@@ -22,6 +22,7 @@
 [ext_resource type="Script" path="res://surface/drones.gd" id="20"]
 [ext_resource type="Script" path="res://ui/call_button.gd" id="21"]
 [ext_resource type="Script" path="res://ui/constructor.gd" id="22"]
+[ext_resource type="Script" path="res://ui/fabricator.gd" id="23"]
 
 [node name="Surface" type="Node2D"]
 script = ExtResource("1")
@@ -93,6 +94,9 @@ script = ExtResource("16")
 
 [node name="Constructor" type="CanvasLayer" parent="."]
 script = ExtResource("22")
+
+[node name="Fabricator" type="CanvasLayer" parent="."]
+script = ExtResource("23")
 
 [node name="TuningPanel" parent="." instance=ExtResource("12")]
 

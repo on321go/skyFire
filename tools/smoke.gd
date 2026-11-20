@@ -17,6 +17,7 @@ var _stage_ms := 0
 var _bad := 0
 var _lift_ticks := 0
 var _lift_i := 0
+var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
 
@@ -178,12 +179,33 @@ func _physics_process(_delta: float) -> bool:
 				printerr("smoke: the fabricator should stand empty once the ship is built")
 				_bad += 1
 			if nose_tile != WorldGen.Tile.WRECK or feet_tile != WorldGen.Tile.WRECK \
-					or int(stored.get(&"ore", 0)) != 500 - t.repair_nose_ore - t.repair_cargo_ore - t.repair_engines_ore \
+					or not _rebuilt and int(stored.get(&"ore", 0)) != 500 - t.repair_nose_ore - t.repair_cargo_ore - t.repair_engines_ore \
 					or int(stored.get(&"ice", 0)) != 500 - t.repair_cargo_ice - t.repair_engines_ice or int(stored.get(&"crystal", 0)) != 500 - t.repair_engines_crystal:
 				printerr("smoke: the assembled ship or the repair bill is not as it should be")
 				_bad += 1
-			quit(mini(_bad, 125))
-			return true
+			if _rebuilt:
+				quit(mini(_bad, 125))
+				return true
+			# TAKE APART (M4D step 3): the pad is bare, the parts are back in the fabricator, repaired,
+			# a fitted module is back in the store; then BUILD SHIP puts it up again for nothing.
+			var built: Ship = _game.get("ship")
+			var parts: PartStore = _game.get("ship_parts")
+			var engine := Item.make(&"engine", 1)
+			built.fit(0, engine)
+			var screen := _surf.get_node("Fabricator")
+			var apart := bool(screen.call("take_apart"))
+			var bare := int(_game.call("tile", ship_cell_probe(st))) == WorldGen.Tile.AIR and int(_game.call("tile", st.placements[0].cell + Vector2i(1, 1))) == WorldGen.Tile.AIR
+			print("smoke: taken apart %s; the pad is %s; the fabricator holds %s; %d engine back in the store" % [apart, "bare" if bare else "NOT BARE", fab.ids(), parts.count(engine)])
+			if not apart or not bare or bool(_game.call("ship_assembled")) or fab.ids().size() != 4 or not fab.ready_to_build() or parts.count(engine) != 1 or built.item(0) != null or not bool(_game.call("section_gone", 0)):
+				printerr("smoke: TAKE APART did not leave a bare pad and four repaired parts")
+				_bad += 1
+			var before := int(stored.get(&"ore", 0))
+			if not bool(screen.call("build")) or int(stored.get(&"ore", 0)) != before:
+				printerr("smoke: the ship could not be built again for nothing")
+				_bad += 1
+			_rebuilt = true
+			_lift_ticks = 0
+			return false
 		if _lift_ticks > 600:
 			printerr("smoke: the ship was not assembled")
 			quit(1)
@@ -222,24 +244,40 @@ func _call_to(id: StringName) -> void:
 		_bad += 1
 
 
-## Each delivered part is repaired from a full store, ASSEMBLE is pressed, the ground in
-## the ship's footprint is dug by script and the astronaut is moved well clear.
+## On the fabricator's screen (M4D step 3) every part is tapped onto the blueprint and the
+## three that cost something are repaired from a full store; BUILD SHIP is pressed, the
+## ground in the ship's footprint is dug by script and the astronaut is moved well clear.
 func _start_assembly() -> void:
 	var drones := _surf.get_node("Drones")
+	var screen := _surf.get_node("Fabricator")
+	var fab := _game.get("fabricator") as FabricatorState
 	var stored: Dictionary = _game.get("stored")
 	for kind: StringName in [&"ore", &"ice", &"crystal"]:
 		stored[kind] = 500
+	if bool(screen.call("build")):
+		printerr("smoke: the fabricator would build a ship from crates")
+		_bad += 1
+	screen.call("tap", &"base")
+	if fab.state(&"base") != FabricatorState.REPAIRED:
+		printerr("smoke: the base, which costs nothing, was not ready as soon as it was placed")
+		_bad += 1
 	for id: StringName in LIFT_ORDER:
-		if not bool(drones.call("repair", id)):
-			printerr("smoke: the %s could not be repaired" % id)
+		screen.call("tap", id)
+		if fab.state(id) != FabricatorState.PLACED or bool(screen.call("build")) or not bool(screen.call("repair", id)):
+			printerr("smoke: the %s could not be placed and repaired on the fabricator's screen" % id)
 			_bad += 1
 	_a.position.x -= 640.0
 	_a.set("velocity", Vector2.ZERO)
-	if not bool(drones.call("start_assembly")):
-		printerr("smoke: assembly would not start")
+	if not bool(screen.call("build")):
+		printerr("smoke: BUILD SHIP would not start the assembly")
 		_bad += 1
 	for cell: Vector2i in drones.call("_assembly_blocked"):
 		_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+
+
+## A cell that is hull only while the ship stands: the top of its nose, over the base.
+func ship_cell_probe(st: Structures) -> Vector2i:
+	return Structures.ship_cell(st.placements[0]) + Vector2i(5, 0)
 
 
 func _index_of(id: StringName) -> int:

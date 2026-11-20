@@ -24,6 +24,12 @@ static func anvil_sections() -> Array[Dictionary]:
 		{"id": &"engines", "name": "ENGINES", "rows": ["LE#EEL"]}]
 
 
+## Where each section's top-left hull cell is in the whole Anvil: its blueprint (tech spec
+## M4D section 3). The sections' rows laid at these places give anvil()'s rows.
+static func anvil_blueprint() -> Dictionary[StringName, Vector2i]:
+	return {&"nose": Vector2i(0, 0), &"cargo": Vector2i(0, 2), &"base": Vector2i(2, 2), &"engines": Vector2i(0, 4)}
+
+
 ## The 16 px tiles a spec's core fills when it lies in the world: {"size": Vector2i (tiles),
 ## "solid": PackedByteArray (row-major, 1 = filled)}. A tile counts when the hull covers at
 ## least half of it, so a 45 degree wedge cell fills three of its four tiles. Fins, engine

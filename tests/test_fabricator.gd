@@ -85,3 +85,40 @@ func test_load_skips_rubbish() -> void:
 	eq(fab.ids(), [&"nose", &"engines"] as Array[StringName], "a part named twice is held once; an unknown state is skipped")
 	eq(fab.state(&"nose"), FabricatorState.PLACED, "the first word on it stands")
 	eq(fab.to_data(), {"parts": [["nose", 1], ["engines", 2]]}, "and it saves without a cell")
+
+
+func test_a_ship_taken_apart() -> void:
+	var fab := FabricatorState.new()
+	check(not fab.base_taken, "the base stands until a ship is built")
+	fab.base_taken = true
+	for id: StringName in [&"base", &"nose"]:
+		check(fab.hold_repaired(id), "%s comes back from the ship" % id)
+	check(not fab.hold_repaired(&"nose"), "once")
+	check(fab.ready_to_build(), "ready to build again, nothing to pay")
+	var back := FabricatorState.new()
+	back.load_data(fab.to_data())
+	check(back.base_taken, "that the base is gone from the pad is saved")
+	eq(back.state(&"nose"), FabricatorState.REPAIRED, "with the parts as they were")
+	back.clear()
+	check(not back.base_taken, "and a new game has its base again")
+
+
+func test_blueprint_is_the_anvil() -> void:
+	# the sections' rows laid at their places give the whole ship's rows
+	var whole := PackedStringArray(ShipSpecs.anvil()["rows"])
+	var places := ShipSpecs.anvil_blueprint()
+	var sections := ShipSpecs.anvil_sections()
+	eq(places.size(), sections.size(), "a place for every section")
+	var filled := 0
+	for s in sections:
+		var at: Vector2i = places[s["id"]]
+		var rows := PackedStringArray(s["rows"])
+		for r in rows.size():
+			for c in rows[r].length():
+				if rows[r][c] != ".":
+					filled += 1
+					check(whole[at.y + r][at.x + c] != ".", "%s cell %d,%d is hull in the whole ship" % [s["id"], c, r])
+	var hull := 0
+	for row in whole:
+		hull += row.length() - row.count(".")
+	eq(filled, hull, "and together they are all of it")

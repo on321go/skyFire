@@ -228,6 +228,7 @@ func test_version_3_migrates() -> void:
 	eq(fab.state(&"nose"), FabricatorState.HELD, "one waiting for repair is in the list")
 	eq(fab.state(&"engines"), FabricatorState.NONE, "one still in the beam is not there yet")
 	eq(m["sections"]["engines"]["rise"], 3.0, "and the sections themselves are untouched")
+	check(not fab.base_taken, "the base still stands on the pad")
 
 
 ## A version 3 save whose ship already stands: the fabricator is empty.
@@ -240,6 +241,7 @@ func test_version_3_with_a_ship_migrates() -> void:
 	fab.load_data(m["fabricator"])
 	eq(fab.ids(), [] as Array[StringName], "the parts are in the ship")
 	check(not fab.is_set, "and the machine is set down when the scene starts")
+	check(fab.base_taken, "the base is part of that ship: it no longer stands alone")
 
 
 func test_fabricator_round_trip() -> void:

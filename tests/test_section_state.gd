@@ -100,3 +100,16 @@ func test_bad_data_is_skipped() -> void:
 	s.clear()
 	eq(s.stage(&"hat"), SectionState.BURIED, "clear forgets everything")
 	eq(s.beacons.size(), 0, "beacons too")
+
+
+func test_take_apart() -> void:
+	var s := SectionState.new()
+	for id in IDS:
+		for to: int in [SectionState.DUG_OUT, SectionState.IN_BEAM, SectionState.AT_BASE, SectionState.REPAIRED]:
+			s.advance(id, to)
+	check(not s.take_apart(IDS), "a ship that does not stand cannot be taken apart")
+	check(s.assemble(IDS), "assembled")
+	check(s.take_apart(IDS), "taken apart")
+	eq(s.count(IDS, SectionState.REPAIRED), 3, "every part is repaired, as it was before the build")
+	eq(s.count(IDS, SectionState.ASSEMBLED), 0, "and none is in a ship")
+	check(s.assemble(IDS), "and it can be built again")

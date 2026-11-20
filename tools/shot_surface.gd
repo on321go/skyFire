@@ -10,7 +10,7 @@ extends SceneTree
 ## if need be), to look at somewhere else, such as a buried component's glint; --dig=X,Y
 ## breaks that cell at tick 110. --hub fills the pack with a spread of parts, wears three and
 ## opens the hub at tick 60 with one selected. --laser=R wears a laser of rarity R (0 to 4);
-## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --build opens the Constructor on a part-built ship. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it; --follow keeps him beside the load and writes stills of it shrinking to a crate (M4D step 1). --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
+## --fire=X,Y holds the beam in that direction from tick 60. --scan=T presses the scanner at tick T. --build opens the Constructor on a part-built ship. --wake=T wakes the drones at tick T. --yard=T puts all three sections at the base; --assemble=T then presses ASSEMBLE (--dig=1,1 clears the lit ground a second later). --lift=ID calls them to a section with him beside it; --shaft=T then opens the ground over it; --follow keeps him beside the load and writes stills of it shrinking to a crate (M4D step 1). --fab=N opens the fabricator's screen in one of five states (see _fab). --panel=N opens the tuning panel on page N. --energy=E sets his suit energy at tick 60. --store=K,R (with --hub) selects a count in the ship's store. --wear=TYPE:R wears any part.
 ## --stand=X sets him down on the surface at column X and lets him stand (for things that need his feet on the ground). Saves are switched off for the run.
 ## A still shows layout and art, not motion or sound: those need a person.
 var _surf: Node2D
@@ -27,6 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built; 4 is 3 taken apart again, the screen closed (the bare pad)
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
 var _wake := -1                  # --wake=T: at tick T all three buried sections are called dug out, so the drones wake
 var _panel := -1                 # --panel=N: open the tuning panel at tick 60 on page N (0 tuning, 1 loot)
@@ -71,6 +72,8 @@ func _initialize() -> void:
 			_wake = a.get_slice("=", 1).to_int()
 		if a.begins_with("--lift="):
 			_lift = StringName(a.get_slice("=", 1))
+		if a.begins_with("--fab="):
+			_fab = a.get_slice("=", 1).to_int()
 		if a == "--follow":
 			_follow = true
 			_shots[999999] = true                     # not done until the crate has been seen in the air
@@ -161,6 +164,43 @@ func _physics_process(_d: float) -> bool:
 				for x in range(rect.position.x, rect.end.x):
 					if st.index_at(Vector2i(x, y)) < 0 and int(game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 						game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	if _fab >= 0 and _tick == 70:
+		var sections := game.get("sections") as SectionState
+		var fab := game.get("fabricator") as FabricatorState
+		var screen := _surf.get_node("Fabricator")
+		var drones := _surf.get_node("Drones")
+		for id: StringName in [&"nose", &"cargo", &"engines"]:
+			sections.advance(id, SectionState.DUG_OUT)
+		(game.get("stored") as Dictionary)[&"ore"] = 35
+		(game.get("stored") as Dictionary)[&"ice"] = 12
+		drones.call("_wake", false)
+		var delivered: Array[StringName] = [&"cargo", &"engines", &"nose"]
+		delivered.resize(1 if _fab == 0 else (2 if _fab == 1 else 3))
+		for id in delivered:
+			sections.advance(id, SectionState.IN_BEAM)
+			sections.advance(id, SectionState.AT_BASE)
+			fab.hold(id)
+		if _fab >= 1:
+			screen.call("tap", &"base")
+			screen.call("tap", &"cargo")
+		if _fab >= 2:
+			for kind: StringName in [&"ore", &"ice", &"crystal"]:
+				(game.get("stored") as Dictionary)[kind] = 200
+			for id in delivered:
+				screen.call("tap", id)
+				screen.call("repair", id)
+		if _fab >= 3:
+			for cell: Vector2i in drones.call("_assembly_blocked"):
+				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+			a.position.x -= 400.0
+			screen.call("build")
+		if _fab != 4:
+			screen.call("toggle")
+		if _fab == 1:
+			screen.call("tap", &"cargo")
+	if _fab == 4 and _tick == 90:
+		a.position.x += 400.0
+		_surf.get_node("Fabricator").call("take_apart")
 	if _yard >= 0 and _tick == _yard:
 		var sections := game.get("sections") as SectionState
 		for id: StringName in [&"nose", &"cargo", &"engines"]:

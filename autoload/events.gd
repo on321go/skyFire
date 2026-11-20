@@ -18,6 +18,8 @@ signal section_uncovered(id: StringName, done: int, total: int)
 signal drones_woke
 ## The drones have set the fabricator down (FabricatorState): it is there from now on.
 signal fabricator_set_down
+## FABRICATOR was pressed at the machine: its screen opens.
+signal fabricator_requested
 ## A line of news from the drones for the HUD ("LIFTING THE CARGO").
 signal drone_news(text: String)
 ## A section's tiles have gone from where it lay (it is in the drones' beam): redraw there.

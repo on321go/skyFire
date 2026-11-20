@@ -22,13 +22,14 @@ class_name Drones extends Node2D
 ##   LOWERING   down into the fabricator's hopper (SectionState.AT_BASE; the fabricator holds it)
 ## The lamp: every tile in the way pulses bright, in the colour of the laser it needs if
 ## the player's cannot cut it, and one drone's lamp sweeps over them in turn.
-## At the base or the fabricator: each crate the fabricator holds lights a socket on it,
-## dim until repaired. Each is repaired for resources from the ship's store
-## (Tunables.repair_cost); with all three repaired the ship is assembled where the base
-## stands (Structures.ship_cell): the ground inside its footprint is lit until it is dug and
-## everyone stands clear, then the base's tiles and the crates become the whole ship (tiles,
-## with its own art), SectionState.ASSEMBLED. REPAIR and ASSEMBLE here are the stopgap
-## until the fabricator's screen and the build in beams (M4D steps 3 and 4).
+## Each part the fabricator holds lights a socket on it, dim until repaired. Its screen
+## (ui/fabricator.gd, FABRICATOR on the drones' button at the machine) places the parts,
+## has them repaired here for resources from the ship's store (Tunables.repair_cost), and
+## with all of them repaired has the ship assembled on the pad (Structures.ship_cell): the
+## ground inside its footprint is lit until it is dug and everyone stands clear, then the
+## base's tiles and the crates become the whole ship (tiles, with its own art),
+## SectionState.ASSEMBLED. The flash is the stopgap until the build in beams (M4D step 4).
+## take_apart() undoes it: the ship's tiles go and its parts are in the fabricator again.
 ## Where a part was lifted they leave a beacon, drawn here; the dug-out section's recharge
 ## and unload point (Salvage) stays with it.
 ## Whether they are awake, and a part's stage and how far it has risen, are read from the
@@ -273,34 +274,20 @@ func call_state(player: Astronaut) -> Dictionary:
 
 
 ## What the drones' button should offer this player: {"show", "text", "ok" (a press does
-## something), "do" (&"call", &"repair" or &"assemble"), "arg"}. At the ship it is the
-## yard's business (repair the next delivered part, then assemble); elsewhere, a call.
+## something), "do" (&"call", &"fabricator" or &"build"), "arg"}. At the fabricator, its
+## screen; at the rebuilt ship, the Constructor (whichever is nearer if he is at both);
+## elsewhere, a call.
 func button_state(player: Astronaut) -> Dictionary:
 	var none := {"show": false, "text": "", "ok": false, "do": &"", "arg": null}
-	if Game.ship_assembled():                        # the rebuilt ship: BUILD opens the Constructor
-		if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px:
-			return {"show": true, "text": "BUILD", "ok": true, "do": &"build", "arg": null}
+	var reach := Game.t.recharge_radius_px
+	var to_ship := Game.ring_distance(player.position, _base_mid) if Game.ship_assembled() else INF
+	var to_fab := Game.ring_distance(player.position, _fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5) if awake and Game.fabricator.is_set else INF
+	if to_fab <= reach and to_fab <= to_ship and not assembling:
+		return {"show": true, "text": "FABRICATOR", "ok": true, "do": &"fabricator", "arg": null}
+	if to_ship <= reach:                             # the rebuilt ship: BUILD opens the Constructor
+		return {"show": true, "text": "BUILD", "ok": true, "do": &"build", "arg": null}
+	if not awake or assembling or Game.ship_assembled():
 		return none
-	if not awake or assembling:
-		return none
-	if Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px \
-			or Game.ring_distance(player.position, _fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5) <= Game.t.recharge_radius_px:
-		for id in REST_ORDER:
-			if Game.sections.stage(id) == SectionState.AT_BASE:
-				var cost := Game.t.repair_cost(id)
-				var words := ""
-				var short := ""                          # what the ship's store still lacks: "25 MORE ORE"
-				for kind: StringName in cost:
-					words += "%s%d %s" % ["" if words == "" else " ", cost[kind], String(kind).to_upper()]
-					var lack := cost[kind] - int(Game.stored.get(kind, 0))
-					if lack > 0:
-						short += "%s%d MORE %s" % ["" if short == "" else " ", lack, String(kind).to_upper()]
-				var name := String(id).to_upper()
-				if short != "":
-					return {"show": true, "text": "%s NEEDS\n%s" % [name, short], "ok": false, "do": &"repair", "arg": id}
-				return {"show": true, "text": "REPAIR %s\n%s" % [name, words], "ok": true, "do": &"repair", "arg": id}
-		if Game.sections.all(_ids, SectionState.REPAIRED):
-			return {"show": true, "text": "ASSEMBLE SHIP", "ok": true, "do": &"assemble", "arg": null}
 	var state := call_state(player)
 	if state["index"] < 0:
 		return none
@@ -312,10 +299,9 @@ func press(what: StringName, arg: Variant) -> bool:
 	match what:
 		&"call":
 			return call_to(int(arg))
-		&"repair":
-			return repair(StringName(arg))
-		&"assemble":
-			return start_assembly()
+		&"fabricator":
+			Events.fabricator_requested.emit()
+			return true
 		&"build":
 			Events.constructor_requested.emit()
 			return true
@@ -334,7 +320,7 @@ func repair(id: StringName) -> bool:
 	for kind: StringName in cost:
 		Game.stored[kind] = int(Game.stored.get(kind, 0)) - cost[kind]
 	Game.sections.advance(id, SectionState.REPAIRED)
-	Game.fabricator.place(id)                        # until the fabricator's own screen (M4D step 3) does this
+	Game.fabricator.place(id)                        # the fabricator's screen has placed it already; a script may not have
 	Game.fabricator.repair(id)
 	Events.section_moved.emit(id)
 	Events.resources_stored.emit(0)                  # the HUD shows the ship's totals, now lower
@@ -347,8 +333,37 @@ func repair(id: StringName) -> bool:
 func start_assembly() -> bool:
 	if assembling or job != null or not Game.sections.all(_ids, SectionState.REPAIRED):
 		return false
+	Game.fabricator.place(&"base")                   # the base costs nothing: the screen has done this already, a script may not have
+	Game.fabricator.repair(&"base")
 	assembling = true
 	_try_assemble()
+	return true
+
+
+## TAKE APART (the fabricator's screen): the standing ship goes back into the fabricator
+## as its parts, repaired, for nothing; its fitted modules go back to the store; the pad is
+## bare. False if no ship stands.
+func take_apart() -> bool:
+	if not Game.ship_assembled() or assembling or not Game.sections.take_apart(_ids):
+		return false
+	for y in _ship_rect.size.y:
+		for x in _ship_rect.size.x:
+			if _ship_solid[y * _ship_rect.size.x + x] != 0:
+				Game.set_tile(_ship_rect.position + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	for i in Game.ship.hull.slot_count():
+		var module := Game.ship.remove(i)
+		if module != null:
+			Game.ship_parts.add(module)
+	Game.fabricator.base_taken = true
+	Game.fabricator.hold_repaired(&"base")
+	for id in _ids:
+		Game.fabricator.hold_repaired(id)
+	Events.section_lifted.emit(Game.edits.sampler.structures.placements.size())     # the ship's art goes
+	for id in _ids:
+		Events.section_moved.emit(id)
+	Events.ship_changed.emit()
+	Events.drone_news.emit("SHIP TAKEN APART")
+	_play(0.8)
 	return true
 
 
@@ -384,8 +399,9 @@ func _try_assemble() -> void:
 	for y in base.size.y:
 		for x in base.size.x:
 			var cell := base.cell + Vector2i(x, y)
-			if base.solid[y * base.size.x + x] != 0 and not _in_ship(cell):
+			if base.solid[y * base.size.x + x] != 0 and not _in_ship(cell) and not Game.fabricator.base_taken:
 				Game.set_tile(cell, WorldGen.Tile.AIR, -1)
+	Game.fabricator.base_taken = true
 	for y in _ship_rect.size.y:
 		for x in _ship_rect.size.x:
 			if _ship_solid[y * _ship_rect.size.x + x] != 0:

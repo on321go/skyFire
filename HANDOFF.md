@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 and 2 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 3 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -100,13 +100,59 @@ everything to go ok. I think we need to go over parts and ship construction a li
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
 **THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
-**Part 4D's spec is agreed and its steps 1 (crates) and 2 (the fabricator's machine, save
-version 4) are built. Next: step 3, the fabricator's screen, snap only: blueprint, crates,
-REPAIR, TAKE APART** (`docs/tech-spec-m4d.md` sections 3 and 8). Before it, ask Joey how
-the crates and the machine look in play: nobody has seen either move. He said "Ok we can
-continue" after step 1 without having reported on it, and did not answer whether the stray
+**Part 4D's spec is agreed and its steps 1 (crates), 2 (the fabricator's machine, save
+version 4) and 3 (its screen) are built. Next: step 4, the build in beams** (the ship drawn
+in section by section, bottom first, about six seconds, in place of the flash:
+`docs/tech-spec-m4d.md` section 3), **then step 5, Joey's playtest of the whole fabricator.**
+Nobody has seen any of steps 1 to 3 move: Joey said "Ok we can continue" after step 1 and
+"The location is fine for now, we can adjust if testing shows it to be a problem. Lets
+contnue" after step 2 (the machine's hilltop site on seed 1), both from the stills. He has
+not answered whether the stray
 `drone_concepts.png` and `.import` in the root should be deleted (deletion is allowed in
 the folder once asked for in a session; they are still there).
+
+**4D step 3, the fabricator's screen (2026-11-20).**
+- `ui/fabricator.gd` (`Fabricator`, a script-only CanvasLayer in `surface.tscn`, as the
+  Constructor is). **The drones' button reads FABRICATOR at the machine** (`do`
+  `&"fabricator"`, `Events.fabricator_requested`); REPAIR and ASSEMBLE are gone from it.
+  Standing in reach of both the machine and the rebuilt ship, the nearer wins (BUILD).
+- **Left, the blueprint:** an 8 x 7 grid of hull cells (20 px each) with the Anvil's four
+  places (`ShipSpecs.anvil_blueprint()`) in its middle: a dashed outline and the part's
+  name while it is not there (dim for one still in the ground), the part's own picture
+  faint once placed and solid once repaired. Fins and bells hang outside the grid.
+  **Right, PARTS:** a row each for base, cargo, engines, nose with its crate and one line:
+  STILL IN THE GROUND, TAP TO PLACE, REPAIR: 20 ORE 10 ICE, READY. Bottom left: what the
+  ship's store holds, and one line saying what to do next.
+- **Tap** a row or its place: a crate in the list snaps onto the blueprint and is chosen;
+  the base, which costs nothing, is READY at once. A placed part chosen shows
+  **REPAIR CARGO / 20 ORE 10 ICE** bottom right (or CARGO NEEDS / 5 MORE ORE, greyed);
+  it pays through `Drones.repair`. All four ready: **BUILD SHIP**, which closes the screen
+  and calls `Drones.start_assembly` (lit ground, stand clear, **the flash, until step 4**).
+  Enter or gamepad A presses whichever button shows; Esc, B or Tab closes.
+- **TAKE APART** (shown while a ship stands; `Drones.take_apart`): the ship's tiles go to
+  air, `SectionState.take_apart` puts the three sections back to REPAIRED, the base and
+  they are in the fabricator REPAIRED (`hold_repaired`), every fitted module goes back to
+  the store, SHIP TAKEN APART. BUILD SHIP then rebuilds for nothing. No "are you sure".
+- **`FabricatorState.base_taken`** (saved): set at the first build. The base section never
+  stands alone on the pad again (`Game.section_gone(0)`), so a pad with no ship is bare.
+- **Not built:** taking a placed part off the blueprint again (`unplace` exists, nothing
+  calls it: in snap mode there is nowhere else to put it); stepping through parts with
+  arrows or a d-pad; anything stopping TAKE APART with a player inside the ship (he
+  falls to the ground). **Known:** the pad's own recharge ring (`$CrashedShip`) is still
+  there while the pad is bare; with no ship the hub's SHIP card and BUILD are hidden, as
+  before the first build.
+- Tests: the blueprint's places rebuild `ShipSpecs.anvil()` cell for cell; take apart in
+  `SectionState` and `FabricatorState`. `tools/smoke.gd` now builds through the screen
+  (tap, repair, BUILD SHIP refused until all are ready), then takes the ship apart with an
+  engine fitted (bare pad, four repaired parts, the engine in the store) and builds it
+  again for no ore. `shot_surface.gd --fab=N` (0 to 4).
+- **Seen as stills** (`debug_out/fabricator_screen_0` to `3`, `fabricator_button`,
+  `fabricator_bare_pad`): two crates in the list; base ready, cargo placed and chosen with
+  its REPAIR button, engines to place, nose in the ground; all ready with BUILD SHIP; the
+  built ship with TAKE APART; FABRICATOR on the drones' button; the pad bare after a take
+  apart. **Not seen or done by anyone:** a tap on the real screen (the smoke test calls
+  the same functions a tap does); the screen on a phone's size and safe area; `check.sh`
+  on the Mac.
 
 **4D step 2, the fabricator's site and machine (2026-11-20).**
 - `core/world/fabricator_site.gd` (`FabricatorSite.find`, pure): the machine is 3 x 2
@@ -130,9 +176,9 @@ the folder once asked for in a session; they are still there).
   bright once repaired; the base's is bright from the start. Drawn in `Drones._draw`
   (`art/fabricator_builder.gd`, `ArtProvider.FABRICATOR`); it is not tiles, nothing
   collides with it, and its feet grow legs (up to 8 tiles) down to ground dug from under it.
-- **Stopgap until steps 3 and 4:** REPAIR and ASSEMBLE on the drones' button, now offered
-  at the base or at the machine; `Drones.repair` also marks the part placed and repaired
-  in the fabricator, and assembling empties it. `SectionState` is still what the game reads.
+- As built at step 2, REPAIR and ASSEMBLE stayed on the drones' button; step 3 moved them
+  to the screen. `SectionState` is still what the game reads for the three sections;
+  `FabricatorState` is kept in step with it by `Drones`.
 - `tests/test_fabricator.gd` (the site, the state), three more in `test_save_io.gd`.
   `tools/smoke.gd`: the machine stands clear of the pad on solid ground, holds the base and
   three crates after the lifts, and is empty once the ship is built.

@@ -119,6 +119,8 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 			else:
 				parts.push_front(["base", FabricatorState.HELD])
 			m["fabricator"] = {"parts": parts}
+			if built:
+				m["fabricator"]["base_taken"] = true
 	m["version"] = VERSION
 	return m
 

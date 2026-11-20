@@ -172,7 +172,7 @@ func section_gone(index: int) -> bool:
 	if index >= placed.size():
 		return false                     # the assembled ship's own art
 	if index == 0:
-		return ship_assembled()          # the base goes when the ship is rebuilt round it
+		return ship_assembled() or fabricator.base_taken     # the base goes when the ship is rebuilt round it, and never stands alone again
 	return sections.stage(placed[index].id) >= SectionState.IN_BEAM
 
 
