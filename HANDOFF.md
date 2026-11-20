@@ -39,7 +39,8 @@ decisions of its section 11 as recommended** (his words are quoted there). **Par
 | 12. Beacons, yard, repair, assembly | Built (2026-11-19): scripted in the smoke test, three stills. **Joey has not played it. It ends part 4B: the playtest is the kids rebuilding the ship** |
 | 13. Module definitions and icons (part 4C) | Done (2026-11-19). Joey: "Icons work frame is fine" |
 | 14. Ship model | Done (2026-11-19), **rebuilt 2026-11-20 on Joey's word: a bare hull flies, modules only add** (below). By tests; nothing to see |
-| 15. Modules in the ground | **Next** |
+| 15. Modules in the ground | Built (2026-11-20), seen as one still of the hub. **Joey has not played it** |
+| 16. Constructor screen | **Next** |
 
 **Joey on the drone sheet (2026-11-19):** "I like all of them but A is my fav. I would say
 make them bigger. The size of the astronaut helmet seems ok or the 1 and a half bigger as
@@ -55,6 +56,37 @@ to reset: no. He has not said whether the waking scene played or how they look.
 
 **Joey on step 11's lamp (2026-11-19): "The lamp beams were very clear and worked
 great."** He did not answer how the three parts hanging over the base look.
+
+**Joey on the rebuilt model (2026-11-20): "Yes, your version looks great. I agree that
+space is going to be weird, but we will test it and come up with a solution."**
+
+**Step 15, modules in the ground (2026-11-20).**
+- `core/loot/module_gen.gd` (`ModuleGen`, pure: `roll`, `maybe`), on its own draws
+  (salts from 40). Its table is a second `LootTable`, `data/loot/module_table.tres`
+  (`Game.module_table`): **one module per 600 tiles** in dirt, rock and hard rock, the
+  suit table's mixes, capped at purple by the planet. Kind: an even draw over engine,
+  tank, gyro. `LootGen` takes it as a sixth argument and asks it **only for a cell its
+  own roll left empty**, so every suit part is where it was (tested), and the loot
+  fingerprint is unchanged.
+- **Purple modules are behind the purple laser and blue ones need green**, like any part
+  (`Gate.PART_TIER` goes by colour).
+- In the game: a module's glint is the same cross **in a small square**; it is picked up,
+  carried in the pack and unloaded into the ship's store like a suit part. **The hub's
+  store has three more columns** after a gap (engine, tank, gyro); a module's card shows
+  its line ("THRUST +750") and the fuse line; **there is no EQUIP for a module** (it is
+  fitted at the ship: step 16), and `Pack.equip` refuses one. Fusing works on them.
+- The tuning panel has a third page, **Modules** (`user://module_override.json`).
+- Census (seeds 1 to 6): within 60 tiles and 90 down, 10.3 modules a world (5.5 grey, 2.8
+  green, 1.5 blue, 0.5 purple) beside the 36 suit parts; within 120 and 150, 35.6. A third
+  of them are engines: about two grey or green engines close to the base. The census
+  prints modules on their own line.
+- `tests/test_module_gen.gd`. `shot_surface.gd --hub` now also puts modules in the pack
+  and store; `--store=K,R` indexes `Item.ALL`.
+- **Seen as one still:** the hub with a green engine (octagon) in the pack, the three new
+  columns with counts, and a green engine's card. **Not seen:** a module's glint in the
+  ground, one being dug up and collected, the found banner ("ENGINE"), the Modules page.
+- **In Joey's game now:** modules are in his undug ground at once (nothing buried is
+  saved); nothing can be done with one yet except collect and fuse it.
 
 **Step 14 was rebuilt on Joey's word (2026-11-20): a bare hull flies, modules only add.**
 - **What he said**, on reading step 14's table: "I envisioned the lowest level of the ship

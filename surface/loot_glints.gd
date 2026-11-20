@@ -182,3 +182,5 @@ func _glint(cell: Vector2i, item: Item, strength: float, centre: Vector2, ring: 
 	draw_rect(Rect2(at - Vector2(arm, 0.0), Vector2(arm * 2.0 + 1.0, 1.0)), c)
 	draw_rect(Rect2(at - Vector2(0.0, arm), Vector2(1.0, arm * 2.0 + 1.0)), c)
 	draw_rect(Rect2(at, Vector2.ONE), Color(Game.t.color_astronaut, strength))
+	if Item.SHIP_TYPES.has(item.type):               # a ship module: the same cross in a small square
+		draw_rect(Rect2(at - Vector2(arm + 1.5, arm + 1.5), Vector2(arm * 2.0 + 4.0, arm * 2.0 + 4.0)), c, false, 1.0)

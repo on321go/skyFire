@@ -65,7 +65,7 @@ func test_components() -> void:
 		check(def.effect.count("%d") == 1, "%s has a card line with one number" % type)
 		check(not perks.has(def.perk), "%s perk is its own" % type)
 		perks[def.perk] = true
-	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + Item.SHIP_TYPES.size() + 2, "no stray files in data/loot (the components, the modules, loot_table.tres and placed_finds.tres)")
+	eq(DirAccess.get_files_at("res://data/loot").size(), Item.TYPES.size() + Item.SHIP_TYPES.size() + 3, "no stray files in data/loot (the components, the modules, loot_table.tres, module_table.tres and placed_finds.tres)")
 
 
 ## Milestone 4, step 13: the ship's modules are components of their own kinds.

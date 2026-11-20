@@ -21,6 +21,7 @@ var showpieces: Dictionary[Vector2i, Item] = {}       # canonical cell -> the pl
 var locks: Dictionary[Vector2i, int] = {}             # canonical cell -> the laser tier that placed part's tile needs
 var guarded: Array[Vector2i] = []                     # the placed parts a Zapper guards
 var _finds: PlacedFinds
+var _modules: LootTable                               # the ship modules' own table (ModuleGen); null: none in the ground
 var _table: LootTable
 var _seed: int
 var _ring: int
@@ -28,10 +29,11 @@ var _max_rarity: int
 var _sampler: WorldGen.Sampler
 
 
-## `finds` null: a world with nothing placed.
-func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table: LootTable, finds: PlacedFinds = null) -> void:
+## `finds` null: a world with nothing placed. `modules` null: no ship modules in the ground.
+func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table: LootTable, finds: PlacedFinds = null, modules: LootTable = null) -> void:
 	_table = table
 	_finds = finds
+	_modules = modules
 	_seed = world_seed
 	_ring = planet.ring_tiles()
 	_max_rarity = planet.max_rarity
@@ -46,13 +48,17 @@ func at(cell: Vector2i) -> Item:
 		return showpieces[c]
 	if not maybe(c):
 		return null                      # the cheap test first: the tile is only looked at for the few that pass
-	return roll(_table, _seed, c, _sampler.tile(c), _max_rarity)
+	var tile_id := _sampler.tile(c)
+	var part := roll(_table, _seed, c, tile_id, _max_rarity)
+	if part == null and _modules != null:            # a ship module only where the suit's roll left nothing
+		return ModuleGen.roll(_modules, _seed, c, tile_id, _max_rarity)
+	return part
 
 
 ## True for the few cells whose hash could hold a component if their tile allows it. A
 ## quick filter for scanning many cells: never false for a cell that at() fills.
 func maybe(cell: Vector2i) -> bool:
-	return _hash(_seed, cell, 1) % DRAW < DRAW / _commonest_one_in()
+	return _hash(_seed, cell, 1) % DRAW < DRAW / _commonest_one_in() or (_modules != null and ModuleGen.maybe(_modules, _seed, cell))
 
 
 func _commonest_one_in() -> int:

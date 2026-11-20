@@ -22,14 +22,17 @@ func _init() -> void:
 	var planet := load("res://data/planets/home.tres") as PlanetDef
 	var table := load("res://data/loot/loot_table.tres") as LootTable
 	var finds := load("res://data/loot/placed_finds.tres") as PlacedFinds
+	var modules := load("res://data/loot/module_table.tres") as LootTable
+	var module_totals: Array[PackedInt32Array] = []
 	var totals: Array[PackedInt32Array] = []
 	var laser_totals: Array[PackedInt32Array] = []
 	for b in BOXES.size():
 		totals.append(_zeros())
+		module_totals.append(_zeros())
 		laser_totals.append(_zeros())
 	for world_seed in seeds:
 		var sampler := WorldGen.Sampler.new(planet, world_seed)
-		var gen := LootGen.new(planet, world_seed, sampler, table, finds)
+		var gen := LootGen.new(planet, world_seed, sampler, table, finds, modules)
 		var base := sampler.structures.find(&"base")
 		var home := base.cell.x + base.size.x / 2
 		for b in BOXES.size():
@@ -38,6 +41,9 @@ func _init() -> void:
 				for dy in BOXES[b].y:
 					var item := gen.at(Vector2i(home + dx, top + dy))
 					if item == null:
+						continue
+					if Item.SHIP_TYPES.has(item.type):       # ship modules are counted apart from the suit's parts
+						module_totals[b][item.rarity] += 1
 						continue
 					totals[b][item.rarity] += 1
 					if item.type == &"laser":
@@ -51,6 +57,7 @@ func _init() -> void:
 	print("per world, over %d seeds:        grey  green   blue purple orange" % seeds.size())
 	for b in BOXES.size():
 		print(_row("within %d tiles, %d down" % [BOXES[b].x, BOXES[b].y], totals[b], seeds.size()))
+		print(_row("  ship modules, as well", module_totals[b], seeds.size()))
 		if lasers:
 			print(_row("  of which lasers", laser_totals[b], seeds.size()))
 	quit()

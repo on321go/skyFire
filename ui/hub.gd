@@ -47,6 +47,9 @@ var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a ki
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
 var _sel_pack: int = -1              # an index into the pack when a carried part is selected
 var _empty: Dictionary[StringName, Texture2D] = {}
+## The ship's store, a column a kind: the suit's seven, a gap, then the ship's modules.
+var _kinds: Array[StringName] = Item.TYPES + Item.SHIP_TYPES
+const STORE_GAP := 8.0
 
 
 func _ready() -> void:
@@ -81,7 +84,7 @@ func _ready() -> void:
 	_drop.pressed.connect(_on_drop)
 	_panel.add_child(_drop)
 	_panel.add_child(_back)
-	for type in Item.TYPES:                      # an empty slot shows its pictogram faintly
+	for type in _kinds:                          # an empty slot shows its pictogram faintly
 		_empty[type] = ImageTexture.create_from_image(ItemIconBuilder.build_image(type, Game.t.color_dim, Game.t.color_dim, Game.t.color_bg))
 	Events.item_collected.connect(func(_p: int, _i: Item) -> void: _refresh())
 	Events.resources_stored.connect(func(_p: int) -> void: _refresh())
@@ -140,8 +143,8 @@ func _step(by: int) -> void:
 			worn.append(type)
 	var held: Array[Vector2i] = []                # the kinds the ship holds any of
 	for r in Rarity.COUNT:
-		for ti in Item.TYPES.size():
-			if Game.ship_parts.count(Item.make(Item.TYPES[ti], r)) > 0:
+		for ti in _kinds.size():
+			if Game.ship_parts.count(Item.make(_kinds[ti], r)) > 0:
 				held.append(Vector2i(ti, r))
 	var carried := p.pack.items.size()
 	var count := worn.size() + carried + held.size()
@@ -170,7 +173,7 @@ func _selected() -> Item:
 	if _sel_pack >= 0 and _sel_pack < p.pack.items.size():
 		return p.pack.items[_sel_pack]
 	if _sel_ship.x >= 0:
-		return Item.make(Item.TYPES[_sel_ship.x], _sel_ship.y)
+		return Item.make(_kinds[_sel_ship.x], _sel_ship.y)
 	return null
 
 
@@ -179,14 +182,14 @@ func _ship_part() -> Item:
 	var p := _player()
 	if p == null or _sel_ship.x < 0 or not p.at_ship:
 		return null
-	var item := Item.make(Item.TYPES[_sel_ship.x], _sel_ship.y)
+	var item := Item.make(_kinds[_sel_ship.x], _sel_ship.y)
 	return item if Game.ship_parts.count(item) > 0 else null
 
 
 func _on_equip() -> void:
 	var p := _player()
 	var from_ship := _ship_part()
-	if p != null and from_ship != null and Game.ship_parts.take(from_ship):
+	if p != null and from_ship != null and Item.TYPES.has(from_ship.type) and Game.ship_parts.take(from_ship):
 		var old := p.suit.equip(from_ship)       # what was worn goes into the ship's store
 		if old != null:
 			Game.ship_parts.add(old)
@@ -236,7 +239,7 @@ func _refresh() -> void:
 	var p := _player()
 	_button.text = "PACK" if p == null or p.pack.items.is_empty() else "PACK %d" % p.pack.items.size()
 	var from_ship := _ship_part()
-	_equip.visible = (_sel_pack >= 0 and _selected() != null) or from_ship != null
+	_equip.visible = ((_sel_pack >= 0 and _selected() != null) or from_ship != null) and Item.TYPES.has(_selected().type)     # a ship module is fitted at the ship, not worn
 	_drop.visible = _sel_pack >= 0 and _selected() != null
 	_fuse.visible = from_ship != null and Game.ship_parts.can_fuse(from_ship, Game.t.fuse_costs())
 	if _fuse.visible:
@@ -307,7 +310,8 @@ func _ship_at() -> Vector2:
 
 
 func _ship_rect(type_index: int, rarity: int) -> Rect2:
-	return Rect2(_ship_at() + Vector2(type_index * SHIP_CELL.x, SHIP_HEAD + rarity * SHIP_CELL.y), SHIP_CELL)
+	var gap := STORE_GAP if type_index >= Item.TYPES.size() else 0.0
+	return Rect2(_ship_at() + Vector2(type_index * SHIP_CELL.x + gap, SHIP_HEAD + rarity * SHIP_CELL.y), SHIP_CELL)
 
 
 func _on_panel_input(event: InputEvent) -> void:
@@ -336,9 +340,9 @@ func _on_panel_input(event: InputEvent) -> void:
 			_sel_ship = Vector2i(-1, -1)
 			_refresh()
 			return
-	for ti in Item.TYPES.size():
+	for ti in _kinds.size():
 		for r in Rarity.COUNT:
-			if _ship_rect(ti, r).has_point(at) and Game.ship_parts.count(Item.make(Item.TYPES[ti], r)) > 0:
+			if _ship_rect(ti, r).has_point(at) and Game.ship_parts.count(Item.make(_kinds[ti], r)) > 0:
 				_sel_ship = Vector2i(ti, r)
 				_sel_worn = &""
 				_sel_pack = -1
@@ -397,11 +401,11 @@ func _draw_panel() -> void:
 	# --- the ship's store: a pictogram for each kind, then a count in each colour
 	var ship := _ship_at()
 	_panel.draw_string(font, Vector2(ship.x, ship.y - 2.0), "IN THE SHIP  %d" % Game.ship_parts.total() + ("" if p.at_ship else "   (GO TO THE SHIP TO USE THESE)"), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
-	for ti in Item.TYPES.size():
-		_panel.draw_texture(_empty[Item.TYPES[ti]], ship + Vector2(ti * SHIP_CELL.x + 3.0, 1.0))
+	for ti in _kinds.size():
+		_panel.draw_texture(_empty[_kinds[ti]], Vector2(_ship_rect(ti, 0).position.x + 3.0, ship.y + 1.0))
 		for r in Rarity.COUNT:
 			var cell := _ship_rect(ti, r)
-			var n := Game.ship_parts.count(Item.make(Item.TYPES[ti], r))
+			var n := Game.ship_parts.count(Item.make(_kinds[ti], r))
 			var rc := Rarity.color(t, r)
 			if n == 0:
 				_panel.draw_rect(Rect2(cell.get_center() - Vector2.ONE, Vector2(2.0, 2.0)), Color(rc, 0.3))

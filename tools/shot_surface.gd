@@ -168,13 +168,16 @@ func _physics_process(_d: float) -> bool:
 		var ship: PartStore = game.get("ship_parts")
 		for i in 14:
 			ship.add(Item.make(Item.TYPES[i % Item.TYPES.size()], i % 4), 1 + i % 6)
+		for i in 6:                                  # and some ship modules, in the pack and in the store
+			ship.add(Item.make(Item.SHIP_TYPES[i % 3], i % 4), 1 + i)
+		(a.get("pack") as Pack).add_item(Item.make(&"engine", Rarity.UNCOMMON))
 		var hub := _surf.get_node("Hub")
 		hub.call("toggle")
 		hub.set("_sel_pack", -1)
 		hub.set("_sel_ship", Vector2i(-1, -1))
 		hub.set("_sel_worn", &"laser")
 		if _store.x >= 0:
-			ship.add(Item.make(Item.TYPES[_store.x], _store.y), 12)
+			ship.add(Item.make(Item.ALL[_store.x], _store.y), 12)
 			hub.set("_sel_worn", &"")
 			hub.set("_sel_ship", _store)
 		hub.call("_refresh")

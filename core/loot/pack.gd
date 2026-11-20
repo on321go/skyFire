@@ -106,8 +106,8 @@ func add_item(item: Item) -> bool:
 
 ## Wears the component at `index`; whatever was in that slot takes its place in the pack.
 func equip(index: int, suit: Suit) -> bool:
-	if index < 0 or index >= items.size():
-		return false
+	if index < 0 or index >= items.size() or not Item.TYPES.has(items[index].type):
+		return false                     # ship modules are fitted at the ship, not worn
 	var old := suit.equip(items[index])
 	if old == null:
 		items.remove_at(index)

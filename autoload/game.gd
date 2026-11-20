@@ -57,10 +57,14 @@ var loot_table: LootTable = preload("res://data/loot/loot_table.tres")
 ## The project's own loot rates, untouched by the tuning panel.
 var loot_table_defaults: LootTable
 var placed_finds: PlacedFinds = preload("res://data/loot/placed_finds.tres")
+const MODULE_OVERRIDE_PATH := "user://module_override.json"
+## How often the ground holds a ship module (ModuleGen), and its untouched copy.
+var module_table: LootTable = preload("res://data/loot/module_table.tres")
+var module_table_defaults: LootTable
 var loot: LootGen:
 	get:
 		if loot == null:
-			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table, placed_finds)
+			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table, placed_finds, module_table)
 		return loot
 
 ## What the Magpies have taken, by nest ("x,y" of the nest's cell -> { kind: count }).
@@ -87,10 +91,12 @@ func _ready() -> void:
 	saves_enabled = DisplayServer.get_name() != "headless" or "--save" in OS.get_cmdline_user_args()
 	t_defaults = t.duplicate() as Tunables
 	loot_table_defaults = loot_table.duplicate(true) as LootTable
+	module_table_defaults = module_table.duplicate(true) as LootTable
 	if saves_enabled:
 		# What the tuning panel saved, then the saved world's seed, before anything is generated or drawn from it (Save loads the rest).
 		TunableOverrides.apply(t, TunableOverrides.read("user://tunables_override.json"))
 		TunableOverrides.apply(loot_table, TunableOverrides.read(LOOT_OVERRIDE_PATH))
+		TunableOverrides.apply(module_table, TunableOverrides.read(MODULE_OVERRIDE_PATH))
 		var meta := SaveIO.read_meta(Save.slot_dir(Save.SLOT))
 		if meta.has("seed"):
 			world_seed = int(meta["seed"])

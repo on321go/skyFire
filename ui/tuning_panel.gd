@@ -9,8 +9,8 @@ extends CanvasLayer
 ##   New game: wipes the save slot and restarts the scene.
 ## The game keeps running behind it. A number shown in white differs from its default.
 ## In the digging game a second row of buttons chooses what is being edited: TUNING (the
-## game's Tunables) or LOOT (the LootTable: how often the ground holds a part and how rare
-## it is; saved to its own file). Save and Reset act on the page that is showing.
+## game's Tunables), LOOT (the LootTable: how often the ground holds a suit part and how
+## rare it is) or MODULES (the same for ship modules); each saved to its own file. Save and Reset act on the page that is showing.
 ## Colours are not listed. A few values are only read when the scene starts
 ## (astronaut_look, spawn_offset): use New game after changing them.
 
@@ -48,7 +48,8 @@ func _ready() -> void:
 		defaults = Game.t_defaults
 		pages = [
 			{"title": "Tuning", "target": Game.t, "defaults": Game.t_defaults, "path": OVERRIDE_PATH},
-			{"title": "Loot", "target": Game.loot_table, "defaults": Game.loot_table_defaults, "path": Game.LOOT_OVERRIDE_PATH}]
+			{"title": "Loot", "target": Game.loot_table, "defaults": Game.loot_table_defaults, "path": Game.LOOT_OVERRIDE_PATH},
+			{"title": "Modules", "target": Game.module_table, "defaults": Game.module_table_defaults, "path": Game.MODULE_OVERRIDE_PATH}]
 	_build()
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
