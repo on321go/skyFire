@@ -111,6 +111,20 @@ step 12, which **changes the world's structures and resets every save: tell Joey
 it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
 check the engine bells and legs in a test again, but I havent noticed").
 
+**What the sites hold (2026-11-21).** Joey asked: "are we burying a bunch of random parts
+and complete ships? Hows that going to work on the first planet?" Told him the spec
+(section 7) and that it does not say which part lies where; recommended, and he agreed
+("I like your recommendation, lets do it"): **the sites inside the drones' range are
+picked by hand so they add up to at least one buildable ship that is not the Anvil; the
+ones further out are seeded freely** (from a shuffled bag, so no kind repeats early).
+Proposed list for the picked sites, **put to him and not yet answered**: the Anvil's two
+delta fins (near and shallow, the first finds), the pod, a spire nose, a three-wide hull, a
+three-wide engine block, two boosters; pairs one each side of the base. The numbers it
+rests on: the ring is 1,216 tiles, the drones reach 250 either side of their dock, so
+about 8 of the 20 sites are in reach; the Anvil's nose, cargo and engines lie 40, 90 and
+150 out today. **Step 12 has not been started: it resets every save, and he has been
+told and has not yet said go to the reset itself.**
+
 **Parts may overlap (2026-11-21, Joey after building and launching ships with individual
 parts: "this worked well. I love it").** His words: "What if we allow overlapping of parts
 (it doesn't have to be all) and thats where we fuse pieces together. I found myself
