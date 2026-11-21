@@ -1,7 +1,7 @@
 extends SceneTree
 ## Concept sheets, drawn with HullBuilder at 2x with the astronaut for scale. Not in the game yet.
 ##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|all [--lying]
-## Writes debug_out/ship_concepts_v5.png (base), ship_variants_v5.png, ship_parts.png, ship_sections.png (the crashed Anvil and its four sections).
+## Writes debug_out/ship_concepts_v5.png (base), ship_variants_v5.png, ship_parts.png, ship_sections.png (the crashed Anvil, its four sections, a delta fin, and the six rebuilt).
 ##
 ## Sheet v5 (2026-11-20, tech spec M4D section 5): every ship takes off vertically. A Dart, B Mule,
 ## C Kestrel, G Cruiser, H Longhaul and O Pincer were drawn lying down; they now stand on their tails
@@ -40,14 +40,7 @@ func _v5(spec: Dictionary) -> Dictionary:
 
 func base_hulls() -> Array[Dictionary]:
 	return [
-		{"name": "A DART", "rows": ["1A##", "#ED#"],
-			"shapes": [[3.6, 0.02, 5.9, 0.5, 6.35, 0.8, 6.35, 1.2, 5.9, 1.5, 3.6, 1.98]],
-			"features": [
-				{"type": "cannon", "x": 4.7, "y": 0.2, "r": 0.28, "deg": -40.0}, {"type": "cannon", "x": 4.7, "y": 1.8, "r": 0.28, "deg": 40.0},
-				{"type": "thruster", "x": 0.5, "y": 0.45, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 1.1, "len": 0.6},
-				{"type": "thruster", "x": 0.1, "y": 1.7, "len": 0.4},
-				{"type": "window", "poly": [5.5, 0.7, 6.1, 0.86, 6.1, 1.14, 5.5, 1.3]},
-				{"type": "port", "x": 2.5, "y": 0.5}]},
+		ShipSpecs.dart(),
 		{"name": "B MULE", "rows": ["1SSS#W2", "#SSS#W#", "###E#D3"],
 			"shapes": [
 				[-0.12, 0.3, 0.0, -0.45, 1.9, -0.5, 2.1, 0.05, 0.9, 0.05],
@@ -95,14 +88,7 @@ func base_hulls() -> Array[Dictionary]:
 				{"type": "leg", "x": 1.1, "y": 3.4}, {"type": "bell", "x": 2.3, "y": 3.4}, {"type": "bell", "x": 3.7, "y": 3.4},
 				{"type": "port", "x": 7.45, "y": 1.35, "s": 18}, {"type": "port", "x": 8.2, "y": 1.0, "s": 18},
 				{"type": "port", "x": 8.85, "y": 1.5, "s": 18}]},
-		{"name": "H LONGHAUL", "rows": ["1CC2.....", "###SSSSSS", "#W#SSSSSS", "D########"],
-			"shapes": [
-				[8.5, 1.0, 9.4, 1.0, 10.85, 1.8, 11.0, 2.0, 11.0, 3.05, 10.85, 3.25, 9.4, 4.0, 8.5, 4.0],
-				[0.4, 3.9, 1.4, 4.85, 5.3, 4.85, 6.8, 3.9]],
-			"features": [
-				{"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.5},
-				{"type": "bell", "x": 2.0, "y": 4.85}, {"type": "bell", "x": 3.3, "y": 4.85}, {"type": "bell", "x": 4.6, "y": 4.85},
-				{"type": "port", "x": 9.75, "y": 1.9, "s": 18}, {"type": "port", "x": 10.35, "y": 2.7, "s": 18}]},
+		ShipSpecs.longhaul(),
 	]
 
 
@@ -228,8 +214,19 @@ func _init() -> void:
 	if which == "parts" or which == "all":
 		_sheet(part_hulls(), "ship_parts", 760, 300)
 	if which == "sections" or which == "all":
+		# the Anvil as it flew; its four sections as they are cut (cut C: plain blocks, no fin
+		# on any); its two delta fins, parts of their own; and the six put back together
 		var whole: Array[Dictionary] = [ShipSpecs.anvil()]
-		_sheet(whole + ShipSpecs.anvil_sections(), "ship_sections", 1000, 400)
+		var fin := ShipSpecs.drawn(ShipSpecs.site_spec(&"delta"))
+		var fins: Array[Dictionary] = [fin]
+		var rebuilt := ShipPlan.anvil(Vector2i(2, 0))
+		for place: Array in ShipSpecs.anvil_fins():
+			var id := StringName("fin%d" % rebuilt.parts.size())
+			var spec := ShipSpecs.site_spec(&"delta")
+			spec["id"] = id
+			rebuilt.add(spec, Vector2i(2, 0) + (place[0] as Vector2i), place[1])
+		var again := ShipSpecs.drawn(rebuilt.spec("REBUILT WITH BOTH FINS"))
+		_sheet(whole + ShipSpecs.anvil_sections() + fins + ([again] as Array[Dictionary]), "ship_sections", 1000, 400)
 	quit()
 
 

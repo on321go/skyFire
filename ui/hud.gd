@@ -70,7 +70,10 @@ func _ready() -> void:
 	_pack.draw.connect(_draw_pack)
 	_bar.draw.connect(_draw_bar)
 	_parts.add_theme_color_override(&"font_color", Game.t.color_line)
-	_total = Game.edits.sampler.structures.placements.size() - 1     # every section but the base
+	_total = Structures.SECTIONS - 1                 # every section but the base; the buried sites are extras, not counted
+	Events.site_uncovered.connect(func(id: StringName) -> void:
+		var site := Game.edits.sampler.structures.find(id)
+		_show_note("DUG OUT: %s" % (site.title if site != null else String(id).to_upper())))
 	_show_parts()
 	_seed.visible = OS.is_debug_build()
 	_seed.text = "seed %d" % Game.world_seed
@@ -111,7 +114,8 @@ func _show_note(text: String) -> void:
 func _on_section_progress(player: int, id: StringName, progress: float) -> void:
 	if player != player_id:
 		return
-	_beside = "" if id == &"" else "%s %d%%" % [String(id).to_upper(), floori(progress * 100.0)]
+	var part := Game.edits.sampler.structures.find(id)   # a section, or a buried site: by its name, not its id ("DELTA FIN", not "DELTA.4")
+	_beside = "" if id == &"" else "%s %d%%" % [part.title if part != null else String(id).to_upper(), floori(progress * 100.0)]
 	_show_parts()
 
 

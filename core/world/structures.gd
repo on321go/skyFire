@@ -1,7 +1,10 @@
 class_name Structures extends RefCounted
-## Structures placed on top of the generated terrain. For now: the crashed Anvil's four hull
-## sections (ShipSpecs.anvil_sections()). The base sits on level ground with gentle
-## ground either side, near PlanetDef.crash_x; the nose, cargo and engines are buried at growing distance and depth.
+## Structures placed on top of the generated terrain: the crashed Anvil's four hull
+## sections (ShipSpecs.anvil_sections()), then the buried sites (Sites: single parts, the
+## pod, the loot wreck). The base sits on level ground with gentle ground either side, near
+## PlanetDef.crash_x; the nose, cargo and engines are buried at growing distance and depth.
+## `placements` holds the base first, then the three sections (SECTIONS in all), then
+## every site.
 ##
 ## Placements are a pure function of (planet, world_seed), like the terrain: nothing is
 ## stored, and saves stay a table of edits. One instance per world, built once, then shared
@@ -17,15 +20,21 @@ const BASE_LEVEL_WEIGHT := 4  # level ground under the base matters this much mo
 const TIP_SCAN := 6           # how far sideways the nose may move to find flat ground
 const X_SCAN := 24            # how far sideways from the wanted spot a buried section may move
 const DEPTH_SCAN := 10        # how far up or down from the wanted depth
+const SECTIONS := 4           # placements[0] is the base, [1] to [3] the buried sections; the sites follow
+const SITE_APART := 6         # tiles of ground kept between a site and anything else that is placed
+const SITE_DEPTH_WEIGHT := 3   # a site moved a tile up or down is as far from where it was wanted as one moved this many sideways
+const SITE_PAD_CLEAR := 18    # tiles from the base's middle that no site's wanted spot may be moved inside: the pad and the fabricator are there
 ## Where the rebuilt ship's top-left tile is, from the base section's (tech spec M4 section
-## 4). In the Anvil's plan the base is 4 tiles in from the left and 4 down; the engines go
+## 4). In the Anvil's plan the base is 6 tiles in from the left and 4 down; the engines go
 ## under it, so it is raised by their 2 tiles and the ship's feet stand where the base's did.
-const SHIP_FROM_BASE := Vector2i(-4, -6)
+const SHIP_FROM_BASE := Vector2i(-6, -6)
 const ANVIL_TILES := Vector2i(12, 10)     # the Anvil's footprint
 
 
 class Placement extends RefCounted:
-	var id: StringName          # the section's id in ShipSpecs.anvil_sections()
+	var id: StringName          # the section's id in ShipSpecs.anvil_sections(); a site's own (Sites.Site.id: "delta.0")
+	var part: StringName        # what it is drawn from: a section's id again, a site's kind (ShipSpecs.site_spec)
+	var title: String           # its name in the player's words: "NOSE", "DELTA FIN"
 	var cell: Vector2i          # top-left tile; x is canonical, the section may run across the seam
 	var size: Vector2i          # in tiles, after turning
 	var solid: PackedByteArray  # size.x * size.y, row-major: 1 where the hull fills the tile
@@ -188,12 +197,28 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 			_place_buried(p, want_x, planet.wreck_depth[i], i == 2, sampler)
 		_add(p)
 
+	# The sites, in the list's order: each takes the first hidden spot near where it is
+	# wanted that is clear of everything placed before it.
+	var mid := base.cell.x + base.size.x / 2
+	for site in Sites.list(world_seed):
+		var p := _section(ShipSpecs.site_spec(site.kind), site.turns, site.flip)
+		p.id = site.id
+		_place_site(p, mid + site.dist - p.size.x / 2, site.depth, clampi(absi(site.dist) - SITE_PAD_CLEAR, 4, X_SCAN), sampler)
+		_add(p)
+
+
+## True if section or site `i` is a site: not one of the crashed ship's own sections.
+static func is_site(i: int) -> bool:
+	return i >= SECTIONS
+
 
 func _section(spec: Dictionary, turns: int, flip: bool) -> Placement:
 	var fp := ShipSpecs.footprint(spec)
 	var grid := turned(fp["size"], fp["solid"], turns, flip)
 	var p := Placement.new()
 	p.id = spec["id"]
+	p.part = spec["id"]
+	p.title = spec["name"]
 	p.size = grid[0]
 	p.solid = grid[1]
 	p.turns = turns
@@ -276,6 +301,47 @@ func _place_buried(p: Placement, want_x: int, depth: int, near_cave: bool, sampl
 				p.cell = cell
 
 
+## A site: fully buried like a section, and SITE_APART tiles clear of everything placed
+## before it. Of the spots that fit, the one nearest where it is wanted, a tile of depth
+## counting as SITE_DEPTH_WEIGHT tiles sideways, so that a shallow site stays shallow.
+## If none is fully hidden, the nearest clear spot with the least open air round it.
+func _place_site(p: Placement, want_x: int, depth: int, x_scan: int, sampler: WorldGen.Sampler) -> void:
+	p.cell = Vector2i(want_x, sampler.surface_y(want_x + p.size.x / 2) + depth)      # if nothing at all is clear
+	var spots: Array[Vector3i] = []                  # (cost, x, y), nearest first
+	for step_x in x_scan * 2 + 1:
+		var dx := _outward(step_x)
+		var surface := sampler.surface_y(want_x + dx + p.size.x / 2)
+		for step_y in DEPTH_SCAN * 2 + 1:
+			var dy := _outward(step_y)
+			var cell := Vector2i(want_x + dx, surface + depth + dy)
+			if _clear_of_placed(cell, p.size, SITE_APART):
+				spots.append(Vector3i(absi(dx) + absi(dy) * SITE_DEPTH_WEIGHT, cell.x, cell.y))
+	spots.sort()                                     # by cost, then x, then y: no ties left to chance
+	for spot in spots:
+		if _all_ground(Vector2i(spot.y, spot.z), p.size, HIDE_MARGIN, sampler):
+			p.cell = Vector2i(spot.y, spot.z)
+			return
+	var least := 1000000
+	for spot in spots:
+		var open := _count_air(Vector2i(spot.y, spot.z), p.size, HIDE_MARGIN, sampler, least)
+		if open < least:
+			least = open
+			p.cell = Vector2i(spot.y, spot.z)
+
+
+## True if the rectangle is at least `apart` tiles from every placement's (negative: not asked).
+func _clear_of_placed(cell: Vector2i, size: Vector2i, apart: int) -> bool:
+	if apart < 0:
+		return true
+	for q in placements:
+		if cell.y >= q.cell.y + q.size.y + apart or q.cell.y >= cell.y + size.y + apart:
+			continue
+		var dx := posmod(cell.x - q.cell.x + _ring / 2, _ring) - _ring / 2       # how far right of q it starts, the short way round
+		if dx < q.size.x + apart and -dx < size.x + apart:
+			return false
+	return true
+
+
 ## 0, 1, -1, 2, -2, ...
 static func _outward(step: int) -> int:
 	return (step + 1) / 2 * (1 if step % 2 == 1 else -1)
@@ -289,12 +355,15 @@ func _all_ground(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.
 	return true
 
 
-func _count_air(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.Sampler) -> int:
+## `stop_at`: counting stops there (the caller only wants to know if it is fewer).
+func _count_air(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.Sampler, stop_at: int = 1 << 30) -> int:
 	var n := 0
 	for y in range(cell.y - margin, cell.y + size.y + margin):
 		for x in range(cell.x - margin, cell.x + size.x + margin):
 			if sampler.terrain(Vector2i(x, y)) == WorldGen.Tile.AIR:
 				n += 1
+				if n >= stop_at:
+					return n
 	return n
 
 

@@ -30,6 +30,7 @@ var _packed_ticks := 0
 var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
+var _uncover: Array[StringName] = []   # --uncover=ID,ID: at tick 70 each of those buried sections or sites (Structures ids: cargo, delta.0, pod.6) has the ground cleared from round it, and he is held beside the first
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
 var _wake := -1                  # --wake=T: at tick T all three buried sections are called dug out, so the drones wake
 var _panel := -1                 # --panel=N: open the tuning panel at tick 60 on page N (0 tuning, 1 loot)
@@ -78,6 +79,9 @@ func _initialize() -> void:
 			_fab = a.get_slice("=", 1).to_int()
 		if a.begins_with("--map="):
 			_map = a.get_slice("=", 1).to_int()
+		if a.begins_with("--uncover="):
+			for id in a.get_slice("=", 1).split(","):
+				_uncover.append(StringName(id))
 		if a.begins_with("--found="):
 			_found = StringName(a.get_slice("=", 1))
 		if a == "--follow":
@@ -115,6 +119,21 @@ func _physics_process(_d: float) -> bool:
 	if _hold.y != -99999:
 		a.position = WorldCoords.cell_center_px(_hold)
 		a.set("velocity", Vector2.ZERO)
+	if not _uncover.is_empty() and _tick >= 70:
+		var st := (game.get("edits") as WorldEdits).sampler.structures
+		for n in _uncover.size():
+			var p := st.find(_uncover[n])
+			if p == null:
+				continue
+			if _tick == 70:
+				for y in range(-3, p.size.y + 3):
+					for x in range(-3, p.size.x + 3):
+						var c := p.cell + Vector2i(x, y)
+						if st.index_at(c) < 0 and int(game.call("tile", c)) != WorldGen.Tile.AIR:
+							game.call("set_tile", c, WorldGen.Tile.AIR, -1)
+			if n == 0:
+				a.position = WorldCoords.cell_center_px(p.cell + Vector2i(-2, p.size.y - 1))
+				a.set("velocity", Vector2.ZERO)
 	if _dig.y != -99999 and _tick == 110:
 		game.call("set_tile", _dig, WorldGen.Tile.AIR, 0)
 	if _wear_type != &"" and _tick == 5:

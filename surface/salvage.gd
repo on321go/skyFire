@@ -1,5 +1,9 @@
 class_name Salvage extends Node2D
-## Watches the crashed ship's buried hull sections (Structures; every placement but the base).
+## Watches everything buried that Structures placed, bar the base: the crashed ship's three
+## hull sections and the sites (Sites: parts, the pod, the loot wreck). A site is found,
+## shown, detected and dug out exactly as a section is, but only the sections count
+## towards SHIP PARTS n/3 and wake the drones; a site dug out says so in a line of its own
+## (Events.site_uncovered).
 ##   found:     a player first comes within Tunables.find_radius_tiles of a section while
 ##              some of its hull shows. A soft bell; Events.section_found.
 ##   progress:  while a player is that close to a section that is not dug out yet, the HUD
@@ -38,8 +42,13 @@ func _ready() -> void:
 		_dirty[i] = true                             # first pass: one may already be dug out
 
 
+## How many of the crashed ship's sections are dug out (the sites are not counted).
 func uncovered_count() -> int:
-	return _points.size()
+	var n := 0
+	for i: int in _points:
+		if not Structures.is_site(i):
+			n += 1
+	return n
 
 
 func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
@@ -118,7 +127,10 @@ func _uncover(i: int) -> void:
 	add_child(point)
 	if _started:
 		_play(_fanfare, 1.0)
-	Events.section_uncovered.emit(p.id, _points.size(), st.placements.size() - 1)
+	if Structures.is_site(i):
+		Events.site_uncovered.emit(p.id)
+	else:
+		Events.section_uncovered.emit(p.id, uncovered_count(), Structures.SECTIONS - 1)
 
 
 func _play(sound: AudioStreamPlayer, pitch: float) -> void:

@@ -1,5 +1,6 @@
 extends "res://tests/suite.gd"
 ## The crashed ship's four hull sections: footprints, placement rules, determinism, the seam.
+## The buried sites that follow them in Structures.placements are tests/test_sites.gd's.
 
 const WRECK := WorldGen.Tile.WRECK
 const AIR := WorldGen.Tile.AIR
@@ -15,8 +16,8 @@ func _count(solid: PackedByteArray) -> int:
 func test_footprints() -> void:
 	var specs := ShipSpecs.anvil_sections()
 	eq(specs.size(), 4, "four sections")
-	var want_size: Array[Vector2i] = [Vector2i(8, 4), Vector2i(12, 4), Vector2i(4, 4), Vector2i(12, 4 / 2)]
-	var want_tiles: PackedInt32Array = [32, 36, 16, 24]      # the nose: four 45 degree wedge cells at 3 tiles each
+	var want_size: Array[Vector2i] = [Vector2i(6, 4), Vector2i(12, 4), Vector2i(6, 4), Vector2i(12, 4 / 2)]
+	var want_tiles: PackedInt32Array = [24, 36, 24, 24]      # the nose: four 45 degree wedge cells at 3 tiles each
 	for i in specs.size():
 		var fp := ShipSpecs.footprint(specs[i])
 		eq(fp["size"], want_size[i], "%s size" % specs[i]["id"])
@@ -38,10 +39,10 @@ func test_placed_in_the_world() -> void:
 	for world_seed in SEEDS:
 		var s := WorldGen.Sampler.new(_planet, world_seed)
 		var st := s.structures
-		eq(st.placements.size(), 4, "seed %d: four placements" % world_seed)
+		check(st.placements.size() > Structures.SECTIONS, "seed %d: the four sections, then the sites" % world_seed)
 		var filled := 0
 		var wrong := 0
-		for i in st.placements.size():
+		for i in Structures.SECTIONS:
 			var p := st.placements[i]
 			for y in p.size.y:
 				for x in p.size.x:
@@ -51,7 +52,7 @@ func test_placed_in_the_world() -> void:
 					filled += 1
 					if s.tile(cell) != WRECK or st.index_at(cell) != i:
 						wrong += 1
-		eq(filled, 32 + 36 + 16 + 24, "seed %d: every section whole" % world_seed)
+		eq(filled, 24 + 36 + 24 + 24, "seed %d: every section whole" % world_seed)
 		eq(wrong, 0, "seed %d: every footprint tile is WRECK and belongs to its own section" % world_seed)
 
 
@@ -119,13 +120,13 @@ func test_across_the_seam() -> void:
 	var s := WorldGen.Sampler.new(planet, 1)
 	var base := s.structures.find(&"base")
 	var ring := planet.ring_tiles()
-	eq(base.cell.x, ring - 3, "base starts three tiles before the seam")
+	eq(base.cell.x, ring - 2, "base starts two tiles before the seam")
 	var y := base.cell.y + 1
-	eq(s.tile(Vector2i(ring - 3, y)), WRECK, "west of the seam")
-	eq(s.tile(Vector2i(-3, y)), WRECK, "west of the seam, unwrapped x")
-	eq(s.tile(Vector2i(4, y)), WRECK, "east of the seam")
-	eq(s.tile(Vector2i(ring + 4, y)), WRECK, "east of the seam, x past the ring")
-	check(s.tile(Vector2i(5, y)) != WRECK, "one past the base")
+	eq(s.tile(Vector2i(ring - 2, y)), WRECK, "west of the seam")
+	eq(s.tile(Vector2i(-2, y)), WRECK, "west of the seam, unwrapped x")
+	eq(s.tile(Vector2i(3, y)), WRECK, "east of the seam")
+	eq(s.tile(Vector2i(ring + 3, y)), WRECK, "east of the seam, x past the ring")
+	check(s.tile(Vector2i(4, y)) != WRECK, "one past the base")
 	var last := planet.ring_chunks - 1
 	var cy := floori(y / 32.0)
 	var west := WorldGen.gen_chunk(planet, 1, Vector2i(last, cy))
@@ -162,12 +163,12 @@ func test_found_and_uncovered() -> void:
 	var st := e.sampler.structures
 	var i := st.placements.find(st.find(&"cargo"))
 	var cargo := st.placements[i]
-	eq(cargo.around.size(), 6 * 6 - 4 * 4, "a 4 x 4 block has 20 cells round it")
+	eq(cargo.around.size(), 8 * 6 - 6 * 4, "a 6 x 4 block has 24 cells round it")
 	check(not e.section_showing(i), "buried: nothing shows")
 	near(e.section_uncovered(i), 0.0, 0.0001, "buried: 0 uncovered")
 	e.set_tile(cargo.cell + Vector2i(-1, 0), AIR)
 	check(e.section_showing(i), "one tile dug beside it: it shows")
-	near(e.section_uncovered(i), 1.0 / 20.0, 0.0001, "one of 20 open")
+	near(e.section_uncovered(i), 1.0 / 24.0, 0.0001, "one of 24 open")
 	for d in cargo.around:
 		e.set_tile(cargo.cell + d, AIR)
 	near(e.section_uncovered(i), 1.0, 0.0001, "all round it open")
@@ -191,15 +192,15 @@ func test_distance_to() -> void:
 	planet.crash_x = 1
 	planet.crash_scan = 0
 	planet.crash_apron = 0
-	var st := WorldGen.Sampler.new(planet, 1).structures     # base spans x -3..4, across the seam
+	var st := WorldGen.Sampler.new(planet, 1).structures     # base spans x -2..3, across the seam
 	var base := st.find(&"base")
 	var ring := planet.ring_tiles()
 	var y := base.cell.y
 	eq(st.distance_to(0, Vector2i(0, y)), 0, "inside")
-	eq(st.distance_to(0, Vector2i(ring - 3, y + 3)), 0, "inside, west of the seam")
-	eq(st.distance_to(0, Vector2i(5, y)), 1, "one tile east")
-	eq(st.distance_to(0, Vector2i(ring - 4, y)), 1, "one tile west, across the seam")
-	eq(st.distance_to(0, Vector2i(10, y - 2)), 6, "the larger of the two gaps")
+	eq(st.distance_to(0, Vector2i(ring - 2, y + 3)), 0, "inside, west of the seam")
+	eq(st.distance_to(0, Vector2i(4, y)), 1, "one tile east")
+	eq(st.distance_to(0, Vector2i(ring - 3, y)), 1, "one tile west, across the seam")
+	eq(st.distance_to(0, Vector2i(9, y - 2)), 6, "the larger of the two gaps")
 	eq(st.distance_to(0, Vector2i(2, y + 3 + 9)), 9, "below")
 
 

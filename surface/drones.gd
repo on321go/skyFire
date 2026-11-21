@@ -135,7 +135,7 @@ func _ready() -> void:
 	_chime.stream = SfxBuilder.chime()
 	add_child(_chime)
 	var st := Game.edits.sampler.structures
-	for i in range(1, st.placements.size()):
+	for i in range(1, Structures.SECTIONS):
 		_ids.append(st.placements[i].id)
 	var base := st.find(&"base")
 	_base_mid = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
@@ -187,7 +187,7 @@ const DEBUG_MODULES: Array[Array] = [[&"engine", 1], [&"engine", 1], [&"engine",
 func debug_give_parts() -> int:
 	var st := Game.edits.sampler.structures
 	var moved := 0
-	for i in range(1, st.placements.size()):
+	for i in range(1, Structures.SECTIONS):
 		var p := st.placements[i]
 		if Game.sections.stage(p.id) >= SectionState.IN_BEAM or (job != null and job.index == i):
 			continue
@@ -319,7 +319,7 @@ func _wake(with_scene: bool) -> void:
 		Events.drones_woke.emit()
 		return
 	var st := Game.edits.sampler.structures
-	for i in range(1, st.placements.size()):
+	for i in range(1, Structures.SECTIONS):
 		if Game.sections.stage(st.placements[i].id) == SectionState.IN_BEAM:
 			_begin(i, Phase.RISING, Game.sections.rise(st.placements[i].id))
 			for d in list:
@@ -340,7 +340,7 @@ func call_state(player: Astronaut) -> Dictionary:
 	var st := Game.edits.sampler.structures
 	var cell := WorldCoords.px_to_cell(player.position)
 	var best := -1
-	for i in range(1, st.placements.size()):
+	for i in range(1, Structures.SECTIONS):
 		if (job == null or job.index != i) and Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles \
 				and (best < 0 or st.distance_to(i, cell) < st.distance_to(best, cell)):
 			best = i
@@ -619,7 +619,7 @@ func _in_ship(cell: Vector2i) -> bool:
 ## Sends them to section `index` (as call_state gave it). False if they cannot go.
 func call_to(index: int) -> bool:
 	var st := Game.edits.sampler.structures
-	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or index < 1 or index >= st.placements.size() \
+	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or index < 1 or index >= Structures.SECTIONS \
 			or Game.sections.stage(st.placements[index].id) != SectionState.DUG_OUT:
 		return false
 	_begin(index, Phase.GOING, 0.0)

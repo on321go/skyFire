@@ -112,8 +112,10 @@ func _build_wrecks() -> void:
 		var p := placements[i]
 		var spec: Dictionary = {}
 		for s in specs:
-			if s["id"] == p.id:
+			if s["id"] == p.part:
 				spec = s
+		if Structures.is_site(i):                    # a buried site: a part of the kit, the pod or the loot wreck
+			spec = ShipSpecs.drawn(ShipSpecs.site_spec(p.part))
 		var img := HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
 		_section_core[p.id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
@@ -142,6 +144,7 @@ func rebuild_ship() -> void:
 		_tileset.remove_source(source)
 	_ship = _add_art(whole, whole_img, source, Structures.ship_cell_for(placements[0], fp["size"]), fp["size"], fp["solid"], 0, false, _ship_origin)
 	_ship_only = [_ship]
+	_ship_only.append_array(_wrecks.slice(Structures.SECTIONS))     # the sites are never part of it
 
 
 ## A ship's picture: {"image", "origin" (where its top-left hull cell is in the image, px)}.
@@ -271,7 +274,7 @@ func is_ship_art(source: int) -> bool:
 ## atlas x, atlas y), or WRECK_NONE. Covers footprint tiles and the parts that hang off them.
 func wreck_art(cell: Vector2i) -> Vector3i:
 	var ring := Game.planet.ring_tiles()
-	var all := _ship_only if Game.ship_assembled() else _wrecks     # assembled, the sections are all part of it
+	var all := _ship_only if Game.ship_assembled() else _wrecks     # assembled, the sections are all part of it; the sites still lie where they are
 	for w in all:
 		var dy := cell.y - w.origin.y
 		if dy < 0 or dy >= w.size.y:

@@ -146,6 +146,22 @@ func _physics_process(_delta: float) -> bool:
 				_bad += 1
 			var fab := _game.get("fabricator") as FabricatorState          # ... and all are in the fabricator, with the base (M4D step 2)
 			var st := (_game.get("edits") as WorldEdits).sampler.structures
+			# the fin dug round at the start (M4D step 12): Salvage has it dug out, it is not one
+			# of the three ship parts, it still lies where it was, and the drones cannot be called to it yet
+			var fin := st.placements[Structures.SECTIONS]
+			var fin_out := sections.stage(fin.id) == SectionState.DUG_OUT
+			var counted := int(_surf.get_node("Salvage").call("uncovered_count"))
+			var fin_there := false                   # one of its hull tiles is still hull
+			for y in fin.size.y:
+				for x in fin.size.x:
+					if fin.solid[y * fin.size.x + x] != 0:
+						fin_there = int(_game.call("tile", fin.cell + Vector2i(x, y))) == WorldGen.Tile.WRECK
+			var callable := bool(_surf.get_node("Drones").call("call_to", Structures.SECTIONS))
+			print("smoke: a buried site (%s, %d tiles from the pad) dug round is %s; %d ship parts counted; the drones %s be called to it" % [fin.id,
+				absi(posmod(fin.cell.x - st.placements[0].cell.x + ring_of(st) / 2, ring_of(st)) - ring_of(st) / 2), "dug out" if fin_out else "NOT DUG OUT", counted, "CAN" if callable else "cannot"])
+			if not fin_out or counted > 3 or callable or not fin_there or st.placements.size() != Structures.SECTIONS + 20:
+				printerr("smoke: the buried site was not left as it should be")
+				_bad += 1
 			var pad := Rect2i(Structures.ship_cell(st.placements[0]), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
 			var ring := (_game.get("planet") as PlanetDef).ring_tiles()
 			var off := posmod(fab.cell.x - pad.position.x + ring / 2, ring) - ring / 2      # its left edge from the pad's, the short way round
@@ -306,8 +322,16 @@ func _start_lift() -> void:
 	for id: StringName in LIFT_ORDER:
 		sections.advance(id, SectionState.DUG_OUT)
 	(_game.get("stored") as Dictionary)[&"ore"] = 100
+	# a buried site (M4D step 12): the first delta fin is dug round, as a player would leave it
+	var fin := (_game.get("edits") as WorldEdits).sampler.structures.placements[Structures.SECTIONS]
+	for d in fin.around:
+		_game.call("set_tile", fin.cell + d, WorldGen.Tile.AIR, -1)
 	_surf.get_node("Drones").call("_wake", false)
 	_call_to(LIFT_ORDER[0])
+
+
+func ring_of(_st: Structures) -> int:
+	return (_game.get("planet") as PlanetDef).ring_tiles()
 
 
 ## The ground over a section is opened to the sky by script (the player's digging), and

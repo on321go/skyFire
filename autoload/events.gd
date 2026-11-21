@@ -14,6 +14,10 @@ signal section_found(id: StringName)
 ## A hull section has been dug out; it is now a recharge point. `done` of `total` so far.
 @warning_ignore("unused_signal")
 signal section_uncovered(id: StringName, done: int, total: int)
+## A buried site (Sites: a part, the pod, the loot wreck) has been dug out. It is a recharge
+## point, as a section is, but is not one of the crashed ship's parts and is not counted.
+@warning_ignore("unused_signal")
+signal site_uncovered(id: StringName)
 ## The drones have woken (all the buried sections are dug out) and are coming out of the base.
 signal drones_woke
 ## The drones have set the fabricator down (FabricatorState): it is there from now on.

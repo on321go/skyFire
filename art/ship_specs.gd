@@ -10,27 +10,97 @@ static func anvil() -> Dictionary:
 		"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]}
 
 
-## The crashed Anvil cut along cell seams into four hull sections (cut B, Joey 2026-11-13).
+## The crashed Anvil cut along cell seams into four plain hull sections (cut C, 2026-11-21;
+## cut B, Joey 2026-11-13, had a fin welded to the base and one to the cargo and a base four
+## cells wide: "almost impossible to build another ship with them"). Each is a plain block
+## that fits the parts kit: the two body pieces are three cells wide, the nose and the
+## engines the Anvil's full six. The whole Anvil's picture is unchanged, so the door at the
+## foot of the third column now goes with the cargo bay. The two delta fins are parts of
+## their own, buried apart from the sections (core/world/sites.gd): anvil_fins().
 ## The base stays at spawn; the nose, cargo and engines are buried (core/world/structures.gd).
-## The right fin stays on the cabin wall it is welded to; the left fin goes with the cargo.
 ## "cabin": a ship must have one such part (ShipPlan's rule 2): one with a window to fly
 ## from. The nose counts as well as the base (Joey, 2026-11-20: refused "because I had no
 ## cabin ... but I had a nose and cargo area").
 static func anvil_sections() -> Array[Dictionary]:
 	return [
-		{"id": &"base", "name": "BASE", "cabin": true, "rows": ["##W#", "D#CC"],
-			"shapes": [ShipParts.place(ShipParts.DELTA, Vector2(4.0, 0.0), 1.0, 0, true)]},
+		{"id": &"base", "name": "BASE", "cabin": true, "rows": ["#W#", "#CC"]},
 		{"id": &"nose", "name": "NOSE", "cabin": true, "rows": [".1AA2.", "1####2"],
 			"features": [{"type": "window", "poly": [2.35, 0.55, 3.65, 0.55, 4.05, 1.45, 1.95, 1.45]}]},
-		{"id": &"cargo", "name": "CARGO", "rows": ["#S", "#S"],
-			"shapes": [ShipParts.place(ShipParts.DELTA, Vector2(0.0, 0.0))]},
+		{"id": &"cargo", "name": "CARGO", "rows": ["#S#", "#SD"]},
 		{"id": &"engines", "name": "ENGINES", "rows": ["LE#EEL"]}]
 
 
 ## Where each section's top-left hull cell is in the whole Anvil: its blueprint (tech spec
 ## M4D section 3). The sections' rows laid at these places give anvil()'s rows.
 static func anvil_blueprint() -> Dictionary[StringName, Vector2i]:
-	return {&"nose": Vector2i(0, 0), &"cargo": Vector2i(0, 2), &"base": Vector2i(2, 2), &"engines": Vector2i(0, 4)}
+	return {&"nose": Vector2i(0, 0), &"cargo": Vector2i(0, 2), &"base": Vector2i(3, 2), &"engines": Vector2i(0, 4)}
+
+
+## Where the Anvil's two delta fins go, as parts of their own (the kit's DELTA FIN, the
+## second flipped), measured as anvil_blueprint() is: each [top-left cell, flipped]. The
+## fin's one hull cell lies beside the leg at each end of the engines.
+static func anvil_fins() -> Array[Array]:
+	return [[Vector2i(-2, 2), false], [Vector2i(6, 2), true]]
+
+
+## A DART, as drawn lying down (nose to the right). The pod buried inside the drones'
+## reach is this hull, stood on its tail when it is built: pod().
+static func dart() -> Dictionary:
+	return {"name": "A DART", "rows": ["1A##", "#ED#"],
+		"shapes": [[3.6, 0.02, 5.9, 0.5, 6.35, 0.8, 6.35, 1.2, 5.9, 1.5, 3.6, 1.98]],
+		"features": [
+			{"type": "cannon", "x": 4.7, "y": 0.2, "r": 0.28, "deg": -40.0}, {"type": "cannon", "x": 4.7, "y": 1.8, "r": 0.28, "deg": 40.0},
+			{"type": "thruster", "x": 0.5, "y": 0.45, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 1.1, "len": 0.6},
+			{"type": "thruster", "x": 0.1, "y": 1.7, "len": 0.4},
+			{"type": "window", "poly": [5.5, 0.7, 6.1, 0.86, 6.1, 1.14, 5.5, 1.3]},
+			{"type": "port", "x": 2.5, "y": 0.5}]}
+
+
+## H LONGHAUL, as drawn lying down: the freighter. The loot wreck is this hull, lying as drawn.
+static func longhaul() -> Dictionary:
+	return {"name": "H LONGHAUL", "rows": ["1CC2.....", "###SSSSSS", "#W#SSSSSS", "D########"],
+		"shapes": [
+			[8.5, 1.0, 9.4, 1.0, 10.85, 1.8, 11.0, 2.0, 11.0, 3.05, 10.85, 3.25, 9.4, 4.0, 8.5, 4.0],
+			[0.4, 3.9, 1.4, 4.85, 5.3, 4.85, 6.8, 3.9]],
+		"features": [
+			{"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.5},
+			{"type": "bell", "x": 2.0, "y": 4.85}, {"type": "bell", "x": 3.3, "y": 4.85}, {"type": "bell", "x": 4.6, "y": 4.85},
+			{"type": "port", "x": 9.75, "y": 1.9, "s": 18}, {"type": "port", "x": 10.35, "y": 2.7, "s": 18}]}
+
+
+## The pod (tech spec M4D section 7): a small whole hull, the Dart on its tail, buried
+## inside the drones' reach. 2 x 4 cells.
+static func pod() -> Dictionary:
+	var spec := on_tail(dart())
+	spec["id"] = &"pod"
+	spec["name"] = "POD"
+	spec["cabin"] = true
+	return spec
+
+
+## The loot wreck (tech spec M4D section 7): a freighter too broken to repair or lift,
+## 300 to 450 tiles out. 9 x 4 cells, lying as the Longhaul was drawn.
+static func loot_wreck() -> Dictionary:
+	var spec := longhaul()
+	spec["id"] = &"wreck"
+	spec["name"] = "WRECK"
+	return spec
+
+
+## What a buried site holds, by kind (core/world/sites.gd): a kind of part from the kit,
+## the pod or the loot wreck. Empty for a kind there is not. **The rows of anything here
+## are part of the world:** changing them moves what is buried and resets every save.
+static func site_spec(kind: StringName) -> Dictionary:
+	if kind == &"pod":
+		return pod()
+	if kind == &"wreck":
+		return loot_wreck()
+	for spec in part_kinds():
+		if spec["id"] == kind:
+			var out := spec.duplicate()
+			out.erase("count")
+			return out
+	return {}
 
 
 ## A hull drawn lying down, nose to the right, stood on its tail: nose up, sitting on the
@@ -120,7 +190,21 @@ static func _turn_flat(flat: Array, cols: int) -> Array:
 ## unless "stats" says more. "cabin": it has a window to fly from (ShipPlan's rule 2).
 ## Several of a kind have ids of their own (hull2, hull2b): a part is one thing.
 static func test_parts() -> Array[Dictionary]:
-	var kinds: Array[Dictionary] = [
+	var out: Array[Dictionary] = []
+	for kind in part_kinds():
+		for n in int(kind.get("count", 1)):
+			var part := kind.duplicate()
+			part.erase("count")
+			if n > 0:
+				part["id"] = StringName("%s%s" % [kind["id"], "bcdef"[n - 1]])
+			out.append(part)
+	return out
+
+
+## The kinds of part there are: the kit above, one entry a kind ("count": how many of it
+## the kit hands out). Also what the buried sites are dealt from (core/world/sites.gd).
+static func part_kinds() -> Array[Dictionary]:
+	return [
 		# noses, each with its cockpit: the Ark's spire in two widths, the Anvil's capsule, a small cone
 		{"id": &"spire3", "name": "SPIRE 3", "cabin": true, "rows": ["___", "_#_", "_#_", "_#_", "###"],
 			"shapes": [[0.0, 5.0, 0.0, 4.0, 0.95, 0.3, 1.2, 0.05, 1.8, 0.05, 2.05, 0.3, 3.0, 4.0, 3.0, 5.0]],
@@ -154,15 +238,6 @@ static func test_parts() -> Array[Dictionary]:
 		{"id": &"bigwing", "name": "BIG WING", "rows": [".1", "1#", "##"], "count": 2},
 		{"id": &"booster", "name": "BOOSTER", "rows": ["_", "#", "E"],
 			"shapes": [[0.0, 2.0, 0.0, 1.0, 0.3, 0.25, 0.5, 0.05, 0.7, 0.25, 1.0, 1.0, 1.0, 2.0]], "count": 2}]
-	var out: Array[Dictionary] = []
-	for kind in kinds:
-		for n in int(kind.get("count", 1)):
-			var part := kind.duplicate()
-			part.erase("count")
-			if n > 0:
-				part["id"] = StringName("%s%s" % [kind["id"], "bcdef"[n - 1]])
-			out.append(part)
-	return out
 
 
 ## A part's spec as HullBuilder draws it: the cells it only keeps clear ('_') are empty.
@@ -196,7 +271,7 @@ static func footprint(spec: Dictionary) -> Dictionary:
 	for r in rows.size():
 		for c in rows[r].length():
 			var ch := rows[r][c]
-			if ch == ".":
+			if ch == "." or ch == "_":                   # '_': a cell a shaped part only keeps clear (ShipPlan.CLEAR)
 				continue
 			for ty in per:
 				for tx in per:

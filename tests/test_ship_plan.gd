@@ -168,7 +168,7 @@ func test_flip() -> void:
 	eq(plan.rows(), PackedStringArray(["#2", "3#E"].map(func(r: String) -> String: return r if r.length() == 3 else "." + r)), "and the plan's rows start at its bounds")
 	# the Anvil's cargo, flipped, on the right of a mirrored ship
 	var cargo := ShipPlan.new().add(_section(&"cargo"), Vector2i.ZERO, true)
-	eq(cargo.rows(), PackedStringArray(["S#", "S#"]), "the cargo's dense panels change sides")
+	eq(cargo.rows(), PackedStringArray(["#S#", "DS#"]), "the cargo's door changes sides")
 
 
 func test_round_trip() -> void:
@@ -209,18 +209,24 @@ func test_parts_carry_their_own_numbers() -> void:
 func test_one_hull_from_the_parts() -> void:
 	var spec := ShipPlan.anvil().spec("ANVIL")
 	eq(PackedStringArray(spec["rows"]), PackedStringArray(ShipSpecs.anvil()["rows"]), "the Anvil's rows")
-	eq((spec["shapes"] as Array).size(), 2, "its two fins, from the base and the cargo")
+	eq((spec["shapes"] as Array).size(), 0, "no fin on any section: the fins are parts of their own (cut C)")
 	eq((spec["features"] as Array).size(), 1, "and the nose's window")
-	var fin: Array = []
 	for s in ShipSpecs.anvil_sections():
-		if s["id"] == &"cargo":
-			fin = s["shapes"][0]
-	# the cargo is at cell (0, 2): its fin moves down two cells
-	var moved: Array = []
-	for shape: Array in spec["shapes"]:
-		if is_equal_approx(float(shape[1]), float(fin[1]) + 2.0) and is_equal_approx(float(shape[0]), float(fin[0])):
-			moved = shape
-	check(not moved.is_empty(), "the cargo's fin is where the cargo is")
+		check(not s.has("shapes"), "%s is a plain block" % s["id"])
+		check(PackedStringArray(s["rows"])[0].length() == 3 or PackedStringArray(s["rows"])[0].length() == 6, "%s is three cells wide or the Anvil's six" % s["id"])
+	# with its two fins put beside it the Anvil is still one ship that may be built
+	var finned := ShipPlan.anvil(Vector2i(2, 0))
+	var fins := ShipSpecs.anvil_fins()
+	for i in fins.size():
+		var fin := ShipSpecs.site_spec(&"delta")
+		fin["id"] = StringName("fin%d" % i)
+		finned.add(fin, Vector2i(2, 0) + (fins[i][0] as Vector2i), fins[i][1])
+	eq(finned.problems(), PackedStringArray(), "the Anvil with a delta fin each side breaks no rule")
+	eq(finned.bounds().size, Vector2i(8, 5), "each fin's one hull cell is beside a leg of the engines")
+	# a part's fin goes where the part goes
+	var with_fin := ShipPlan.new()
+	with_fin.add({"id": &"c", "rows": ["#S", "#S"], "shapes": [[0.0, 0.0, -1.0, 2.0, 0.0, 2.0]]}, Vector2i(0, 2))
+	eq(with_fin.spec()["shapes"][0], [0.0, 0.0, -1.0, 2.0, 0.0, 2.0], "measured from the plan's own corner")
 	# flipped and moved to the right: the fin points the other way
 	var plan := ShipPlan.new()
 	plan.add({"id": &"cargo", "rows": ["#S", "#S"], "shapes": [[0.0, 0.0, -1.0, 2.0, 0.0, 2.0]], "features": [{"type": "cannon", "x": 0.0, "y": 1.0, "r": 0.3, "deg": -150.0}]}, Vector2i(4, 1), true)
