@@ -204,6 +204,8 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 		var p := _section(ShipSpecs.site_spec(site.kind), site.turns, site.flip)
 		p.id = site.id
 		var scan := clampi(absi(site.dist) - SITE_PAD_CLEAR, 4, X_SCAN)
+		if site.picked and absi(site.dist) > Sites.ANVIL_ZONE:   # at an end: not back into the Anvil's area, not out of the drones' reach
+			scan = clampi(mini(absi(site.dist) - Sites.ANVIL_ZONE, Sites.END_FAR - absi(site.dist)), 4, X_SCAN)
 		if site.depth < 0:
 			_place_site_tip(p, mid + site.dist - p.size.x / 2, site.depth, scan, sampler)
 		else:

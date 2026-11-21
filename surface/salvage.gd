@@ -8,7 +8,8 @@ class_name Salvage extends Node2D
 ##              some of its hull shows. A soft bell; Events.section_found.
 ##   progress:  while a player is that close to a section that is not dug out yet, the HUD
 ##              shows how far along it is. Events.section_progress.
-##   signal:    the detector. How close each player is to the nearest section still to dig,
+##   signal:    the detector. How close each player is to the nearest section still to dig
+##              (a site only once all three sections are dug out),
 ##              as 0 to SIGNAL_BARS bars with no direction: a game of warmer and colder.
 ##              Events.section_signal.
 ##   uncovered: Tunables.uncover_fraction of the tiles touching its hull are open air.
@@ -83,10 +84,14 @@ func _check() -> void:
 		var cell := WorldCoords.px_to_cell(p.position)
 		var nearest := -1                            # the closest section still to dig that this player is beside
 		var closest := -1                            # tiles to the closest section still to dig, however far
+		# The detector answers to the crashed ship's sections alone until all three are dug
+		# out (the drones wake), and to the sites after (Joey, 2026-11-21: "guide the players
+		# to assembling the anvil first ... then ship part finding afterwords").
+		var sites_too := uncovered_count() >= Structures.SECTIONS - 1
 		for i in range(1, st.placements.size()):
 			if _points.has(i):
 				continue
-			if closest < 0 or st.distance_to(i, cell) < closest:
+			if (sites_too or not Structures.is_site(i)) and (closest < 0 or st.distance_to(i, cell) < closest):
 				closest = st.distance_to(i, cell)
 			if st.distance_to(i, cell) > Game.t.find_radius_tiles:
 				continue

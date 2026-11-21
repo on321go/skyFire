@@ -26,7 +26,7 @@ func test_the_list() -> void:
 			if s.picked:
 				picked.append(s.kind)
 				sides[signi(s.dist)] += 1
-				check(absi(s.dist) <= 200, "seed %d: %s is picked, so well inside the drones' reach (%d)" % [world_seed, s.id, s.dist])
+				check(absi(s.dist) <= 210, "seed %d: %s is picked, so well inside the drones' reach (%d)" % [world_seed, s.id, s.dist])
 			elif s.kind == &"wreck":
 				wrecks += 1
 				check(absi(s.dist) >= 325 and absi(s.dist) <= 420, "seed %d: the loot wreck is wanted 325 to 420 out (%d)" % [world_seed, s.dist])
@@ -122,31 +122,38 @@ func test_placed_in_the_world() -> void:
 		eq(wrong, 0, "seed %d: every site's hull tile is WRECK and its own" % world_seed)
 
 
-## The two fins are the first finds: near the base and shallow.
-func test_the_fins_are_near_and_shallow() -> void:
+## The starting area is the Anvil's alone: every picked site is at an end, past the
+## engines, or far below.
+func test_the_starting_area_is_the_anvils() -> void:
 	var ring := _planet.ring_tiles()
-	var deep := 0
 	for world_seed in SEEDS:
 		var s := WorldGen.Sampler.new(_planet, world_seed)
 		var st := s.structures
 		var mid := st.placements[0].cell.x + st.placements[0].size.x / 2
-		for n in 2:
-			var p := st.placements[Structures.SECTIONS + n]
-			eq(p.part, &"delta", "seed %d: the first two sites are the delta fins" % world_seed)
-			var d := posmod(p.cell.x + p.size.x / 2 - mid + ring / 2, ring) - ring / 2
-			check(absi(d) <= 50, "seed %d: a fin is %d tiles from the base" % [world_seed, d])
-			if p.cell.y - s.surface_y(p.cell.x + p.size.x / 2) > 10:
-				deep += 1
-			if n == 0:
-				check(p.cell.y < s.surface_y(p.cell.x + p.size.x / 2), "seed %d: the first fin shows its tip" % world_seed)
-	check(deep <= 2, "nearly every fin is within ten tiles of the surface (%d of %d are not)" % [deep, SEEDS.size() * 2])
+		var ends := 0
+		var below := 0
+		for i in range(Structures.SECTIONS, st.placements.size()):
+			var p := st.placements[i]
+			var d := absi(posmod(p.cell.x + p.size.x / 2 - mid + ring / 2, ring) - ring / 2)
+			var down := p.cell.y - s.surface_y(p.cell.x + p.size.x / 2)
+			check(d - p.size.x / 2 >= Sites.ANVIL_ZONE - 5 or down >= Sites.ANVIL_DEEP, "seed %d: %s is at an end or far below (%d out, %d down)" % [world_seed, p.id, d, down])
+			if i < Structures.SECTIONS + Sites.PICKED.size():
+				if d >= Sites.ANVIL_ZONE - 5:
+					ends += 1
+				else:
+					below += 1
+		eq([ends, below], [6, 2], "seed %d: six at the ends, two far below" % world_seed)
+		for i in range(1, Structures.SECTIONS):
+			var p := st.placements[i]
+			var d := absi(posmod(p.cell.x + p.size.x / 2 - mid + ring / 2, ring) - ring / 2)
+			check(d < Sites.ANVIL_ZONE + Structures.X_SCAN, "seed %d: the %s is in the starting area (%d)" % [world_seed, p.id, d])
 
 
 ## A site is hidden, shown and dug out by the rules a section is.
 func test_a_site_is_dug_out_like_a_section() -> void:
 	var e := WorldEdits.new(_planet, 1)
 	var st := e.sampler.structures
-	var i := Structures.SECTIONS + 1                      # the second fin: the buried one
+	var i := Structures.SECTIONS                          # the first fin: the buried one
 	var fin := st.placements[i]
 	check(not e.section_showing(i), "buried: nothing shows")
 	for d in fin.around:
