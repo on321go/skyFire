@@ -28,6 +28,7 @@ const GENERATOR := &"generator"       # GeneratorBuilder: two frames, lamp brigh
 const FABRICATOR := &"fabricator"     # FabricatorBuilder: the machine, its sockets empty
 const CRATE := &"crate"               # CrateBuilder: one frame for each of the crashed ship's sections
 
+const SHIP_AS_PARTS := true           # a built ship is drawn as its parts' own pictures side by side (ship_picture); false: fused into one hull
 const BG_WIDTH := 1216      # must divide ring_px * each layer's scroll scale (see surface/background.gd)
 
 ## What wreck_art() returns for a cell no hull section draws in.
@@ -50,6 +51,7 @@ var _wrecks: Array[WreckArt] = []
 var _ship: WreckArt                    # the whole ship where it is assembled; drawn only once it is
 var _ship_only: Array[WreckArt] = []
 var _ship_tex: Texture2D               # the whole ship's picture, for the Constructor
+var _ship_origin := Vector2i.ZERO      # where its top-left hull cell is in that picture, px
 
 
 func _ready() -> void:
@@ -131,22 +133,61 @@ func rebuild_ship() -> void:
 	var placements := Game.edits.sampler.structures.placements
 	var whole := Game.pad_plan().spec()
 	var fp := ShipSpecs.footprint(whole)
-	var whole_img := HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400)
+	var picture := ship_picture(Game.pad_plan())
+	var whole_img: Image = picture["image"]
 	_ship_tex = ImageTexture.create_from_image(whole_img)
+	_ship_origin = picture["origin"]
 	var source := placements.size() + 1
 	if _tileset.has_source(source):
 		_tileset.remove_source(source)
-	_ship = _add_art(whole, whole_img, source, Structures.ship_cell_for(placements[0], fp["size"]), fp["size"], fp["solid"], 0, false)
+	_ship = _add_art(whole, whole_img, source, Structures.ship_cell_for(placements[0], fp["size"]), fp["size"], fp["solid"], 0, false, _ship_origin)
 	_ship_only = [_ship]
 
 
+## A ship's picture: {"image", "origin" (where its top-left hull cell is in the image, px)}.
+## SHIP_AS_PARTS: every part's own picture, laid where the part is (mirrored if it is
+## flipped), so the parts stay themselves when they are fitted together (Joey, 2026-11-21:
+## "I also really like seeing the individual parts as they are ... Let try keeping all the
+## parts looking individual when you build"). Otherwise the plan drawn as one hull, with one
+## outline and panelling across the seams (HullBuilder on ShipPlan.spec), as it was.
+func ship_picture(plan: ShipPlan) -> Dictionary:
+	var t := Game.t
+	if not SHIP_AS_PARTS:
+		var whole := plan.spec()
+		return {"image": HullBuilder.build(whole, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400), "origin": HullBuilder.origin_px(whole)}
+	var from := plan.bounds().position
+	var pieces: Array = []                           # [image, where its top-left goes, measured from the top-left hull cell]
+	var lo := Vector2i(1 << 30, 1 << 30)
+	var hi := Vector2i(-(1 << 30), -(1 << 30))
+	for p in plan.parts:
+		var img := section_texture(p.id).get_image()
+		var core := Rect2i(section_core(p.id))
+		if p.flip:
+			img.flip_x()
+			core.position.x = img.get_width() - core.end.x
+		var at := (p.at - from) * HullBuilder.CELL - core.position
+		pieces.append([img, at])
+		lo = lo.min(at)
+		hi = hi.max(at + img.get_size())
+	var out := Image.create_empty(hi.x - lo.x, hi.y - lo.y, false, Image.FORMAT_RGBA8)
+	for piece: Array in pieces:
+		var img: Image = piece[0]
+		out.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(piece[1]) - lo)
+	return {"image": out, "origin": -lo}
+
+
+## The whole ship's picture and where its top-left hull cell is in it, px.
+func ship_origin() -> Vector2i:
+	return _ship_origin
+
+
 ## One hull picture cut into tiles as a TileSet source, its footprint's top-left at `cell`.
-func _add_art(spec: Dictionary, img: Image, source: int, cell: Vector2i, fp_size: Vector2i, solid: PackedByteArray, turns: int, flip: bool) -> WreckArt:
+func _add_art(spec: Dictionary, img: Image, source: int, cell: Vector2i, fp_size: Vector2i, solid: PackedByteArray, turns: int, flip: bool, core_at: Vector2i = Vector2i(-1, -1)) -> WreckArt:
 	var tile := WorldCoords.TILE_PX
 	var half := tile * 0.5
 	var box := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
 	# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
-	var o := HullBuilder.origin_px(spec)
+	var o := HullBuilder.origin_px(spec) if core_at.x < 0 else core_at       # where the core's corner is in the picture
 	var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
 	var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
 	var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)

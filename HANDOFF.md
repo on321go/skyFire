@@ -111,6 +111,26 @@ step 12, which **changes the world's structures and resets every save: tell Joey
 it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
 check the engine bells and legs in a test again, but I havent noticed").
 
+**Joey built with the third kit (2026-11-21): "this was better", and the built ship should
+keep its parts.** "when the ship builds the parts fuse in a strange way. The individual
+parts become larger parts of the hull and have some strange looks. I dont completely
+dislike it, but I also really like seeing the individual parts as they are, when fitted
+together. Let try keeping all the parts looking individual when you build and see how
+that looks." His four screenshots: a spire on a hull with fins, boosters and engines on
+the blueprint, and the same ships standing, fused into one outline with odd notches.
+**Done the same hour:** `ArtProvider.ship_picture(plan)` lays every part's own picture
+where the part is (mirrored if flipped) and that composite is the ship: its tiles on the
+pad, the Constructor's picture, and the launch toy's (`FlightShip` when `fly_built`).
+`ArtProvider.SHIP_AS_PARTS` (true) is the switch; false draws the plan as one hull with
+`HullBuilder` on `ShipPlan.spec()` as before, which is kept. Collision and the footprint
+still come from the merged rows, so nothing about where the ship is solid changed. The
+beams already drew the parts' own pictures, so the ship no longer changes its look when
+the build finishes. **Seen as one still** (`debug_out/free_4_built.png`: hull, cargo bay
+and engines each with its own outline, a delta fin and a horn beside them). **It is a
+trial: he is to say whether he prefers it.** The crashed Anvil rebuilt in SNAP is now
+its four sections' pictures side by side too, seams showing, where it used to be the
+one whole-Anvil picture.
+
 **Joey on the second kit (2026-11-21): the fit is right, the look is not.** His answers
 to the three open points: the reading of "1, 2 or 3 stacks" as widths, "1 yes";
 overlapping, "the new pieces do make it unnecessary"; re-cutting the crashed Anvil's own

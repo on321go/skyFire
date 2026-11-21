@@ -72,7 +72,7 @@ func _fly_tower() -> bool:
 	if _tick < 360:
 		return false
 	var plan: ShipPlan = root.get_node("Game").get("plan")
-	var want := HullBuilder.build(plan.spec(), Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 400).get_size()
+	var want: Vector2i = (root.get_node("ArtProvider").call("ship_picture", plan)["image"] as Image).get_size()
 	var got := Vector2i.ZERO
 	for child in _ship.get_children():
 		if child is Sprite2D:

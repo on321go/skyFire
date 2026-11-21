@@ -53,10 +53,16 @@ func _ready() -> void:
 	add_child(_fx)
 	_fx.build(nozzles)
 	var hull := Sprite2D.new()
-	hull.texture = ImageTexture.create_from_image(
-		HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400))
+	var origin := Vector2(HullBuilder.origin_px(spec))
+	if Game.fly_built:                               # the ship as it stands on the pad: its parts' own pictures (ArtProvider.ship_picture)
+		var picture := ArtProvider.ship_picture(Game.pad_plan())
+		hull.texture = ImageTexture.create_from_image(picture["image"])
+		origin = Vector2(picture["origin"])
+	else:
+		hull.texture = ImageTexture.create_from_image(
+			HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400))
 	hull.centered = false
-	hull.position = -Vector2(HullBuilder.origin_px(spec)) - core * 0.5
+	hull.position = -origin - core * 0.5
 	add_child(hull)
 	to_pad()
 
