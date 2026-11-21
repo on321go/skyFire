@@ -259,7 +259,7 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
 	eq(ship.modules().size(), 1, "one module fitted")
-	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size(), "the parts library is the Anvil's four sections and the test set")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.part_kinds().size() * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, and every part a site can hold")
 
 
 func test_the_anvil_anywhere() -> void:
@@ -344,3 +344,28 @@ func test_the_test_parts() -> void:
 		if section["id"] == &"nose" or section["id"] == &"engines":
 			bare.add(section, Vector2i(4, 5 if section["id"] == &"nose" else 7))
 	check(bare.ok(), "the Anvil's nose on its engines may be built: %s" % bare.problems())
+
+
+## M4D step 16: a part from a buried site is its kind's spec under the site's id, and the
+## Anvil with its own fins beside it is still the Anvil.
+func test_parts_from_the_sites() -> void:
+	var lib := ShipSpecs.library()
+	check(lib.has(&"delta.0") and lib.has(&"booster.3") and lib.has(&"spire3.19"), "a site's part is in the library by the site's id")
+	check(not lib.has(&"pod.6") and not lib.has(&"wreck.10") and not lib.has(&"delta.20"), "the pod and the wreck are not parts; there are twenty sites")
+	eq([lib[&"delta.1"]["id"], lib[&"delta.1"]["kind"], lib[&"delta.1"]["rows"]], [&"delta.1", &"delta", lib[&"delta"]["rows"]], "it is that kind of part, with an id of its own")
+	check(ShipSpecs.is_part_kind(&"hull3") and not ShipSpecs.is_part_kind(&"pod") and not ShipSpecs.is_part_kind(&"wreck") and not ShipSpecs.is_part_kind(&"nothing"), "which kinds the drones can lift")
+	var plan := ShipPlan.anvil(ShipPlan.SNAP_AT)
+	var fins := ShipSpecs.anvil_fins()
+	plan.add(lib[&"delta.0"], ShipPlan.SNAP_AT + (fins[0][0] as Vector2i), fins[0][1])
+	check(plan.is_anvil() and plan.ok(), "the Anvil with one of its fins is the Anvil, and may be built")
+	plan.add(lib[&"delta.1"], ShipPlan.SNAP_AT + (fins[1][0] as Vector2i), fins[1][1])
+	check(plan.is_anvil() and plan.ok(), "and with both")
+	var back := ShipPlan.new()
+	back.load_data(plan.to_data(), lib)
+	eq(back.to_data(), plan.to_data(), "saved and loaded with its fins")
+	plan.find(&"delta.1").at += Vector2i(0, -1)
+	check(not plan.is_anvil(), "a fin anywhere else makes it a ship of the player's own")
+	var other := ShipPlan.anvil()
+	other.add(lib[&"booster.2"], Vector2i(-1, 2))
+	check(not other.is_anvil(), "and so does any other part")
+	check(not ShipPlan.new().is_anvil(), "nothing is not the Anvil")

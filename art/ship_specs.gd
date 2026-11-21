@@ -261,11 +261,28 @@ static func drawn(spec: Dictionary) -> Dictionary:
 
 
 ## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).
+## The Anvil's sections, the test kit, and every part a buried site can hold: a site's id
+## is "<kind>.<n>" (Sites: "delta.0"), n its number among the world's SITE_NUMBERS sites,
+## and it is that kind's spec under its own id. The pod and the loot wreck are not parts.
+const SITE_NUMBERS := 20
+static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
-	var out: Dictionary[StringName, Dictionary] = {}
-	for spec in anvil_sections() + test_parts():
-		out[spec["id"]] = spec
-	return out
+	if _library.is_empty():
+		for spec in anvil_sections() + test_parts():
+			_library[spec["id"]] = spec
+		for kind in part_kinds():
+			for n in SITE_NUMBERS:
+				var part := site_spec(kind["id"])
+				part["id"] = StringName("%s.%d" % [kind["id"], n])
+				part["kind"] = kind["id"]
+				_library[part["id"]] = part
+	return _library
+
+
+## True if what a site of this kind holds is a part the drones can lift and the fabricator
+## can place (not the pod, which is a whole ship to repair, nor the loot wreck).
+static func is_part_kind(kind: StringName) -> bool:
+	return kind != &"pod" and kind != &"wreck" and not site_spec(kind).is_empty()
 
 
 ## The 16 px tiles a spec's core fills when it lies in the world: {"size": Vector2i (tiles),

@@ -30,6 +30,7 @@ var _packed_ticks := 0
 var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
+var _fins := 0                   # --fins=N (with --fab=2 or 3): the two delta fins from the sites are in the fabricator and N of them are tapped into their places beside the Anvil
 var _uncover: Array[StringName] = []   # --uncover=ID,ID: at tick 70 each of those buried sections or sites (Structures ids: cargo, delta.0, pod.6) has the ground cleared from round it, and he is held beside the first
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
 var _wake := -1                  # --wake=T: at tick T all three buried sections are called dug out, so the drones wake
@@ -82,6 +83,8 @@ func _initialize() -> void:
 		if a.begins_with("--uncover="):
 			for id in a.get_slice("=", 1).split(","):
 				_uncover.append(StringName(id))
+		if a.begins_with("--fins="):
+			_fins = a.get_slice("=", 1).to_int()
 		if a.begins_with("--found="):
 			_found = StringName(a.get_slice("=", 1))
 		if a == "--follow":
@@ -251,6 +254,14 @@ func _physics_process(_d: float) -> bool:
 			for id in delivered:
 				screen.call("tap", id)
 				screen.call("repair", id)
+		if _fins > 0:                                # --fins=N: both of the Anvil's delta fins are in the fabricator, N of them snapped to their places
+			for n in 2:
+				var fin := StringName("delta.%d" % n)
+				for to: int in [SectionState.DUG_OUT, SectionState.IN_BEAM, SectionState.AT_BASE]:
+					sections.advance(fin, to)
+				fab.hold(fin)
+				if n < _fins:
+					screen.call("tap", fin)
 		if _fab >= 3:
 			for cell: Vector2i in drones.call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)

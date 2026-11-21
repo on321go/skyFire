@@ -319,7 +319,7 @@ func _wake(with_scene: bool) -> void:
 		Events.drones_woke.emit()
 		return
 	var st := Game.edits.sampler.structures
-	for i in range(1, Structures.SECTIONS):
+	for i in range(1, st.placements.size()):
 		if Game.sections.stage(st.placements[i].id) == SectionState.IN_BEAM:
 			_begin(i, Phase.RISING, Game.sections.rise(st.placements[i].id))
 			for d in list:
@@ -340,12 +340,15 @@ func call_state(player: Astronaut) -> Dictionary:
 	var st := Game.edits.sampler.structures
 	var cell := WorldCoords.px_to_cell(player.position)
 	var best := -1
-	for i in range(1, Structures.SECTIONS):
-		if (job == null or job.index != i) and Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles \
-				and (best < 0 or st.distance_to(i, cell) < st.distance_to(best, cell)):
-			best = i
+	var too_big := -1                                # a dug-out site beside him that is not a part: the pod, the loot wreck
+	for i in range(1, st.placements.size()):
+		if (job == null or job.index != i) and Game.sections.stage(st.placements[i].id) == SectionState.DUG_OUT and st.distance_to(i, cell) <= t.find_radius_tiles:
+			if not liftable(i):
+				too_big = i
+			elif best < 0 or st.distance_to(i, cell) < st.distance_to(best, cell):
+				best = i
 	if best < 0:
-		return none
+		return none if too_big < 0 else {"index": too_big, "text": "TOO BIG FOR THE DRONES", "ok": false}
 	var p := st.placements[best]
 	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
@@ -368,9 +371,9 @@ func button_state(player: Astronaut) -> Dictionary:
 		return {"show": true, "text": "FABRICATOR", "ok": true, "do": &"fabricator", "arg": null}
 	if to_ship <= reach:                             # the rebuilt ship: BUILD opens the Constructor
 		return {"show": true, "text": "BUILD", "ok": true, "do": &"build", "arg": null}
-	if not awake or assembling or Game.ship_assembled():
+	if not awake or assembling:
 		return none
-	var state := call_state(player)
+	var state := call_state(player)                  # with a ship standing too: the sites' parts are fetched after it is built
 	if state["index"] < 0:
 		return none
 	return {"show": true, "text": state["text"], "ok": state["ok"], "do": &"call", "arg": state["index"]}
@@ -408,7 +411,7 @@ func repair(id: StringName) -> bool:
 	Events.section_moved.emit(id)
 	if not cost.is_empty():
 		Events.resources_stored.emit(0)              # the HUD shows the ship's totals, now lower
-		Events.drone_news.emit("%s REPAIRED" % String(id).to_upper())
+		Events.drone_news.emit("%s REPAIRED" % _title(id))
 		_play(1.1)
 	return true
 
@@ -616,10 +619,27 @@ func _in_ship(cell: Vector2i) -> bool:
 	return d.x < _ship_rect.size.x and d.y >= 0 and d.y < _ship_rect.size.y and _ship_solid[d.y * _ship_rect.size.x + d.x] != 0
 
 
+## True if the drones can lift placement `index`: one of the crashed ship's buried
+## sections, or a site that holds a part (M4D step 16). Not the base, the pod or the loot wreck.
+func liftable(index: int) -> bool:
+	var placed := Game.edits.sampler.structures.placements
+	if index < 1 or index >= placed.size():
+		return false
+	return not Structures.is_site(index) or ShipSpecs.is_part_kind(placed[index].part)
+
+
+## A part's name in the player's words: a section's or a site's title, or its id.
+func _title(id: StringName) -> String:
+	var placed := Game.edits.sampler.structures.find(id)
+	if placed != null:
+		return placed.title
+	return String((ShipSpecs.library().get(id, {}) as Dictionary).get("name", String(id).to_upper()))
+
+
 ## Sends them to section `index` (as call_state gave it). False if they cannot go.
 func call_to(index: int) -> bool:
 	var st := Game.edits.sampler.structures
-	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or index < 1 or index >= Structures.SECTIONS \
+	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or not liftable(index) \
 			or Game.sections.stage(st.placements[index].id) != SectionState.DUG_OUT:
 		return false
 	_begin(index, Phase.GOING, 0.0)
@@ -691,7 +711,7 @@ func _work(delta: float) -> void:
 						d.slot = -1
 				job.cruise_y = _cruise_y()
 				job.phase = Phase.CLIMBING
-				Events.drone_news.emit("%s PACKED" % String(job.id).to_upper())
+				Events.drone_news.emit("%s PACKED" % _title(job.id))
 		Phase.CLIMBING:
 			job.pos.y = maxf(job.pos.y - t.drone_carry_speed_tiles * tile * delta, job.cruise_y)
 			if job.pos.y <= job.cruise_y:
@@ -728,14 +748,14 @@ func _lift_out() -> void:
 	_play(0.7)
 	Events.section_lifted.emit(job.index)
 	Events.section_moved.emit(job.id)
-	Events.drone_news.emit("LIFTING THE %s" % String(job.id).to_upper())
+	Events.drone_news.emit("LIFTING THE %s" % _title(job.id))
 
 
 func _deliver() -> void:
 	Game.sections.advance(job.id, SectionState.AT_BASE)
 	Game.fabricator.hold(job.id)
 	Events.section_moved.emit(job.id)
-	Events.drone_news.emit("%s IN THE FABRICATOR" % String(job.id).to_upper())
+	Events.drone_news.emit("%s IN THE FABRICATOR" % _title(job.id))
 	_play(1.25)
 	job = null
 	for d in list:

@@ -20,6 +20,7 @@ var _lift_i := 0
 var _own := false                 # and again, as a ship of the tester's own from the test parts
 var _odd := false                 # the ship has been taken apart again and built as a tower
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
+var _fetch := false              # the last thing: a site's part is fetched with a ship standing
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
 
@@ -156,10 +157,9 @@ func _physics_process(_delta: float) -> bool:
 				for x in fin.size.x:
 					if fin.solid[y * fin.size.x + x] != 0:
 						fin_there = int(_game.call("tile", fin.cell + Vector2i(x, y))) == WorldGen.Tile.WRECK
-			var callable := bool(_surf.get_node("Drones").call("call_to", Structures.SECTIONS))
-			print("smoke: a buried site (%s, %d tiles from the pad) dug round is %s; %d ship parts counted; the drones %s be called to it" % [fin.id,
-				absi(posmod(fin.cell.x - st.placements[0].cell.x + ring_of(st) / 2, ring_of(st)) - ring_of(st) / 2), "dug out" if fin_out else "NOT DUG OUT", counted, "CAN" if callable else "cannot"])
-			if not fin_out or counted > 3 or callable or not fin_there or st.placements.size() != Structures.SECTIONS + 20:
+			print("smoke: a buried site (%s, %d tiles from the pad) dug round is %s; %d ship parts counted" % [fin.id,
+				absi(posmod(fin.cell.x - st.placements[0].cell.x + ring_of(st) / 2, ring_of(st)) - ring_of(st) / 2), "dug out" if fin_out else "NOT DUG OUT", counted])
+			if not fin_out or counted > 3 or not fin_there or st.placements.size() != Structures.SECTIONS + 20:
 				printerr("smoke: the buried site was not left as it should be")
 				_bad += 1
 			var pad := Rect2i(Structures.ship_cell(st.placements[0]), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
@@ -181,6 +181,30 @@ func _physics_process(_delta: float) -> bool:
 			quit(1)
 			return true
 		return false
+	elif _stage == 4 and _fetch:            # the fin is fetched from its site with a ship standing (M4D step 16)
+		_lift_ticks += 1
+		var sections := _game.get("sections") as SectionState
+		var fab := _game.get("fabricator") as FabricatorState
+		if sections.stage(&"delta.0") == SectionState.AT_BASE:
+			var st := (_game.get("edits") as WorldEdits).sampler.structures
+			var fin := st.placements[Structures.SECTIONS]
+			var gone := true
+			for y in fin.size.y:
+				for x in fin.size.x:
+					gone = gone and int(_game.call("tile", fin.cell + Vector2i(x, y))) != WorldGen.Tile.WRECK
+			var screen := _surf.get_node("Fabricator")
+			print("smoke: with a ship standing the drones fetched the %s from its site in %d ticks; its tiles are %s; the fabricator holds it: %s; %d generators" % [fin.title, _lift_ticks,
+				"gone" if gone else "STILL THERE", fab.state(&"delta.0") == FabricatorState.HELD, sections.beacons.size()])
+			if not gone or fab.state(&"delta.0") != FabricatorState.HELD or sections.beacons.size() != 4 or not bool(_game.call("ship_assembled")) \
+					or String(screen.call("_title", &"delta.0")) != "DELTA FIN":
+				printerr("smoke: the site's part did not reach the fabricator as it should")
+				_bad += 1
+			quit(mini(_bad, 125))
+			return true
+		if _lift_ticks > 6000:
+			printerr("smoke: the drones did not bring the fin home in 6000 ticks (stage %d)" % sections.stage(&"delta.0"))
+			quit(1)
+			return true
 	elif _stage == 4:                       # repaired and assembled: the whole ship stands (M4 step 12)
 		_lift_ticks += 1
 		if bool(_game.call("ship_assembled")):
@@ -263,7 +287,20 @@ func _physics_process(_delta: float) -> bool:
 						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"capsule3"):
 					printerr("smoke: the tester's own ship is not as it was placed")
 					_bad += 1
-				quit(mini(_bad, 125))
+				# M4D step 16: with that ship standing, the drones are called to the fin dug round at the
+				# start (the pod is refused), and carry it home as a crate
+				var drones := _surf.get_node("Drones")
+				var pod_i := _index_of(&"pod.6")
+				if bool(drones.call("liftable", pod_i)) or not bool(drones.call("liftable", Structures.SECTIONS)):
+					printerr("smoke: the drones should lift a site's part and not the pod")
+					_bad += 1
+				_own = false
+				_fetch = true
+				_lift_ticks = 0
+				_call_to(&"delta.0")
+				return false
+			if _fetch:
+				quit(1)                             # not reached: the fetch is watched below
 				return true
 			if _rebuilt:
 				# The same parts in another shape: a tower, six cells by seven (the nose, the cargo under its

@@ -64,10 +64,18 @@ var _hover := Vector2i(-99, -99)         # FREE: the grid cell under the pointer
 var _said := ""                          # why the last press did nothing
 var _why := ""                           # why the last part tried did not fit (_fits)
 var _snap: Dictionary[StringName, Vector2i] = ShipSpecs.anvil_blueprint()
+## The Anvil's two fins have places in SNAP as well (ShipSpecs.anvil_fins): the two buried
+## delta fins, which are always the first two sites. Extras: the Anvil is whole without them.
+const FINS: Array[StringName] = [&"delta.0", &"delta.1"]
+var _snap_flip: Dictionary[StringName, bool] = {}
 var _library: Dictionary[StringName, Dictionary] = ShipSpecs.library()
 
 
 func _ready() -> void:
+	var fins := ShipSpecs.anvil_fins()
+	for n in FINS.size():
+		_snap[FINS[n]] = fins[n][0]
+		_snap_flip[FINS[n]] = fins[n][1]
 	layer = 16
 	_panel.visible = false
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -168,7 +176,7 @@ func _title(id: StringName) -> String:
 ## Every part on the blueprint is one of the Anvil's, unflipped, in its snapped place.
 func _plan_snapped() -> bool:
 	for p in Game.plan.parts:
-		if p.flip or p.flip_v or not _snap.has(p.id) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
+		if p.flip_v or not _snap.has(p.id) or p.flip != _snap_flip.get(p.id, false) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
 			return false
 	return true
 
@@ -243,7 +251,7 @@ func move(id: StringName, cell: Vector2i) -> bool:
 
 ## SNAP: a part of the Anvil's goes to its own place.
 func place(id: StringName) -> bool:
-	return _snap.has(id) and place_at(id, ShipPlan.SNAP_AT + _snap[id])
+	return _snap.has(id) and place_at(id, ShipPlan.SNAP_AT + _snap[id], _snap_flip.get(id, false))
 
 
 ## Takes a part off the blueprint, back to the list. One that is paid for stays paid for.
@@ -533,12 +541,12 @@ func _draw_panel() -> void:
 	# SNAP: the Anvil's places, outlined where its parts are not yet
 	if not free and not built:
 		for id: StringName in _snap:
-			if Game.plan.find(id) != null:
-				continue
+			if Game.plan.find(id) != null or (FINS.has(id) and not _have(id)):
+				continue                             # a fin's place only shows once the fin is here
 			var r := _cells_rect(ShipPlan.SNAP_AT + _snap[id], _size(id))
 			var tint := t.color_line if _have(id) else dim_label
 			_dashed_rect(r.grow(-1.5), tint)
-			var label := _title(id)
+			var label := "FIN" if FINS.has(id) else _title(id)
 			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
 			_panel.draw_string(font, Vector2(r.get_center().x - w * 0.5, r.get_center().y + 3.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, tint)
 	# the parts on the blueprint: faint until paid for
@@ -665,7 +673,7 @@ func _next_words() -> String:
 				return "TAP A PART TO PUT IT ON THE BLUEPRINT"
 		var missing := 0
 		for id: StringName in _snap:
-			if not _have(id):
+			if not _have(id) and not FINS.has(id):
 				missing += 1
 		if missing > 0:
 			return "%d MORE PART%s TO DIG OUT AND LIFT, OR SWITCH TO FREE" % [missing, "" if missing == 1 else "S"]

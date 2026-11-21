@@ -128,14 +128,28 @@ static func anvil(at: Vector2i = Vector2i.ZERO) -> ShipPlan:
 	return plan
 
 
-## True if this is the Anvil as it crashed, wherever on the grid it sits.
+## True if this is the Anvil as it crashed, wherever on the grid it sits: its four
+## sections in their places, with or without a delta fin in either of its fins' places
+## (ShipSpecs.anvil_fins) and nothing else.
 func is_anvil() -> bool:
-	if parts.size() != 4 or rows() != ShipPlan.anvil().rows():
+	var places := ShipSpecs.anvil_blueprint()
+	var nose := find(&"nose")
+	if nose == null:
 		return false
+	var origin := nose.at - places[&"nose"]
+	var sections := 0
 	for p in parts:
-		if p.flip or p.flip_v or not ShipSpecs.anvil_blueprint().has(p.id):
+		if p.flip_v:
 			return false
-	return true
+		if places.has(p.id):
+			if p.flip or p.at != origin + places[p.id]:
+				return false
+			sections += 1
+		elif p.spec.get("kind", p.id) == &"delta" and [p.at - origin, p.flip] in ShipSpecs.anvil_fins():
+			continue
+		else:
+			return false
+	return sections == places.size()
 
 
 ## Slides every part by the same amount.
