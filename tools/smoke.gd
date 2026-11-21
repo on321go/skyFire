@@ -215,17 +215,19 @@ func _physics_process(_delta: float) -> bool:
 						free_screen.call("flip")
 					free_screen.call("tap_cell", step[1])
 				var own: ShipPlan = _game.get("plan")
-				# a part put down on another is refused and stays in hand; a chosen part moves to an empty
-				# square; a second tap on it takes it off the blueprint
+				# a part put down wholly on another is refused and stays in hand; half on, it goes down
+				# on top; a chosen part moves to an empty square; a second tap on it takes it off
 				free_screen.call("tap", &"hull2")
-				free_screen.call("tap_cell", Vector2i(6, 6))
+				free_screen.call("tap_cell", Vector2i(7, 7))
 				var refused: bool = own.find(&"hull2") == null and StringName(free_screen.get("_hand")) == &"hull2"
-				free_screen.call("tap_cell", Vector2i(1, 1))
+				free_screen.call("tap_cell", Vector2i(6, 3))
+				var lapped: bool = own.find(&"hull2") != null and own.find(&"hull2").at == Vector2i(5, 2) and own.parts.back() == own.find(&"hull2") \
+						and own.problems().is_empty() and StringName(free_screen.call("_part_at", Vector2i(6, 3))) == &"hull2"
 				free_screen.call("tap_cell", Vector2i(1, 13))
 				var moved_to := own.find(&"hull2").at if own.find(&"hull2") != null else Vector2i(-1, -1)
 				free_screen.call("tap_cell", Vector2i(1, 13))
-				if not refused or moved_to != Vector2i(0, 12) or own.find(&"hull2") != null:
-					printerr("smoke: putting down, moving and removing a part did not go as the taps said (refused %s, moved to %s)" % [refused, moved_to])
+				if not refused or not lapped or moved_to != Vector2i(0, 12) or own.find(&"hull2") != null:
+					printerr("smoke: putting down, overlapping, moving and removing a part did not go as the taps said (refused %s, overlapped %s, moved to %s)" % [refused, lapped, moved_to])
 					_bad += 1
 				if own.bounds() != Rect2i(2, 3, 9, 7) or not own.find(&"bigwingb").flip or not bool(free_screen.call("build")):
 					printerr("smoke: a ship of the tester's own could not be placed and built: %s %s" % [own.rows(), own.problems()])

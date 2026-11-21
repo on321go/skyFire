@@ -11,10 +11,12 @@ class_name Fabricator extends CanvasLayer
 ## remove option? Or allow me to press it again to remove it"):
 ##   tap a part on the right          it is in your hand
 ##   tap a square of the grid         it is put down there, its middle on that square
-##                                    (refused, and kept in hand, if it would lie over
-##                                    another part or off the grid)
+##                                    (it may overlap what is there, and lies on top;
+##                                    refused, and kept in hand, if more than half of it
+##                                    would lie on other parts, if a bell end would be
+##                                    shared, or if it would be off the grid)
 ##   tap a part on the blueprint      it is chosen: REMOVE, FLIP and REPAIR are for it
-##   then tap an empty square         it moves there
+##   then tap an empty square         it moves there (and on top of what it overlaps)
 ##   then tap it again, or REMOVE     it goes back to the parts on the right
 ## FLIP mirrors the part in hand, or the chosen part where it lies. No dragging.
 ## The parts on the right are small pictures of themselves, drawn to one scale: faint with
@@ -57,6 +59,7 @@ var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
 var _hover := Vector2i(-99, -99)         # FREE: the grid cell under the pointer
 var _said := ""                          # why the last press did nothing
+var _why := ""                           # why the last part tried did not fit (_fits)
 var _snap: Dictionary[StringName, Vector2i] = ShipSpecs.anvil_blueprint()
 var _library: Dictionary[StringName, Dictionary] = ShipSpecs.library()
 
@@ -201,31 +204,36 @@ func place_at(id: StringName, at: Vector2i, flipped: bool = false) -> bool:
 	return true
 
 
-## True if the part, put down with its top-left cell at `at`, would lie wholly on the grid
-## and over no other part.
+## True if the part, put down with its top-left cell at `at` (and lifted from where it is,
+## if it is on the blueprint), would lie wholly on the grid and overlap the others no more
+## than a plan allows (ShipPlan.overlap_problems). If not, _why says why not.
 func _fits(id: StringName, at: Vector2i, flipped: bool) -> bool:
-	var probe := ShipPlan.new().add(_library[id], at, flipped)
-	var taken := Game.plan.filled()
-	for cell: Vector2i in probe.cells():
-		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell) or taken.has(cell):
+	var trial := ShipPlan.new()
+	for p in Game.plan.parts:
+		if p.id != id:
+			trial.add(p.spec, p.at, p.flip)
+	for cell: Vector2i in trial.add(_library[id], at, flipped).cells():
+		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell):
+			_why = "NO ROOM THERE: TRY ANOTHER SQUARE"
 			return false
-	return true
+	var wrong := trial.overlap_problems()
+	_why = "" if wrong.is_empty() else wrong[0]
+	return wrong.is_empty()
 
 
-## Moves a part on the blueprint so that its middle is on `cell`. False, and nothing
-## changes, if it would not fit there.
+## Moves a part on the blueprint so that its middle is on `cell`, and on top of any part
+## it overlaps there. False, and nothing changes, if it would not fit there.
 func move(id: StringName, cell: Vector2i) -> bool:
 	var part := Game.plan.find(id)
 	if part == null or Game.ship_assembled():
 		return false
-	var was := part.at
 	var to := cell - _size(id) / 2
-	Game.plan.remove(id)                             # so that it is not in its own way
-	var ok := _fits(id, to, part.flip)
-	Game.plan.add(_library[id], to if ok else was, part.flip)
-	if ok:
-		Save.request_save()
-	return ok
+	if not _fits(id, to, part.flip):
+		return false
+	Game.plan.remove(id)                             # and back on at the end of the list: on top
+	Game.plan.add(_library[id], to, part.flip)
+	Save.request_save()
+	return true
 
 
 ## SNAP: a part of the Anvil's goes to its own place.
@@ -251,11 +259,13 @@ func flip() -> void:
 		_hand_flip = not _hand_flip
 	elif Game.plan.find(_sel) != null and not Game.ship_assembled():
 		var part := Game.plan.find(_sel)
-		Game.plan.remove(_sel)
-		var turned := not part.flip if _fits(_sel, part.at, not part.flip) else part.flip
-		_said = "" if turned != part.flip else "NO ROOM TO FLIP IT THERE"
-		Game.plan.add(_library[_sel], part.at, turned)
-		Save.request_save()
+		if _fits(_sel, part.at, not part.flip):
+			Game.plan.remove(_sel)                   # and back on at the end of the list: on top, as _fits tried it
+			Game.plan.add(_library[_sel], part.at, not part.flip)
+			_said = ""
+			Save.request_save()
+		else:
+			_said = "NO ROOM TO FLIP IT THERE"
 	_refresh()
 
 
@@ -325,7 +335,7 @@ func tap_cell(cell: Vector2i) -> void:
 		if place_at(_hand, cell - _size(_hand) / 2, _hand_flip):
 			_drop_hand()
 		else:
-			_said = "NO ROOM THERE: TRY ANOTHER SQUARE"
+			_said = _why
 	elif under != &"":
 		if free and _sel == under:                   # a second tap on the chosen part: off the blueprint
 			lift(under)
@@ -333,7 +343,7 @@ func tap_cell(cell: Vector2i) -> void:
 		_sel = under
 	elif free and Game.plan.find(_sel) != null:      # the chosen part moves to the empty square
 		if not move(_sel, cell):
-			_said = "NO ROOM THERE: TRY ANOTHER SQUARE"
+			_said = _why
 	elif not free:                                   # an empty place of the Anvil's: its part snaps in
 		for id: StringName in _snap:
 			if Rect2i(ShipPlan.SNAP_AT + _snap[id], _size(id)).has_point(cell) and Game.plan.find(id) == null and _have(id):
@@ -349,12 +359,17 @@ func _drop_hand() -> void:
 	_hand_flip = false
 
 
-## The part on the blueprint whose hull fills this cell, or none.
+## The part on the blueprint in this cell, or none: the topmost whose hull is in it, or
+## failing that the topmost that keeps it clear round its shape.
 func _part_at(cell: Vector2i) -> StringName:
-	for p in Game.plan.parts:
-		if p.cells().has(cell):
+	var boxed := &""
+	for i in range(Game.plan.parts.size() - 1, -1, -1):
+		var p := Game.plan.parts[i]
+		if p.hull_cells().has(cell):
 			return p.id
-	return &""
+		if boxed == &"" and p.cells().has(cell):
+			boxed = p.id
+	return boxed
 
 
 ## A part's size in hull cells.

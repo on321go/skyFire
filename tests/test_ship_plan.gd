@@ -61,7 +61,8 @@ func test_one_piece() -> void:
 	plan.find(&"nose").at = Vector2i(4, 1)           # a clear row between it and the rest
 	eq(plan.problems(), PackedStringArray([ShipPlan.APART]), "apart")
 	plan.find(&"nose").at = Vector2i(4, 5)           # an odd Anvil: the nose a row lower, over the cargo and base
-	check(plan.problems().has(ShipPlan.OVERLAP), "two parts in the same cells")
+	plan.parts.append(plan.parts.pop_at(plan.parts.find(plan.find(&"nose"))))   # and on top of them
+	check(plan.problems().has(ShipPlan.COVERED), "more than half of a part in another's cells")
 	var corner := ShipPlan.new()
 	corner.add({"id": &"a", "cabin": true, "rows": ["#"]}, Vector2i(0, 0))
 	corner.add({"id": &"b", "rows": ["E"]}, Vector2i(1, 1))
@@ -73,6 +74,48 @@ func test_one_piece() -> void:
 	for i in 4:
 		two.add({"id": StringName("p%d" % i), "cabin": i == 0, "rows": ["#" if i % 2 == 0 else "E"]}, Vector2i(i / 2 * 4, i % 2))
 	eq(two.problems(), PackedStringArray([ShipPlan.APART]), "two ships are not one")
+
+
+func test_overlap() -> void:
+	var lib := ShipSpecs.library()
+	var plan := ShipPlan.new()
+	plan.add(lib[&"capsule3"], Vector2i(5, 2))
+	plan.add(lib[&"hull3"], Vector2i(5, 4))
+	plan.add(lib[&"engine3"], Vector2i(5, 6))
+	plan.add(lib[&"hull2"], Vector2i(4, 4))          # its right half on the hull's left column
+	check(plan.ok(), "half of a part may lie on another: %s" % plan.problems())
+	eq(plan.cells()[Vector2i(5, 4)], "#", "the later part is on top: its cell, not the hull's")
+	eq(plan.cell_count(), 6 + 6 + 3 + 2, "a shared cell is one cell of the ship")
+	plan.find(&"hull2").at = Vector2i(5, 4)
+	eq(plan.problems(), PackedStringArray([ShipPlan.COVERED]), "but not all of it")
+	plan.remove(&"hull2")
+	plan.parts.push_front(plan.parts.pop_back())     # the engines first in the list, then a hull over them
+	plan.add(lib[&"hull1"], Vector2i(6, 5))
+	check(plan.problems().has(ShipPlan.ON_BELL), "a hull's foot on the engines: the cell has a bell")
+	plan.remove(&"hull1")
+	# it is the part on top that is judged: a fin wholly on the hull may not go down, but one
+	# that was there first may be covered, and a hull may have a part half on it at each side
+	plan.add(lib[&"fin"], Vector2i(5, 5))
+	eq(plan.problems(), PackedStringArray([ShipPlan.COVERED]), "a fin wholly on the hull")
+	plan.parts.push_front(plan.parts.pop_back())
+	check(plan.ok(), "the same fin under the hull: %s" % plan.problems())
+	plan.remove(&"fin")
+	plan.add(lib[&"hull2"], Vector2i(4, 4))
+	plan.add(lib[&"hull2b"], Vector2i(7, 4))
+	check(plan.ok(), "four of the hull's six cells are under other parts, and it is still right: %s" % plan.problems())
+	plan.remove(&"hull2")
+	plan.remove(&"hull2b")
+	# a booster: its point (kept clear) and its body may overlap, its bell end may not
+	plan.add(lib[&"booster"], Vector2i(4, 3))        # point at 4,3; body 4,4; bell 4,5: beside the hull
+	plan.add(lib[&"bigwing"], Vector2i(3, 2))        # .1 / 1# / ##: its hull at 4,3 4,4 3,4 and wedges 4,2 3,3
+	check(plan.ok(), "a wing over a booster's point and body: %s" % plan.problems())
+	plan.find(&"bigwing").at = Vector2i(3, 3)        # a row lower: 4,5 is the booster's bell end
+	check(plan.problems().has(ShipPlan.ON_BELL), "not over its bell end")
+	# joined by overlapping alone: a part that shares a cell and touches nothing else
+	var two := ShipPlan.new()
+	two.add({"id": &"a", "cabin": true, "rows": ["##"]}, Vector2i(0, 0))
+	two.add({"id": &"b", "rows": ["#", "E"]}, Vector2i(1, 0))
+	check(two.ok(), "sharing a cell joins: %s" % two.problems())
 
 
 func test_cabin_and_engines() -> void:
@@ -264,7 +307,7 @@ func test_the_test_parts() -> void:
 	tall.add(lib[&"delta"], Vector2i(3, 4))
 	check(tall.ok(), "a delta fin beside the hull joins by the one cell of it that is hull: %s" % tall.problems())
 	tall.find(&"delta").at = Vector2i(4, 1)
-	eq(tall.problems(), PackedStringArray([ShipPlan.OVERLAP]), "its box may not lie in the spire's: %s" % tall.problems())
+	check(tall.ok(), "its box may lie in the spire's: its one hull cell is in a cell the spire only keeps clear: %s" % tall.problems())
 	tall.find(&"delta").at = Vector2i(3, 1)
 	eq(tall.problems(), PackedStringArray([ShipPlan.APART]), "beside the spire's clear cells it touches nothing: %s" % tall.problems())
 	near(float(tall.find(&"spire3").stats()["mass"]), 10.0 * 6.0 / 28.0, 0.001, "a shaped part weighs by its hull cells, not its box")

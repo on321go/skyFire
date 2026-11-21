@@ -93,6 +93,7 @@ class BuildStep extends RefCounted:
 	var from_s: float             # when it begins, seconds into the build
 	var length_s: float
 	var lift: bool                # the standing base, raised whole; otherwise drawn in from the bottom
+	var layer: int                # its part's place in the plan's list: the order the pictures are drawn in
 
 
 class Job extends RefCounted:
@@ -533,6 +534,7 @@ func _start_build() -> void:
 		step.id = id
 		step.from_s = at
 		step.lift = lifted and id == &"base"
+		step.layer = Game.plan.parts.find(Game.plan.find(id))
 		step.length_s = BASE_LIFT_S if step.lift else minf(BUILD_STEP_S, BUILD_MOST_S / order.size())
 		at += step.length_s
 		_build.append(step)
@@ -900,7 +902,9 @@ func _draw() -> void:
 func _draw_build(centre: Vector2, ring: float, now: float) -> void:
 	var t := Game.t
 	var base := Game.edits.sampler.structures.placements[0]
-	for step in _build:
+	var layered: Array[BuildStep] = _build.duplicate()   # drawn in the plan's order, as the built ship is: where parts overlap, the later is on top
+	layered.sort_custom(func(a: BuildStep, b: BuildStep) -> bool: return a.layer < b.layer)
+	for step in layered:
 		var done := _build_done(step)
 		if _build_s < step.from_s:
 			continue

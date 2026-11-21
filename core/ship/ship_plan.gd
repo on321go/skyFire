@@ -5,7 +5,13 @@ class_name ShipPlan extends RefCounted
 ## in their drawn places (anvil()); free placing makes others. Pure: no scene, no art.
 ##
 ## What may be built (problems(): empty means it may; the words are shown to the player):
-##   every part inside the grid, and no two parts in the same cell;
+##   every part inside the grid;
+##   parts may overlap (Joey, 2026-11-21: "What if we allow overlapping of parts"), the
+##   later one in the list lying on top: the cells a shaped part only keeps clear overlap
+##   anything; hull may lie on hull so long as no part has more than half its hull cells
+##   on the parts under it (so a part being put down needs half of itself on open
+##   squares, and what is already there never becomes wrong), and no cell with an
+##   engine's bell is shared at all;
 ##   1. every part joined to the rest along an edge (the ship is one piece);
 ##   2. a cabin: a part with a window to fly from (its spec says "cabin": a nose, a cabin);
 ##   3. engines (cells with a bell, 'E'), and nothing in the column under any of them.
@@ -36,7 +42,8 @@ const CELLS_PER_SLOT := 5.0
 
 const CLEAR := "_"                    # a cell a part keeps clear round its shape: its own, never hull (ShipSpecs.test_parts)
 const OUTSIDE := "KEEP EVERY PART INSIDE THE GRID"
-const OVERLAP := "TWO PARTS ARE IN THE SAME PLACE"
+const COVERED := "NO MORE THAN HALF OF A PART CAN OVERLAP"
+const ON_BELL := "THE BELL END OF AN ENGINE CANNOT OVERLAP"
 const APART := "EVERY PART MUST TOUCH ANOTHER"
 const NO_CABIN := "THE SHIP NEEDS A NOSE OR CABIN WITH A WINDOW"
 const NO_ENGINES := "THE SHIP NEEDS ENGINES"
@@ -91,8 +98,8 @@ class Part extends RefCounted:
 		return out
 
 	## The grid cells it fills, and the character in each. A shaped part fills the whole box
-	## round its shape: the cells its shape leaves open are CLEAR ('_'), its own, kept
-	## clear, not hull. Nothing else may sit in them, and they join it to nothing.
+	## round its shape: the cells its shape leaves open are CLEAR ('_'), its own, not
+	## hull. They may lie over or under anything, and they join it to nothing.
 	func cells() -> Dictionary[Vector2i, String]:
 		var out: Dictionary[Vector2i, String] = {}
 		var r := rows()
@@ -168,7 +175,7 @@ func cells() -> Dictionary[Vector2i, String]:
 	return out
 
 
-## Every cell any part fills, hull or kept clear: what a new part must stay out of.
+## Every cell any part fills, hull or kept clear.
 func filled() -> Dictionary[Vector2i, String]:
 	var out: Dictionary[Vector2i, String] = {}
 	for p in parts:
@@ -219,22 +226,16 @@ func bells() -> int:
 ## What is wrong with the plan, in the player's words, most basic first; empty: it may be built.
 func problems() -> PackedStringArray:
 	var out := PackedStringArray()
-	var seen: Dictionary[Vector2i, int] = {}         # cell -> the part that fills it, hull or kept clear
-	var hull: Dictionary[Vector2i, int] = {}         # cell -> the part whose hull is in it
+	var seen: Dictionary[Vector2i, int] = {}         # cell -> a part that fills it, hull or kept clear
+	var hull := _hull_owners()
 	var outside := false
-	var overlap := false
 	for i in parts.size():
-		var own := parts[i].cells()
-		for c: Vector2i in own:
+		for c: Vector2i in parts[i].cells():
 			outside = outside or c.x < 0 or c.y < 0 or c.x >= GRID.x or c.y >= GRID.y
-			overlap = overlap or seen.has(c)
 			seen[c] = i
-			if own[c] != CLEAR:
-				hull[c] = i
 	if outside:
 		out.append(OUTSIDE)
-	if overlap:
-		out.append(OVERLAP)
+	out.append_array(overlap_problems())
 	if not _one_piece(hull):                         # joined hull to hull: a kept-clear cell joins nothing
 		out.append(APART)
 	var cabin := false
@@ -263,16 +264,50 @@ func ok() -> bool:
 	return not parts.is_empty() and problems().is_empty()
 
 
-## True if every part can be reached from the first through parts that share an edge.
-func _one_piece(owner: Dictionary[Vector2i, int]) -> bool:
+## What is wrong with how the parts overlap: COVERED if any part has more than half its
+## hull cells on the hull of parts under it (earlier in the list), ON_BELL if a cell with
+## a bell is shared with any part.
+func overlap_problems() -> PackedStringArray:
+	var hull := _hull_owners()
+	var covered := false
+	var on_bell := false
+	for i in parts.size():
+		var own := parts[i].hull_cells()
+		var on_others := 0
+		for c: Vector2i in own:
+			on_bell = on_bell or (own[c] == "E" and hull[c].size() > 1)
+			if int(hull[c][0]) < i:                  # the owners are in the list's order: the first is the lowest
+				on_others += 1
+		covered = covered or on_others * 2 > own.size()
+	var out := PackedStringArray()
+	if covered:
+		out.append(COVERED)
+	if on_bell:
+		out.append(ON_BELL)
+	return out
+
+
+## Every hull cell and the parts (their places in `parts`) whose hull is in it.
+func _hull_owners() -> Dictionary[Vector2i, Array]:
+	var out: Dictionary[Vector2i, Array] = {}
+	for i in parts.size():
+		for c: Vector2i in parts[i].hull_cells():
+			out.get_or_add(c, []).append(i)
+	return out
+
+
+## True if every part can be reached from the first through parts that share an edge or a cell.
+func _one_piece(owners: Dictionary[Vector2i, Array]) -> bool:
 	if parts.size() <= 1:
 		return true
 	var joined: Dictionary[int, Array] = {}
-	for c: Vector2i in owner:
-		for d: Vector2i in [Vector2i.RIGHT, Vector2i.DOWN]:
-			if owner.has(c + d) and owner[c + d] != owner[c]:
-				joined.get_or_add(owner[c], []).append(owner[c + d])
-				joined.get_or_add(owner[c + d], []).append(owner[c])
+	for c: Vector2i in owners:
+		for d: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN]:
+			for a: int in owners[c]:
+				for b: int in owners.get(c + d, []):
+					if a != b:
+						joined.get_or_add(a, []).append(b)
+						joined.get_or_add(b, []).append(a)
 	var reached := {0: true}
 	var todo: Array[int] = [0]
 	while not todo.is_empty():

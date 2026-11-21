@@ -99,7 +99,7 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-20, second conversation of the day).**
+**THE NEXT SESSION STARTS HERE (written 2026-11-20; last added to 2026-11-21: overlapping is built, flipping top to bottom is next).**
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
@@ -110,6 +110,40 @@ the three open points there.** Next after that: 4D-5, the sites, starting with
 step 12, which **changes the world's structures and resets every save: tell Joey before
 it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
 check the engine bells and legs in a test again, but I havent noticed").
+
+**Parts may overlap (2026-11-21, Joey after building and launching ships with individual
+parts: "this worked well. I love it").** His words: "What if we allow overlapping of parts
+(it doesn't have to be all) and thats where we fuse pieces together. I found myself
+wanting to add smaller vent looking pieces to the sides of my ship but they didn't fit
+right, unless I could have overlapped it with the top of a wing. Or even an engine to the
+bottom but it was one space too long ... Also, I would like to flip pieces vertical and
+horizontal." Agreed with him (four points, "1 yes. 2 layering is a good start. 3 yes. 4
+not yet"), and **the overlap half is built**:
+- **The rules** (`ShipPlan.overlap_problems`, in `problems()`): the cells a shaped part
+  only keeps clear (`_`) overlap anything; hull may lie on hull so long as **no part has
+  more than half its hull cells on the parts under it** (earlier in the list: NO MORE THAN
+  HALF OF A PART CAN OVERLAP); **a cell with a bell (`E`) is never shared** (THE BELL END
+  OF AN ENGINE CANNOT OVERLAP). Judged from the part on top, so putting a part down never
+  makes one already there wrong, and a hull may carry a part half on it at each side. A
+  part that was there first may end up wholly covered by later ones (its numbers still
+  count; nobody has asked for that to be stopped). The one-cell-tall kit engines are all
+  bell, so they overlap nothing. Under a bell nothing may be, hull or kept-clear box, as before.
+- **Layering, not fusing** (his choice to start with): the list's order is the drawing
+  order, on the blueprint, in the build's beams (`BuildStep.layer`) and in the ship's
+  picture; a part put down, moved or flipped goes to the end of the list, on top. A tap
+  on a shared square chooses the top part. If the seams look cut off, the next thing to
+  try is leaving out the top part's outline where it crosses another hull.
+- A shared cell is one cell of the ship (its squares, its tiles); **stats are still summed
+  per part**, which the half rule keeps honest.
+- To move a part onto another: tap an empty square beside it (the part's middle goes to
+  the square), or take it in hand from the list. A tap on a filled square chooses the part there.
+- The fabricator says why a part will not go down (`_why`).
+- `tools/smoke.gd` checks a refused whole overlap and a half overlap that lies on top;
+  `shot_surface.gd --fab=11` / `12` is a ship with shoulders half on its hull and a wing
+  half on each. **Seen as stills** (`debug_out/lap_1` to `lap_4`); not seen moving, not
+  played. `tools/check.sh` passes on the Linux build.
+- **Next, agreed: flip top to bottom** as a second button, for every part without a bell
+  (engines and boosters stay bell down). **Not yet built.** A 1 x 1 vent part: "not yet".
 
 **Joey built with the third kit (2026-11-21): "this was better", and the built ship should
 keep its parts.** "when the ship builds the parts fuse in a strange way. The individual
@@ -214,8 +248,8 @@ picture of the parts; none arrived.
   and engines, a big wing and a booster each side: 5 engine slots, 2,500 thrust), and
   checks a refused put-down, a move and a second-tap remove on the way.
 - **Seen as stills** (`debug_out/free_1`, `free_2`, `free_4`, `fabricator_screen_1`).
-- **Then open, since answered (above):** (1) **overlapping parts** is still not allowed: the
-  kit is meant to make it unnecessary; (2) **the crashed Anvil's own four sections still
+- **Then open, since answered (above):** (1) **overlapping parts** was not allowed then (the
+  kit was meant to make it unnecessary); **it is now, see "Parts may overlap" above**; (2) **the crashed Anvil's own four sections still
   have their fins and odd shapes**, so they still build nothing but the Anvil well.
   Re-cutting them (plain three-wide pieces, the fins as parts of their own to find)
   changes the world's structures and resets every save, like step 12; proposed to him as
