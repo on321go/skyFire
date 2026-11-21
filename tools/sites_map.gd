@@ -6,7 +6,8 @@ extends SceneTree
 ##   debug_out/sites_reach_<seed>.png  the drones' reach, 280 tiles either side, 4 px a tile
 ##   debug_out/sites_ring_<seed>.png   the whole ring, 2 px a tile
 ## Yellow: the crashed ship's own sections. Green: the eight picked sites. Orange: the
-## sites beyond reach. The number after a name is its tiles from the base.
+## sites beyond reach. Pink: the loot wreck. The number after a name is its tiles from the
+## base. The two whole ships are labelled with their hulls.
 ## --list prints only, for several seeds: --seed=1,2,3.
 
 const LETTERS: Dictionary = preload("res://tools/ship_concepts.gd").FONT
@@ -18,7 +19,9 @@ const GROUND: PackedColorArray = [
 const SECTION := Color("ffd23c")
 const PICKED := Color("5cff8a")
 const FAR := Color("ff8a5c")
+const WRECK := Color("ff5cf0")
 const LINE := Color("9fd8ff")
+const HULLS: Dictionary[StringName, String] = {&"pod": "POD THE DART", &"wreck": "LOOT WRECK THE LONGHAUL"}   # which hull a whole ship is, on its label
 const SKY := 46                   # rows drawn above row 0
 const DEEP := 150                 # rows drawn below it
 
@@ -81,7 +84,7 @@ func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, hal
 			for y in range(0, img.get_height(), 4):
 				img.fill_rect(Rect2i(rx, y, 1, 2), LINE)
 			_text(img, Vector2i(rx + (3 if side > 0 else -67), 3), "DRONES REACH %d" % Sites.SPAN, LINE)
-	_text(img, Vector2i(3, img.get_height() - 8), "SEED %d   YELLOW THE ANVILS SECTIONS   GREEN PICKED SITES   ORANGE SITES BEYOND REACH   NUMBERS ARE TILES FROM THE BASE" % world_seed, LINE)
+	_text(img, Vector2i(3, img.get_height() - 8), "SEED %d   YELLOW THE ANVILS SECTIONS   GREEN PICKED SITES   ORANGE SITES BEYOND REACH   PINK THE LOOT WRECK   NUMBERS ARE TILES FROM THE BASE" % world_seed, LINE)
 	var label_row := 0
 	for i in st.placements.size():
 		var p := st.placements[i]
@@ -89,6 +92,8 @@ func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, hal
 		if absi(d) + p.size.x > half:
 			continue
 		var c := SECTION if i < Structures.SECTIONS else (PICKED if i < Structures.SECTIONS + Sites.PICKED.size() else FAR)
+		if p.part == &"wreck":
+			c = WRECK
 		var left := half + posmod(p.cell.x - mid + ring / 2, ring) - ring / 2
 		for y in p.size.y:
 			for x in p.size.x:
@@ -103,7 +108,7 @@ func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, hal
 			for x: int in [box.position.x, box.end.x - 1]:
 				if x >= 0 and x < img.get_width() and y >= 0 and y < img.get_height():
 					img.set_pixel(x, y, c)
-		var text := "%s %d" % [p.title, absi(d)] if i > 0 else "BASE"
+		var text := "%s %d" % [HULLS.get(p.part, p.title), absi(d)] if i > 0 else "BASE"
 		var at := Vector2i(clampi(box.position.x + box.size.x / 2 - text.length() * 2, 2, img.get_width() - text.length() * 4 - 2), box.end.y + 3 + (label_row % 2) * 8)
 		_text(img, at, text, c)
 		label_row += 1
