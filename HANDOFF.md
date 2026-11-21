@@ -99,7 +99,7 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-20; last added to 2026-11-21: overlapping and flipping top to bottom are built; the sites are next).**
+**THE NEXT SESSION STARTS HERE (written 2026-11-20; last added to 2026-11-21: overlapping and flipping top to bottom are built and played ("these changes worked great"); step 12, the sites, is next and Joey has agreed to its save reset and its list of picked sites: see "What the sites hold").**
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
@@ -117,13 +117,14 @@ and complete ships? Hows that going to work on the first planet?" Told him the s
 ("I like your recommendation, lets do it"): **the sites inside the drones' range are
 picked by hand so they add up to at least one buildable ship that is not the Anvil; the
 ones further out are seeded freely** (from a shuffled bag, so no kind repeats early).
-Proposed list for the picked sites, **put to him and not yet answered**: the Anvil's two
+The list for the picked sites, **agreed by him ("yes to 1 and 2")**: the Anvil's two
 delta fins (near and shallow, the first finds), the pod, a spire nose, a three-wide hull, a
 three-wide engine block, two boosters; pairs one each side of the base. The numbers it
 rests on: the ring is 1,216 tiles, the drones reach 250 either side of their dock, so
 about 8 of the 20 sites are in reach; the Anvil's nose, cargo and engines lie 40, 90 and
-150 out today. **Step 12 has not been started: it resets every save, and he has been
-told and has not yet said go to the reset itself.**
+150 out today. **Step 12 has not been started. It resets every save: he has been told and has said yes
+to the reset (2026-11-21). Build it next, in a new conversation, with the Anvil's
+sections re-cut in the same reset.**
 
 **Parts may overlap (2026-11-21, Joey after building and launching ships with individual
 parts: "this worked well. I love it").** His words: "What if we allow overlapping of parts
