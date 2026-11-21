@@ -51,6 +51,8 @@ const BLOCKED := "NOTHING CAN BE UNDER AN ENGINE"
 
 ## Left for right: the wedges that change when a part is flipped.
 const FLIPPED := {"1": "2", "2": "1", "3": "4", "4": "3", "q": "v", "v": "q", "r": "u", "u": "r", "j": "n", "n": "j", "k": "m", "m": "k"}
+## Top for bottom: the same for a part turned over (Part.flip_v).
+const UPENDED := {"1": "4", "4": "1", "2": "3", "3": "2", "q": "m", "m": "q", "r": "n", "n": "r", "u": "j", "j": "u", "v": "k", "k": "v"}
 
 
 class Part extends RefCounted:
@@ -58,18 +60,21 @@ class Part extends RefCounted:
 	var spec: Dictionary              # its HullBuilder spec, as drawn (unflipped)
 	var at: Vector2i                  # its top-left cell on the grid
 	var flip: bool
+	var flip_v: bool                  # top for bottom (Joey, 2026-11-21: "I would like to flip pieces vertical and horizontal"); never a part with a bell
 
-	## Its rows as placed: mirrored if it is flipped.
+	## Its rows as placed: mirrored if it is flipped, turned over if it is flipped top for bottom.
 	func rows() -> PackedStringArray:
 		var out := PackedStringArray()
 		for row: String in spec["rows"]:
-			if not flip:
-				out.append(row)
-				continue
 			var line := ""
-			for i in range(row.length() - 1, -1, -1):
-				line += String(ShipPlan.FLIPPED.get(row[i], row[i]))
+			for i in row.length():
+				var ch := row[row.length() - 1 - i] if flip else row[i]
+				if flip:
+					ch = String(ShipPlan.FLIPPED.get(ch, ch))
+				line += String(ShipPlan.UPENDED.get(ch, ch)) if flip_v else ch
 			out.append(line)
+		if flip_v:
+			out.reverse()
 		return out
 
 	func size() -> Vector2i:
@@ -128,7 +133,7 @@ func is_anvil() -> bool:
 	if parts.size() != 4 or rows() != ShipPlan.anvil().rows():
 		return false
 	for p in parts:
-		if p.flip or not ShipSpecs.anvil_blueprint().has(p.id):
+		if p.flip or p.flip_v or not ShipSpecs.anvil_blueprint().has(p.id):
 			return false
 	return true
 
@@ -139,13 +144,23 @@ func shift(by: Vector2i) -> void:
 		p.at += by
 
 
+## True if a part may be flipped top for bottom: any without an engine's bell (thrust
+## runs one way, along the nose, so a bell stays down).
+static func can_upend(spec: Dictionary) -> bool:
+	for row: String in spec["rows"]:
+		if row.contains("E"):
+			return false
+	return true
+
+
 ## Puts a part on the plan. Nothing is checked here: problems() says what is wrong.
-func add(spec: Dictionary, at: Vector2i, flip: bool = false) -> Part:
+func add(spec: Dictionary, at: Vector2i, flip: bool = false, flip_v: bool = false) -> Part:
 	var p := Part.new()
 	p.id = spec["id"]
 	p.spec = spec
 	p.at = at
 	p.flip = flip
+	p.flip_v = flip_v and ShipPlan.can_upend(spec)
 	parts.append(p)
 	return p
 
@@ -349,31 +364,36 @@ func spec(name: String = "SHIP") -> Dictionary:
 	for p in parts:
 		var off := Vector2(p.at - origin)
 		var wide := float(p.size().x)
+		var tall := float(p.size().y) if p.flip_v else -1.0
 		for flat: Array in p.spec.get("shapes", []):
-			shapes.append(_moved(flat, off, wide, p.flip))
+			shapes.append(_moved(flat, off, wide, p.flip, tall))
 		for f: Dictionary in p.spec.get("features", []):
 			var g := f.duplicate()
 			if g.has("poly"):
-				g["poly"] = _moved(g["poly"], off, wide, p.flip)
+				g["poly"] = _moved(g["poly"], off, wide, p.flip, tall)
 			if g.has("x"):
 				var x := float(g["x"])
 				if p.flip:
 					x = wide - x - (float(g.get("len", 0.0)) if g["type"] == "thruster" else 0.0)
 				g["x"] = x + off.x
-				g["y"] = float(g["y"]) + off.y
+				g["y"] = (tall - float(g["y"]) if p.flip_v else float(g["y"])) + off.y
 			if p.flip and g.has("deg"):
 				g["deg"] = 180.0 - float(g["deg"])
+			if p.flip_v and g.has("deg"):
+				g["deg"] = -float(g["deg"])
 			features.append(g)
 	return {"name": name, "rows": Array(rows()), "shapes": shapes, "features": features}
 
 
 ## A flat polygon of a part, in the plan's cells: mirrored across the part's width if it
-## is flipped (and wound the same way round), then moved to the part's place.
-static func _moved(flat: Array, off: Vector2, wide: float, flip: bool) -> Array:
+## is flipped, across its height (`tall`; negative: not) if it is turned over, wound the
+## same way round, then moved to the part's place.
+static func _moved(flat: Array, off: Vector2, wide: float, flip: bool, tall: float = -1.0) -> Array:
 	var points: Array[Vector2] = []
 	for i in range(0, flat.size() - 1, 2):
-		points.append(Vector2(wide - float(flat[i]) if flip else float(flat[i]), float(flat[i + 1])) + off)
-	if flip:
+		var y := float(flat[i + 1])
+		points.append(Vector2(wide - float(flat[i]) if flip else float(flat[i]), tall - y if tall >= 0.0 else y) + off)
+	if flip != (tall >= 0.0):
 		points.reverse()
 	var out: Array = []
 	for point in points:
@@ -382,11 +402,15 @@ static func _moved(flat: Array, off: Vector2, wide: float, flip: bool) -> Array:
 	return out
 
 
-## The save's form: [{ "id": "nose", "at": [0, 0], "flip": false }, ...].
+## The save's form: [{ "id": "nose", "at": [0, 0], "flip": false }, ...], with
+## "flip_v": true on a part that is turned over.
 func to_data() -> Array:
 	var out := []
 	for p in parts:
-		out.append({"id": String(p.id), "at": [p.at.x, p.at.y], "flip": p.flip})
+		var entry := {"id": String(p.id), "at": [p.at.x, p.at.y], "flip": p.flip}
+		if p.flip_v:
+			entry["flip_v"] = true
+		out.append(entry)
 	return out
 
 
@@ -400,4 +424,4 @@ func load_data(data: Array, library: Dictionary[StringName, Dictionary]) -> void
 		var id := StringName(str((entry as Dictionary).get("id", "")))
 		var at: Variant = (entry as Dictionary).get("at")
 		if library.has(id) and at is Array and (at as Array).size() == 2 and find(id) == null:
-			add(library[id], Vector2i(int(at[0]), int(at[1])), bool((entry as Dictionary).get("flip", false)))
+			add(library[id], Vector2i(int(at[0]), int(at[1])), bool((entry as Dictionary).get("flip", false)), bool((entry as Dictionary).get("flip_v", false)))

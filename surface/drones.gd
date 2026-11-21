@@ -912,18 +912,21 @@ func _draw_build(centre: Vector2, ring: float, now: float) -> void:
 		var core := ArtProvider.section_core(step.id)
 		var part := Game.plan.find(step.id)
 		var mirrored := part != null and part.flip
+		var upended := part != null and part.flip_v
 		if mirrored:                                     # where its hull is in the picture, seen mirrored
 			core.position.x = tex.get_width() - core.end.x
+		if upended:
+			core.position.y = tex.get_height() - core.end.y
 		var at := _near(_built_px(step.id), centre, ring)
 		if step.lift:
 			var from := _near(WorldCoords.cell_to_px(base.cell), centre, ring)
 			at = from.lerp(at, smoothstep(0.0, 1.0, done))
-			_draw_mirrored(tex, Rect2((at - core.position).round(), tex.get_size()), Rect2(Vector2.ZERO, tex.get_size()), mirrored)
+			_draw_mirrored(tex, Rect2((at - core.position).round(), tex.get_size()), Rect2(Vector2.ZERO, tex.get_size()), mirrored, upended)
 		else:
 			var size := tex.get_size()
 			var shown := roundf(size.y * done)           # rows of the picture drawn so far, from the bottom
 			var top_left := (at - core.position).round()
-			_draw_mirrored(tex, Rect2(top_left + Vector2(0.0, size.y - shown), Vector2(size.x, shown)), Rect2(0.0, size.y - shown, size.x, shown), mirrored)
+			_draw_mirrored(tex, Rect2(top_left + Vector2(0.0, size.y - shown), Vector2(size.x, shown)), Rect2(0.0, size.y - shown, size.x, shown), mirrored, upended)
 			if done < 1.0:
 				var line_y := top_left.y + size.y - shown
 				draw_line(Vector2(top_left.x, line_y), Vector2(top_left.x + size.x, line_y), Color(t.color_astronaut, 0.7 + 0.3 * sin(now * 20.0)), 1.0)
@@ -949,10 +952,14 @@ func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WH
 	draw_set_transform(Vector2.ZERO)
 
 
-## A piece of a picture, left for right if `mirrored` (a flipped part).
-func _draw_mirrored(tex: Texture2D, to: Rect2, from: Rect2, mirrored: bool) -> void:
-	if mirrored:
-		draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+## A piece of a picture, left for right if `mirrored` (a flipped part), top for bottom if
+## `upended`: `from` is then the piece as it is seen, measured from the top of the picture turned over.
+func _draw_mirrored(tex: Texture2D, to: Rect2, from: Rect2, mirrored: bool, upended: bool = false) -> void:
+	if upended:
+		from.position.y = tex.get_height() - from.end.y
+	if mirrored or upended:
+		draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x if mirrored else 0.0, to.position.y * 2.0 + to.size.y if upended else 0.0),
+			0.0, Vector2(-1.0 if mirrored else 1.0, -1.0 if upended else 1.0))
 	draw_texture_rect_region(tex, to, from)
 	draw_set_transform(Vector2.ZERO)
 

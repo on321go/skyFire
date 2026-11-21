@@ -99,7 +99,7 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-20; last added to 2026-11-21: overlapping is built, flipping top to bottom is next).**
+**THE NEXT SESSION STARTS HERE (written 2026-11-20; last added to 2026-11-21: overlapping and flipping top to bottom are built; the sites are next).**
 **Part 4D's spec is agreed. Piece 4D-1 (the fabricator, steps 1 to 5) is built and played;
 piece 4D-2 (steps 6 and 7, generators and the dig map) is built (Joey on the map's
 stills: "this is GREAT!"; not yet played); step 8, the hull sheets version 5, is drawn
@@ -142,8 +142,24 @@ not yet"), and **the overlap half is built**:
   `shot_surface.gd --fab=11` / `12` is a ship with shoulders half on its hull and a wing
   half on each. **Seen as stills** (`debug_out/lap_1` to `lap_4`); not seen moving, not
   played. `tools/check.sh` passes on the Linux build.
-- **Next, agreed: flip top to bottom** as a second button, for every part without a bell
-  (engines and boosters stay bell down). **Not yet built.** A 1 x 1 vent part: "not yet".
+- **Flip top to bottom is built too** (the same day; Joey on the overlap: "this is awesome!
+  it works perfect"): `ShipPlan.Part.flip_v` (rows from the bottom up, wedges by
+  `UPENDED`; saved as `"flip_v": true`, no version change), for every part without a bell
+  (`ShipPlan.can_upend`: engines and boosters stay bell down, and `add` will not turn one
+  over). The screen has **FLIP L-R** and **FLIP UP-DN**; the second is not shown for a part
+  with a bell. The picture is turned over as a picture (blueprint, build beams, ship's
+  picture), so a turned-over cabin's door and windows are upside down: decoration, his
+  lookout. The fused drawing (`SHIP_AS_PARTS` false) follows it in `spec()` but has not
+  been looked at. **Seen as stills** (`debug_out/flip_1` to `flip_3`, `shot_surface.gd
+  --fab=13` / `14`: delta fins pointing down from the shoulders, a horn hanging from the
+  spire); tests for the model; **no smoke check taps the new button; not seen moving, not played.**
+- A 1 x 1 vent part: "not yet".
+- **For later, Joey's note (2026-11-21): a store of completed ship blueprints.** "we will
+  probably need a completed ship blue print storage for a user to quickly make whole ships
+  that have been collected like the anvil, quickly without having to build the entire
+  thing." So: a ship's plan kept by name (the Anvil's is `ShipPlan.anvil()`; SNAP is that
+  for one ship today), and one press lays it out on the grid from the parts held. Not
+  specified, not placed in a milestone; raise it when the sites bring whole ships (4D-5).
 
 **Joey built with the third kit (2026-11-21): "this was better", and the built ship should
 keep its parts.** "when the ship builds the parts fuse in a strange way. The individual

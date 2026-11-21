@@ -118,6 +118,27 @@ func test_overlap() -> void:
 	check(two.ok(), "sharing a cell joins: %s" % two.problems())
 
 
+func test_flip_top_for_bottom() -> void:
+	var lib := ShipSpecs.library()
+	var plan := ShipPlan.new()
+	var wing := plan.add(lib[&"bigwing"], Vector2i(2, 2), false, true)       # .1 / 1# / ## turned over: ## / 4# / .4
+	eq(wing.rows(), PackedStringArray(["##", "4#", ".4"]), "rows from the bottom up, each wedge turned over")
+	wing.flip = true
+	eq(wing.rows(), PackedStringArray(["##", "#3", "3."]), "and mirrored as well")
+	var fin := plan.add(lib[&"delta"], Vector2i(6, 2), false, true)
+	eq(fin.hull_cells().keys(), [Vector2i(7, 2)], "a delta fin's one hull cell is at the top")
+	check(not plan.add(lib[&"booster"], Vector2i(9, 2), false, true).flip_v, "a part with a bell is not turned over")
+	check(not ShipPlan.can_upend(lib[&"engine2"]) and ShipPlan.can_upend(lib[&"spire3"]), "engines stay bell down; a nose may hang")
+	var back := ShipPlan.new()
+	back.load_data(plan.to_data(), lib)
+	check(back.find(&"bigwing").flip_v and back.find(&"bigwing").flip and back.find(&"delta").flip_v and not back.find(&"booster").flip_v, "saved and loaded")
+	eq(back.rows(), plan.rows(), "the same ship")
+	check(ShipPlan.anvil().is_anvil(), "the Anvil is the Anvil")
+	var odd := ShipPlan.anvil()
+	odd.find(&"cargo").flip_v = true
+	check(not odd.is_anvil(), "not with a part turned over")
+
+
 func test_cabin_and_engines() -> void:
 	var plan := ShipPlan.anvil()
 	plan.remove(&"base")

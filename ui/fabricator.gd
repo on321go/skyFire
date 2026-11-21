@@ -18,7 +18,8 @@ class_name Fabricator extends CanvasLayer
 ##   tap a part on the blueprint      it is chosen: REMOVE, FLIP and REPAIR are for it
 ##   then tap an empty square         it moves there (and on top of what it overlaps)
 ##   then tap it again, or REMOVE     it goes back to the parts on the right
-## FLIP mirrors the part in hand, or the chosen part where it lies. No dragging.
+## FLIP L-R mirrors the part in hand, or the chosen part where it lies; FLIP UP-DN turns
+## it over (not a part with an engine's bell: the button is not there for one). No dragging.
 ## The parts on the right are small pictures of themselves, drawn to one scale: faint with
 ## a tick once on the blueprint, dashed while still in the ground. The chosen part's name
 ## and state are written under the grid.
@@ -53,10 +54,12 @@ var _apart := Button.new()
 var _back := Button.new()
 var _mode := Button.new()
 var _flip := Button.new()
+var _flip_v := Button.new()
 var _remove := Button.new()
 var _sel := &""                          # the part chosen on the blueprint, or none
 var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
+var _hand_flip_v := false
 var _hover := Vector2i(-99, -99)         # FREE: the grid cell under the pointer
 var _said := ""                          # why the last press did nothing
 var _why := ""                           # why the last part tried did not fit (_fits)
@@ -72,7 +75,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _remove]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -82,8 +85,10 @@ func _ready() -> void:
 	_build.pressed.connect(build)
 	_apart.text = "TAKE APART"
 	_apart.pressed.connect(take_apart)
-	_flip.text = "FLIP"
+	_flip.text = "FLIP\nL-R"
 	_flip.pressed.connect(flip)
+	_flip_v.text = "FLIP\nUP-DN"
+	_flip_v.pressed.connect(flip_v)
 	_remove.text = "REMOVE"
 	_remove.pressed.connect(func() -> void:
 		if _hand != &"":
@@ -163,7 +168,7 @@ func _title(id: StringName) -> String:
 ## Every part on the blueprint is one of the Anvil's, unflipped, in its snapped place.
 func _plan_snapped() -> bool:
 	for p in Game.plan.parts:
-		if p.flip or not _snap.has(p.id) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
+		if p.flip or p.flip_v or not _snap.has(p.id) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
 			return false
 	return true
 
@@ -186,13 +191,13 @@ func set_free(on: bool) -> void:
 
 ## Puts a part the fabricator holds on the blueprint with its top-left cell at `at`. A part
 ## that costs nothing to repair is ready at once. False if it is not there to place.
-func place_at(id: StringName, at: Vector2i, flipped: bool = false) -> bool:
+func place_at(id: StringName, at: Vector2i, flipped: bool = false, upended: bool = false) -> bool:
 	var fab := Game.fabricator
 	if Game.ship_assembled() or not _library.has(id) or not _have(id) or Game.plan.find(id) != null:
 		return false
-	if not _fits(id, at, flipped):
+	if not _fits(id, at, flipped, upended):
 		return false
-	Game.plan.add(_library[id], at, flipped)
+	Game.plan.add(_library[id], at, flipped, upended)
 	if fab.state(id) == FabricatorState.HELD:
 		fab.place(id)
 		if Game.t.repair_cost(id).is_empty() and _drones() != null:
@@ -207,12 +212,12 @@ func place_at(id: StringName, at: Vector2i, flipped: bool = false) -> bool:
 ## True if the part, put down with its top-left cell at `at` (and lifted from where it is,
 ## if it is on the blueprint), would lie wholly on the grid and overlap the others no more
 ## than a plan allows (ShipPlan.overlap_problems). If not, _why says why not.
-func _fits(id: StringName, at: Vector2i, flipped: bool) -> bool:
+func _fits(id: StringName, at: Vector2i, flipped: bool, upended: bool) -> bool:
 	var trial := ShipPlan.new()
 	for p in Game.plan.parts:
 		if p.id != id:
-			trial.add(p.spec, p.at, p.flip)
-	for cell: Vector2i in trial.add(_library[id], at, flipped).cells():
+			trial.add(p.spec, p.at, p.flip, p.flip_v)
+	for cell: Vector2i in trial.add(_library[id], at, flipped, upended).cells():
 		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell):
 			_why = "NO ROOM THERE: TRY ANOTHER SQUARE"
 			return false
@@ -228,10 +233,10 @@ func move(id: StringName, cell: Vector2i) -> bool:
 	if part == null or Game.ship_assembled():
 		return false
 	var to := cell - _size(id) / 2
-	if not _fits(id, to, part.flip):
+	if not _fits(id, to, part.flip, part.flip_v):
 		return false
 	Game.plan.remove(id)                             # and back on at the end of the list: on top
-	Game.plan.add(_library[id], to, part.flip)
+	Game.plan.add(_library[id], to, part.flip, part.flip_v)
 	Save.request_save()
 	return true
 
@@ -253,20 +258,31 @@ func lift(id: StringName) -> bool:
 	return true
 
 
-## Mirrors the part in hand, or the chosen part where it lies.
-func flip() -> void:
-	if _hand != &"":
-		_hand_flip = not _hand_flip
+## Mirrors the part in hand, or the chosen part where it lies: left for right, or (`over`)
+## top for bottom, which a part with an engine's bell will not do.
+func flip(over: bool = false) -> void:
+	var id := _hand if _hand != &"" else _sel
+	if over and _library.has(id) and not ShipPlan.can_upend(_library[id]):
+		_said = "AN ENGINE STAYS BELL DOWN"
+	elif _hand != &"":
+		_hand_flip = _hand_flip != (not over)
+		_hand_flip_v = _hand_flip_v != over
 	elif Game.plan.find(_sel) != null and not Game.ship_assembled():
 		var part := Game.plan.find(_sel)
-		if _fits(_sel, part.at, not part.flip):
+		var side := part.flip != (not over)
+		var up := part.flip_v != over
+		if _fits(_sel, part.at, side, up):
 			Game.plan.remove(_sel)                   # and back on at the end of the list: on top, as _fits tried it
-			Game.plan.add(_library[_sel], part.at, not part.flip)
+			Game.plan.add(_library[_sel], part.at, side, up)
 			_said = ""
 			Save.request_save()
 		else:
 			_said = "NO ROOM TO FLIP IT THERE"
 	_refresh()
+
+
+func flip_v() -> void:
+	flip(true)
 
 
 ## Pays for a placed part out of the ship's store.
@@ -321,6 +337,7 @@ func tap(id: StringName) -> void:
 	else:
 		_hand = id
 		_hand_flip = false
+		_hand_flip_v = false
 		_sel = &""
 	_refresh()
 
@@ -332,7 +349,7 @@ func tap_cell(cell: Vector2i) -> void:
 	_said = ""
 	var under := _part_at(cell)
 	if _hand != &"":                                 # put down, its middle on the square
-		if place_at(_hand, cell - _size(_hand) / 2, _hand_flip):
+		if place_at(_hand, cell - _size(_hand) / 2, _hand_flip, _hand_flip_v):
 			_drop_hand()
 		else:
 			_said = _why
@@ -357,6 +374,7 @@ func tap_cell(cell: Vector2i) -> void:
 func _drop_hand() -> void:
 	_hand = &""
 	_hand_flip = false
+	_hand_flip_v = false
 
 
 ## The part on the blueprint in this cell, or none: the topmost whose hull is in it, or
@@ -406,6 +424,8 @@ func _refresh() -> void:
 	_mode.visible = not built
 	_mode.text = "FREE" if free else "SNAP"
 	_flip.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
+	var held := _hand if _hand != &"" else _sel
+	_flip_v.visible = _flip.visible and _library.has(held) and ShipPlan.can_upend(_library[held])
 	_remove.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
 	_layout()
 	_panel.queue_redraw()
@@ -448,14 +468,15 @@ func _row_rect(index: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _remove]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
 	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
 	_mode.position = Vector2(_back.position.x - 3.0 - _mode.size.x, _top())
 	_flip.position = Vector2(_mode.position.x - 3.0 - _flip.size.x, _top())
-	_remove.position = Vector2(_flip.position.x - 3.0 - _remove.size.x, _top())
+	_flip_v.position = Vector2(_flip.position.x - 3.0 - _flip_v.size.x, _top())
+	_remove.position = Vector2((_flip_v.position.x if _flip_v.visible else _flip.position.x) - 3.0 - _remove.size.x, _top())
 	for b: Button in [_repair, _build, _apart]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
 
@@ -523,13 +544,13 @@ func _draw_panel() -> void:
 	# the parts on the blueprint: faint until paid for
 	for p in Game.plan.parts:
 		var paid := built or fab.state(p.id) == FabricatorState.REPAIRED
-		_draw_part(p.id, p.at, p.flip, 1.0 if paid else 0.4)
+		_draw_part(p.id, p.at, p.flip, p.flip_v, 1.0 if paid else 0.4)
 		if p.id == _sel and not built:
 			_panel.draw_rect(_cells_rect(p.at, p.size()).grow(1.0), t.color_astronaut, false, 1.0)
 	# FREE: the part in hand, where it would go (a pointer shows it; a finger just taps)
 	if _hand != &"" and Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(_hover):
 		var at := _hover - _size(_hand) / 2
-		_draw_part(_hand, at, _hand_flip, 0.6)
+		_draw_part(_hand, at, _hand_flip, _hand_flip_v, 0.6)
 		_dashed_rect(_cells_rect(at, _size(_hand)), t.color_astronaut)
 	# the parts: a small picture of each, all to one scale
 	var head := _row_rect(0).position
@@ -564,15 +585,18 @@ func _draw_panel() -> void:
 
 
 ## A part's own picture with its top-left hull cell at grid cell `at`.
-func _draw_part(id: StringName, at: Vector2i, flipped: bool, alpha: float) -> void:
+func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alpha: float) -> void:
 	var k := _cell_px() / HullBuilder.CELL
 	var tex := ArtProvider.section_texture(id)
 	var core := ArtProvider.section_core(id)
 	if flipped:
 		core.position.x = tex.get_width() - core.end.x
+	if upended:
+		core.position.y = tex.get_height() - core.end.y
 	var to := Rect2(_grid_at() + Vector2(at) * _cell_px() - core.position * k, tex.get_size() * k)
-	if flipped:
-		_panel.draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x, 0.0), 0.0, Vector2(-1.0, 1.0))
+	if flipped or upended:
+		_panel.draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x if flipped else 0.0, to.position.y * 2.0 + to.size.y if upended else 0.0),
+			0.0, Vector2(-1.0 if flipped else 1.0, -1.0 if upended else 1.0))
 	_panel.draw_texture_rect(tex, to, false, Color(1.0, 1.0, 1.0, alpha))
 	_panel.draw_set_transform(Vector2.ZERO)
 

@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
 var _shaft := -1                 # --shaft=T (with --lift): at tick T the ground over the part is opened to the sky
@@ -183,8 +183,11 @@ func _physics_process(_d: float) -> bool:
 			steps.clear()
 			for put: Array in [[&"spire3", Vector2i(5, 2), false], [&"hull3", Vector2i(5, 7), false], [&"cargo3", Vector2i(5, 9), false], [&"engine3", Vector2i(5, 11), false],
 					[&"hull2", Vector2i(4, 7), false], [&"hull2b", Vector2i(7, 7), true], [&"wing", Vector2i(4, 6), false], [&"wingb", Vector2i(8, 6), true],
-					[&"engine1", Vector2i(4, 9), false], [&"engine1b", Vector2i(8, 9), false]]:
-				if not bool(free_screen.call("place_at", put[0], put[1], put[2])):
+					[&"engine1", Vector2i(4, 9), false], [&"engine1b", Vector2i(8, 9), false],
+					[&"delta", Vector2i(2, 7), false, true], [&"deltab", Vector2i(9, 7), true, true], [&"horn", Vector2i(4, 4), true, true]]:
+				if put.size() > 3 and _fab < 13:             # 13, 14: with parts turned over as well (fins point down, a horn hangs from the spire)
+					continue
+				if not bool(free_screen.call("place_at", put[0], put[1], put[2], put.size() > 3)):
 					printerr("shot: %s would not go down at %s" % [put[0], put[1]])
 		for step: Array in steps:
 			free_screen.call("tap", step[0])
@@ -196,12 +199,14 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("tap", &"deltab")
 			free_screen.call("flip")
 			free_screen.set("_hover", Vector2i(9, 10))
-		elif _fab == 10 or _fab == 12:
+		elif _fab == 10 or _fab == 12 or _fab == 14:
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
 		else:
 			free_screen.call("toggle")
+			if _fab == 13:                           # a turned-over fin chosen: both FLIP buttons and REMOVE are up
+				free_screen.call("tap_cell", Vector2i(3, 7))
 	elif _fab >= 0 and _tick == 70:
 		var sections := game.get("sections") as SectionState
 		var fab := game.get("fabricator") as FabricatorState

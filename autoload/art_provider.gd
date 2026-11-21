@@ -165,6 +165,9 @@ func ship_picture(plan: ShipPlan) -> Dictionary:
 		if p.flip:
 			img.flip_x()
 			core.position.x = img.get_width() - core.end.x
+		if p.flip_v:
+			img.flip_y()
+			core.position.y = img.get_height() - core.end.y
 		var at := (p.at - from) * HullBuilder.CELL - core.position
 		pieces.append([img, at])
 		lo = lo.min(at)
