@@ -111,6 +111,45 @@ step 12, which **changes the world's structures and resets every save: tell Joey
 it is built.** Joey will look again at the bells and legs under a standing ship ("Ill
 check the engine bells and legs in a test again, but I havent noticed").
 
+**Joey on the second kit (2026-11-21): the fit is right, the look is not.** His answers
+to the three open points: the reading of "1, 2 or 3 stacks" as widths, "1 yes";
+overlapping, "the new pieces do make it unnecessary"; re-cutting the crashed Anvil's own
+sections at the buried-sites reset, "thats fine". Then: "I do think these changes are
+good, but the new pieces aren't as cool looking as the pieces we had from before. The
+nose sections we have now are not as cool as the nose sections I was playing with
+before. They deviate from the ship concepts and parts we originally [had]. ... a good
+improvement but the nose sections and hulls from our parts list and completed ships are
+the styling I thin[k] the game needs." His screenshot (the first kit: the spire, the
+Anvil's sections with their fins, a booster with a pointed nose, a tank) arrived this
+time.
+
+**Test kit, version 3, the same morning (committed; nobody has built with it):** the
+second kit's rules with the concept sheets' shapes back. **A shaped part fills the whole
+box round its shape.** The cells its shape leaves open are `_` in its rows
+(`ShipPlan.CLEAR`): its own, kept clear, never hull. `Part.cells()` is everything it
+fills (what another part must stay out of, and what counts as under an engine);
+`Part.hull_cells()` is the hull (what joins part to part, what weighs, what
+`ShipPlan.rows()` hands `HullBuilder`). `ShipSpecs.drawn(spec)` turns `_` to `.` for a
+part drawn alone. Thirty parts: **SPIRE 3** (3 x 5, the Ark's spire with its cockpit and
+slit windows) and **SPIRE 2** (2 x 3), **CAPSULE 3** (the Anvil's nose at three wide,
+its trapezoid window), **CONE 1** (1 x 2); the same ten bodies and four engines as
+version 2 (CABIN 2 now has a merged canopy); **DELTA FIN** (the Anvil's, 2 x 3) and
+**HORN** (the Ark's, 2 x 3), two of each, beside the plain FIN, WING and BIG WING;
+**BOOSTER** with a cone on top (1 x 3). Version 2's NOSE 1, 2, 3 are gone. Tests: every
+shape stays inside its own cells; a spire on a hull on engines; a delta joins by its one
+hull cell, may not lie in the spire's box, and touches nothing beside the spire's clear
+cells. The parts' tiles on the screen draw the shape as well as the cells.
+- **Things he may trip on:** a shaped part joins only where its hull cells are. The horn's
+  hull is its straight side, so it joins a body with that side against it (or from
+  below); the delta's is its bottom inner corner. Put the wrong way round, the screen
+  says EVERY PART MUST TOUCH ANOTHER. **At 12 px a cell the parts' own pictures lose
+  their fine lines on the blueprint** (they are drawn at three eighths of their size).
+- **Seen as stills** (`debug_out/free_1`, `free_2`, `free_4`): a spire on a hull and a
+  cargo bay with delta fins, a flipped fin in hand; that ship with horns, READY; and
+  standing on the pad.
+- **Agreed and not built: re-cut the crashed Anvil's four sections** into plain pieces
+  with the fins as separate finds, in the same world reset as step 12.
+
 **Joey built ships with step 11 (2026-11-20) and it was not fun. His words, in full
 where they decide something:** "this was pretty hard to make a ship and really suffered
 on the fun level. First the parts on the anvil are made in such a way that its almost
@@ -155,7 +194,7 @@ picture of the parts; none arrived.
   and engines, a big wing and a booster each side: 5 engine slots, 2,500 thrust), and
   checks a refused put-down, a move and a second-tap remove on the way.
 - **Seen as stills** (`debug_out/free_1`, `free_2`, `free_4`, `fabricator_screen_1`).
-- **Not done, and his to decide:** (1) **overlapping parts** is still not allowed: the
+- **Then open, since answered (above):** (1) **overlapping parts** is still not allowed: the
   kit is meant to make it unnecessary; (2) **the crashed Anvil's own four sections still
   have their fins and odd shapes**, so they still build nothing but the Anvil well.
   Re-cutting them (plain three-wide pieces, the fins as parts of their own to find)

@@ -215,21 +215,24 @@ func test_the_test_parts() -> void:
 		var width := String(spec["rows"][0]).length()
 		for row: String in spec["rows"]:
 			eq(row.length(), width, "%s: every row is as wide as the first" % spec["id"])
-		check(HullBuilder.build(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_width() > 0, "%s can be drawn" % spec["id"])
+		check(HullBuilder.build(ShipSpecs.drawn(spec), Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_width() > 0, "%s can be drawn" % spec["id"])
 	# what you see is what it fills: no picture reaches past its own cells, but for a bell underneath
 	for spec in ShipSpecs.test_parts():
 		var size := Vector2i(String(spec["rows"][0]).length(), (spec["rows"] as Array).size()) * HullBuilder.CELL
-		var picture := HullBuilder.build(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_size()
+		var picture := HullBuilder.build(ShipSpecs.drawn(spec), Color.WHITE, Color.GRAY, Color.BLACK, Color.WHITE, 1).get_size()
 		var bells := 0
 		for row: String in spec["rows"]:
 			bells += row.count("E")
 		check(picture.x <= size.x + 2 * HullBuilder.PAD, "%s is no wider than its cells (%d px for %d)" % [spec["id"], picture.x, size.x])
 		check(picture.y <= size.y + 2 * HullBuilder.PAD + (28 if bells > 0 else 0), "%s is no taller than its cells and its bell (%d px for %d)" % [spec["id"], picture.y, size.y])
-		check(not spec.has("shapes"), "%s has no shape hanging off it" % spec["id"])
+		for flat: Array in spec.get("shapes", []):
+			for i in range(0, flat.size() - 1, 2):
+				check(float(flat[i]) >= 0.0 and float(flat[i]) <= size.x / HullBuilder.CELL and float(flat[i + 1]) >= 0.0 and float(flat[i + 1]) <= size.y / HullBuilder.CELL,
+						"%s: its shape stays inside its own cells (%s, %s)" % [spec["id"], flat[i], flat[i + 1]])
 	# a ship of the kit alone: a nose on a hull on a cargo bay on three engines, a big wing and a booster each side
 	var lib := ShipSpecs.library()
 	var plan := ShipPlan.new()
-	plan.add(lib[&"nose3"], Vector2i(5, 3))
+	plan.add(lib[&"capsule3"], Vector2i(5, 3))
 	plan.add(lib[&"hull3"], Vector2i(5, 5))
 	plan.add(lib[&"cargo3"], Vector2i(5, 7))
 	plan.add(lib[&"engine3"], Vector2i(5, 9))
@@ -245,12 +248,26 @@ func test_the_test_parts() -> void:
 	near(def.thrust, 2500.0, 0.001, "500 a bell")
 	# a slim one from the same kit: one cell wide
 	var slim := ShipPlan.new()
-	slim.add(lib[&"nose1"], Vector2i(6, 2))
+	slim.add(lib[&"cone1"], Vector2i(6, 1))
 	slim.add(lib[&"hull1"], Vector2i(6, 3))
 	slim.add(lib[&"hull1b"], Vector2i(6, 5))
 	slim.add(lib[&"engine1"], Vector2i(6, 7))
 	check(slim.ok(), "one cell wide is a ship too: %s" % slim.problems())
-	eq(slim.bounds().size, Vector2i(1, 6), "a needle")
+	eq(slim.bounds().size, Vector2i(1, 6), "a needle: the cone's point is in a cell it keeps clear, which is not hull")
+	# a shaped part fills the box round its shape: a spire on a three-wide hull, a delta fin beside it
+	var tall := ShipPlan.new()
+	tall.add(lib[&"spire3"], Vector2i(5, 0))
+	tall.add(lib[&"hull3"], Vector2i(5, 5))
+	tall.add(lib[&"engine3"], Vector2i(5, 7))
+	check(tall.ok(), "a spire on a hull on engines: %s" % tall.problems())
+	eq(tall.filled().size() - tall.cells().size(), 9, "the spire keeps nine cells clear round its point")
+	tall.add(lib[&"delta"], Vector2i(3, 4))
+	check(tall.ok(), "a delta fin beside the hull joins by the one cell of it that is hull: %s" % tall.problems())
+	tall.find(&"delta").at = Vector2i(4, 1)
+	eq(tall.problems(), PackedStringArray([ShipPlan.OVERLAP]), "its box may not lie in the spire's: %s" % tall.problems())
+	tall.find(&"delta").at = Vector2i(3, 1)
+	eq(tall.problems(), PackedStringArray([ShipPlan.APART]), "beside the spire's clear cells it touches nothing: %s" % tall.problems())
+	near(float(tall.find(&"spire3").stats()["mass"]), 10.0 * 6.0 / 28.0, 0.001, "a shaped part weighs by its hull cells, not its box")
 	# the Anvil's nose is a cabin now: a nose and engines need no base
 	var bare := ShipPlan.new()
 	for section in ShipSpecs.anvil_sections():

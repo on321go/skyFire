@@ -208,7 +208,7 @@ func _physics_process(_delta: float) -> bool:
 				free_screen.call("set_free", true)
 				for id: StringName in [&"nose", &"cargo", &"base", &"engines"]:
 					free_screen.call("lift", id)
-				for step: Array in [[&"nose3", Vector2i(6, 4), false], [&"hull3", Vector2i(6, 6), false], [&"cargo3", Vector2i(6, 8), false], [&"engine3", Vector2i(6, 9), false],
+				for step: Array in [[&"capsule3", Vector2i(6, 4), false], [&"hull3", Vector2i(6, 6), false], [&"cargo3", Vector2i(6, 8), false], [&"engine3", Vector2i(6, 9), false],
 						[&"bigwing", Vector2i(4, 7), false], [&"bigwingb", Vector2i(9, 7), true], [&"booster", Vector2i(2, 8), false], [&"boosterb", Vector2i(10, 8), false]]:
 					free_screen.call("tap", step[0])
 					if step[2]:
@@ -242,7 +242,7 @@ func _physics_process(_delta: float) -> bool:
 				var sections_now := _game.get("sections") as SectionState
 				print("smoke: a ship of test parts alone, placed by taps, stands: %d engine slots, %.0f thrust; %d parts still in the fabricator" % [hull.engine_slots, hull.thrust, left.size()])
 				if hull.id != &"custom" or hull.engine_slots != 5 or not is_equal_approx(hull.thrust, 2500.0) or left.size() != 4 + ShipSpecs.test_parts().size() - 8 or not left.has(&"nose") or not left.has(&"hull2") \
-						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"nose3"):
+						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"capsule3"):
 					printerr("smoke: the tester's own ship is not as it was placed")
 					_bad += 1
 				quit(mini(_bad, 125))

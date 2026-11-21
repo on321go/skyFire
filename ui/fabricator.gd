@@ -205,8 +205,9 @@ func place_at(id: StringName, at: Vector2i, flipped: bool = false) -> bool:
 ## and over no other part.
 func _fits(id: StringName, at: Vector2i, flipped: bool) -> bool:
 	var probe := ShipPlan.new().add(_library[id], at, flipped)
+	var taken := Game.plan.filled()
 	for cell: Vector2i in probe.cells():
-		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell) or _part_at(cell) != &"":
+		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell) or taken.has(cell):
 			return false
 	return true
 
@@ -571,10 +572,18 @@ func _draw_thumb(id: StringName, r: Rect2, alpha: float) -> void:
 	var c := floorf(minf(THUMB_CELL, minf((TILE.x - 6.0) / size.x, (TILE.y - 10.0) / size.y)))
 	var from := (r.get_center() - Vector2(size) * c * 0.5 - Vector2(0.0, 2.0)).round()
 	var body := Color(t.color_line, alpha)
+	for flat: Array in (_library[id] as Dictionary).get("shapes", []):      # its shape, if it has one
+		var points := PackedVector2Array()
+		var inside := true                           # the Anvil's own fins hang outside their cells: left out here
+		for i in range(0, flat.size() - 1, 2):
+			inside = inside and float(flat[i]) >= 0.0 and float(flat[i]) <= size.x and float(flat[i + 1]) >= 0.0 and float(flat[i + 1]) <= size.y
+			points.append(from + Vector2(flat[i], flat[i + 1]) * c)
+		if inside:
+			_panel.draw_colored_polygon(points, body)
 	for y in size.y:
 		for x in size.x:
 			var ch := rows[y][x]
-			if ch == ".":
+			if ch == "." or ch == ShipPlan.CLEAR:
 				continue
 			var o := from + Vector2(x, y) * c
 			var tl := o

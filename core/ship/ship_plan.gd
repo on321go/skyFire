@@ -34,6 +34,7 @@ const REF_SPIN := 2.5
 const THRUST_PER_BELL := 500.0
 const CELLS_PER_SLOT := 5.0
 
+const CLEAR := "_"                    # a cell a part keeps clear round its shape: its own, never hull (ShipSpecs.test_parts)
 const OUTSIDE := "KEEP EVERY PART INSIDE THE GRID"
 const OVERLAP := "TWO PARTS ARE IN THE SAME PLACE"
 const APART := "EVERY PART MUST TOUCH ANOTHER"
@@ -74,14 +75,24 @@ class Part extends RefCounted:
 		var n := 0
 		var bells := 0
 		for row: String in spec["rows"]:
-			n += row.length() - row.count(".")
+			n += row.length() - row.count(".") - row.count(ShipPlan.CLEAR)
 			bells += row.count("E")
 		var out := {"mass": ShipPlan.REF_MASS * n / ShipPlan.REF_CELLS, "fuel": ShipPlan.REF_FUEL * n / ShipPlan.REF_CELLS,
 			"thrust": ShipPlan.THRUST_PER_BELL * bells, "engine_slots": bells, "open_slots": n / ShipPlan.CELLS_PER_SLOT}
 		out.merge(spec.get("stats", {}), true)
 		return out
 
-	## The grid cells its hull fills, and the character in each.
+	## The grid cells that are hull (not the ones it only keeps clear), and the character in each.
+	func hull_cells() -> Dictionary[Vector2i, String]:
+		var out := cells()
+		for c: Vector2i in out.keys():
+			if out[c] == ShipPlan.CLEAR:
+				out.erase(c)
+		return out
+
+	## The grid cells it fills, and the character in each. A shaped part fills the whole box
+	## round its shape: the cells its shape leaves open are CLEAR ('_'), its own, kept
+	## clear, not hull. Nothing else may sit in them, and they join it to nothing.
 	func cells() -> Dictionary[Vector2i, String]:
 		var out: Dictionary[Vector2i, String] = {}
 		var r := rows()
@@ -148,8 +159,17 @@ func remove(id: StringName) -> bool:
 	return true
 
 
-## Every hull cell of the plan and its character. Where two parts overlap, the later wins.
+## Every hull cell of the plan and its character (cells only kept clear are not among
+## them). Where two parts overlap, the later wins.
 func cells() -> Dictionary[Vector2i, String]:
+	var out: Dictionary[Vector2i, String] = {}
+	for p in parts:
+		out.merge(p.hull_cells(), true)
+	return out
+
+
+## Every cell any part fills, hull or kept clear: what a new part must stay out of.
+func filled() -> Dictionary[Vector2i, String]:
 	var out: Dictionary[Vector2i, String] = {}
 	for p in parts:
 		out.merge(p.cells(), true)
@@ -199,19 +219,23 @@ func bells() -> int:
 ## What is wrong with the plan, in the player's words, most basic first; empty: it may be built.
 func problems() -> PackedStringArray:
 	var out := PackedStringArray()
-	var seen: Dictionary[Vector2i, int] = {}         # cell -> the part that fills it
+	var seen: Dictionary[Vector2i, int] = {}         # cell -> the part that fills it, hull or kept clear
+	var hull: Dictionary[Vector2i, int] = {}         # cell -> the part whose hull is in it
 	var outside := false
 	var overlap := false
 	for i in parts.size():
-		for c: Vector2i in parts[i].cells():
+		var own := parts[i].cells()
+		for c: Vector2i in own:
 			outside = outside or c.x < 0 or c.y < 0 or c.x >= GRID.x or c.y >= GRID.y
 			overlap = overlap or seen.has(c)
 			seen[c] = i
+			if own[c] != CLEAR:
+				hull[c] = i
 	if outside:
 		out.append(OUTSIDE)
 	if overlap:
 		out.append(OVERLAP)
-	if not _one_piece(seen):
+	if not _one_piece(hull):                         # joined hull to hull: a kept-clear cell joins nothing
 		out.append(APART)
 	var cabin := false
 	for p in parts:
@@ -227,7 +251,7 @@ func problems() -> PackedStringArray:
 			continue
 		engines += 1
 		for y in range(c.y + 1, low):
-			blocked = blocked or all.has(Vector2i(c.x, y))
+			blocked = blocked or seen.has(Vector2i(c.x, y))      # hull, or the box of a shaped part
 	if engines == 0:
 		out.append(NO_ENGINES)
 	elif blocked:

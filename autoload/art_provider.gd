@@ -200,7 +200,7 @@ func _draw_part_once(id: StringName) -> void:
 	if _section_tex.has(id):
 		return
 	var t := Game.t
-	var spec := ShipSpecs.library()[id]
+	var spec := ShipSpecs.drawn(ShipSpecs.library()[id])
 	_section_tex[id] = ImageTexture.create_from_image(HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 500))
 	_section_core[id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 

@@ -103,28 +103,42 @@ static func _turn_flat(flat: Array, cols: int) -> Array:
 
 
 ## A test kit of parts for free placing, handed out by the tuning panel's Give parts until
-## the buried sites bring real ones. Version 2, after Joey built with the first (2026-11-20:
-## "an impossible game of tetris"; "remove wings from hulls, and make hulls 1, 2 or 3
-## stacks long. SO, you can make a ship as wide or slim as you want"). Its rules:
-##   - **what you see is what it fills:** nothing is drawn outside a part's own cells but
-##     the bell under an engine. No fins or spires hanging over the neighbours' squares.
+## the buried sites bring real ones. Version 3 (2026-11-21). Joey built with the first
+## ("an impossible game of tetris": its spires and fins hung over squares they did not
+## fill) and with the second, plain blocks that fitted ("a good improvement but the nose
+## sections and hulls from our parts list and completed ships are the styling I think the
+## game needs"). So: the second kit's rules, with the concept sheets' shapes back.
+##   - **what you see is inside what it fills:** nothing is drawn outside a part's own
+##     cells but the bell under an engine. A shaped part (a spire, a delta fin) fills the
+##     whole box round its shape: the cells its shape leaves open are '_' in its rows,
+##     kept clear, its own, never hull (ShipPlan). No other part can sit in them.
 ##   - **everything is one, two or three cells wide**, so any nose sits on any body of its
 ##     width and bodies stack to any height: slim, wide, or stepped.
-##   - **wings, fins and boosters are parts of their own**, for the sides.
-## Each is a part like any other: its numbers come from its shape (ShipPlan.Part.stats)
+##   - **wings, fins and boosters are parts of their own**, for the sides: drawn for the
+##     left, FLIP for the right.
+## Each is a part like any other: its numbers come from its hull cells (ShipPlan.Part.stats)
 ## unless "stats" says more. "cabin": it has a window to fly from (ShipPlan's rule 2).
 ## Several of a kind have ids of their own (hull2, hull2b): a part is one thing.
 static func test_parts() -> Array[Dictionary]:
 	var kinds: Array[Dictionary] = [
-		# noses, each with its canopy
-		{"id": &"nose1", "name": "NOSE 1", "cabin": true, "rows": ["C"]},
-		{"id": &"nose2", "name": "NOSE 2", "cabin": true, "rows": ["12", "CC"]},
-		{"id": &"nose3", "name": "NOSE 3", "cabin": true, "rows": ["1#2", "CCC"]},
-		# bodies: two cells tall, one to three wide
+		# noses, each with its cockpit: the Ark's spire in two widths, the Anvil's capsule, a small cone
+		{"id": &"spire3", "name": "SPIRE 3", "cabin": true, "rows": ["___", "_#_", "_#_", "_#_", "###"],
+			"shapes": [[0.0, 5.0, 0.0, 4.0, 0.95, 0.3, 1.2, 0.05, 1.8, 0.05, 2.05, 0.3, 3.0, 4.0, 3.0, 5.0]],
+			"features": [{"type": "window", "poly": [1.15, 0.5, 1.85, 0.5, 2.05, 1.15, 0.95, 1.15]},
+				{"type": "window", "poly": [0.95, 1.7, 1.2, 1.7, 1.1, 2.6, 0.8, 2.6]}, {"type": "window", "poly": [1.85, 1.75, 2.1, 1.75, 2.25, 2.3, 2.0, 2.3]}]},
+		{"id": &"spire2", "name": "SPIRE 2", "cabin": true, "rows": ["__", "__", "##"],
+			"shapes": [[0.0, 3.0, 0.0, 2.0, 0.55, 0.25, 0.75, 0.05, 1.25, 0.05, 1.45, 0.25, 2.0, 2.0, 2.0, 3.0]],
+			"features": [{"type": "window", "poly": [0.75, 0.45, 1.25, 0.45, 1.4, 0.95, 0.6, 0.95]}]},
+		{"id": &"capsule3", "name": "CAPSULE 3", "cabin": true, "rows": ["1#2", "###"],
+			"features": [{"type": "window", "poly": [0.95, 0.5, 2.05, 0.5, 2.35, 1.4, 0.65, 1.4]}]},
+		{"id": &"cone1", "name": "CONE 1", "cabin": true, "rows": ["_", "#"],
+			"shapes": [[0.0, 2.0, 0.0, 1.0, 0.3, 0.25, 0.5, 0.05, 0.7, 0.25, 1.0, 1.0, 1.0, 2.0]],
+			"features": [{"type": "port", "x": 0.5, "y": 1.45, "s": 12}]},
+		# bodies: two cells tall, one to three wide, panelled as the concept hulls are
 		{"id": &"hull1", "name": "HULL 1", "rows": ["#", "#"], "count": 2},
 		{"id": &"hull2", "name": "HULL 2", "rows": ["W#", "##"], "count": 2},
 		{"id": &"hull3", "name": "HULL 3", "rows": ["#W#", "###"], "count": 2},
-		{"id": &"cabin2", "name": "CABIN 2", "cabin": true, "rows": ["W#", "D#"]},
+		{"id": &"cabin2", "name": "CABIN 2", "cabin": true, "rows": ["CC", "D#"]},
 		{"id": &"cargo2", "name": "CARGO 2", "rows": ["SS", "SS"]},
 		{"id": &"cargo3", "name": "CARGO 3", "rows": ["SSS", "SSS"]},
 		{"id": &"tank2", "name": "FUEL TANK 2", "rows": ["TT", "##"], "stats": {"fuel": 20.0}},
@@ -132,11 +146,14 @@ static func test_parts() -> Array[Dictionary]:
 		{"id": &"engine1", "name": "ENGINE 1", "rows": ["E"], "count": 2},
 		{"id": &"engine2", "name": "ENGINE 2", "rows": ["EE"]},
 		{"id": &"engine3", "name": "ENGINE 3", "rows": ["EEE"]},
-		# for the sides: drawn for the left, FLIP for the right
+		# for the sides: the Anvil's delta fin and the Ark's horn, then plain wedges that fill their cells
+		{"id": &"delta", "name": "DELTA FIN", "rows": ["__", "__", "_#"], "shapes": [[2.0, 0.05, 2.0, 3.0, 0.55, 3.0]], "count": 2},
+		{"id": &"horn", "name": "HORN", "rows": ["__", "#_", "#_"], "shapes": [[0.0, 3.0, 0.0, 0.3, 0.85, 0.3, 1.85, 2.7, 1.95, 3.0]], "count": 2},
 		{"id": &"fin", "name": "FIN", "rows": ["1"], "count": 2},
 		{"id": &"wing", "name": "WING", "rows": ["1", "#"], "count": 2},
 		{"id": &"bigwing", "name": "BIG WING", "rows": [".1", "1#", "##"], "count": 2},
-		{"id": &"booster", "name": "BOOSTER", "rows": ["T", "#", "E"], "count": 2}]
+		{"id": &"booster", "name": "BOOSTER", "rows": ["_", "#", "E"],
+			"shapes": [[0.0, 2.0, 0.0, 1.0, 0.3, 0.25, 0.5, 0.05, 0.7, 0.25, 1.0, 1.0, 1.0, 2.0]], "count": 2}]
 	var out: Array[Dictionary] = []
 	for kind in kinds:
 		for n in int(kind.get("count", 1)):
@@ -145,6 +162,16 @@ static func test_parts() -> Array[Dictionary]:
 			if n > 0:
 				part["id"] = StringName("%s%s" % [kind["id"], "bcdef"[n - 1]])
 			out.append(part)
+	return out
+
+
+## A part's spec as HullBuilder draws it: the cells it only keeps clear ('_') are empty.
+static func drawn(spec: Dictionary) -> Dictionary:
+	var out := spec.duplicate()
+	var rows: Array = []
+	for row: String in spec["rows"]:
+		rows.append(row.replace("_", "."))
+	out["rows"] = rows
 	return out
 
 
