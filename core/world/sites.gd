@@ -20,10 +20,13 @@ class_name Sites
 const SPAN := 250                 # tiles: the stretch that holds PER_SPAN sites, and how far the drones reach (Tunables.drone_range_tiles)
 const PER_SPAN := 4
 ## The picked sites: [kind, side (1: the seed's side A, -1: the other), tiles from the
-## base's middle, tiles from the surface down to its top].
+## base's middle, tiles from the surface down to its top]. A negative depth: it stands
+## upright with that many tiles of its top showing above the ground, as the nose does
+## (Joey, 2026-11-21: "some can poke out but other can rest below ground"): one fin and
+## one booster, on opposite sides.
 const PICKED: Array[Array] = [
-	[&"delta", 1, 30, 6], [&"delta", -1, 34, 7],
-	[&"booster", 1, 68, 12], [&"booster", -1, 62, 14],
+	[&"delta", 1, 30, -3], [&"delta", -1, 34, 7],
+	[&"booster", 1, 68, 12], [&"booster", -1, 62, -2],
 	[&"hull3", 1, 118, 22], [&"spire3", -1, 124, 26],
 	[&"pod", 1, 190, 44], [&"engine3", -1, 182, 36]]
 const PICKED_JITTER := 3          # tiles either way, by seed
@@ -40,7 +43,7 @@ class Site extends RefCounted:
 	var id: StringName            # "<kind>.<n>": its kind and its number in the list, so two of a kind are two things
 	var kind: StringName          # what lies there: ShipSpecs.site_spec(kind)
 	var dist: int                 # tiles from the base's middle to its own; negative: the other way round the ring
-	var depth: int                # tiles from the surface down to its top
+	var depth: int                # tiles from the surface down to its top; negative: that many tiles of it show
 	var turns: int                # quarter turns clockwise, as Structures.Placement
 	var flip: bool
 	var picked: bool              # one of the eight inside the drones' reach
@@ -67,7 +70,7 @@ static func list(world_seed: int) -> Array[Site]:
 			var dist := side * (FAR_FIRST + FAR_STEP * i + rng.randi_range(-FAR_JITTER, FAR_JITTER))
 			if side == wreck_side and i == wreck_slot:
 				var w := _site(out.size(), &"wreck", dist, rng.randi_range(WRECK_DEPTH.x, WRECK_DEPTH.y), rng)
-				w.turns = (w.turns % 2) * 2          # a ship that long lies flat: the right way up or on its back
+				w.turns = (w.turns % 2) * 2 + 1      # drawn standing on its tail, it lies on one side or the other
 				out.append(w)
 				continue
 			if bag.is_empty():
@@ -99,4 +102,6 @@ static func _site(n: int, kind: StringName, dist: int, depth: int, rng: RandomNu
 	s.depth = depth
 	s.turns = rng.randi() % 4
 	s.flip = rng.randi() % 2 == 1
+	if depth < 0:
+		s.turns = 0                                  # showing a tip: upright
 	return s

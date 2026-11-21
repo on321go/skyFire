@@ -56,7 +56,8 @@ static func dart() -> Dictionary:
 			{"type": "port", "x": 2.5, "y": 0.5}]}
 
 
-## H LONGHAUL, as drawn lying down: the freighter. The loot wreck is this hull, lying as drawn.
+## H LONGHAUL, as it was first drawn lying down: the freighter. Only the source for
+## longhaul_standing(): since sheet version 5 no ship has side engines or bells on its belly.
 static func longhaul() -> Dictionary:
 	return {"name": "H LONGHAUL", "rows": ["1CC2.....", "###SSSSSS", "#W#SSSSSS", "D########"],
 		"shapes": [
@@ -66,6 +67,13 @@ static func longhaul() -> Dictionary:
 			{"type": "thruster", "x": 0.1, "y": 1.5, "len": 0.5}, {"type": "thruster", "x": 0.1, "y": 2.5, "len": 0.5},
 			{"type": "bell", "x": 2.0, "y": 4.85}, {"type": "bell", "x": 3.3, "y": 4.85}, {"type": "bell", "x": 4.6, "y": 4.85},
 			{"type": "port", "x": 9.75, "y": 1.9, "s": 18}, {"type": "port", "x": 10.35, "y": 2.7, "s": 18}]}
+
+
+## H LONGHAUL as the version 5 sheet has it (Joey, 2026-11-20: every ship takes off
+## vertically): on its tail, its belly bells and legs gone, three bells at its back.
+const LONGHAUL_THIRD := Vector2(3.5, 0.1)        # where its third bell goes (on_tail's `third`)
+static func longhaul_standing() -> Dictionary:
+	return on_tail(longhaul(), LONGHAUL_THIRD)
 
 
 ## The pod (tech spec M4D section 7): a small whole hull, the Dart on its tail, buried
@@ -79,9 +87,11 @@ static func pod() -> Dictionary:
 
 
 ## The loot wreck (tech spec M4D section 7): a freighter too broken to repair or lift,
-## 300 to 450 tiles out. 9 x 4 cells, lying as the Longhaul was drawn.
+## 300 to 450 tiles out. The version 5 Longhaul, 4 x 9 cells standing; Sites lays it on its
+## side. (First buried as the hull drawn lying down, with its side thrusters and belly
+## bells; Joey, 2026-11-21: "you might be using old models".)
 static func loot_wreck() -> Dictionary:
-	var spec := longhaul()
+	var spec := longhaul_standing()
 	spec["id"] = &"wreck"
 	spec["name"] = "WRECK"
 	return spec

@@ -30,7 +30,7 @@ func test_the_list() -> void:
 			elif s.kind == &"wreck":
 				wrecks += 1
 				check(absi(s.dist) >= 325 and absi(s.dist) <= 420, "seed %d: the loot wreck is wanted 325 to 420 out (%d)" % [world_seed, s.dist])
-				check(s.turns % 2 == 0, "seed %d: and lies flat" % world_seed)
+				check(s.turns % 2 == 1, "seed %d: and lies on its side" % world_seed)
 			else:
 				far.append(s.kind)
 				check(absi(s.dist) > Sites.SPAN, "seed %d: %s is beyond the drones' reach (%d)" % [world_seed, s.id, s.dist])
@@ -98,7 +98,10 @@ func test_placed_in_the_world() -> void:
 			check(solid > 0, "seed %d: %s has hull" % [world_seed, site.id])
 			var d := posmod(p.cell.x + p.size.x / 2 - mid + ring / 2, ring) - ring / 2
 			check(absi(d - site.dist) <= Structures.X_SCAN + p.size.x / 2 + 1, "seed %d: %s is %d from the base, wanted %d" % [world_seed, site.id, d, site.dist])
-			check(p.cell.y > s.surface_y(p.cell.x + p.size.x / 2), "seed %d: %s is under the ground" % [world_seed, site.id])
+			if site.depth < 0:
+				eq([p.cell.y - s.surface_y(p.cell.x + p.size.x / 2), p.turns], [site.depth, 0], "seed %d: %s stands upright with its top showing" % [world_seed, site.id])
+			else:
+				check(p.cell.y > s.surface_y(p.cell.x + p.size.x / 2), "seed %d: %s is under the ground" % [world_seed, site.id])
 			if site.picked:
 				check(absi(d) + p.size.x + 20 <= _t.drone_range_tiles, "seed %d: %s can be fetched: %d from the base, the drones reach %d from a dock beside it" % [world_seed, site.id, d, _t.drone_range_tiles])
 				check(absi(d) >= Structures.SITE_PAD_CLEAR - p.size.x, "seed %d: %s is clear of the pad (%d)" % [world_seed, site.id, d])
@@ -134,6 +137,8 @@ func test_the_fins_are_near_and_shallow() -> void:
 			check(absi(d) <= 50, "seed %d: a fin is %d tiles from the base" % [world_seed, d])
 			if p.cell.y - s.surface_y(p.cell.x + p.size.x / 2) > 10:
 				deep += 1
+			if n == 0:
+				check(p.cell.y < s.surface_y(p.cell.x + p.size.x / 2), "seed %d: the first fin shows its tip" % world_seed)
 	check(deep <= 2, "nearly every fin is within ten tiles of the surface (%d of %d are not)" % [deep, SEEDS.size() * 2])
 
 
@@ -141,7 +146,7 @@ func test_the_fins_are_near_and_shallow() -> void:
 func test_a_site_is_dug_out_like_a_section() -> void:
 	var e := WorldEdits.new(_planet, 1)
 	var st := e.sampler.structures
-	var i := Structures.SECTIONS                          # the first fin
+	var i := Structures.SECTIONS + 1                      # the second fin: the buried one
 	var fin := st.placements[i]
 	check(not e.section_showing(i), "buried: nothing shows")
 	for d in fin.around:
@@ -162,6 +167,10 @@ func test_site_specs() -> void:
 		check(fp["solid"].count(1) > 0 and fp["solid"].count(1) <= hull * 4, "%s: solid only where it has hull" % kind)
 		check(not ShipSpecs.site_spec(kind).has("count"), "%s: a site is one thing" % kind)
 	eq(ShipSpecs.footprint(ShipSpecs.pod())["size"], Vector2i(4, 8), "the pod: the Dart on its tail, two cells by four")
-	eq(ShipSpecs.footprint(ShipSpecs.loot_wreck())["size"], Vector2i(18, 8), "the loot wreck: the Longhaul lying down, nine cells by four")
+	eq(ShipSpecs.footprint(ShipSpecs.loot_wreck())["size"], Vector2i(8, 18), "the loot wreck: the Longhaul on its tail, four cells by nine (it is laid on its side)")
+	for f: Dictionary in ShipSpecs.loot_wreck()["features"]:
+		check(f["type"] != "thruster" and f["type"] != "leg", "the loot wreck is the version 5 hull: no side engine, no belly leg (%s)" % f["type"])
+	for f: Dictionary in ShipSpecs.pod()["features"]:
+		check(f["type"] != "thruster", "nor has the pod")
 	check(bool(ShipSpecs.pod().get("cabin", false)), "the pod can be flown from")
 	eq(ShipSpecs.site_spec(&"nothing"), {}, "a kind there is not")

@@ -203,7 +203,11 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 	for site in Sites.list(world_seed):
 		var p := _section(ShipSpecs.site_spec(site.kind), site.turns, site.flip)
 		p.id = site.id
-		_place_site(p, mid + site.dist - p.size.x / 2, site.depth, clampi(absi(site.dist) - SITE_PAD_CLEAR, 4, X_SCAN), sampler)
+		var scan := clampi(absi(site.dist) - SITE_PAD_CLEAR, 4, X_SCAN)
+		if site.depth < 0:
+			_place_site_tip(p, mid + site.dist - p.size.x / 2, site.depth, scan, sampler)
+		else:
+			_place_site(p, mid + site.dist - p.size.x / 2, site.depth, scan, sampler)
 		_add(p)
 
 
@@ -299,6 +303,20 @@ func _place_buried(p: Placement, want_x: int, depth: int, near_cave: bool, sampl
 			if open < least:
 				least = open
 				p.cell = cell
+
+
+## A site with a tip showing: as the nose (_place_tip), on the flattest stretch within
+## `x_scan` that is SITE_APART clear of everything placed before it; ties go to the nearest.
+func _place_site_tip(p: Placement, want_x: int, depth: int, x_scan: int, sampler: WorldGen.Sampler) -> void:
+	p.cell = Vector2i(want_x, sampler.surface_y(want_x + p.size.x / 2) + depth)
+	var best := 1000000
+	for step in x_scan * 2 + 1:
+		var x := want_x + _outward(step)
+		var cell := Vector2i(x, sampler.surface_y(x + p.size.x / 2) + depth)
+		var height_range := _height_range(x, p.size.x, sampler)
+		if height_range < best and _clear_of_placed(cell, p.size, SITE_APART):
+			best = height_range
+			p.cell = cell
 
 
 ## A site: fully buried like a section, and SITE_APART tiles clear of everything placed

@@ -18,7 +18,7 @@ const SHEET_W := 1000
 ## The hulls drawn lying down: where the third thruster goes on those with two (ShipSpecs.on_tail's
 ## `third`: x along the tail, y forward of the back edge; x negative: it has three already).
 const ON_TAIL: Dictionary[String, Vector2] = {"A DART": Vector2(-1.0, 0.0), "B MULE": Vector2(1.55, -0.6), "C KESTREL": Vector2(-1.0, 0.0),
-	"G CRUISER": Vector2(1.27, -0.45), "H LONGHAUL": Vector2(3.5, 0.1), "O PINCER": Vector2(2.4, 0.45)}
+	"G CRUISER": Vector2(1.27, -0.45), "H LONGHAUL": ShipSpecs.LONGHAUL_THIRD, "O PINCER": Vector2(2.4, 0.45)}
 const SIDE_THRUSTERS_OFF: Array[String] = ["M BASTION RAIDER"]
 
 var _lying := false
