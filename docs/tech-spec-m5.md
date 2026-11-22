@@ -1,0 +1,210 @@
+# Sky-Fire — Technical Spec: Milestone 5 (one whole planet)
+
+Nov 22, 2026 · **DRAFT, not agreed. No game code until Joey agrees it.** Written from his answers of 2026-11-22 (11:26 and 11:45; HANDOFF has his words). What he has agreed is marked **agreed**; what the draft assumes beyond that is listed in section 13 for him to confirm. Read HANDOFF first for what exists.
+
+## 1. Scope and exit
+
+Milestone 5 joins the digging game to flight on one planet big enough to need a ship.
+
+**Agreed (Joey, 2026-11-22):**
+
+1. The digging world is as big as the launch toy's: 3,648 tiles round (114 chunks; today 1,216). Every save is reset, once.
+2. Six zones of 608 tiles (19 chunks), four looks.
+3. Borders are soft: on foot he can cross, find and dig; nothing is lifted until the ship is there.
+4. The drones' reach is the zone their dock stands in.
+5. Moving: two scenes as now; one landing ground a zone; the drones carry the fabricator to wherever the flown ship lands; every ship stays parked where it was left with its modules and fuel.
+6. All six of his ships lie on this planet, small to big outward.
+7. Ships in pieces: "pieces is probably better for game play". The Rocket is cut first, as a trial.
+8. Refuelling: ice on the ground and fuel clouds in the air. Fuel from asteroids "and other items in space" is for later (milestone 6).
+9. A destination is chosen on the map and the dotted line shows the way.
+10. Three save slots, a random planet for each new game.
+11. Teleport pads and a hop tutorial are in. Journal hints and the crash-landing opening are left to milestone 9.
+
+**Exit:** the bible's gate: an hour of play from bare suit to first orbit, then outside testers. Before that: `tools/check.sh` passes on the Mac; the same seed gives the same world on the Mac and the iPhone; a hop to the next zone, a part fetched there, a second ship built there and flown back, all played by Joey.
+
+**Out of scope:** other planets, asteroids, fuel found in space (6); flying inside the digging world; landing anywhere but a landing ground; damage from a hard landing; an autopilot; walkable interiors; the full floating-islands world; journal hints and the opening (9).
+
+## 2. The planet and its zones
+
+`PlanetDef` gets `zone_count` (0 today: no zones, everything as it is) and `looks` (one `LookDef` a zone). The new planet has `ring_chunks = 114`, `zone_count = 6`.
+
+`core/world/zones.gd` (`Zones`, pure): `of(planet, column)`, `middle(planet, zone)`, `span(planet, zone)`, `look(planet, zone)`, `border_share(planet, column)` (0 inside a zone, rising to 1 on a border, for blending). **Zones lie on chunk lines:** zone 0 is the 19 chunks centred on chunk 0, where the base stands (about 300 tiles either side of it), and the rest follow eastward.
+
+| Zone | Where | Look (working name) | His ship there |
+| --- | --- | --- | --- |
+| 0 | Home | MOUNTAINS (today's) | DELTA INTERCEPTOR, whole, deep |
+| 1 | East | MESAS | HAULER, whole |
+| 2 | Two east | ICE SPIRES | ROCKET, in pieces |
+| 3 | The far side | MUSHROOM FOREST | HEAVY, in pieces |
+| 4 | Two west | MESAS | NEEDLE, in pieces |
+| 5 | West | ICE SPIRES | PRONG, whole |
+
+No look is beside itself, and east and west meet them in a different order.
+
+**Distances, for judging the numbers (estimates from the toy's measured speeds; none flown):** a zone is 1 min 50 s at a flat-out run on level ground; the far side is about 5.5 minutes on foot and about 2 by ship. By Joey's one measure the bare Interceptor's tank covers about four zones.
+
+## 3. Telling a zone apart
+
+A `LookDef` (resource, `data/looks/*.tres`) holds everything that differs: the skyline's shape, the generation dials that today sit in `PlanetDef` (surface height, cave shape, caverns, boulders, ice and ore), the landform set, the ground pattern, and the leans of section 8. The home look is today's dials, unchanged.
+
+**On the surface**
+
+- **Skyline:** each look has its own two ridgelines (`BackgroundBuilder`: peaks today; flat-topped mesas; thin spires; caps on stems). Each is its own parallax layer, faded in and out by the camera's place over the last 64 tiles before a border. The textures stay 1,216 px wide, which still divides the bigger ring at every scroll scale.
+- **Landforms (Joey's idea, 2026-11-21):** shapes drawn like the skyline, standing on the ground, of a new tile LANDFORM that no laser cuts. Rules, each with a test: a landform is at most 32 tiles wide with at least 12 tiles of ordinary ground between two; its root goes at most 6 tiles into the ground, so it can always be tunnelled under; **nothing is buried in a landform's columns** (sites, placed finds, the Anvil's sections), so every drone shaft is clear to the sky; none stands on a landing ground.
+- **Border:** a taller ridge of the same tile, about 40 tiles wide, on each border.
+
+**Underground**
+
+- **Pattern:** each look draws dirt and rock with its own pattern in the same two colours (`TileAtlasBuilder`, one atlas a look; a chunk uses its zone's, and zones lie on chunk lines).
+- **Cave shape:** the look's dials, blended over 48 tiles either side of a border so no wall of noise shows.
+- **Seam:** under each border ridge a band of marked rock, diggable, all the way down. It hides the change of pattern.
+- **Banner:** the zone's name across the screen on crossing, and on the map.
+
+**Strong colours stay reserved for rarity:** looks differ by shape and pattern only.
+
+## 4. Landing grounds, the base that moves, ships that stay
+
+**A landing ground** lies at the middle of every zone: flat, generated with the world, floored with a new tile PAD that cannot be dug. On it, side by side: the **build pad** (where the fabricator's ship is built), the fabricator's place, **two berths** for ships that arrive, and a **teleport pad**. About 96 tiles wide (the grid's cap is 28 tiles a ship). At home the ground is laid round the base where it stands today.
+
+**Ships.** `Game.ship` becomes `Game.ships`: each has its plan, its fitted modules, its fuel, its zone and where it stands (the build pad or a berth). Every one stands in the world as tiles, as the one ship does today, and has its own Constructor. Building a second ship no longer needs the first taken apart: a ship built on the pad stays there until it is flown; the pad must be empty to build the next. A ground holds three ships at most (the pad and two berths). **A zone whose berths are both taken shows FULL on the map and cannot be chosen;** a ship that comes down there anyway is towed back to the ground it left.
+
+**The base moves with the ship (agreed).** When a ship touches down in a zone other than the fabricator's, the drones bring the fabricator, its parts store and the blueprint on its grid, and set it down at that ground: a short scene, five seconds at most. The dock is the fabricator. LAUNCH is refused while the drones are busy with a lift.
+
+**The drones' reach (agreed)** is `Zones.of(dock) == Zones.of(site)`. `Tunables.drone_range_tiles` goes. Beside a dug-out part in another zone the button is grey: THE DRONES ARE IN <ZONE>: BRING A SHIP. They wake once, at home, as now.
+
+**Teleport pads.** A ground's pad lights the first time a ship lands there (home's when the drones wake). At a lit pad a button opens the map; a tap on another lit ground moves the astronaut there. Astronauts only: nothing is carried but the pack.
+
+## 5. The join
+
+Two scenes, as now (agreed).
+
+- **Lift-off:** LAUNCH in a ship's Constructor. In the digging world its engines light and it rises off the top of the screen (its tiles gone, two seconds), then the flight scene opens with that ship at that ground's place round the planet.
+- **Flight:** `FlightDef.ring_px` is the planet's (they are equal already). The pad the toy draws becomes six landing grounds, each with a beacon; the ridgelines under the ship are its zone's look.
+- **Touchdown:** a soft landing anywhere in a zone (`Zones.of` of the strip's x) ends the flight; the digging world opens on that zone's ground with the ship coming down the last screen onto a free berth. TOO FAST and TIPPED OVER bounce as now.
+- **Out of fuel in the air:** the tow, as now, to the ground the ship left. It arrives empty.
+- **The free LAUNCH TOY button** stays for the test ship and changes nothing in the world.
+
+`Game.fly_built` grows into a small record handed between the scenes: which ship, from which zone, and coming back: where and with how much fuel. It is saved, so a game closed in flight comes back with the ship on the ground it left.
+
+**The landing assist (Joey, 11:45: flying low "the ship tends to pull up ... makes me have to reposition the ship a lot").** The cause: with the stick let go, below 240 px, sinking, and drifting sideways at under 50 px/s, the assist turns the nose upright; near the ground drag holds every ship to 35 to 70 px/s, so low flying is nearly always under 50. Both numbers and the switch are in the toy's tuning panel today (`assist_landing`, `assist_max_drift`, `assist_height`). Proposed: he tries it off, and at 15 px/s and 120 px, and the default is set to whichever he prefers (step 1).
+
+## 6. The map and a destination
+
+One ring map, the dig map grown (it is already the whole planet as a ring).
+
+- **It shows** the six zones with their names, each landing ground, every parked ship, lit pads, generators, found parts, the player. In the digging world it opens on the zone he is in (that arc, enlarged); a button shows the whole ring.
+- **In flight** the same map opens from the planet-view button. **A tap on a zone makes it the destination** (a tap on it again clears it). While one is set: the dotted line is drawn (`Trajectory` and `TrajectoryLine` exist, switched off since milestone 2); a dot on the map where the line meets the ground; the line **LANDS IN: MESAS**, bright when that is the destination; a marker in the sky over the destination's ground.
+- The target is 608 tiles wide: any soft landing in the zone counts.
+- **Hop tutorial:** on the first flight with a destination, four prompts, each when its moment comes: CLIMB TO THE BRIGHT CLOUDS; LEAN TOWARDS <ZONE>; ENGINES OFF: COAST; TURN ROUND AND BURN TO LAND. Shown once a slot.
+
+## 7. Refuelling
+
+Fuel becomes real: each ship's tank is saved and a launch starts with what is in it. The toy's free refill of a landed ship (three seconds) stays only for the test ship. **A newly built ship starts full.**
+
+- **On the ground, ice (agreed):** at a ship standing on the ground where the fabricator is, its Constructor shows the tank and **FUEL**. The drones run a hose from the fabricator to the ship and the tank fills while ice lasts in the pack: `fuel_per_ice` (proposed 2: the Anvil's tank of 24 is 12 ice, the Heavy's 44 is 22), `fuel_fill_s` (proposed 4 s for a full tank). Both in the tuning panel.
+- **In the air, fuel clouds (agreed):** a band of bright clouds in the top of the air (proposed 2,300 to 2,800 px up). Flying through one scoops it: `cloud_fuel` (proposed 6% of that ship's tank), one about every 1,500 px round the ring, each back after 60 s. Where they are is from the seed (`core/flight/fuel_clouds.gd`, pure). **The band is also the signal in the sky** he asked for on 2026-11-16: it marks the height to start flying sideways.
+- **Never stranded:** the tow in the air; on the ground, ice is in every zone's soil.
+- ICE SPIRES holds more ice than the other looks (section 8).
+
+## 8. What is buried
+
+`Sites.list(planet, seed)`: with no zones, today's list exactly. With zones:
+
+- **Home (zone 0):** today's eight picked sites where they are, and the **Interceptor** as a ninth: about 120 tiles out, 85 down.
+- **Every other zone: ten places,** five each side of its landing ground (60, 110, 160, 210 and 260 tiles from the zone's middle, 15 either way). Depth by how far out the zone is: zones 1 and 5, 25 to 90 down; 2 and 4, 40 to 110; the far side, 60 to 140.
+  - The zone's ship takes one place if whole, or one place a piece.
+  - **The loot wreck** takes one place in zone 1 or 5 (the seed's choice), 55 to 75 down, as now.
+  - The rest are dealt from the shuffled bag of the kit's kinds, as now.
+- That is 59 sites and the Anvil's four sections (24 today). His ships and their pieces are not in the bag: there is one of each.
+- Landforms and landing grounds keep clear of every site, and the other way round (section 3).
+
+**Ships in pieces.** A ship cut into pieces is found as the Anvil is: each piece a site, the catalogue counting them (ROCKET 2 OF 4) and LAY OUT placing them once all are in the fabricator.
+
+- **The cut is along cell rows** of the traced hull (`art/ship_traces.gd` already has the sections). The Rocket: NOSE CONE (rows 0 to 2), WAIST (row 3), BODY (rows 4 to 7), ENGINES (row 8 and its three bells). Each piece is HullBuilder's drawing of its share of the outline, closed along the cut.
+- **A piece is a kit part:** it may be put on any ship under the rules there are. **One rule is relaxed for pieces cut from his ships: they may be wider than three cells** (the Rocket's body and engines are five; the Heavy's are seven).
+- **A piece wider than three cells is crated where it lies** (the ship spec's step 5, built); narrower ones rise as any part.
+- **Numbers:** the pieces' mass, fuel, thrust and slots are shared out so that the four together are the Rocket he flew (1,900 thrust, mass 9.2, fuel 30, 3 engine slots, 6 open).
+- The whole `rocket` spec is retired once its pieces are in (Give parts hands out the pieces).
+- **Trial first:** the Rocket's four pieces as a still beside the whole ship. On his word the Needle and the Heavy are cut the same way, each shown as a still. A ship whose cut does not look right stays whole.
+
+**Leans by look (no pattern of the ground changes with these two; they reset nothing by themselves):** each look favours two of the seven cave creatures, and one family of ship module (`LootTable` weights by look). **Ice by look does change the ground** and goes in with the rest of the world.
+
+## 9. Save
+
+- **Three slots.** A picker at start-up: three cards (time played, ships built, the zone he is in, the astronaut's look), NEW GAME on an empty one, hold to delete. **A new game draws a random seed.** Tools and tests ask for seed 1.
+- **Save version 5:** `ships` (a list, in place of `ship`), the fabricator's zone, lit pads, the flight record of section 5, the tutorial's flags, the astronaut's look. A version 4 save is read (its one ship becomes the first of the list) until the switch sets it aside.
+- The world's fingerprint works as now and covers the new placements.
+
+## 10. One reset, and how the work stays seen before it
+
+Everything that moves what is buried goes in at one step (step 22). Until then:
+
+- **`data/planets/home.tres` is untouched** and a test holds its fingerprint (seed 1: `e1c6acac7aa5`) at every step. Every change to `WorldGen`, `Structures` and `Sites` is behind `zone_count > 0`.
+- **The new world is `data/planets/home5.tres`.** The tools take `--planet=home5` (stills, the sites map, the census). In the tuning panel a debug switch, M5 PLANET, opens it in a slot of its own, so the real saves are never touched.
+- **Step 22 is the switch:** `home5` becomes `home`, the debug switch goes, every old save is set aside by its fingerprint. **Joey is told before that step and it waits for his word.**
+- If something found after the switch needs the ground moved again, that is a second reset and he is told first.
+
+## 11. Build steps
+
+Each ends in something to see or a test, is committed on its own, and `tools/check.sh` passes before it is called ready. Stills are the evidence; what was not seen is said.
+
+**Part A: no reset, playable on today's world**
+
+1. **The landing assist's default,** after Joey has tried the three settings in the toy's tuning panel. Check: `test_flight_model.gd` for the setting he chose.
+2. **The Rocket cut, as a still:** four pieces beside the whole ship and on the grid. Nothing in the game. Then the Needle and the Heavy, each on his word.
+3. **The pieces in the game from Give parts:** on the blueprint, built, flown. Check: tests that the pieces add up to the ship he flew and that a wide piece is crated where it lies; `smoke_whole.gd` builds the Rocket from four; stills.
+4. **Fuel is kept, and FUEL with ice:** each ship's tank saved; the hose scene. Check: tests of the sums; smoke: fly, come back part empty, fuel with ice; stills of the Constructor's gauge and the hose.
+5. **Fuel clouds:** the band, the scoop, the regrowing. Check: `tests/test_fuel_clouds.gd`; `smoke_flight.gd` flies through one; a still of the band.
+6. **`Zones`, and a destination in flight:** the map with six zones, the tap, the dotted line, the dot, LANDS IN. Until step 17 a landing still returns to the home pad. Check: `tests/test_zones.gd`; smoke: a destination set, a scripted hop, LANDS IN reads right; stills.
+7. **Save slots** and version 5. Check: `test_save_io.gd` (three slots, version 4 read); stills of the picker.
+
+**Part B: the new world, on `home5`, seen in stills and behind the debug switch**
+
+8. **`home5`, the ring three times round, zones on chunk lines.** Check: home's fingerprint unchanged; `test_seam.gd` on the bigger ring; the time to build a world printed; a still of the ring map.
+9. **Looks underground:** `LookDef`, dials blended at borders, a pattern a look, the seam. Check: tests of the blend; four stills underground and one across a border.
+10. **Skylines** by look, faded at borders. Check: the seam rule's assert; stills of each from the surface.
+11. **Landforms and border ridges.** Check: tests of the five rules; stills of each look's surface and of a border.
+12. **Landing grounds:** flat, the PAD tile, pad, berths, teleport pad. Check: tests (flat, clear, one a zone); stills.
+13. **Sites by zone:** the list, his ships and pieces, the wreck. `Drones.crate_test_id` goes: the smoke test lifts the real Interceptor. Check: `test_sites.gd` rewritten for zones; `tools/sites_map.gd --planet=home5`; stills of each ship dug round.
+14. **Leans:** creatures, modules, ice. Check: `tools/loot_census.gd` by zone.
+
+**Part C: the join, on `home5` behind the debug switch**
+
+15. **Several ships:** `Game.ships`, each standing with its modules and fuel; a second built with the first still standing. Check: tests; smoke builds two; stills of two ships on a ground.
+16. **The drones' reach is the zone; the base moves** to the ground where a ship lands. Check: tests; stills of the fabricator being set down.
+17. **The join:** lift-off from the digging world, touchdown in a zone, the berth, the tow, FULL. Check: a smoke test that builds, hops one zone by script and finds the ship on that ground's berth with the fuel it landed with; stills.
+18. **The flight scene knows the zones:** six grounds with beacons, the look's ridgelines under the ship. Check: stills over two zones.
+19. **Teleport pads.** Check: tests of which are lit; smoke teleports; stills.
+20. **The map when digging:** zones, ships, pads; the zone's arc and the whole ring; the banner on crossing. Check: stills.
+21. **The hop tutorial.** Check: smoke sees each prompt once; stills.
+
+**The reset**
+
+22. **The switch.** Told to Joey first. Check: `tools/check.sh` on the Linux build and on the Mac; the fingerprint on the iPhone against the Mac's.
+23. **Tuning after he plays:** fuel and cloud numbers, depths, repair costs for the pieces.
+24. **Playtest:** Joey and the kids: the Interceptor found, lifted and built; a hop; a part fetched in another zone; a second ship. Then the gate.
+
+## 12. Not known until built
+
+- **How long a world takes to build with 63 placements.** 24 take 0.15 to 0.7 s on the assistant's shell; never timed on a phone. If it is too long, placements are built a zone at a time.
+- **Whether home's hills are the same hills on the bigger ring.** The rules for where things lie at home are kept; the ground itself may differ.
+- **Frame rate** with landforms and a second skyline fading in; never measured on the oldest iPhone.
+- **Whether the jetpack can clear a border ridge** on one charge. Tunnelling under always works.
+- **Hop times and the fuel a hop costs:** estimates from the toy; nobody has flown a hop to a chosen zone.
+- **Whether the dotted line alone is enough for the kids.** If not, the next thing to try is a FOLLOW button that steers along the line (not in this spec).
+- **Whether a piece of a traced hull looks right cut along a cell row:** the reason for step 2.
+
+## 13. Assumed in the draft: for Joey to confirm
+
+1. **"Pieces is probably better"** is read as: the Rocket, the Needle and the Heavy are all found in pieces if their cuts look right, the Rocket's trial still first; the Interceptor, the Hauler and the Prong stay whole.
+2. **Which ship lies where** is the table of section 2 (Hauler east, Prong west, Rocket two east, Needle two west, Heavy on the far side), and the looks' working names.
+3. **Pieces may be wider than three cells** and may be put on any ship; a wide piece is crated where it lies.
+4. **"Easier for people that don't want control"** is read as the dotted line and LANDS IN, with no autopilot in this milestone.
+5. **A ground holds three ships** (the pad and two berths); a full zone cannot be chosen.
+6. **A newly built ship starts with a full tank;** after that fuel is ice or clouds. The proposed numbers of section 7 are a first cut.
+7. **The tow is free** and goes to the ground the ship left.
+8. **Teleport pads carry the astronaut only,** between grounds a ship has landed on.
+9. **Ten places in every zone but home; the Interceptor a ninth site at home;** the depths of section 8.
+10. **Landing grounds are floored with a tile that cannot be dug,** and at home the ground is laid round the base where it stands.
+11. **The dig map opens on the zone he is in,** with a button for the whole ring (today any press closes it).
+12. **The order of section 11:** fuel, clouds, the destination and slots first on today's world; the new world in stills; the reset at step 22.
