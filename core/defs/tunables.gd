@@ -78,6 +78,8 @@ class_name Tunables extends Resource
 @export var repair_cargo_ice: int = 10
 @export var repair_engines_ore: int = 30
 @export var repair_engines_ice: int = 10    # all of these and lift_ore were halved by Joey after the playtest of 2026-11-20 ("a little monotonous")
+@export var repair_pod_ore: int = 30            # the pod (M4D step 15) is repaired where it lies, as the drones lift it: paid with the lift
+@export var repair_pod_ice: int = 10
 @export var repair_engines_crystal: int = 0     # the spec had 20, but crystal only lies below row 250, in ground that needs the purple laser: nobody rebuilding the first ship can have any
 @export var drone_carry_speed_tiles: float = 8.0   # how fast it is carried, tiles a second (the astronaut flies at about 8)
 

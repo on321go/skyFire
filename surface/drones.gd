@@ -353,9 +353,30 @@ func call_state(player: Astronaut) -> Dictionary:
 	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
 		return {"index": best, "text": "OUT OF RANGE", "ok": false}
-	if int(Game.stored.get(LIFT_RESOURCE, 0)) < t.lift_ore:
-		return {"index": best, "text": "NEED %d %s" % [t.lift_ore, String(LIFT_RESOURCE).to_upper()], "ok": false}
-	return {"index": best, "text": "CALL DRONES", "ok": true}
+	var cost := lift_cost(best)
+	var short := PackedStringArray()
+	for kind: StringName in cost:
+		if int(Game.stored.get(kind, 0)) < cost[kind]:
+			short.append("%d %s" % [cost[kind], String(kind).to_upper()])
+	if not short.is_empty():
+		return {"index": best, "text": "NEED %s" % " ".join(short), "ok": false}
+	return {"index": best, "text": "REPAIR AND LIFT POD" if p.part == &"pod" else "CALL DRONES", "ok": true}
+
+
+## What calling the drones to placement `index` takes from the ship's store: the lift, and
+## for the pod its repair as well (tech spec M4D section 7: "repaired where it lies"; it
+## is mended and lifted in one call, so there is no half-repaired pod to remember).
+func lift_cost(index: int) -> Dictionary[StringName, int]:
+	var t := Game.t
+	var all: Dictionary[StringName, int] = {LIFT_RESOURCE: t.lift_ore}
+	if Game.edits.sampler.structures.placements[index].part == &"pod":
+		all[&"ore"] = int(all.get(&"ore", 0)) + t.repair_pod_ore
+		all[&"ice"] = int(all.get(&"ice", 0)) + t.repair_pod_ice
+	var cost: Dictionary[StringName, int] = {}
+	for kind: StringName in all:
+		if all[kind] > 0:
+			cost[kind] = all[kind]
+	return cost
 
 
 ## What the drones' button should offer this player: {"show", "text", "ok" (a press does
@@ -620,7 +641,7 @@ func _in_ship(cell: Vector2i) -> bool:
 
 
 ## True if the drones can lift placement `index`: one of the crashed ship's buried
-## sections, or a site that holds a part (M4D step 16). Not the base, the pod or the loot wreck.
+## sections, a site that holds a part (M4D step 16), or the pod (step 15). Not the base or the loot wreck.
 func liftable(index: int) -> bool:
 	var placed := Game.edits.sampler.structures.placements
 	if index < 1 or index >= placed.size():
@@ -736,7 +757,9 @@ func _lift_out() -> void:
 	var st := Game.edits.sampler.structures
 	var p := st.placements[job.index]
 	Game.sections.advance(job.id, SectionState.IN_BEAM)
-	Game.stored[LIFT_RESOURCE] = maxi(int(Game.stored.get(LIFT_RESOURCE, 0)) - Game.t.lift_ore, 0)
+	var cost := lift_cost(job.index)
+	for kind: StringName in cost:
+		Game.stored[kind] = maxi(int(Game.stored.get(kind, 0)) - cost[kind], 0)
 	Game.sections.add_beacon(WorldCoords.wrap_cell(p.cell + p.size / 2, Game.planet.ring_tiles()))
 	for y in p.size.y:
 		for x in p.size.x:

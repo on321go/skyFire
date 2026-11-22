@@ -90,7 +90,9 @@ var plan := ShipPlan.new()
 ## back to the store. The crashed ship's own layout is still called the Anvil.
 func refresh_ship_hull() -> void:
 	var is_anvil := plan.parts.is_empty() or plan.is_anvil()
-	for module in ship.set_hull(pad_plan().hull_def(&"anvil" if is_anvil else &"custom", "ANVIL" if is_anvil else "YOUR OWN SHIP")):
+	var is_pod: bool = plan.parts.size() == 1 and StringName(plan.parts[0].spec.get("kind", &"")) == &"pod"      # the pod alone is a ship with a name of its own
+	var def := pad_plan().hull_def(&"anvil" if is_anvil else (&"pod" if is_pod else &"custom"), "ANVIL" if is_anvil else ("POD" if is_pod else "YOUR OWN SHIP"))
+	for module in ship.set_hull(def):
 		ship_parts.add(module)
 	Events.ship_changed.emit()
 

@@ -330,8 +330,8 @@ func _physics_process(_delta: float) -> bool:
 				# start (the pod is refused), and carry it home as a crate
 				var drones := _surf.get_node("Drones")
 				var pod_i := _index_of(&"pod.6")
-				if bool(drones.call("liftable", pod_i)) or not bool(drones.call("liftable", Structures.SECTIONS)):
-					printerr("smoke: the drones should lift a site's part and not the pod")
+				if not bool(drones.call("liftable", pod_i)) or not bool(drones.call("liftable", Structures.SECTIONS)) or (drones.call("lift_cost", pod_i) as Dictionary).size() != 2:
+					printerr("smoke: the drones should lift a site's part, and the pod for its repair as well")
 					_bad += 1
 				_own = false
 				_fetch = true

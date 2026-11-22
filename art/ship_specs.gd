@@ -78,11 +78,19 @@ static func longhaul_standing() -> Dictionary:
 
 ## The pod (tech spec M4D section 7): a small whole hull, the Dart on its tail, buried
 ## inside the drones' reach. 2 x 4 cells.
+## It is a part as well as a ship (M4D step 15): fetched, it goes on the blueprint like any
+## other, and alone it is a whole ship (a cabin, engines, nothing under them). Its foot is
+## 'B' (ShipPlan.BELLS): hull whose bells are its own features, not HullBuilder's 'E'. Its
+## numbers are its own: one engine slot and a booster's thrust, on a hull a third the
+## Anvil's weight.
 static func pod() -> Dictionary:
 	var spec := on_tail(dart())
+	var rows: Array = spec["rows"]
+	rows[rows.size() - 1] = String(rows[rows.size() - 1]).substr(0, 1) + "B"       # "4#" -> "4B": the cell its three bells hang from
 	spec["id"] = &"pod"
 	spec["name"] = "POD"
 	spec["cabin"] = true
+	spec["stats"] = {"thrust": 500.0, "engine_slots": 1}
 	return spec
 
 
@@ -255,7 +263,7 @@ static func drawn(spec: Dictionary) -> Dictionary:
 	var out := spec.duplicate()
 	var rows: Array = []
 	for row: String in spec["rows"]:
-		rows.append(row.replace("_", "."))
+		rows.append(row.replace("_", ".").replace("B", "#"))     # and 'B' is plain hull to HullBuilder: its bells are features
 	out["rows"] = rows
 	return out
 
@@ -263,7 +271,7 @@ static func drawn(spec: Dictionary) -> Dictionary:
 ## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).
 ## The Anvil's sections, the test kit, and every part a buried site can hold: a site's id
 ## is "<kind>.<n>" (Sites: "delta.0"), n its number among the world's SITE_NUMBERS sites,
-## and it is that kind's spec under its own id. The pod and the loot wreck are not parts.
+## and it is that kind's spec under its own id. The pod is in it too; the loot wreck is not a part.
 const SITE_NUMBERS := 20
 static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
@@ -276,13 +284,18 @@ static func library() -> Dictionary[StringName, Dictionary]:
 				part["id"] = StringName("%s.%d" % [kind["id"], n])
 				part["kind"] = kind["id"]
 				_library[part["id"]] = part
+		for n in SITE_NUMBERS:                       # and the pod, a whole ship that is a part too
+			var whole := pod()
+			whole["id"] = StringName("pod.%d" % n)
+			whole["kind"] = &"pod"
+			_library[whole["id"]] = whole
 	return _library
 
 
-## True if what a site of this kind holds is a part the drones can lift and the fabricator
-## can place (not the pod, which is a whole ship to repair, nor the loot wreck).
+## True if what a site of this kind holds is something the drones can lift and the
+## fabricator can place: a part, or the pod. Not the loot wreck.
 static func is_part_kind(kind: StringName) -> bool:
-	return kind != &"pod" and kind != &"wreck" and not site_spec(kind).is_empty()
+	return kind != &"wreck" and not site_spec(kind).is_empty()
 
 
 ## The 16 px tiles a spec's core fills when it lies in the world: {"size": Vector2i (tiles),
@@ -298,7 +311,7 @@ static func footprint(spec: Dictionary) -> Dictionary:
 	for r in rows.size():
 		for c in rows[r].length():
 			var ch := rows[r][c]
-			if ch == "." or ch == "_":                   # '_': a cell a shaped part only keeps clear (ShipPlan.CLEAR)
+			if ch == "." or ch == "_":                   # '_': a cell a shaped part only keeps clear (ShipPlan.CLEAR). 'B' is a full cell, as any letter
 				continue
 			for ty in per:
 				for tx in per:

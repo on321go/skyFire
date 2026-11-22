@@ -40,6 +40,7 @@ const REF_SPIN := 2.5
 const THRUST_PER_BELL := 500.0
 const CELLS_PER_SLOT := 5.0
 
+const BELLS := "EB"                   # the cells with an engine's bell under them: 'E' (HullBuilder draws the bell), 'B' (the part's own features do: the pod)
 const CLEAR := "_"                    # a cell a part keeps clear round its shape: its own, never hull (ShipSpecs.test_parts)
 const OUTSIDE := "KEEP EVERY PART INSIDE THE GRID"
 const COVERED := "NO MORE THAN HALF OF A PART CAN OVERLAP"
@@ -88,7 +89,7 @@ class Part extends RefCounted:
 		var bells := 0
 		for row: String in spec["rows"]:
 			n += row.length() - row.count(".") - row.count(ShipPlan.CLEAR)
-			bells += row.count("E")
+			bells += row.count("E") + row.count("B")
 		var out := {"mass": ShipPlan.REF_MASS * n / ShipPlan.REF_CELLS, "fuel": ShipPlan.REF_FUEL * n / ShipPlan.REF_CELLS,
 			"thrust": ShipPlan.THRUST_PER_BELL * bells, "engine_slots": bells, "open_slots": n / ShipPlan.CELLS_PER_SLOT}
 		out.merge(spec.get("stats", {}), true)
@@ -162,7 +163,7 @@ func shift(by: Vector2i) -> void:
 ## runs one way, along the nose, so a bell stays down).
 static func can_upend(spec: Dictionary) -> bool:
 	for row: String in spec["rows"]:
-		if row.contains("E"):
+		if row.contains("E") or row.contains("B"):
 			return false
 	return true
 
@@ -247,7 +248,7 @@ func cell_count() -> int:
 func bells() -> int:
 	var n := 0
 	for ch: String in cells().values():
-		if ch == "E":
+		if BELLS.contains(ch):
 			n += 1
 	return n
 
@@ -277,7 +278,7 @@ func problems() -> PackedStringArray:
 	var blocked := false
 	var low := bounds().end.y
 	for c: Vector2i in all:
-		if all[c] != "E":
+		if not BELLS.contains(all[c]):
 			continue
 		engines += 1
 		for y in range(c.y + 1, low):
@@ -304,7 +305,7 @@ func overlap_problems() -> PackedStringArray:
 		var own := parts[i].hull_cells()
 		var on_others := 0
 		for c: Vector2i in own:
-			on_bell = on_bell or (own[c] == "E" and hull[c].size() > 1)
+			on_bell = on_bell or (ShipPlan.BELLS.contains(own[c]) and hull[c].size() > 1)
 			if int(hull[c][0]) < i:                  # the owners are in the list's order: the first is the lowest
 				on_others += 1
 		covered = covered or on_others * 2 > own.size()

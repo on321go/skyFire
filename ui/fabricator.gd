@@ -653,7 +653,7 @@ func _draw_thumb(id: StringName, r: Rect2, alpha: float) -> void:
 					_panel.draw_rect(Rect2(o, Vector2(c, c)), Color(t.color_astronaut, alpha) if ch == "C" else body)
 					if ch == "S" or ch == "W" or ch == "D" or ch == "T":      # a dark middle: cargo, a porthole, a door, a stripe
 						_panel.draw_rect(Rect2(o + Vector2(2.0, 2.0), Vector2(c - 4.0, c - 4.0)), Color(t.color_bg, alpha))
-					if ch == "E":                    # its bell
+					if ShipPlan.BELLS.contains(ch):  # its bell
 						_panel.draw_colored_polygon(PackedVector2Array([o + Vector2(c * 0.5, c), o + Vector2(c - 1.0, c + 4.0), o + Vector2(1.0, c + 4.0)]), Color(t.color_astronaut, alpha))
 			_panel.draw_rect(Rect2(o, Vector2(c, c)).grow(-0.5), Color(t.color_bg, alpha * 0.6), false, 1.0)     # the seams between cells
 

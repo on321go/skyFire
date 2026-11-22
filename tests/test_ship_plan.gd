@@ -259,7 +259,7 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
 	eq(ship.modules().size(), 1, "one module fitted")
-	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.part_kinds().size() * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, and every part a site can hold")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, and every part a site can hold, the pod among them")
 
 
 func test_the_anvil_anywhere() -> void:
@@ -351,9 +351,9 @@ func test_the_test_parts() -> void:
 func test_parts_from_the_sites() -> void:
 	var lib := ShipSpecs.library()
 	check(lib.has(&"delta.0") and lib.has(&"booster.3") and lib.has(&"spire3.19"), "a site's part is in the library by the site's id")
-	check(not lib.has(&"pod.6") and not lib.has(&"wreck.10") and not lib.has(&"delta.20"), "the pod and the wreck are not parts; there are twenty sites")
+	check(lib.has(&"pod.6") and not lib.has(&"wreck.10") and not lib.has(&"delta.20"), "the pod is a part too, the wreck is not; there are twenty sites")
 	eq([lib[&"delta.1"]["id"], lib[&"delta.1"]["kind"], lib[&"delta.1"]["rows"]], [&"delta.1", &"delta", lib[&"delta"]["rows"]], "it is that kind of part, with an id of its own")
-	check(ShipSpecs.is_part_kind(&"hull3") and not ShipSpecs.is_part_kind(&"pod") and not ShipSpecs.is_part_kind(&"wreck") and not ShipSpecs.is_part_kind(&"nothing"), "which kinds the drones can lift")
+	check(ShipSpecs.is_part_kind(&"hull3") and ShipSpecs.is_part_kind(&"pod") and not ShipSpecs.is_part_kind(&"wreck") and not ShipSpecs.is_part_kind(&"nothing"), "which kinds the drones can lift")
 	var plan := ShipPlan.anvil(ShipPlan.SNAP_AT)
 	var fins := ShipSpecs.anvil_fins()
 	plan.add(lib[&"delta.0"], ShipPlan.SNAP_AT + (fins[0][0] as Vector2i), fins[0][1])
@@ -369,3 +369,28 @@ func test_parts_from_the_sites() -> void:
 	other.add(lib[&"booster.2"], Vector2i(-1, 2))
 	check(not other.is_anvil(), "and so does any other part")
 	check(not ShipPlan.new().is_anvil(), "nothing is not the Anvil")
+
+
+## M4D step 15: the pod is a whole ship in one part.
+func test_the_pod_is_a_ship() -> void:
+	var lib := ShipSpecs.library()
+	var pod: Dictionary = lib[&"pod.6"]
+	eq(pod["rows"], ["##", "#D", "##", "4B"], "the Dart on its tail; its foot is the cell its bells hang from")
+	eq(ShipSpecs.footprint(pod)["solid"], ShipSpecs.footprint(ShipSpecs.on_tail(ShipSpecs.dart()))["solid"], "it fills the tiles it always did: the world is as it was")
+	check(not ShipSpecs.drawn(pod)["rows"][3].contains("B"), "HullBuilder is given plain hull there")
+	var plan := ShipPlan.new()
+	plan.add(pod, Vector2i(6, 8))
+	eq(plan.problems(), PackedStringArray(), "alone on the blueprint it may be built: a cabin, engines, nothing under them")
+	check(not plan.is_anvil() and plan.bells() == 1, "it is not the Anvil; one cell of it has bells")
+	var def := plan.hull_def(&"pod", "POD")
+	eq([def.engine_slots, def.thrust], [1, 500.0], "one engine slot and a booster's thrust")
+	near(def.mass, 10.0 * 8.0 / 28.0, 0.001, "eight cells of hull: under a third of the Anvil's weight")
+	check(def.thrust / def.mass > 1500.0 / 10.0 and def.turn_accel > ShipPlan.REF_TURN, "so it lifts a little better than the bare Anvil and turns faster")
+	check(not ShipPlan.can_upend(pod), "it is not turned over: its bells stay down")
+	plan.add(lib[&"hull1"], Vector2i(7, 12))
+	check(plan.problems().has(ShipPlan.BLOCKED), "nothing may be put under its bells")
+	plan.remove(&"hull1")
+	plan.add(lib[&"booster.2"], Vector2i(5, 9))
+	plan.add(lib[&"booster.3"], Vector2i(8, 9), true)
+	eq(plan.problems(), PackedStringArray(), "parts may be put on it like on any hull: a booster each side")
+	eq(plan.hull_def().engine_slots, 3, "and they count")
