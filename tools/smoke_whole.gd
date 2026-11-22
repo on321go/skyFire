@@ -72,6 +72,7 @@ func _physics_process(_delta: float) -> bool:
 				_bad += 1
 			_begin(_i + 1)
 			return false
+		_fuel_check()
 		_i = SHIPS.size()                            # and last, a whole ship crated where it lies
 		_start_crate()
 		return false
@@ -80,6 +81,25 @@ func _physics_process(_delta: float) -> bool:
 		quit(1)
 		return true
 	return false
+
+
+## FUEL (docs/tech-spec-m5.md step 4): with the last ship standing, an empty tank and five
+## ice in the store, the drones' hose pumps ten of fuel and stops.
+func _fuel_check() -> void:
+	var drones := _surf.get_node("Drones")
+	var ship := _game.get("ship") as Ship
+	var stored: Dictionary = _game.get("stored")
+	ship.fuel = 0.0
+	stored[&"ice"] = 5
+	var began := bool(drones.call("begin_fuel"))
+	var ticks := 0
+	while bool(drones.get("fuelling")) and ticks < 2000:
+		drones.call("_work_fuel", 1.0 / 60.0)
+		ticks += 1
+	print("smoke_whole: FUEL with five ice in the store: %.2f of %.2f in the tank after %d ticks, %d ice left" % [ship.fuel, ship.hull.fuel, ticks, int(stored[&"ice"])])
+	if not began or not is_equal_approx(ship.fuel, 10.0) or int(stored[&"ice"]) != 0 or bool(drones.get("fuelling")) or bool(drones.call("begin_fuel")):
+		printerr("smoke_whole: the tank was not filled as far as the ice lasted")
+		_bad += 1
 
 
 ## Crated where it lies (step 5). No whole ship is in the ground until step 6 buries them,

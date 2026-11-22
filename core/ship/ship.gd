@@ -3,11 +3,15 @@ class_name Ship extends RefCounted
 ## engines only; the open slots take any other module. Saved as `ship` in the save's meta.
 
 var hull: HullDef
+## What is in its tank, of hull.fuel (tech spec M5 section 7): a flight starts with this
+## and brings back what is left. A new ship is full; it is filled with ice (Fuelling).
+var fuel: float
 var _slots: Array[Item] = []
 
 
 func _init(p_hull: HullDef) -> void:
 	hull = p_hull
+	fuel = hull.fuel
 	_slots.resize(hull.slot_count())
 
 
@@ -17,6 +21,7 @@ func set_hull(p_hull: HullDef) -> Array[Item]:
 	var loose: Array[Item] = []
 	var old := _slots.duplicate()
 	hull = p_hull
+	fuel = minf(fuel, hull.fuel)                     # the fuel it had, as far as the new tank holds it
 	_slots.clear()
 	_slots.resize(hull.slot_count())
 	for i in old.size():
@@ -66,18 +71,20 @@ func modules() -> Array[Item]:
 	return out
 
 
-## The save's form: { "hull": "anvil", "slots": [["engine", 0], null, ...] }.
+## The save's form: { "hull": "anvil", "fuel": 12.5, "slots": [["engine", 0], null, ...] }.
 func to_data() -> Dictionary:
 	var slots := []
 	for m in _slots:
 		slots.append(null if m == null else m.to_array())
-	return {"hull": String(hull.id), "slots": slots}
+	return {"hull": String(hull.id), "fuel": fuel, "slots": slots}
 
 
 ## Replaces what is fitted with a saved ship's. Anything that does not fit its slot (an
 ## older build's layout, a module kind not built yet) is left out. The hull is not changed.
 func load_data(data: Dictionary) -> void:
 	_slots.fill(null)
+	var saved: Variant = data.get("fuel")            # a save from before fuel was kept: a full tank
+	fuel = clampf(float(saved), 0.0, hull.fuel) if saved is float or saved is int else hull.fuel
 	var slots: Variant = data.get("slots", [])
 	if not slots is Array:
 		return

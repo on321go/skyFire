@@ -66,6 +66,8 @@ class_name Tunables extends Resource
 @export var pickup_radius_tiles: float = 1.5 # a pickup this close slides to the player and is collected
 
 @export_group("Drones and ship")
+@export var fuel_per_ice: float = 2.0         # fuel one ice from the ship's store makes (the Anvil's tank of 24 is 12 ice, the Heavy's 44 is 22)
+@export var fuel_fill_s: float = 4.0          # seconds the drones' hose takes to fill a whole tank, whatever its size
 @export var drone_count: int = 4              # how many drones live in the crashed ship
 @export var drone_range_tiles: int = 250      # they fetch nothing further than this from their dock (milestone 5: the biome's edges)
 @export var lift_ore: int = 10                # ore from the ship's store for each part lifted; 0: free (it was 4 gel until Joey, 2026-11-19: no hunting creatures to pay for a lift)

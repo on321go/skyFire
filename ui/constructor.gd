@@ -33,6 +33,7 @@ var _fit := Button.new()
 var _remove := Button.new()
 var _back := Button.new()
 var _launch := Button.new()
+var _fuel := Button.new()             # FUEL: the drones fill the tank from the ice in the ship's store (tech spec M5 section 7)
 var _sel_slot := -1                      # a slot of the ship, or -1
 var _sel_store := Vector2i(-1, -1)       # (index into Item.SHIP_TYPES, rarity), or (-1, -1)
 var _empty: Dictionary[StringName, Texture2D] = {}
@@ -47,12 +48,16 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_fit, _remove, _back, _launch]:
+	for b: Button in [_fit, _remove, _back, _launch, _fuel]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
 	_launch.text = "LAUNCH"
 	_launch.pressed.connect(_on_launch)
+	_fuel.pressed.connect(_on_fuel)
+	Events.ship_changed.connect(func() -> void:
+		if _panel.visible:
+			_refresh())
 	_back.text = "BACK"
 	_back.pressed.connect(toggle)
 	_fit.text = "FIT"
@@ -132,12 +137,24 @@ func _on_fit() -> void:
 ## Flies the ship as it is built: the launch toy, with this ship's numbers. The game is
 ## saved first; BACK TO DIGGING there returns here.
 func _on_launch() -> void:
-	if read_only or not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly():
+	if read_only or not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly() or Game.ship.fuel <= 0.0:
 		return
 	toggle()
 	Save.save_now()
 	Game.fly_built = true
 	get_tree().change_scene_to_file.call_deferred("res://space/launch_toy.tscn")
+
+
+func _drones() -> Drones:
+	return get_node_or_null(^"../Drones") as Drones
+
+
+## FUEL: the drones' hose fills the tank while ice lasts in the ship's store.
+func _on_fuel() -> void:
+	if read_only or _drones() == null:
+		return
+	_drones().begin_fuel()
+	_refresh()
 
 
 func _on_remove() -> void:
@@ -157,6 +174,14 @@ func _refresh() -> void:
 	_fit.visible = not read_only and module != null and Game.ship.can_fit(_sel_slot, module)
 	_remove.visible = not read_only and not _fit.visible and Game.ship.item(_sel_slot) != null
 	_launch.visible = not read_only
+	_launch.disabled = Game.ship.fuel <= 0.0         # an empty tank flies nowhere
+	var drones := _drones()
+	var need := Fuelling.ice_to_fill(Game.ship, Game.t.fuel_per_ice)
+	_fuel.visible = not read_only and drones != null and need > 0
+	if _fuel.visible:
+		var have := int(Game.stored.get(&"ice", 0))
+		_fuel.disabled = drones.fuelling or have <= 0
+		_fuel.text = "FUELLING" if drones.fuelling else ("FUEL\nNO ICE" if have <= 0 else "FUEL\n%d ICE" % mini(need, have))
 	_layout()
 	_panel.queue_redraw()
 
@@ -194,10 +219,11 @@ func _store_rect(kind: int, rarity: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_fit, _remove, _back, _launch]:
+	for b: Button in [_fit, _remove, _back, _launch, _fuel]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 	_launch.position = Vector2(_store_at().x, view.y - MARGIN - _launch.size.y)
+	_fuel.position = Vector2(_launch.position.x + _launch.size.x + 3.0, view.y - MARGIN - _fuel.size.y)
 	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
 	_fit.position = Vector2(view.x - MARGIN - _fit.size.x, view.y - MARGIN - _fit.size.y)
 	_remove.position = Vector2(view.x - MARGIN - _remove.size.x, view.y - MARGIN - _remove.size.y)
@@ -313,12 +339,14 @@ func _draw_panel() -> void:
 		_panel.draw_string(font, line_at + Vector2(0.0, 7.0), "EMPTY. PICK A MODULE ABOVE", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
 	# the gauges
 	var stats := ShipStats.from(ship, Game.component_defs, _flight)
+	var tank := ship.fuel / ship.hull.fuel if ship.hull.fuel > 0.0 else 0.0
 	var gauges: Array = [
+		["FUEL", tank, "FULL" if tank >= 0.999 else ("EMPTY" if tank <= 0.0 else "%d%%" % roundi(tank * 100.0)), 1.0],
 		["LIFT", stats.lift / 8.0, stats.lift_word(), ShipStats.LIFT_WELL / 8.0],
 		["RANGE", stats.burn_s / 400.0, stats.range_word(), ShipStats.BURN_BACK_S / 400.0],
 		["HANDLING", stats.turn / 14.0, stats.handling_word(), ShipStats.TURN_NIMBLE / 14.0]]
 	for i in gauges.size():
-		var at := Vector2(left + 4.0, view.y - MARGIN - 44.0 + i * 14.0)
+		var at := Vector2(left + 4.0, view.y - MARGIN - 58.0 + i * 14.0)
 		_panel.draw_string(font, at + Vector2(0.0, 7.0), gauges[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 		var bar := Rect2(at + Vector2(48.0, 1.0), Vector2(GAUGE_W, 7.0))
 		_panel.draw_rect(bar, t.color_line, false, 1.0)

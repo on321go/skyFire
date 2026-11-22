@@ -282,8 +282,42 @@ func _ground_y(x: int) -> int:
 	return y
 
 
+## FUEL (the Constructor): the drones run a hose from the fabricator to the ship and the
+## tank fills while ice lasts in the ship's store (tech spec M5 section 7). False if there
+## is nothing to do: no ship standing, a full tank, no ice.
+var fuelling := false
+var _fuel := Fuelling.new()
+func begin_fuel() -> bool:
+	if not awake or not Game.ship_assembled() or fuelling:
+		return false
+	if Game.ship.fuel >= Game.ship.hull.fuel:
+		Events.drone_news.emit("THE TANK IS FULL")
+		return false
+	if int(Game.stored.get(&"ice", 0)) <= 0:
+		Events.drone_news.emit("NO ICE IN THE SHIP: DIG SOME FOR FUEL")
+		return false
+	fuelling = true
+	Events.drone_news.emit("FUELLING")
+	return true
+
+
+func _work_fuel(delta: float) -> void:
+	var had := int(Game.stored.get(&"ice", 0))
+	if not Game.ship_assembled() or not _fuel.step(Game.ship, Game.stored, Game.t.fuel_per_ice, Game.t.fuel_fill_s, delta):
+		fuelling = false
+		var share := roundi(Game.ship.fuel / Game.ship.hull.fuel * 100.0)
+		Events.drone_news.emit("THE TANK IS FULL" if share >= 100 else "OUT OF ICE: THE TANK IS AT %d%%" % share)
+		Save.request_save()
+	if int(Game.stored.get(&"ice", 0)) != had:
+		Events.resources_stored.emit(0)
+	Events.ship_changed.emit()
+	queue_redraw()
+
+
 func _physics_process(delta: float) -> void:
 	_tick += 1
+	if fuelling:
+		_work_fuel(delta)
 	if not awake:
 		if _tick % CHECK_TICKS == 0 and Game.sections.all(_ids, SectionState.DUG_OUT):
 			_wake(_tick > QUIET_TICKS)
@@ -989,6 +1023,8 @@ func _draw() -> void:
 	var centre := cam.get_screen_center_position()
 	var now := Game.now()
 	_draw_fabricator(centre, ring, now)
+	if fuelling:
+		_draw_hose(centre, ring, now)
 	if not _build.is_empty():
 		_draw_build(centre, ring, now)
 	# the load in the beam
@@ -1123,6 +1159,27 @@ func _draw_mirrored(tex: Texture2D, to: Rect2, from: Rect2, mirrored: bool, upen
 ## The fabricator: it unfolds upward from its feet when it is set down; its feet reach
 ## down to ground dug from under them; a socket is lit for each part it holds, dim until
 ## the part is repaired.
+## The hose while the tank fills: from the fabricator's top to the ship's side near its
+## foot (where a hull is widest), sagging between them, with bright beads running along
+## it to the ship.
+const HOSE_STEPS := 16
+const HOSE_SAG := 14.0
+func _draw_hose(centre: Vector2, ring: float, now: float) -> void:
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
+	var from := _near(_fab_px(), centre, ring) + Vector2(FabricatorBuilder.SIZE.x * 0.5, 2.0)
+	var ship := Rect2(_near(Vector2(_ship_rect.position) * tile, centre, ring), Vector2(_ship_rect.size) * tile)
+	var to := Vector2(ship.position.x + 10.0 if from.x < ship.get_center().x else ship.end.x - 10.0, ship.position.y + ship.size.y * 0.85)      # a little inside its box: onto the hull
+	var line := PackedVector2Array()
+	for i in HOSE_STEPS + 1:
+		var k := i / float(HOSE_STEPS)
+		line.append(from.lerp(to, k) + Vector2(0.0, sin(k * PI) * HOSE_SAG))
+	draw_polyline(line, t.color_line, 2.0)
+	for i in 4:                                      # the fuel on its way
+		var k := fposmod(now * 1.5 + i * 0.25, 1.0)
+		draw_circle(from.lerp(to, k) + Vector2(0.0, sin(k * PI) * HOSE_SAG), 1.5, t.color_astronaut)
+
+
 func _draw_fabricator(centre: Vector2, ring: float, now: float) -> void:
 	var fab := Game.fabricator
 	if not fab.is_set or _unfold_s <= 0.0:

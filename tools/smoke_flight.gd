@@ -11,6 +11,8 @@ extends SceneTree
 var _pod := false                 # --pod: fly the pod alone and stop
 var _tower := false               # --tower: fly a ship built to another plan and stop
 var _whole := &""                 # --ship=ID: fly one of Joey's whole ships alone and stop
+var _fuel := false                # --fuel: the Anvil as built with half a tank: no free fuel on the pad, and what is left comes back with the ship (docs/tech-spec-m5.md step 4)
+var _fuel_was := 0.0
 var _pieces := false              # --pieces=ID: the same ship built from its pieces
 var _toy: Node2D
 var _ship: Node2D
@@ -46,6 +48,15 @@ func _initialize() -> void:
 		plan.find(&"base").at = Vector2i(1, 4)
 		plan.find(&"engines").at = Vector2i(0, 6)
 		game.call("refresh_ship_hull")
+		game.set("fly_built", true)
+	_fuel = "--fuel" in OS.get_cmdline_user_args()
+	if _fuel:
+		var game := root.get_node("Game")
+		game.set("plan", ShipPlan.anvil())
+		game.call("refresh_ship_hull")
+		var built := game.get("ship") as Ship
+		built.fuel = built.hull.fuel * 0.5
+		_fuel_was = built.fuel
 		game.set("fly_built", true)
 	_pod = "--pod" in OS.get_cmdline_user_args()
 	if _pod:                                     # the pod alone, built from its site's part and flown (M4D step 15)
@@ -156,6 +167,30 @@ func _fly_whole() -> bool:
 	return true
 
 
+## Half a tank: it starts with that, the pad gives it nothing, it burns, and what is left
+## is the ship's when the flight is over.
+func _fly_fuel() -> bool:
+	var s: FlightState = _ship.get("state")
+	var built := root.get_node("Game").get("ship") as Ship
+	_inp.turn = 0.0
+	_inp.throttle = 1.0 if _tick >= 120 else 0.0
+	if _tick == 119:
+		_check(s.landed and is_equal_approx(s.fuel, _fuel_was), "it stands on the pad two seconds with the half tank it came with (%.2f of %.2f)" % [s.fuel, built.hull.fuel])
+	if _tick < 480:
+		return false
+	var left := s.fuel
+	var height := FlightModel.altitude(_toy.get("def"), s)
+	root.remove_child(_toy)                          # the flight is over: BACK TO DIGGING frees the scene
+	print("smoke_flight: fuel is kept: half a tank (%.2f) on the pad, %.2f left after six seconds of burn at %.0f px, and the ship has %.2f" % [_fuel_was, left, height, built.fuel])
+	_check(left < _fuel_was - 0.5 and left > 0.0, "it burnt some")
+	_check(is_equal_approx(built.fuel, left), "what was left came back with the ship")
+	_toy.free()
+	for f in _fails:
+		printerr("smoke_flight: FAILED: " + f)
+	quit(mini(_fails.size(), 125))
+	return true
+
+
 ## The tower: its own picture, its own numbers, and it climbs.
 func _fly_tower() -> bool:
 	var s: FlightState = _ship.get("state")
@@ -190,6 +225,8 @@ func _physics_process(_delta: float) -> bool:
 		return _fly_pod()
 	if _tower:
 		return _fly_tower()
+	if _fuel:
+		return _fly_fuel()
 	var s: FlightState = _ship.get("state")
 	var height := FlightModel.altitude(_def, s)
 	_top = maxf(_top, height)

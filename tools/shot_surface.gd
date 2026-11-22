@@ -236,14 +236,14 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("lift", &"needle_nose")
 			free_screen.call("place_at", &"rocket_nose", Vector2i(5, 2))
 			free_screen.call("nudge", 1)
-		if _fab == 23 or _fab == 24:                 # 23, 24: the Rocket laid out from its four pieces by the catalogue (docs/tech-spec-m5.md step 3); 24 built
+		if _fab == 23 or _fab == 24 or _fab == 27:   # 27: built as 24, and at tick 800 its tank is emptied and FUEL pressed: the hose (look from 820)                 # 23, 24: the Rocket laid out from its four pieces by the catalogue (docs/tech-spec-m5.md step 3); 24 built
 			free_screen.call("lay_out", &"rocket")
 		if _fab == 8:
 			free_screen.call("toggle")
 			free_screen.call("tap", &"deltab")
 			free_screen.call("flip")
 			free_screen.set("_hover", Vector2i(9, 10))
-		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24 or _fab == 26:
+		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24 or _fab == 26 or _fab == 27:
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
@@ -374,6 +374,9 @@ func _physics_process(_d: float) -> bool:
 	if _assemble >= 0 and _tick == _assemble + 60 and _dig.y != -99999:
 		for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 			game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+	if _fab == 27 and _tick == 800:
+		(game.get("ship") as Ship).fuel = 0.0
+		_surf.get_node("Drones").call("begin_fuel")
 	if _build and _tick == 60:
 		var store: PartStore = game.get("ship_parts")
 		for i in 9:
@@ -383,6 +386,11 @@ func _physics_process(_d: float) -> bool:
 		built.fit(1, Item.make(&"engine", Rarity.UNCOMMON))
 		built.fit(3, Item.make(&"tank", Rarity.COMMON))
 		built.fit(4, Item.make(&"gyro", Rarity.RARE))
+		for a2 in OS.get_cmdline_user_args():       # --fuel=N with --build: the tank N% full and nine ice in the ship's store, the drones awake: the FUEL gauge and button
+			if a2.begins_with("--fuel="):
+				built.fuel = built.hull.fuel * float(a2.get_slice("=", 1)) / 100.0
+				(game.get("stored") as Dictionary)[&"ice"] = 9
+				_surf.get_node("Drones").call("_wake", false)
 		var con := _surf.get_node("Constructor")
 		con.set("read_only", _dig.y != -99999)       # --dig=1,1 with --build: as the ship's card, away from the ship
 		con.call("toggle")

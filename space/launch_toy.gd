@@ -86,11 +86,15 @@ func _enter_tree() -> void:
 	panel.set(&"override_path", OVERRIDE_PATH)
 	panel.set(&"restart_only", true)
 	def = ShipStats.from(Game.ship, Game.component_defs, DEF).def if Game.fly_built else DEF
+	if Game.fly_built:                           # the built ship's fuel is real (tech spec M5 section 7): nothing fills it on the ground here
+		def.refuel_s = INF
 	(get_node(^"PlanetView") as PlanetView).def = def
 	(get_node(^"Ship") as FlightShip).def = def
 
 
 func _exit_tree() -> void:
+	if Game.fly_built and _ship != null and _ship.state != null:     # what is left in the tank goes back with the ship
+		Game.ship.fuel = clampf(_ship.state.fuel, 0.0, Game.ship.hull.fuel)
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
 
 
@@ -98,6 +102,8 @@ func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
 	_input_source.def = def
+	if Game.fly_built:                           # it starts with what is in its tank, not a full one
+		_ship.state.fuel = clampf(Game.ship.fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
 	_line.ship = _ship
 	_line.def = def
@@ -277,6 +283,8 @@ func _needs_tow() -> bool:
 func _tow_home() -> void:
 	_ship.to_pad()
 	_ship.input.throttle = 0.0
+	if Game.fly_built:                           # the built ship is towed home as it is: empty
+		_ship.state.fuel = 0.0
 
 
 ## The one line the player needs right now, most urgent first; empty most of the time.
@@ -284,7 +292,9 @@ func _message_text() -> String:
 	var s := _ship.state
 	if _needs_tow():
 		return "OUT OF FUEL"
-	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max else ""
+	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max and is_finite(def.refuel_s) else ""
+	if Game.fly_built and s.landed and s.fuel <= 0.0:
+		refuelling = "THE TANK IS EMPTY: GO BACK AND FUEL IT WITH ICE"
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
 		return landing if refuelling == "" else landing + "  -  " + refuelling
