@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Joey's ships (whole hulls from his own art)
 
-Nov 21, 2026 · **Agreed by Joey 2026-11-21** ("yes lets do it": the six assumptions of section 8 as written). Written at the end of the ship design conversation, from his choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. **Steps 1 to 5 of section 7 are built; Joey has flown the six ("they work great").**
+Nov 21, 2026 · **Agreed by Joey 2026-11-21** ("yes lets do it": the six assumptions of section 8 as written). Written at the end of the ship design conversation, from his choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. **Steps 6 and 7 (the burying and its playtest) are moved into milestone 5 on Joey's word, 2026-11-22: see section 6.** **Steps 1 to 5 of section 7 are built; Joey has flown the six ("they work great").**
 
 ## 1. What was decided
 
@@ -87,6 +87,8 @@ A **SHIPS** page in the fabricator's screen (a button beside the mode button). O
 The Heavy and the Needle are in the list and stay grey on this planet. What has been found is already in the save (the sites' states); nothing new is saved.
 
 ## 6. Burying them: the reset
+
+**Not now: with the biomes, in milestone 5 (Joey, 2026-11-22, 09:44 and 09:50).** His words: "Im wondering if we should wait to bury the extra ships until we have the biomes done. The ships currently on the planet are a pretty good starting distribution for the main zone and two adjacent. But to make the work more explorable, should we define zones then burry more ships?" The assistant's view, which he agreed ("I agree"): three of the four would lie beyond the drones' reach and could not be fetched until milestone 5; the biomes move every site and reset the saves again; and with zones defined each can hold its own ship as the reward for reaching it. **So nothing below is built. Milestone 5's spec decides which ship lies in which zone** (and whether the Heavy and the Needle still wait for other planets); what follows is the plan as it stood, for that spec to start from. Until then the six are had from Give parts, and neither the lift of step 5 nor the catalogue's FOUND can be played with one of them.
 
 `Sites` changes, so **every save is reset. Joey is told before this step and it waits for his word.**
 
