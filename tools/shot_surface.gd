@@ -279,6 +279,8 @@ func _physics_process(_d: float) -> bool:
 			screen.call("toggle")
 		if _fab == 1:
 			screen.call("tap", &"cargo")
+		if _fins == 1:
+			screen.call("tap", &"delta.0")               # the fin that is on the blueprint is chosen: REMOVE is up, in SNAP
 	if _fab == 3 and _tick == 440:                   # the build takes about five and a half seconds
 		_surf.get_node("Fabricator").call("toggle")
 	if _fab == 4 and _tick == 440:

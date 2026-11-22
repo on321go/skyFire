@@ -434,7 +434,9 @@ func _refresh() -> void:
 	_flip.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
 	var held := _hand if _hand != &"" else _sel
 	_flip_v.visible = _flip.visible and _library.has(held) and ShipPlan.can_upend(_library[held])
-	_remove.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
+	# REMOVE in SNAP as well, for the chosen part on the blueprint (Joey, 2026-11-21: he snapped
+	# his one fin onto the Anvil, wanted it off again, "and the remove button wasn't there")
+	_remove.visible = not built and ((free and _hand != &"") or Game.plan.find(_sel) != null)
 	_layout()
 	_panel.queue_redraw()
 
@@ -484,7 +486,8 @@ func _layout() -> void:
 	_mode.position = Vector2(_back.position.x - 3.0 - _mode.size.x, _top())
 	_flip.position = Vector2(_mode.position.x - 3.0 - _flip.size.x, _top())
 	_flip_v.position = Vector2(_flip.position.x - 3.0 - _flip_v.size.x, _top())
-	_remove.position = Vector2((_flip_v.position.x if _flip_v.visible else _flip.position.x) - 3.0 - _remove.size.x, _top())
+	var beside := _flip_v if _flip_v.visible else (_flip if _flip.visible else _mode)     # in SNAP there is no FLIP: it sits beside the mode button
+	_remove.position = Vector2(beside.position.x - 3.0 - _remove.size.x, _top())
 	for b: Button in [_repair, _build, _apart]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
 
@@ -664,6 +667,8 @@ func _next_words() -> String:
 		return "TAP A SQUARE OF THE GRID TO PUT IT DOWN"
 	if free and Game.plan.find(_sel) != null and fab.state(_sel) == FabricatorState.REPAIRED:
 		return "TAP AN EMPTY SQUARE TO MOVE IT, OR IT AGAIN TO REMOVE IT"
+	if not free and Game.plan.find(_sel) != null and fab.state(_sel) == FabricatorState.REPAIRED:
+		return "%s: PRESS REMOVE TO TAKE IT OFF THE BLUEPRINT" % _title(_sel)
 	for p in Game.plan.parts:
 		if fab.state(p.id) != FabricatorState.REPAIRED:
 			return "REPAIR THE PARTS ON THE BLUEPRINT"

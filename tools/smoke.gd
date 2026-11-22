@@ -403,6 +403,14 @@ func _start_assembly() -> void:
 	if fab.state(&"base") != FabricatorState.REPAIRED:
 		printerr("smoke: the base, which costs nothing, was not ready as soon as it was placed")
 		_bad += 1
+	# SNAP: the part just put down is chosen, REMOVE is up for it, takes it off, and it goes back on
+	var remove := screen.get("_remove") as Button
+	var remove_up := remove.visible and not bool(screen.get("free"))
+	remove.pressed.emit()
+	var off := (_game.get("plan") as ShipPlan).find(&"base") == null
+	if not remove_up or not off or remove.visible or not bool(screen.call("place", &"base")) or fab.state(&"base") != FabricatorState.REPAIRED:
+		printerr("smoke: in SNAP a chosen part could not be taken off with REMOVE and put back (up %s, off %s)" % [remove_up, off])
+		_bad += 1
 	for id: StringName in LIFT_ORDER:
 		screen.call("tap", id)
 		if fab.state(id) != FabricatorState.PLACED or bool(screen.call("build")) or not bool(screen.call("repair", id)):
