@@ -74,6 +74,16 @@ const SCOOP_SHOWN_S := 1.6
 ## it is for the autopilot's flight alone.
 var destination: int = -1
 var _tap_frame := -1
+## The autopilot is flying to the destination (HopPilot; tech spec M5 section 6). Any push
+## of the player's takes the ship back. While it flies, the dotted line is drawn (Joey,
+## 2026-11-22: "On an autopilot flight it would be cool").
+var autopilot := false
+var auto_phase: int = HopPilot.Phase.LANDED
+var _auto := Button.new()
+var _refused := ""                 # why the autopilot would not start, shown for REFUSED_SHOWN_S
+var _refused_s := 99.0
+const REFUSED_SHOWN_S := 3.0
+const AUTO_SPARE := 0.03           # share of a tank the autopilot wants left when it lands
 var zone_first: float = 0.0        # where zone 0 begins along the strip: the pad is at its middle
 var clouds: FuelClouds             # the fuel clouds of this world (tech spec M5 section 7)
 var _scooped_s := 99.0             # seconds since a cloud was scooped
@@ -142,6 +152,12 @@ func _ready() -> void:
 	_message.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
 	_message.add_theme_constant_override(&"outline_size", 4)
 	$DebugLayer.add_child(_message)
+	_auto.focus_mode = Control.FOCUS_NONE
+	SceneSwitch.dress(_auto)
+	_auto.pressed.connect(toggle_autopilot)
+	_auto.resized.connect(_place_info)
+	$DebugLayer.add_child(_auto)
+	_input_source.taken_back.connect(func() -> void: stop_autopilot())
 	_tow.text = "TOW HOME  (H)"
 	_tow.focus_mode = Control.FOCUS_NONE
 	SceneSwitch.dress(_tow)
@@ -203,6 +219,9 @@ func _process(delta: float) -> void:
 	_hud.set(&"status", _status_text())
 	_message.text = _message_text()
 	_tow.visible = _needs_tow()
+	_refused_s += delta
+	_auto.visible = destination >= 0 and not _needs_tow() and (autopilot or not (_ship.state.landed and zone_now() == destination))
+	_auto.text = "AUTOPILOT ON\nTOUCH A STICK TO FLY" if autopilot else "AUTOPILOT\nTO %s" % (Zones.title(destination) if destination >= 0 else "")
 	_view.destination = destination
 	_view.lands_x = _line.lands_x() if destination >= 0 else INF
 	var course := course_text()
@@ -219,6 +238,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if key.physical_keycode >= KEY_0 and key.physical_keycode <= KEY_0 + Zones.COUNT:      # 1 to 6: a destination; 0: none
 		set_destination(key.physical_keycode - KEY_1)
+		return
+	if key.physical_keycode == KEY_P:                # P: the autopilot on and off
+		toggle_autopilot()
 		return
 	if not OS.is_debug_build():
 		return
@@ -338,6 +360,55 @@ func _on_touched(impact: int, speed: float) -> void:
 ## Chooses the zone to fly to; the same zone again, or -1, chooses none.
 func set_destination(zone: int) -> void:
 	destination = -1 if zone == destination or zone < 0 or zone >= Zones.COUNT else zone
+	stop_autopilot()
+
+
+## Where the autopilot flies to: the middle of the destination, along the strip.
+func target_x() -> float:
+	return Zones.middle(def.ring_px, zone_first, destination)
+
+
+## AUTOPILOT: the ship flies itself to the destination and lands (HopPilot). First the hop
+## is flown in its head from where the ship is now, with the fuel it has: if that does not
+## end with a soft landing in the destination, it is not started and the screen says why
+## (clouds scooped on the way are not counted, so it errs on the safe side). False then.
+func start_autopilot() -> bool:
+	if destination < 0 or autopilot or _needs_tow():
+		return false
+	var tried := HopPilot.rehearse(def, _ship.state, target_x())
+	var spare := float(tried["fuel"]) < AUTO_SPARE * def.fuel_max        # it would land on its last drops: not started
+	if not tried["ok"] or spare or Zones.of(def.ring_px, zone_first, float(tried["x"])) != destination:
+		_refused = "NOT ENOUGH FUEL FOR %s" % Zones.title(destination) if tried["dry"] or spare or _ship.state.fuel <= 0.0 else "THE AUTOPILOT CANNOT FLY THIS TO %s" % Zones.title(destination)
+		_refused_s = 0.0
+		return false
+	autopilot = true
+	_line.shown = true
+	_input_source.autopilot = _fly_auto
+	return true
+
+
+## Hands the ship back to the player (who takes it back by any push of a stick).
+func stop_autopilot() -> void:
+	if not autopilot:
+		return
+	autopilot = false
+	auto_phase = HopPilot.Phase.LANDED
+	_line.shown = false
+	_input_source.autopilot = Callable()
+
+
+func toggle_autopilot() -> void:
+	if autopilot:
+		stop_autopilot()
+		_ship.input.throttle = 0.0               # switched off by its button: engines off, as letting go of everything
+	else:
+		start_autopilot()
+
+
+func _fly_auto(inp: FlightInput) -> void:
+	auto_phase = HopPilot.control(def, _ship.state, target_x(), inp)
+	if auto_phase == HopPilot.Phase.LANDED:      # down in the destination: its work is done
+		stop_autopilot.call_deferred()
 
 
 ## The zone the ship is over.
@@ -396,6 +467,8 @@ func _message_text() -> String:
 	var s := _ship.state
 	if _needs_tow():
 		return "OUT OF FUEL"
+	if _refused_s < REFUSED_SHOWN_S:
+		return _refused
 	if _scooped_s < SCOOP_SHOWN_S:
 		return "FUEL CLOUD  +%d%%" % roundi(def.cloud_fuel * 100.0)
 	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max and is_finite(def.refuel_s) else ""
@@ -407,7 +480,7 @@ func _message_text() -> String:
 	if s.landed:
 		return refuelling
 	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
-	if def.assist_landing and FlightModel.altitude(def, s) < def.assist_height and s.vel.dot(s.pos) < 0.0 \
+	if def.assist_landing and not autopilot and FlightModel.altitude(def, s) < def.assist_height and s.vel.dot(s.pos) < 0.0 \
 			and s.vel.length() > def.safe_speed and Time.get_ticks_msec() % 600 < 400:
 		return "TOO FAST"
 	return ""
@@ -420,6 +493,9 @@ func _place_info() -> void:
 	var view := get_viewport().get_visible_rect().size
 	_message.position = Vector2(0.0, view.y * MESSAGE_Y)
 	_message.size = Vector2(view.x, 0.0)
+	_auto.custom_minimum_size = Hub.BUTTON_MM * Game.px_per_mm
+	_auto.size = Vector2.ZERO
+	_auto.position = Vector2((view.x - _auto.size.x) * 0.5, view.y - _auto.size.y - 4.0)      # bottom middle, between the thumbs
 	_tow.size = Vector2.ZERO                     # no bigger than its words
 	_tow.position = Vector2((view.x - _tow.size.x) * 0.5, view.y * MESSAGE_Y + MESSAGE_FONT + 10.0)
 

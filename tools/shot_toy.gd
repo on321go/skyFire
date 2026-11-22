@@ -20,6 +20,7 @@ var _vel := Vector2(60.0, -90.0)
 var _coast := false
 var _map := false
 var _dest := -1
+var _auto := false                 # --auto (with --dest=N): AUTOPILOT pressed at tick 4, and nothing else touches the ship
 var _cloud := -1                   # --cloud=N: the ship begins 360 px left of fuel cloud N and a little under it, with half a tank, coasting toward it at 80 px/s (it is scooped at about tick 100)
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -31,6 +32,8 @@ func _initialize() -> void:
 			_coast = true
 		if a.begins_with("--dest="):                 # --dest=N: zone N chosen as the destination at tick 3
 			_dest = a.get_slice("=", 1).to_int()
+		if a == "--auto":
+			_auto = true
 		if a == "--map":
 			_map = true
 		if a == "--fall":
@@ -62,6 +65,17 @@ func _initialize() -> void:
 	RenderingServer.frame_post_draw.connect(_snap)
 func _physics_process(_d: float) -> bool:
 	_tick += 1
+	if _auto:                                        # the autopilot flies, through the input source as in play
+		if _dest >= 0 and _tick == 3:
+			_toy.call("set_destination", _dest)
+		if _tick == 4:
+			_toy.call("start_autopilot")
+		if _map:
+			_toy.get_node("Camera").set("planet_view", true)
+		if _shots.has(_tick):
+			_want = _tick
+			_shots.erase(_tick)
+		return false
 	(_toy.get("_input_source") as Node).set("enabled", false)
 	var inp: FlightInput = _toy.get_node("Ship").get("input")
 	if _start > 0.0 and _tick == 2:
