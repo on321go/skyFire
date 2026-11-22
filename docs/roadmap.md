@@ -11,7 +11,7 @@ it, what exists, and what is still only a design. Update it when a milestone clo
 
 ## Where we are
 
-Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is still open: the iPad, which Joey will run after the flight milestone. Milestone 2 is closed (2026-11-17): the kids "loved flying" and "really like landing and taking off"; what was carried forward is listed with its exit checks in `../HANDOFF.md`. Milestone 3 is being built to `tech-spec-m3.md` (agreed 2026-11-18).
+**Milestone 4 is built and its fun gate passed on Joey's word (2026-11-21: the kids "loved the searching for parts and building ships, the drones and all"; "I think so, we could test more but Id rather have more to test"). Milestone 5 has no spec yet.** Milestone 1 is fully built and its fun gate is passed (2026-11-14). One check is still open: the iPad, which Joey will run after the flight milestone. Milestone 2 is closed (2026-11-17): the kids "loved flying" and "really like landing and taking off"; what was carried forward is listed with its exit checks in `../HANDOFF.md`. Milestone 3 is being built to `tech-spec-m3.md` (agreed 2026-11-18).
 
 | Milestone 1 exit check | State |
 | --- | --- |
@@ -74,6 +74,8 @@ The bible says the game is complete and shippable after milestone 6 plus onboard
 | How a biome is defined and shown underground, where the skyline cannot be seen (Joey, 2026-11-19; first thoughts in HANDOFF) | 5, but 4's placed loot should allow for it |
 | Telling biomes apart on the surface (Joey, 2026-11-21): some of the top soil drawn like the backgrounds, and a good deal of it not destructible, so that large parts keep the biome's look (mountains, for the one there is now). To settle with it: undiggable ground must leave a way to everything buried and a clear shaft for the drones | 5, with the biomes |
 | More than one ship without taking one apart (Joey, 2026-11-21): "After building the Anvil we should be able to fly off the fabricator, land someplace else and build another ship." Until then one ship stands on the pad at a time. With it: each ship keeping its fitted modules, and the store of completed blueprints | 5, with hops and the ship as base |
+| A catalogue of every ship's blueprint in the fabricator (Joey, 2026-11-21): the ones not yet found shown grey, to give players something to explore for; a found one is laid out in one press (his "store of completed blueprints"). Or an info page. Needs more whole ships in the ground than the Anvil and the pod | 5, or with the next batch of ships |
+| Eight more ships drawn by Joey (2026-11-21), `reference/ship-concepts-joey-2026-11-21.png` and the note beside it | When ships are next added |
 | A mini map that shows beacons (left where the drones lift something) and other places to come back to with a better laser (Joey, 2026-11-19) | 5, with the map |
 | More module kinds: shields, weapons, warp or FTL for travel between planets (Joey, 2026-11-19); named in milestone 4, generated when there is damage, an enemy and a second planet | 6 and 8 |
 | "Hundreds of parts so the user can construct a large variety of ships"; four buried sites in every biome of about 250 tiles (Joey, 2026-11-19) | 4D starts it with fixed hardpoints; free building is the ship design session and 8 |
