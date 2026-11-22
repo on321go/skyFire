@@ -19,6 +19,8 @@ class_name HullBuilder
 ##       leg       {x, y, len}  landing leg hanging down from (x, y), `len` cells long (default 0.65)
 ##       window    {poly}       glass of any shape (cockpits)
 ##       port      {x, y, s}    porthole centred at (x, y), s px across (default 14)
+##       plate     {poly}       a raised plate of any shape: its edge, one thin line (a
+##                                hatch cover, a panel set into the hull)
 ##       grille    {x, y, w, h} a vent of upright bars filling the box whose top-left is
 ##                                (x, y), w by h cells (an engine pod's intake)
 ##       cannon    {x, y, r, deg}  weapon: a dome of radius r half-sunk in the hull edge at
@@ -217,6 +219,10 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 				_engine(img, Vector2i(_at(f, off)), line, dim, bg, float(f.get("s", 1.0)))
 			"leg":
 				_leg(img, Vector2i(_at(f, off)), line, int(float(f.get("len", 0.65)) * CELL))
+			"plate":
+				var edge := _to_px(_poly(f["poly"]), off)
+				for i in edge.size():
+					_line(img, Vector2i(edge[i]), Vector2i(edge[(i + 1) % edge.size()]), soft, 1)
 			"grille":
 				var g0 := Vector2i(_at(f, off))
 				var gs := Vector2i((Vector2(f["w"], f["h"]) * CELL).round())

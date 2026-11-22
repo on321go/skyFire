@@ -21,6 +21,7 @@ class_name ShipTraces
 ##             its top point on the middle down to its bottom (it is closed across)
 ##   "sides":  sections of the left side, whole outlines; each is mirrored for the right
 ##   "windows": as "middle";  "ports": [x, y, size] on the middle or the left (mirrored)
+##   "plates": as "middle": a raised plate's edge, one thin line
 ##   "grilles": [x, y, w, h] on the left, px (mirrored): a vent of upright bars
 ##   "guns": [x, y] on the left;  "bells": [x, y, size] on the middle or the left}
 
@@ -58,6 +59,17 @@ const TRACES: Dictionary[StringName, Dictionary] = {
 		"grilles": [[59.0, 158.0, 6.0, 14.0], [8.0, 150.0, 10.0, 12.0]],
 		"guns": [[33.7, 56.0]],
 		"bells": [[12.5, 203.0, 0.8]]},
+	&"rocket": {"mid": 77.0, "at": Vector2(3.0, 0.0), "rows": 10, "seed": 3,
+		"middle": [
+			[Vector2(77, 0), Vector2(71, 1), Vector2(47, 75), Vector2(45, 91), Vector2(77, 91)],
+			[Vector2(77, 89), Vector2(46, 89), Vector2(48, 95), Vector2(39, 125), Vector2(39, 131), Vector2(77, 131)],
+			[Vector2(77, 128), Vector2(32, 128), Vector2(12, 208), Vector2(0, 273), Vector2(30, 288), Vector2(77, 290)]],
+		"windows": [[Vector2(77, 42), Vector2(71, 56), Vector2(77, 56)], [Vector2(77, 62), Vector2(66, 62), Vector2(59, 81), Vector2(77, 81)]],
+		"plates": [[Vector2(77, 175), Vector2(58, 175), Vector2(55, 179), Vector2(55, 250), Vector2(60, 268), Vector2(77, 270)]],
+		"ports": [[34.0, 192.0, 9], [34.0, 206.0, 9], [34.0, 221.0, 9], [34.0, 236.0, 9], [67.0, 197.0, 12]],
+		"grilles": [[51.0, 140.0, 9.0, 16.0], [61.0, 252.0, 16.0, 11.0]],
+		"guns": [[54.5, 52.0]],
+		"bells": [[50.0, 289.0, 0.9], [77.0, 290.0, 0.9]]},
 }
 const GUN_R := 0.28               # a cannon's dome, cells: the Dart's, on every ship
 const GUN_DEG := 60.0             # its barrel, degrees up from level, pointing away from the middle
@@ -89,6 +101,8 @@ static func spec(id: StringName) -> Dictionary:
 			features.append({"type": "bell", "x": p.x, "y": p.y, "s": float(b[2])})
 	for half: Array in t.get("windows", []):
 		features.append({"type": "window", "poly": _flat(_closed(half, mid), mid, at, false)})
+	for half: Array in t.get("plates", []):
+		features.append({"type": "plate", "poly": _flat(_closed(half, mid), mid, at, false)})
 	for o: Array in t.get("ports", []):
 		for right: bool in ([false] if is_equal_approx(float(o[0]), mid) else [false, true]):
 			var p := _cell(Vector2(o[0], o[1]), mid, at, right)

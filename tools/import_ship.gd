@@ -66,7 +66,7 @@ const SHIPS: Dictionary[String, Dictionary] = {
 ## (art/ship_traces.gd), not his picture brought in: each on Joey's word, one at a time
 ## (2026-11-22: "I will definitely want to change to your version"). For these `box` is
 ## only what the stills show beside it, and `guns`, `foot` and `nozzles` are for --bare.
-const TRACED: Array[String] = ["interceptor", "hauler"]
+const TRACED: Array[String] = ["interceptor", "hauler", "prong"]
 const DATA := "res://art/whole_ships.gd"          # written by this tool: each ship's spec (ShipSpecs.whole_ships)
 const FOOT_PX := 24                               # how far a ship's picture hangs below its cells: its engines stand where a hull's bells do (FlightShip.BELL_PX)
 const FLAME_PX := 22                              # a flame starts this far under the point its bell hangs from (FlightShip)
