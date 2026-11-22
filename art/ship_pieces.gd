@@ -17,6 +17,12 @@ const CUTS: Dictionary[StringName, Array] = {
 		{"id": &"rocket_body", "name": "ROCKET BODY", "rows": [4, 8]},
 		{"id": &"rocket_engines", "name": "ROCKET ENGINES", "rows": [8, 9]},
 	],
+	&"needle": [
+		{"id": &"needle_nose", "name": "NEEDLE NOSE", "rows": [0, 3]},
+		{"id": &"needle_neck", "name": "NEEDLE NECK", "rows": [3, 5]},
+		{"id": &"needle_body", "name": "NEEDLE BODY", "rows": [5, 10]},
+		{"id": &"needle_engines", "name": "NEEDLE ENGINES", "rows": [10, 11]},
+	],
 }
 const EDGE := 3.0 / HullBuilder.CELL      # a fitting moved off a cut keeps this far from it
 const SLIVER := 4.0 / HullBuilder.CELL    # a cut-off scrap of glass or plate thinner than this is dropped

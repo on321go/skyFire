@@ -129,7 +129,9 @@ everything to go ok. I think we need to go over parts and ship construction a li
   - **The Rocket:** NOSE CONE 3 x 3 cells (rows 0 to 2, with both guns and both windows), WAIST 3 x 1, BODY 5 x 4, ENGINES 5 x 1 with the three bells.
   - **`tools/ship_pieces.gd -- --ship=rocket`** writes **`debug_out/ship_pieces_rocket.png`**: the whole Rocket with the astronaut, the four pieces apart in their boxes of cells, the four put together.
   - **Seen in the still, the assistant's reading:** put together it reads as the Rocket; each join shows as a doubled thick line (two outlines meeting), as kit parts do; the nose is cut 6 px below his own seam, so it keeps the lip of the waist; the big plate is cut in two by the body and engines join, and the lower grille sits hard against the top edge of the engines piece; each piece's panel lattice is its own, so the small scattered marks differ from the whole ship's.
-  - **Not done:** numbers for the pieces, solid tiles, rows with bells, anything on the blueprint (all step 3); the Needle and the Heavy (each on his word).
+  - **His verdict on the Rocket's cut (12:49): "This looks great. Lets continue."** The cut stands as drawn.
+  - **The Needle is cut the same way, as a still (13:00); his verdict is awaited:** `debug_out/ship_pieces_needle.png`. NOSE 2 x 3 cells (rows 0 to 2, both guns, the slit window), NECK 4 x 2 (rows 3 and 4, with the upper pair of side fins), BODY 6 x 5 (rows 5 to 9, the lower fins, the window, the ports), ENGINES 6 x 1 with the two bells and the tail between them. The cuts are at 96, 160 and 320 px: 160 is the shoulder in his outline and clear of both pairs of fins; his own seams are at 111 and 183, so the neck keeps 15 px of the nose's foot and the body 22 px of the neck's. The long plate down the spine is cut in three. Put together it reads as the Needle.
+  - **Not done:** numbers for the pieces, solid tiles, rows with bells, anything on the blueprint (all step 3); the Heavy (on his word).
   - `tools/check.sh` passes on the Linux build; not run on the Mac.
 - **Still his to report:** `tools/check.sh` on the Mac; which landing-assist setting he prefers.
 
