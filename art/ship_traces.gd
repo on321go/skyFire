@@ -70,6 +70,21 @@ const TRACES: Dictionary[StringName, Dictionary] = {
 		"grilles": [[51.0, 140.0, 9.0, 16.0], [61.0, 252.0, 16.0, 11.0]],
 		"guns": [[54.5, 52.0]],
 		"bells": [[50.0, 289.0, 0.9], [77.0, 290.0, 0.9]]},
+	&"needle": {"mid": 86.0, "at": Vector2(10.0, 0.0), "rows": 12, "seed": 9,
+		"middle": [
+			[Vector2(86, 0), Vector2(78, 1), Vector2(67, 52), Vector2(65, 54), Vector2(56, 112), Vector2(86, 112)],
+			[Vector2(86, 110), Vector2(55, 110), Vector2(51, 141), Vector2(48, 156), Vector2(41, 160), Vector2(38, 184), Vector2(86, 184)],
+			[Vector2(86, 182), Vector2(37, 182), Vector2(33, 213), Vector2(16, 292), Vector2(0, 317), Vector2(0, 342), Vector2(38, 342), Vector2(42, 347), Vector2(86, 347)],
+			[Vector2(86, 345), Vector2(79, 345), Vector2(81, 368), Vector2(86, 370)]],
+		"sides": [
+			[Vector2(49, 116), Vector2(57, 112), Vector2(54, 142), Vector2(50, 141), Vector2(46, 133)],
+			[Vector2(32, 187), Vector2(39, 183), Vector2(36, 214), Vector2(33, 213), Vector2(29, 206)]],
+		"windows": [[Vector2(86, 39), Vector2(83, 40), Vector2(83, 57), Vector2(86, 58)], [Vector2(86, 200), Vector2(76, 200), Vector2(70, 219), Vector2(86, 219)]],
+		"plates": [[Vector2(86, 76), Vector2(83, 76), Vector2(82, 79), Vector2(82, 194), Vector2(86, 194)], [Vector2(86, 226), Vector2(72, 226), Vector2(72, 306), Vector2(86, 306)]],
+		"ports": [[86.0, 240.0, 12], [86.0, 285.0, 12], [44.0, 254.0, 11], [44.0, 272.0, 11], [44.0, 290.0, 11], [59.0, 201.0, 9]],
+		"grilles": [[66.0, 311.0, 20.0, 12.0]],
+		"guns": [[66.0, 54.0]],
+		"bells": [[64.5, 347.0, 1.0]]},
 }
 const GUN_R := 0.28               # a cannon's dome, cells: the Dart's, on every ship
 const GUN_DEG := 60.0             # its barrel, degrees up from level, pointing away from the middle
