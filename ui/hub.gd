@@ -393,10 +393,10 @@ func _draw_panel() -> void:
 	_panel.draw_string(font, Vector2(grid.x, top + 7.0), "PACK  %d / %d" % [p.pack.items.size(), p.pack.slots], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	var x := grid.x
 	for kind in Pack.RESOURCES:                  # what is carried, and what the ship holds
-		_panel.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, top + 13.0))
-		var text := "%d  (SHIP %d)" % [p.pack.resource(kind), Game.stored.get(kind, 0)]
-		_panel.draw_string(font, Vector2(x + 8.0, top + 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
-		x += 16.0 + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
+		_panel.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, top + 11.0))
+		var text := "%s %d  (SHIP %d)" % [String(kind).to_upper(), p.pack.resource(kind), Game.stored.get(kind, 0)]      # by name as well: which is which
+		_panel.draw_string(font, Vector2(x + 12.0, top + 19.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		x += 20.0 + font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
 	for i in maxi(p.pack.slots, p.pack.items.size()):
 		var r := _cell_rect(i)
 		var frame_r := Rect2(r.position, Vector2(ItemIconBuilder.SIZE + 2.0, ItemIconBuilder.SIZE + 2.0))

@@ -274,5 +274,5 @@ func _draw() -> void:
 		var at: Vector2 = f["at"]
 		at = Vector2(at.x + roundf((centre.x - at.x) / ring) * ring, at.y - FLOAT_RISE_PX * k).round()
 		var fade := Color(1.0, 1.0, 1.0, 1.0 - k * k)
-		draw_texture(ArtProvider.resource_icon(f["kind"]), at + Vector2(-10.0, -7.0), fade)
-		draw_string(font, at + Vector2(-2.0, 0.0), "+%d" % int(f["count"]), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Color(Game.t.color_astronaut, 1.0 - k * k))
+		draw_texture(ArtProvider.resource_icon(f["kind"]), at + Vector2(-14.0, -9.0), fade)
+		draw_string(font, at + Vector2(-2.0, 0.0), "+%d %s" % [int(f["count"]), String(f["kind"]).to_upper()], HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Color(Game.t.color_astronaut, 1.0 - k * k))     # named, every time: "+1 ORE"

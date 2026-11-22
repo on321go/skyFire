@@ -25,6 +25,7 @@ var _hold_pickups := 0
 var _busy_first := -1.0          # what Drones.busy_seconds said when the fin was first in the beam, and at the last look
 var _busy_last := -1.0
 var _busy_said := ""
+var _resource_mix_up := false
 var _fetch := false              # the last thing: a site's part is fetched with a ship standing
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
@@ -56,6 +57,28 @@ func _physics_process(_delta: float) -> bool:
 	if _tick == 31 or _tick == 32:           # a pickup: an ore tile over the astronaut's head, then broken
 		var over := WorldCoords.px_to_cell(_a.position) + Vector2i(0, -3)
 		_game.call("set_tile", over, WorldGen.Tile.ORE if _tick == 31 else WorldGen.Tile.AIR, -1 if _tick == 31 else 0)
+	if _tick == 36:                          # each resource tile, broken, throws out its own resource, and taken it is counted as itself
+		var pickups := _surf.get_node("Pickups")
+		var pack := _a.get("pack") as Pack
+		var over := WorldCoords.px_to_cell(_a.position) + Vector2i(0, -3)
+		var wrong := PackedStringArray()
+		for pair: Array in [[WorldGen.Tile.ORE, &"ore"], [WorldGen.Tile.ICE, &"ice"], [WorldGen.Tile.CRYSTAL, &"crystal"]]:
+			_game.call("set_tile", over, pair[0], -1)
+			var before := (pickups.get("list") as Array).size()
+			_game.call("set_tile", over, WorldGen.Tile.AIR, 0)
+			var thrown: Array = pickups.get("list")
+			var drop: Pickup = thrown[thrown.size() - 1] if thrown.size() == before + 1 else null
+			var held := pack.resource(pair[1])
+			if drop == null or drop.resource != pair[1] or drop.count != 1:
+				wrong.append("%s tile threw out %s" % [pair[1], "nothing" if drop == null else String(drop.resource)])
+				continue
+			pickups.call("_take", drop, _a)
+			thrown.erase(drop)
+			if pack.resource(pair[1]) != held + 1:
+				wrong.append("%s taken did not add one %s" % [pair[1], pair[1]])
+		print("smoke: an ore, an ice and a crystal tile each threw out its own resource and each was counted as itself: %s" % ("yes" if wrong.is_empty() else ", ".join(wrong)))
+		if not wrong.is_empty():
+			_resource_mix_up = true
 	if _tick == 33:                          # a buried component: break the green showpiece's tile, a pickup must appear
 		var gen := _game.get("loot") as LootGen
 		for cell: Vector2i in gen.showpieces:
@@ -105,6 +128,9 @@ func _physics_process(_delta: float) -> bool:
 			printerr("smoke: equipping a jetpack did not change the astronaut's numbers")
 			bad += 1
 		var ore := (_a.get("pack") as Pack).resource(&"ore") + int((_game.get("stored") as Dictionary).get(&"ore", 0))    # it is unloaded if the ship is near
+		if _resource_mix_up:
+			printerr("smoke: a broken tile did not come into the pack as its own resource")
+			bad += 1
 		print("smoke: %d ore in the pack or the ship" % ore)
 		if ore < 1:
 			printerr("smoke: the ore dropped over the astronaut was not picked up")

@@ -198,30 +198,35 @@ const RESOURCES: Dictionary[StringName, PackedStringArray] = {
 # The same four as they lie on the ground: bigger, and outlined in the bright colour so
 # they stand out from the dim debris a broken tile throws (the playtest of 2026-11-19: the
 # kids took them for drilling rubbish and did not know they could be picked up).
+# Redrawn 2026-11-21 after the next playtest: the ore was a round bright-blue ball and the
+# ice a hollow white oval, and the kids took each for the other ("the number of ore only
+# went up after grabbing what looked like ice crystals"). Now the ore is a dark rock and
+# the ice the blue shard, and **the pack's line on the HUD, the hub and the "+1" all use
+# these same pictures** (ArtProvider.resource_icon), so what is picked up is what is counted.
 const RESOURCE_PICKUP_SIZE := 10
 const RESOURCE_PICKUPS: Dictionary[StringName, PackedStringArray] = {
-	&"ore": [        # a chunky nugget
-		"...oooo...",
-		"..o####oo.",
-		".o##o####o",
-		"o###oo###o",
-		"o########o",
-		"o##o#####o",
-		".o#oo###o.",
-		"..o####o..",
-		"...oooo...",
+	&"ore": [        # a dark lump of rock with a few specks of ore in it: what its tile looks like, not a shiny ball
+		"..oooo....",
+		".o....oo..",
+		"o..#....o.",
+		"o.....#..o",
+		"o.#......o",
+		".o....#.o.",
+		".o.#....o.",
+		"..oo...o..",
+		"....ooo...",
 		"..........",
 	],
-	&"ice": [        # a tall hollow shard
+	&"ice": [        # a solid blue shard with a white streak: ice is the blue one
 		"....oo....",
-		"...o..o...",
-		"..o.#..o..",
-		"..o.#..o..",
-		".o..#...o.",
-		".o.#....o.",
-		".o.#....o.",
-		"..o....o..",
-		"...o..o...",
+		"...o##o...",
+		"..o#o##o..",
+		"..o#o##o..",
+		".o##o###o.",
+		".o#o####o.",
+		"..o#o##o..",
+		"..o####o..",
+		"...o##o...",
 		"....oo....",
 	],
 	&"crystal": [    # a cut gem, all bright

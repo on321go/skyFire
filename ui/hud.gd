@@ -25,7 +25,7 @@ var _note := ""                 # a line of news shown where the progress goes, 
 var _note_tween: Tween
 
 const PACK_AT := Vector2(0.0, 23.0)      # from the top-left of the energy bar: under the two parts lines
-const PACK_STEP := 26.0         # px from one resource's icon to the next
+const PACK_STEP := 31.0         # px from one resource's icon to the next
 const PACK_FLASH_S := 0.6       # a count shows white this long after it goes up
 const PACK_FULL_S := 2.0        # how long PACK FULL shows
 const STORED_S := 4.0           # how long the ship's totals show after unloading into it
@@ -231,9 +231,9 @@ func _draw_pack() -> void:
 	var font := ThemeDB.fallback_font
 	var x := 0.0
 	for kind in Pack.RESOURCES:
-		_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, 0.0))
+		_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, -2.0))
 		var bright: bool = _count_flash.get(kind, 0.0) > 0.0
-		_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(_held(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
+		_pack.draw_string(font, Vector2(x + 12.0, 6.0), str(_held(kind)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8,
 				Game.t.color_astronaut if bright else Game.t.color_line)
 		x += PACK_STEP
 	if _taken_s > 0.0:
@@ -242,8 +242,8 @@ func _draw_pack() -> void:
 		_pack.draw_string(font, Vector2(x, 6.0), "IN SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
 		x += 34.0
 		for kind in Pack.RESOURCES:
-			_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, 0.0))
-			_pack.draw_string(font, Vector2(x + 8.0, 6.0), str(Game.stored.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
+			_pack.draw_texture(ArtProvider.resource_icon(kind), Vector2(x, -2.0))
+			_pack.draw_string(font, Vector2(x + 12.0, 6.0), str(Game.stored.get(kind, 0)), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
 			x += PACK_STEP + 6.0
 	elif _full_s > 0.0:
 		_pack.draw_string(font, Vector2(x, 6.0), "PACK FULL", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)

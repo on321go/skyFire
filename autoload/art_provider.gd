@@ -320,8 +320,11 @@ func resource_pickup(kind: StringName) -> Texture2D:
 
 
 ## A resource on the HUD and in the hub (ItemIconBuilder.RESOURCE_SIZE square).
+## A resource's picture wherever it is counted (the HUD's pack line, the hub, the "+1"):
+## the very picture that lies on the ground (Joey, 2026-11-21: "have the pack stack look
+## like what is dropped in the world"). ItemIconBuilder.RESOURCE_PICKUP_SIZE square.
 func resource_icon(kind: StringName) -> Texture2D:
-	return _textures[_resource_id(kind)]
+	return resource_pickup(kind)
 
 
 func _resource_id(kind: StringName) -> StringName:
