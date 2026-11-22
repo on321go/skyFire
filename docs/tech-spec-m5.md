@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 5 (one whole planet)
 
-Nov 22, 2026 · **DRAFT, not agreed. No game code until Joey agrees it.** Written from his answers of 2026-11-22 (11:26, 11:45 and 12:02; HANDOFF has his words). What he has agreed is marked **agreed**; what the draft assumes beyond that is listed in section 13 for him to confirm. Read HANDOFF first for what exists.
+Nov 22, 2026 · **Agreed by Joey 2026-11-22, 12:05** ("1 every hop is fine. 2 yes. 3 yes": the autopilot on every hop, the rest of section 13, and the spec as a whole). Nothing is built. Written from his answers of 2026-11-22 (11:26, 11:45 and 12:02; HANDOFF has his words). What he has agreed is marked **agreed**; what the draft assumes beyond that is listed in section 13 for him to confirm. Read HANDOFF first for what exists.
 
 ## 1. Scope and exit
 
@@ -201,12 +201,12 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 - **How an autopilot hop looks:** nobody has watched one.
 - **Whether a piece of a traced hull looks right cut along a cell row:** the reason for step 2.
 
-## 13. Assumed in the draft: for Joey to confirm
+## 13. Assumed in the draft: all agreed by Joey, 2026-11-22 (12:02 and 12:05)
 
 1. **Confirmed 12:02.** "Pieces is probably better" is read as: the Rocket, the Needle and the Heavy are all found in pieces if their cuts look right, the Rocket's trial still first; the Interceptor, the Hauler and the Prong stay whole.
 2. **Which ship lies where** is the table of section 2 (Hauler east, Prong west, Rocket two east, Needle two west, Heavy on the far side), and the looks' working names.
 3. **Confirmed 12:02 ("I am ok with that if it works").** Pieces may be wider than three cells and may be put on any ship; a wide piece is crated where it lies.
-4. **Corrected 12:02: he meant an autopilot** (section 6). New, for him to confirm: it is a button, offered on every hop; any push of the stick takes the ship back; it will not start a hop the tank cannot finish.
+4. **Corrected 12:02: he meant an autopilot** (section 6). Agreed 12:05 ("every hop is fine"): it is a button, offered on every hop; any push of the stick takes the ship back; it will not start a hop the tank cannot finish.
 5. **Confirmed 12:02.** A ground holds three ships (the pad and two berths); a full zone cannot be chosen.
 6. **Confirmed 12:02.** A newly built ship starts with a full tank; after that fuel is ice or clouds. The proposed numbers of section 7 are a first cut.
 7. **Confirmed 12:02.** The tow is free and goes to the ground the ship left.
