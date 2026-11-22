@@ -132,6 +132,10 @@ func _physics_process(_delta: float) -> void:
 	# Draw the ship's recharge ring at whichever copy of it is nearest the view (it may be across the seam).
 	var ring := float(Game.planet.ring_px())
 	_ship.position.x = _ship_home.x + roundf((cam.get_screen_center_position().x - _ship_home.x) / ring) * ring
+	var standing := ($Drones as Drones).ship_frame()         # a ship too tall for the screen is framed by the camera, at its nearest copy too
+	if standing.has_area():
+		standing.position.x += roundf((_camera.position.x - standing.get_center().x) / ring) * ring
+	_camera.frame = standing
 	_input_source.stick_jump = _touch.visible
 	_camera.look = _astronaut.input.aim.normalized() if _astronaut.firing else Vector2.ZERO
 	# Never simulate a player over terrain that has no collision yet.

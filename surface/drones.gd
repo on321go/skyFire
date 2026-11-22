@@ -876,6 +876,15 @@ func _load_px() -> Vector2:
 	return (Vector2(job.carry) * float(WorldCoords.TILE_PX)).lerp(Vector2(CrateBuilder.SIZE), job.shrink)
 
 
+## The ship standing on the pad, or being built there, as it is drawn: its footprint and
+## the engines under it, world px. No area when the pad is bare. What the camera frames.
+func ship_frame() -> Rect2:
+	if not (Game.ship_assembled() or assembling):
+		return Rect2()
+	var tile := float(WorldCoords.TILE_PX)
+	return Rect2(Vector2(_ship_rect.position) * tile, Vector2(_ship_rect.size) * tile + Vector2(0.0, 24.0))
+
+
 ## Where a crate is taken: its middle as it goes into the fabricator's hopper, world px.
 func rest_px(_id: StringName) -> Vector2:
 	var ring := float(Game.planet.ring_px())
