@@ -33,6 +33,15 @@ func _initialize() -> void:
 		if a.begins_with("--at="):
 			for v in a.get_slice("=", 1).split(","):
 				_shots[v.to_int()] = true
+	if "--pod" in OS.get_cmdline_user_args() or "--pod-booster" in OS.get_cmdline_user_args():    # the pod as built (M4D step 15), alone or with a booster beside it
+		var game := root.get_node("Game")
+		var plan := ShipPlan.new()
+		plan.add(ShipSpecs.library()[&"pod.6"], Vector2i(6, 8))
+		if "--pod-booster" in OS.get_cmdline_user_args():
+			plan.add(ShipSpecs.library()[&"booster.2"], Vector2i(5, 9))
+		game.set("plan", plan)
+		game.call("refresh_ship_hull")
+		game.set("fly_built", true)
 	_toy = (load("res://space/launch_toy.tscn") as PackedScene).instantiate()
 	root.add_child(_toy)
 	RenderingServer.frame_post_draw.connect(_snap)

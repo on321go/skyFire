@@ -394,3 +394,24 @@ func test_the_pod_is_a_ship() -> void:
 	plan.add(lib[&"booster.3"], Vector2i(8, 9), true)
 	eq(plan.problems(), PackedStringArray(), "parts may be put on it like on any hull: a booster each side")
 	eq(plan.hull_def().engine_slots, 3, "and they count")
+
+
+## A flame under every bell, whichever way the hull has them.
+func test_a_flame_under_every_bell() -> void:
+	var lib := ShipSpecs.library()
+	eq(ShipPlan.nozzles(ShipSpecs.anvil()), PackedVector2Array([Vector2(1.5, 5.0), Vector2(3.5, 5.0), Vector2(4.5, 5.0)]), "the Anvil: under its three engine cells")
+	var pod := ShipPlan.new()
+	pod.add(lib[&"pod.6"], Vector2i(6, 8))
+	var alone := ShipPlan.nozzles(pod.spec())
+	eq(alone.size(), 3, "the pod alone: its three bells, which are features, not engine cells")
+	for at in alone:
+		check(at.x > 0.0 and at.x < 2.0 and at.y >= 3.5, "each under the pod's foot (%s)" % at)
+	pod.add(lib[&"booster.2"], Vector2i(5, 9))
+	eq(ShipPlan.nozzles(pod.spec()).size(), 4, "with a booster beside it: four")
+	pod.find(&"pod.6").flip = true
+	var mirrored := ShipPlan.nozzles(pod.spec())
+	var under := 0
+	for at in mirrored:
+		if at.x > 1.0 and at.x < 3.0:
+			under += 1
+	eq(under, 3, "flipped, its bells are still under it (the pod is the second and third column now)")

@@ -35,6 +35,7 @@ var _to_pos := Vector2.ZERO
 var _from_rot: float = 0.0
 var _to_rot: float = 0.0
 var _fx: RocketFx
+var nozzle_count := 0             # how many bells have a flame (the smoke test asks)
 
 
 func _ready() -> void:
@@ -45,10 +46,9 @@ func _ready() -> void:
 	_pivot_up = core.y * 0.5 + BELL_PX
 	_half_wide = core.x * 0.5
 	var nozzles := PackedVector2Array()
-	for r in rows.size():
-		for c in rows[r].length():
-			if rows[r][c] == "E":
-				nozzles.append(Vector2((c + 0.5) * HullBuilder.CELL, (r + 1) * HullBuilder.CELL + BELL_PX - 2.0) - core * 0.5)
+	for at in ShipPlan.nozzles(spec):                # under every bell: the 'E' cells', and a part's own (the pod's three)
+		nozzles.append(at * float(HullBuilder.CELL) + Vector2(0.0, BELL_PX - 2.0) - core * 0.5)
+	nozzle_count = nozzles.size()
 	_fx = RocketFx.new()
 	add_child(_fx)
 	_fx.build(nozzles)

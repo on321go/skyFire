@@ -369,6 +369,25 @@ func hull_def(id: StringName = &"custom", title: String = "CUSTOM") -> HullDef:
 	return def
 
 
+## Where every engine bell of a hull spec hangs from, in its cells: (the bell's middle, the
+## hull's underside there). A bell is under each 'E' cell, and wherever the spec has a
+## "bell" feature (a hull stood on its tail, such as the pod, has its bells as features:
+## the launch showed no flame under them until this was asked instead of the 'E' cells
+## alone; Joey, 2026-11-21: "with the normal 3 engines it comes with I still had no
+## exhaust, or fire"). What the launch lights a flame under.
+static func nozzles(hull_spec: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var hull_rows := PackedStringArray(hull_spec["rows"])
+	for r in hull_rows.size():
+		for c in hull_rows[r].length():
+			if hull_rows[r][c] == "E":
+				out.append(Vector2(c + 0.5, r + 1.0))
+	for f: Dictionary in hull_spec.get("features", []):
+		if f["type"] == "bell":
+			out.append(Vector2(float(f["x"]), float(f["y"])))
+	return out
+
+
 ## The plan as one HullBuilder spec: its merged rows, and every part's shapes and features
 ## (fins, windows, bells) moved to where the part is and mirrored if it is flipped. So the
 ## whole ship is drawn as one hull: one outline, one frame, panelling across the seams.
