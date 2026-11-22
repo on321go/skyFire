@@ -23,9 +23,15 @@ const CUTS: Dictionary[StringName, Array] = {
 		{"id": &"needle_body", "name": "NEEDLE BODY", "rows": [5, 10]},
 		{"id": &"needle_engines", "name": "NEEDLE ENGINES", "rows": [10, 11]},
 	],
+	&"heavy": [
+		{"id": &"heavy_nose", "name": "HEAVY NOSE CONE", "rows": [0, 4]},
+		{"id": &"heavy_waist", "name": "HEAVY WAIST", "rows": [4, 7]},
+		{"id": &"heavy_body", "name": "HEAVY BODY", "rows": [7, 11]},
+		{"id": &"heavy_engines", "name": "HEAVY ENGINES", "rows": [11, 12]},
+	],
 }
 const EDGE := 3.0 / HullBuilder.CELL      # a fitting moved off a cut keeps this far from it
-const SLIVER := 4.0 / HullBuilder.CELL    # a cut-off scrap of glass or plate thinner than this is dropped
+const SLIVER := 8.0 / HullBuilder.CELL    # a cut-off scrap of glass or plate thinner than this is dropped
 
 
 static func has(id: StringName) -> bool:
