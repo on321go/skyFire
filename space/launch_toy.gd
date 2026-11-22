@@ -67,8 +67,11 @@ var _sound_engine := AudioStreamPlayer.new()
 var _since_haptic_s: float = 0.0
 const SCOOP_SHOWN_S := 1.6
 ## The zone chosen to fly to (tech spec M5 section 6), or -1: none. While one is chosen the
-## dotted line is drawn, the HUD says where the ship is coming down, and the planet view
-## shows it. Chosen by a tap on the round planet, or the keys 1 to 6 (0: none).
+## HUD says where the ship is coming down and the planet view shows it. Chosen by a tap on
+## the round planet, or the keys 1 to 6 (0: none). **The dotted line is not drawn for it**
+## (Joey, 2026-11-22, after flying with it: "I really dont like having the dotted line when
+## flying. It takes away from the experience. On an autopilot flight it would be cool"):
+## it is for the autopilot's flight alone.
 var destination: int = -1
 var _tap_frame := -1
 var zone_first: float = 0.0        # where zone 0 begins along the strip: the pad is at its middle
@@ -223,7 +226,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_ship.to_pad()
 		_ship.input.throttle = 0.0
 	elif key.physical_keycode == KEY_L:
-		_line.shown = not _line.shown or destination >= 0
+		_line.shown = not _line.shown
 
 
 ## The signature moment (spec section 5): the first frame the line stops coming back down.
@@ -335,7 +338,6 @@ func _on_touched(impact: int, speed: float) -> void:
 ## Chooses the zone to fly to; the same zone again, or -1, chooses none.
 func set_destination(zone: int) -> void:
 	destination = -1 if zone == destination or zone < 0 or zone >= Zones.COUNT else zone
-	_line.shown = destination >= 0
 
 
 ## The zone the ship is over.

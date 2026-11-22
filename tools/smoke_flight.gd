@@ -182,9 +182,9 @@ func _fly_dest() -> bool:
 	_inp.turn = 0.0
 	_inp.throttle = 0.0
 	if _tick == 5:
-		_check(String(_toy.call("course_text")) == "" and not bool(_line.get("shown")), "with no destination there is no line and nothing said")
+		_check(String(_toy.call("course_text")) == "" and not bool(_line.get("shown")), "with no destination there is no dotted line and nothing said")
 		_toy.call("set_destination", 1)
-		_check(bool(_line.get("shown")) and int(_toy.get("destination")) == 1, "a destination chosen: the dotted line is drawn")
+		_check(not bool(_line.get("shown")) and int(_toy.get("destination")) == 1, "a destination chosen, and still no dotted line: that is the autopilot's")
 		_dest_said.append(String(_toy.call("course_text")))            # on the pad, at home
 	for put: Array in [[10, 1], [40, 2]]:
 		if _tick == put[0]:
