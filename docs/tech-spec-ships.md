@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Joey's ships (whole hulls from his own art)
 
-Nov 21, 2026 · **Agreed by Joey 2026-11-21** ("yes lets do it": the six assumptions of section 8 as written). Written at the end of the ship design conversation, from his choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. **Steps 1 and 2 of section 7 are built.**
+Nov 21, 2026 · **Agreed by Joey 2026-11-21** ("yes lets do it": the six assumptions of section 8 as written). Written at the end of the ship design conversation, from his choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. **Steps 1 to 3 of section 7 are built.**
 
 ## 1. What was decided
 
@@ -44,7 +44,20 @@ A whole ship may be flipped left to right, never top to bottom (it has bells). A
 
 ## 3. Numbers
 
-By the rules there are (step 9 of 4D): mass and fuel in proportion to hull cells, here **four solid tiles to a cell**; 500 thrust and an engine slot for each nozzle; an open slot for every five cells. That gives a first cut, to be proposed as a table at step 3 and judged in flight, with `"stats"` for whatever a ship should have that its shape does not give it (the Interceptor is a fifth of the Anvil's weight on two engines by these rules: it will want taming).
+By the rules there are (step 9 of 4D): mass and fuel in proportion to hull cells, here **four solid tiles to a cell**; 500 thrust and an engine slot for each nozzle; an open slot for every five cells. Three ships are given numbers of their own where those rules fail (the tool's `"stats"`): by the rules the Interceptor was a fifth of the Anvil's weight on 1,000 thrust (1,553 px up in six seconds against the pod's 248), and the Heavy and the Needle could not leave the ground (lift 0.94 and 0.86).
+
+**Proposed 2026-11-22, for Joey to judge in flight** (lift: thrust over weight with a full tank, under 1 cannot take off, the bare Anvil is 1.47; burn: seconds at full throttle, the bare Anvil has 120):
+
+| Ship | Thrust | Mass | Fuel | Lift | Burn | Engine slots | Open slots | Up in 6 s | Own numbers |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DELTA INTERCEPTOR | 600 | 2.5 | 6.0 | 2.35 | 30 s | 2 | 1 | 422 px | thrust, mass, fuel, open slots |
+| HAULER | 1,000 | 5.9 | 14.1 | 1.66 | 71 s | 2 | 4 | 224 px | none |
+| PRONG | 1,000 | 6.7 | 16.1 | 1.46 | 80 s | 2 | 4 | 164 px | none |
+| HEAVY | 2,400 | 15.6 | 37.5 | 1.51 | 187 s | 3 | 9 | 173 px | thrust |
+| ROCKET | 1,500 | 9.2 | 22.1 | 1.60 | 110 s | 3 | 6 | 202 px | none |
+| NEEDLE | 1,750 | 11.4 | 27.4 | 1.50 | 137 s | 2 | 7 | 172 px | thrust |
+
+(The pod: 500 thrust, lift 1.63, 34 s, 248 px.) The thought behind them: the Interceptor is the lively planet hopper with a small tank; the big ships bare are about the Anvil's strain and are made good by the engines fitted to them, with tanks that reach space. Turning comes from mass as for every ship (the Interceptor's is twice the Anvil's).
 
 ## 4. Lifting a whole ship
 
@@ -84,7 +97,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 1. **Whole ships as specs:** the tool writes rows, nozzles and box for each; `whole_ships()`, `picture()`, footprint from the picture; the `interceptor` id. Give parts hands out all six. Check: tests; a still of the six as the fabricator's list shows them. No reset. **Built 2026-11-21** (`tests/test_ship_plan.gd` `test_whole_ships`; `debug_out/ships_1_list.png`; the world's fingerprint is as it was). In the list a whole ship is shown as its own shape in flat colour, not as a diagram of its cells.
 2. **On the blueprint and the pad:** placed in FREE, built in beams, standing as tiles. Check: stills of the Interceptor and the Heavy on the blueprint and built on the pad; the smoke test builds one by script. **Built 2026-11-22.** As built: a plan with a whole ship in it carries its own solid tiles (`ShipPlan.spec()`'s `"tiles"`: the whole ship's from its picture, any kit part's from its cells), which the pad and the ship's tiles are made from; on the blueprint a whole ship is drawn from a small picture made for that size, in which a pixel is line if any pixel it stands for is, so his thin lines survive; **the ground wherever a whole ship's picture reaches past its solid tiles (wing tips, guns, the engines under it) is in the way of the build too and is lit to be dug**, or the ground would hide those parts. `tools/smoke_whole.gd` (in `check.sh`) builds the Interceptor and then the Heavy by taps and checks each tile. Stills: `debug_out/ships_2_*.png`.
-3. **Flight:** a flame at each nozzle; the table of numbers proposed. Check: `smoke_flight.gd -- --ship=<id>` for each; stills on the pad with flames. **Joey flies them** and judges the numbers.
+3. **Flight:** a flame at each nozzle; the table of numbers proposed. Check: `smoke_flight.gd -- --ship=<id>` for each; stills on the pad with flames. **Joey flies them** and judges the numbers. **Built 2026-11-22; not yet flown by Joey.** The numbers as proposed are in section 3. The launch toy's camera keeps a tall ship's foot on the screen on the pad (`FlightCamera.foot`).
 4. **The catalogue.** Check: stills of the page in its three states; the smoke test lays the Anvil out with one press.
 5. **Crated where it lies.** Check: tests of the crate's path; the smoke test with a whole ship put in the ground by the test itself. No reset.
 6. **The reset: the four buried.** Told to Joey first. Check: `tests/test_sites.gd`; `tools/sites_map.gd`; stills of each dug round.

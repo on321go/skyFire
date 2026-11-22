@@ -129,6 +129,7 @@ func _ready() -> void:
 	_touch.connect(&"planet_view_pressed", _toggle_planet_view)
 	_info.visible = OS.is_debug_build()
 	_camera.target = _ship
+	_camera.foot = float(_ship.get("_pivot_up"))
 	_camera.space_at = def.atmo_height
 	_camera.planet_radius = def.radius()
 	_marker.draw.connect(_draw_marker)

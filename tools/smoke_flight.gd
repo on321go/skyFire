@@ -10,6 +10,7 @@ extends SceneTree
 
 var _pod := false                 # --pod: fly the pod alone and stop
 var _tower := false               # --tower: fly a ship built to another plan and stop
+var _whole := &""                 # --ship=ID: fly one of Joey's whole ships alone and stop
 var _toy: Node2D
 var _ship: Node2D
 var _cam: Camera2D
@@ -53,6 +54,15 @@ func _initialize() -> void:
 		game.set("plan", plan)
 		game.call("refresh_ship_hull")
 		game.set("fly_built", true)
+	for a in OS.get_cmdline_user_args():             # --ship=ID: one of Joey's whole ships alone, built and flown (docs/tech-spec-ships.md step 3)
+		if a.begins_with("--ship="):
+			_whole = StringName(a.get_slice("=", 1))
+			var game := root.get_node("Game")
+			var plan := ShipPlan.new()
+			plan.add(ShipSpecs.library()[_whole], Vector2i(4, 2))
+			game.set("plan", plan)
+			game.call("refresh_ship_hull")
+			game.set("fly_built", true)
 	_toy = (load("res://space/launch_toy.tscn") as PackedScene).instantiate()
 	root.add_child(_toy)
 	_ship = _toy.get_node("Ship")
@@ -94,6 +104,41 @@ func _fly_pod() -> bool:
 	return true
 
 
+## A whole ship from Joey's art: a flame at each nozzle he drew, each under its picture
+## (never beside it or over it), its own numbers, its own picture, and it climbs.
+func _fly_whole() -> bool:
+	var s: FlightState = _ship.get("state")
+	var def: FlightDef = _toy.get("def")
+	_inp.turn = 0.0
+	_inp.throttle = 1.0
+	if _tick < 360:
+		return false
+	var spec: Dictionary = ShipSpecs.library()[_whole]
+	var hull: HullDef = (root.get_node("Game").get("ship") as Ship).hull
+	var height := FlightModel.altitude(def, s)
+	var flames := int(_ship.get("nozzle_count"))
+	var picture: Sprite2D
+	for c in _ship.get_children():
+		if c is Sprite2D:
+			picture = c
+	var box := Rect2(picture.position, picture.texture.get_size())       # the picture, about the ship's middle
+	var under := 0
+	for flame: Node2D in (_ship.get("_fx") as Node).get("_flames") as Array:
+		var at := flame.position
+		if at.x > box.position.x and at.x < box.end.x and at.y > box.get_center().y and at.y <= box.end.y + 1.0:
+			under += 1
+	print("smoke_flight: the %s flies: %d flames, %d of them at the foot of its picture (%s); thrust %.0f, mass %.2f; %.0f px up after six seconds" % [
+			spec["name"], flames, under, picture.texture.get_size(), def.thrust, hull.mass, height])
+	_check(flames == int(spec["stats"]["engine_slots"]) and under == flames, "a flame at each of its nozzles, in the lower half of its picture (%d of %d)" % [under, flames])
+	_check(Vector2i(picture.texture.get_size()) == ShipSpecs.picture(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.YELLOW, 1).get_size(), "the launch toy flies its own picture")
+	_check(is_equal_approx(box.end.y, float(_ship.get("_pivot_up"))), "it stands on the foot of its picture (%.0f, %.0f)" % [box.end.y, float(_ship.get("_pivot_up"))])
+	_check(height > 100.0, "and it climbs (%.0f px)" % height)
+	for f in _fails:
+		printerr("smoke_flight: FAILED: " + f)
+	quit(mini(_fails.size(), 125))
+	return true
+
+
 ## The tower: its own picture, its own numbers, and it climbs.
 func _fly_tower() -> bool:
 	var s: FlightState = _ship.get("state")
@@ -122,6 +167,8 @@ func _fly_tower() -> bool:
 
 func _physics_process(_delta: float) -> bool:
 	_tick += 1
+	if _whole != &"":
+		return _fly_whole()
 	if _pod:
 		return _fly_pod()
 	if _tower:

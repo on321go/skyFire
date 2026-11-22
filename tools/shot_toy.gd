@@ -42,6 +42,14 @@ func _initialize() -> void:
 		game.set("plan", plan)
 		game.call("refresh_ship_hull")
 		game.set("fly_built", true)
+	for a in OS.get_cmdline_user_args():             # --ship=ID: one of Joey's whole ships alone, as built
+		if a.begins_with("--ship="):
+			var game := root.get_node("Game")
+			var plan := ShipPlan.new()
+			plan.add(ShipSpecs.library()[StringName(a.get_slice("=", 1))], Vector2i(4, 2))
+			game.set("plan", plan)
+			game.call("refresh_ship_hull")
+			game.set("fly_built", true)
 	_toy = (load("res://space/launch_toy.tscn") as PackedScene).instantiate()
 	root.add_child(_toy)
 	RenderingServer.frame_post_draw.connect(_snap)

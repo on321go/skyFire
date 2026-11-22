@@ -20,10 +20,13 @@ const ZOOM_EASE := 2.5         # per second: how quickly the zoom follows (eased
 ## it is about to climb into is in view; near the middle in flight, a little high to show the flame.
 const SHIP_BELOW_PAD := 50.0
 const SHIP_BELOW_AIR := -15.0
+const FOOT_ROOM := 18.0       # screen px kept under the ship's foot: a ship taller than the Anvil (Joey's Heavy is 408 px) is not put so low that its engines leave the screen
 
 var target: Node2D
 ## The ship's height above the ground in px. Set by the scene.
 var height: float = 0.0
+## How far the ship's foot is below its middle, px. Set by the scene; 0: not known.
+var foot: float = 0.0
 ## Where the air ends and space begins, px above the ground. Set by the scene.
 var space_at: float = INF
 ## The planet's radius in px, for the far view. Set by the scene; 0 keeps the camera on the ship.
@@ -59,6 +62,8 @@ func _process(delta: float) -> void:
 	# Offsets are in world px: divide by the zoom so they stay the same size on screen.
 	if target != null:
 		var below := lerpf(SHIP_BELOW_PAD, SHIP_BELOW_AIR, clampf(inverse_lerp(ZOOM_PAD, ZOOM_AIR, z), 0.0, 1.0))
+		if foot > 0.0:
+			below = minf(below, get_viewport_rect().size.y * 0.5 - FOOT_ROOM - foot * z)
 		# On the way out the ship climbs from just above the middle of the screen to near the
 		# top, by exactly as much as puts the planet's middle at the screen's middle at the end.
 		var above := lerpf(-below, get_viewport_rect().size.y * PLANET_FILL * 0.5 * (planet_radius + height) / (planet_radius + maxf(height, space_at + 300.0)), far)
