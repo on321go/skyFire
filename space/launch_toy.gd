@@ -68,15 +68,15 @@ var _since_haptic_s: float = 0.0
 const SCOOP_SHOWN_S := 1.6
 ## The zone chosen to fly to (tech spec M5 section 6), or -1: none. While one is chosen the
 ## HUD says where the ship is coming down and the planet view shows it. Chosen by a tap on
-## the round planet, or the keys 1 to 6 (0: none). **The dotted line is not drawn for it**
-## (Joey, 2026-11-22, after flying with it: "I really dont like having the dotted line when
-## flying. It takes away from the experience. On an autopilot flight it would be cool"):
-## it is for the autopilot's flight alone.
+## the round planet, or the keys 1 to 6 (0: none). **The dotted line is not drawn for it,
+## nor for the autopilot** (Joey, 2026-11-22, after flying with it: "I really dont like
+## having the dotted line when flying. It takes away from the experience"; and after
+## watching the autopilot with it: "I still dont like the dotted line. Lets remove it from
+## autopilot too"). L in a debug build still shows it.
 var destination: int = -1
 var _tap_frame := -1
 ## The autopilot is flying to the destination (HopPilot; tech spec M5 section 6). Any push
-## of the player's takes the ship back. While it flies, the dotted line is drawn (Joey,
-## 2026-11-22: "On an autopilot flight it would be cool").
+## of the player's takes the ship back.
 var autopilot := false
 var auto_phase: int = HopPilot.Phase.LANDED
 var _auto := Button.new()
@@ -299,6 +299,12 @@ func _input(event: InputEvent) -> void:
 		at = (event as InputEventMouseButton).position
 	if at == Vector2.INF or Engine.get_process_frames() == _tap_frame:      # a touch also arrives as a click (and a click as a touch on a desktop): one tap, one choice
 		return
+	# A tap on a button is the button's, not the planet's under it (Joey, 2026-11-22: AUTOPILOT
+	# sits over the foot of the planet, so pressing it in the map chose the zone down there
+	# instead, the far side, and the press was lost).
+	for b: Node in find_children("*", "Button", true, false):
+		if (b as Button).is_visible_in_tree() and (b as Button).get_global_rect().has_point(at):
+			return
 	_tap_frame = Engine.get_process_frames()
 	var zone := _view.zone_at(get_viewport().canvas_transform.affine_inverse() * at)
 	if zone >= 0:
@@ -382,7 +388,7 @@ func start_autopilot() -> bool:
 		_refused_s = 0.0
 		return false
 	autopilot = true
-	_line.shown = true
+	_camera.planet_view = false                  # out of the map, to watch the ship go (Joey, 2026-11-22)
 	_input_source.autopilot = _fly_auto
 	return true
 
@@ -393,7 +399,6 @@ func stop_autopilot() -> void:
 		return
 	autopilot = false
 	auto_phase = HopPilot.Phase.LANDED
-	_line.shown = false
 	_input_source.autopilot = Callable()
 
 

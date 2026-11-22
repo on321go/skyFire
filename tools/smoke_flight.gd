@@ -188,11 +188,27 @@ func _fly_auto() -> bool:
 	if _tick == 5:
 		source.set("enabled", true)                  # the autopilot flies through the input source, as in play
 		_toy.call("set_destination", 1)
+		_cam.set("planet_view", true)                # in the map, as Joey was when he pressed it
+	if _tick == 90:
+		# a click on the AUTOPILOT button, which sits over the foot of the round planet: the
+		# button's, not a choice of the zone under it
+		var button := _toy.get("_auto") as Button
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.pressed = true
+		click.position = button.get_global_rect().get_center()
+		var under := int(_toy.get_node("PlanetView").call("zone_at", _toy.get_viewport().canvas_transform.affine_inverse() * click.position))
+		_toy.call("_input", click)
+		print("smoke_flight: in the map, a click on AUTOPILOT (zone %d of the planet is under it): the destination is still zone %d" % [under, int(_toy.get("destination"))])
+		_check(bool(button.is_visible_in_tree()) and under >= 0, "the button is up, over the planet")
+		_check(int(_toy.get("destination")) == 1, "a click on the button does not choose the zone under it")
 		_auto_told = float(HopPilot.rehearse(def, s, float(_toy.call("target_x")))["fuel"])
-		_check(bool(_toy.call("start_autopilot")), "AUTOPILOT is taken up")
-		_check(bool(_line.get("shown")), "and the dotted line is drawn while it flies")
+		button.pressed.emit()
+		_check(bool(_toy.get("autopilot")), "AUTOPILOT is taken up, at the first press")
+		_check(not bool(_cam.get("planet_view")), "and the map is left, to watch the ship go")
+		_check(not bool(_line.get("shown")), "with no dotted line")
 		_auto_from = _tick
-	if _tick < 6:
+	if _tick < 91:
 		return false
 	if _auto_stage == 0:
 		var phase := int(_toy.get("auto_phase"))
@@ -208,7 +224,7 @@ func _fly_auto() -> bool:
 		_check(_auto_seen.slice(0, 5) == [HopPilot.Phase.CLIMB, HopPilot.Phase.LEAN, HopPilot.Phase.COAST, HopPilot.Phase.BRAKE, HopPilot.Phase.DOWN] and _auto_seen[_auto_seen.size() - 1] == HopPilot.Phase.DOWN,
 				"by climb, lean, coast, brake, down (a last touch of the brake on the way down is allowed)")
 		_check(s.fuel >= _auto_told - 0.05, "with the fuel it said it would have, or more for the clouds it met (%.2f, %.2f)" % [s.fuel, _auto_told])
-		_check(not bool(_toy.get("autopilot")) and not bool(_line.get("shown")), "then the autopilot is off and the line gone")
+		_check(not bool(_toy.get("autopilot")) and not bool(_line.get("shown")), "then the autopilot is off")
 		_check(String(_toy.call("course_text")) == "YOU ARE IN MESAS", "and the HUD says where it is")
 		_toy.call("set_destination", 2)
 		_check(bool(_toy.call("start_autopilot")), "sent on to zone 2")
@@ -222,7 +238,7 @@ func _fly_auto() -> bool:
 			return false
 		Input.action_release(&"move_right")
 		print("smoke_flight: a push of the stick three seconds up: autopilot %s, the line %s, height %.0f" % [bool(_toy.get("autopilot")), bool(_line.get("shown")), FlightModel.altitude(def, s)])
-		_check(not bool(_toy.get("autopilot")) and not bool(_line.get("shown")) and not (source.get("autopilot") as Callable).is_valid(), "the ship is the player's again at once, and the line is gone")
+		_check(not bool(_toy.get("autopilot")) and not bool(_line.get("shown")) and not (source.get("autopilot") as Callable).is_valid(), "the ship is the player's again at once")
 		_check(not s.landed, "in the air where the autopilot left it")
 		s.fuel = 0.0
 		_check(not bool(_toy.call("start_autopilot")) and String(_toy.call("_message_text")) == "OUT OF FUEL", "with an empty tank in the air it is not offered: the tow is")
