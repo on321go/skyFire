@@ -56,6 +56,7 @@ var _mode := Button.new()
 var _flip := Button.new()
 var _flip_v := Button.new()
 var _remove := Button.new()
+var _clear := Button.new()            # CLEAR ALL: every part off the blueprint, for another ship
 var _sel := &""                          # the part chosen on the blueprint, or none
 var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
@@ -83,7 +84,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -97,6 +98,8 @@ func _ready() -> void:
 	_flip.pressed.connect(flip)
 	_flip_v.text = "FLIP\nUP-DN"
 	_flip_v.pressed.connect(flip_v)
+	_clear.text = "CLEAR\nALL"
+	_clear.pressed.connect(clear_all)
 	_remove.text = "REMOVE"
 	_remove.pressed.connect(func() -> void:
 		if _hand != &"":
@@ -254,6 +257,23 @@ func place(id: StringName) -> bool:
 	return _snap.has(id) and place_at(id, ShipPlan.SNAP_AT + _snap[id], _snap_flip.get(id, false))
 
 
+## CLEAR ALL: every part comes off the blueprint and the screen is in FREE, ready for
+## another ship (Joey, 2026-11-21: "I was not able to remove the Anvil blueprint from the
+## constructions screen, so I could not build the pod"). Paid-for parts stay paid for.
+func clear_all() -> void:
+	if Game.ship_assembled():
+		return
+	for p: ShipPlan.Part in Game.plan.parts.duplicate():
+		Game.plan.remove(p.id)
+		Game.fabricator.unplace(p.id)
+	_drop_hand()
+	_sel = &""
+	free = true
+	_said = "THE BLUEPRINT IS CLEAR: TAP A PART, THEN A SQUARE"
+	Save.request_save()
+	_refresh()
+
+
 ## Takes a part off the blueprint, back to the list. One that is paid for stays paid for.
 func lift(id: StringName) -> bool:
 	if Game.ship_assembled() or not Game.plan.remove(id):
@@ -331,15 +351,29 @@ func take_apart() -> bool:
 
 ## A tap on a part's row in the list.
 func tap(id: StringName) -> void:
-	if Game.ship_assembled() or not _have(id):
+	if Game.ship_assembled():                        # say why nothing happens (Joey, 2026-11-21: a tap that does nothing "looks like its broken")
+		_said = "TAKE THE SHIP APART TO CHANGE IT"
+		_refresh()
+		return
+	if not _have(id):
 		return
 	_said = ""
 	if Game.plan.find(id) != null:                   # on the blueprint: chosen
 		_drop_hand()
 		_sel = id
+	elif not free and place(id):
+		pass                                         # SNAP: one of the Anvil's own, in its place
 	elif not free:
-		if not place(id):
-			_said = "SWITCH TO FREE TO PLACE THAT PART"
+		# SNAP has no place for it (the pod, a booster): the screen goes over to FREE with the
+		# part in hand, instead of asking for a button he could not find (Joey, 2026-11-21:
+		# "switch to free to place that part ... but there was no free button": the button
+		# read SNAP, the mode it was in)
+		free = true
+		_hand = id
+		_hand_flip = false
+		_hand_flip_v = false
+		_sel = &""
+		_said = "FREE BUILDING: TAP A SQUARE OF THE GRID TO PUT IT DOWN"
 	elif _hand == id:
 		_drop_hand()                                 # put back
 	else:
@@ -430,7 +464,8 @@ func _refresh() -> void:
 	_build.visible = not built and not _repair.visible and _hand == &"" and drones != null and drones.plan_ready()
 	_apart.visible = built
 	_mode.visible = not built
-	_mode.text = "FREE" if free else "SNAP"
+	_mode.text = "SNAP\nANVIL" if free else "FREE\nBUILD"     # what a press goes to, not the mode it is in
+	_clear.visible = not built and _hand == &"" and not Game.plan.parts.is_empty()
 	_flip.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
 	var held := _hand if _hand != &"" else _sel
 	_flip_v.visible = _flip.visible and _library.has(held) and ShipPlan.can_upend(_library[held])
@@ -478,7 +513,7 @@ func _row_rect(index: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
@@ -490,6 +525,8 @@ func _layout() -> void:
 	_remove.position = Vector2(beside.position.x - 3.0 - _remove.size.x, _top())
 	for b: Button in [_repair, _build, _apart]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
+	var corner := _repair if _repair.visible else (_build if _build.visible else null)     # CLEAR ALL sits left of whichever is up
+	_clear.position = Vector2((corner.position.x - 3.0 if corner != null else view.x - MARGIN) - _clear.size.x, view.y - MARGIN - _clear.size.y)
 
 
 func _on_panel_input(event: InputEvent) -> void:
@@ -544,8 +581,8 @@ func _draw_panel() -> void:
 	# SNAP: the Anvil's places, outlined where its parts are not yet
 	if not free and not built:
 		for id: StringName in _snap:
-			if Game.plan.find(id) != null or (FINS.has(id) and not _have(id)):
-				continue                             # a fin's place only shows once the fin is here
+			if Game.plan.find(id) != null:
+				continue                             # a fin's place shows dim, as a section's does, until the fin is fetched
 			var r := _cells_rect(ShipPlan.SNAP_AT + _snap[id], _size(id))
 			var tint := t.color_line if _have(id) else dim_label
 			_dashed_rect(r.grow(-1.5), tint)

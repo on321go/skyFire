@@ -137,7 +137,7 @@ func _physics_process(_d: float) -> bool:
 						var c := p.cell + Vector2i(x, y)
 						if st.index_at(c) < 0 and int(game.call("tile", c)) != WorldGen.Tile.AIR:
 							game.call("set_tile", c, WorldGen.Tile.AIR, -1)
-			if n == 0:
+			if n == 0 and (_lift == &"" or _tick >= 140):
 				a.position = WorldCoords.cell_center_px(p.cell + Vector2i(-2, p.size.y - 1))
 				a.set("velocity", Vector2.ZERO)
 	if _dig.y != -99999 and _tick == 110:
@@ -165,8 +165,9 @@ func _physics_process(_d: float) -> bool:
 			if st.placements[i].id == _lift:
 				index = i
 		var part := st.placements[index]
-		a.position = WorldCoords.cell_center_px(part.cell + Vector2i(part.size.x + 1, 1))
-		a.set("velocity", Vector2.ZERO)
+		if _uncover.is_empty() or _tick < 140:       # with --uncover as well he goes to that part once this one is on its way: the drones are busy there
+			a.position = WorldCoords.cell_center_px(part.cell + Vector2i(part.size.x + 1, 1))
+			a.set("velocity", Vector2.ZERO)
 		if _tick == 60:                              # dug out all round, as the player would have left it
 			for d in part.around:
 				game.call("set_tile", part.cell + d, WorldGen.Tile.AIR, -1)

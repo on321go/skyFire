@@ -22,6 +22,9 @@ var _odd := false                 # the ship has been taken apart again and buil
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
 var _hold_at := -1               # ticks since he was put beside the loot wreck; negative: not yet
 var _hold_pickups := 0
+var _busy_first := -1.0          # what Drones.busy_seconds said when the fin was first in the beam, and at the last look
+var _busy_last := -1.0
+var _busy_said := ""
 var _fetch := false              # the last thing: a site's part is fetched with a ship standing
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
@@ -214,7 +217,26 @@ func _physics_process(_delta: float) -> bool:
 		_lift_ticks += 1
 		var sections := _game.get("sections") as SectionState
 		var fab := _game.get("fabricator") as FabricatorState
+		var wait := float(_surf.get_node("Drones").call("busy_seconds"))        # how long the busy button would say they will be
+		if wait > 0.0:
+			_busy_first = wait if _busy_first < 0.0 else _busy_first
+			_busy_last = wait
+			var other := (_game.get("edits") as WorldEdits).sampler.structures.placements[Structures.SECTIONS + 1]
+			_a.position = WorldCoords.cell_center_px(other.cell + Vector2i(-1, other.size.y - 1))
+			_a.set("velocity", Vector2.ZERO)
+			var said: Dictionary = _surf.get_node("Drones").call("call_state", _a)
+			if _busy_said == "" and String(said["text"]).begins_with("DRONES BUSY") and not bool(said["ok"]):
+				_busy_said = String(said["text"]).replace("\n", " ")
 		if sections.stage(&"delta.0") == SectionState.AT_BASE:
+			print("smoke: while they carried it the drones said they would be busy %.0f s at first and %.1f s at the last look" % [_busy_first, _busy_last])
+			var after: Dictionary = _surf.get_node("Drones").call("call_state", _a)
+			print("smoke: beside the other fin the button read \"%s\" while they were away, and \"%s\" once they were back" % [_busy_said, after["text"]])
+			if not _busy_said.begins_with("DRONES BUSY 0:") or String(after["text"]) != "CALL DRONES":
+				printerr("smoke: the drones' button did not say they were busy, then free")
+				_bad += 1
+			if _busy_first < 5.0 or _busy_first > 120.0 or _busy_last > 1.0 or float(_surf.get_node("Drones").call("busy_seconds")) != 0.0:
+				printerr("smoke: the drones' busy time did not count down to nothing")
+				_bad += 1
 			var st := (_game.get("edits") as WorldEdits).sampler.structures
 			var fin := st.placements[Structures.SECTIONS]
 			var gone := true
@@ -337,6 +359,12 @@ func _physics_process(_delta: float) -> bool:
 				_fetch = true
 				_lift_ticks = 0
 				_call_to(&"delta.0")
+				# and he goes to the other fin, dug round too: while the first is carried the button there says they are busy, and how long
+				var st2 := (_game.get("edits") as WorldEdits).sampler.structures
+				var other := st2.placements[Structures.SECTIONS + 1]
+				for d in other.around:
+					_game.call("set_tile", other.cell + d, WorldGen.Tile.AIR, -1)
+				_a.position = WorldCoords.cell_center_px(other.cell + Vector2i(-1, other.size.y - 1))
 				return false
 			if _fetch:
 				quit(1)                             # not reached: the fetch is watched below
@@ -449,6 +477,13 @@ func _start_assembly() -> void:
 	var off := (_game.get("plan") as ShipPlan).find(&"base") == null
 	if not remove_up or not off or remove.visible or not bool(screen.call("place", &"base")) or fab.state(&"base") != FabricatorState.REPAIRED:
 		printerr("smoke: in SNAP a chosen part could not be taken off with REMOVE and put back (up %s, off %s)" % [remove_up, off])
+		_bad += 1
+	# CLEAR ALL takes everything off and leaves the screen in FREE; back to SNAP, the base goes on again
+	screen.call("clear_all")
+	var cleared := (_game.get("plan") as ShipPlan).parts.is_empty() and bool(screen.get("free")) and fab.state(&"base") == FabricatorState.REPAIRED
+	screen.call("set_free", false)
+	if not cleared or bool(screen.get("free")) or not bool(screen.call("place", &"base")):
+		printerr("smoke: CLEAR ALL did not empty the blueprint and leave the parts to place again")
 		_bad += 1
 	for id: StringName in LIFT_ORDER:
 		screen.call("tap", id)

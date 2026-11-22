@@ -334,8 +334,9 @@ func _wake(with_scene: bool) -> void:
 ## send them to (-1: no button), "text", "ok": whether a press does anything}.
 func call_state(player: Astronaut) -> Dictionary:
 	var none := {"index": -1, "text": "", "ok": false}
-	if not awake or (job != null and job.phase > Phase.STANDING):
-		return none                                  # a part in the beam is seen through; until then they can be called elsewhere
+	if not awake:
+		return none
+	var busy := job != null and job.phase > Phase.STANDING       # a part in the beam is seen through; until then they can be called elsewhere
 	var t := Game.t
 	var st := Game.edits.sampler.structures
 	var cell := WorldCoords.px_to_cell(player.position)
@@ -349,6 +350,12 @@ func call_state(player: Astronaut) -> Dictionary:
 				best = i
 	if best < 0:
 		return none if too_big < 0 else {"index": too_big, "text": "TOO BIG FOR THE DRONES", "ok": false}
+	if busy:
+		# They are carrying another part: say so, and how long, instead of showing nothing
+		# (Joey, 2026-11-21: "we just get no button and the game looks like its broken ...
+		# Lets show a timer if the drones are still in use")
+		var left := busy_seconds()
+		return {"index": best, "text": "DRONES BUSY\n%d:%02d" % [int(left) / 60, int(left) % 60] if left >= 0.0 else "DRONES BUSY\nAT THEIR SHAFT", "ok": false}
 	var p := st.placements[best]
 	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
@@ -361,6 +368,36 @@ func call_state(player: Astronaut) -> Dictionary:
 	if not short.is_empty():
 		return {"index": best, "text": "NEED %s" % " ".join(short), "ok": false}
 	return {"index": best, "text": "REPAIR AND LIFT POD" if p.part == &"pod" else "CALL DRONES", "ok": true}
+
+
+## Seconds until the drones are free again: what is left of the rise, the shrinking, the
+## climb, the flight home and the lowering, at the speeds they move at. -1 when it cannot
+## be said: the part is waiting in its shaft for ground to be dug out of its way.
+func busy_seconds() -> float:
+	if job == null or job.phase <= Phase.STANDING:
+		return 0.0
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
+	var speed := maxf(t.drone_carry_speed_tiles * tile, 1.0)
+	var left := 0.0
+	var cruise := job.cruise_y if job.phase >= Phase.CLIMBING else _cruise_y()
+	var rest := rest_px(job.id)
+	if job.phase == Phase.RISING:
+		if not job.blocked.is_empty():
+			return -1.0
+		var out := LiftPath.risen(job.start, floori(job.rise))
+		var ground := 1000000
+		for x in range(out.position.x, out.end.x):
+			ground = mini(ground, Game.surface_y(x))
+		left += maxf(out.end.y - ground, 0) / maxf(t.lift_speed_tiles, 0.1)
+	if job.phase <= Phase.SHRINKING:
+		left += (1.0 - job.shrink) * SHRINK_S
+	if job.phase <= Phase.CLIMBING:
+		left += maxf(job.pos.y - cruise, 0.0) / speed
+	if job.phase <= Phase.CRUISING:
+		left += absf(_ring_dx(rest.x, job.pos.x)) / speed
+	left += absf(rest.y - (cruise if job.phase < Phase.LOWERING else job.pos.y)) / (speed * 0.6)
+	return left
 
 
 ## What calling the drones to placement `index` takes from the ship's store: the lift, and
