@@ -11,6 +11,7 @@ extends SceneTree
 var _pod := false                 # --pod: fly the pod alone and stop
 var _tower := false               # --tower: fly a ship built to another plan and stop
 var _whole := &""                 # --ship=ID: fly one of Joey's whole ships alone and stop
+var _dest := false                # --dest: a destination chosen: the dotted line, the HUD's line as the ship comes down in it and beside it, a tap on the round planet (docs/tech-spec-m5.md step 6)
 var _cloud := false               # --cloud: the test ship put in a fuel cloud with half a tank: it is scooped once (docs/tech-spec-m5.md step 5)
 var _fuel := false                # --fuel: the Anvil as built with half a tank: no free fuel on the pad, and what is left comes back with the ship (docs/tech-spec-m5.md step 4)
 var _fuel_was := 0.0
@@ -50,6 +51,7 @@ func _initialize() -> void:
 		plan.find(&"engines").at = Vector2i(0, 6)
 		game.call("refresh_ship_hull")
 		game.set("fly_built", true)
+	_dest = "--dest" in OS.get_cmdline_user_args()
 	_cloud = "--cloud" in OS.get_cmdline_user_args()
 	_fuel = "--fuel" in OS.get_cmdline_user_args()
 	if _fuel:
@@ -169,6 +171,52 @@ func _fly_whole() -> bool:
 	return true
 
 
+## A destination: zone 1 is chosen; the ship is put 300 px over its middle, falling, then
+## over zone 2's; the round planet is asked what lies under each zone's middle.
+var _dest_said: Array[String] = []
+func _fly_dest() -> bool:
+	var s: FlightState = _ship.get("state")
+	var def: FlightDef = _toy.get("def")
+	var first := float(_toy.get("zone_first"))
+	var view := _toy.get_node("PlanetView")
+	_inp.turn = 0.0
+	_inp.throttle = 0.0
+	if _tick == 5:
+		_check(String(_toy.call("course_text")) == "" and not bool(_line.get("shown")), "with no destination there is no line and nothing said")
+		_toy.call("set_destination", 1)
+		_check(bool(_line.get("shown")) and int(_toy.get("destination")) == 1, "a destination chosen: the dotted line is drawn")
+		_dest_said.append(String(_toy.call("course_text")))            # on the pad, at home
+	for put: Array in [[10, 1], [40, 2]]:
+		if _tick == put[0]:
+			var over := Vector2(Zones.middle(def.ring_px, first, put[1]), -300.0)
+			s.pos = StripMap.to_circle(def, over)
+			s.vel = Vector2.ZERO
+			s.landed = false
+			_ship.set("strip", over)
+		if _tick == put[0] + 20:
+			_dest_said.append(String(_toy.call("course_text")))
+			_check(bool(_toy.call("on_course")) == (put[1] == 1), "over zone %d: on course is %s" % [put[1], put[1] == 1])
+			_check(int(_toy.call("lands_in")) == put[1], "the line comes down in zone %d" % put[1])
+	if _tick < 70:
+		return false
+	var taps := []
+	for z in Zones.COUNT:
+		taps.append(int(view.call("zone_at", view.call("_on_planet", Zones.middle(def.ring_px, first, z) / def.radius(), 400.0))))
+	_toy.call("set_destination", 1)                  # the same zone again: none
+	print("smoke_flight: a destination: on the pad \"%s\"; over it \"%s\"; over the next \"%s\"; a tap over each zone's middle on the round planet gives %s; chosen again it is cleared: %s" % [
+			_dest_said[0], _dest_said[1], _dest_said[2], taps, int(_toy.get("destination")) == -1])
+	_check(_dest_said[0] == "TO MESAS: 1 EAST >", "on the pad it says which way (%s)" % _dest_said[0])
+	_check(_dest_said[1] == "LANDS IN: MESAS", "coming down in it (%s)" % _dest_said[1])
+	_check(_dest_said[2] == "TO MESAS: 1 < WEST   LANDS IN: ICE SPIRES", "coming down beside it (%s)" % _dest_said[2])
+	_check(taps == [0, 1, 2, 3, 4, 5], "each zone answers to a tap over it")
+	_check(int(view.call("zone_at", Vector2(1.0e7, 0.0))) == -1, "a tap off the planet chooses nothing")
+	_check(int(_toy.get("destination")) == -1 and not bool(_line.get("shown")), "the same zone chosen again: no destination, no line")
+	for f in _fails:
+		printerr("smoke_flight: FAILED: " + f)
+	quit(mini(_fails.size(), 125))
+	return true
+
+
 ## In a fuel cloud with half a tank, engines off: the cloud is scooped once, for its share
 ## of the tank, and is gone.
 func _fly_cloud() -> bool:
@@ -261,6 +309,8 @@ func _physics_process(_delta: float) -> bool:
 		return _fly_fuel()
 	if _cloud:
 		return _fly_cloud()
+	if _dest:
+		return _fly_dest()
 	var s: FlightState = _ship.get("state")
 	var height := FlightModel.altitude(_def, s)
 	_top = maxf(_top, height)

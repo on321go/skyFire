@@ -66,6 +66,12 @@ var _sound_down := AudioStreamPlayer.new()
 var _sound_engine := AudioStreamPlayer.new()
 var _since_haptic_s: float = 0.0
 const SCOOP_SHOWN_S := 1.6
+## The zone chosen to fly to (tech spec M5 section 6), or -1: none. While one is chosen the
+## dotted line is drawn, the HUD says where the ship is coming down, and the planet view
+## shows it. Chosen by a tap on the round planet, or the keys 1 to 6 (0: none).
+var destination: int = -1
+var _tap_frame := -1
+var zone_first: float = 0.0        # where zone 0 begins along the strip: the pad is at its middle
 var clouds: FuelClouds             # the fuel clouds of this world (tech spec M5 section 7)
 var _scooped_s := 99.0             # seconds since a cloud was scooped
 var _message := Label.new()        # the one line in the middle of the screen: landings, warnings, refuelling
@@ -92,6 +98,8 @@ func _enter_tree() -> void:
 	if Game.fly_built:                           # the built ship's fuel is real (tech spec M5 section 7): nothing fills it on the ground here
 		def.refuel_s = INF
 	(get_node(^"PlanetView") as PlanetView).def = def
+	zone_first = Zones.first_for(def.ring_px)
+	(get_node(^"PlanetView") as PlanetView).zone_first = zone_first
 	clouds = FuelClouds.new(def, Game.world_seed)
 	(get_node(^"PlanetView") as PlanetView).fuel_clouds = clouds
 	(get_node(^"Ship") as FlightShip).def = def
@@ -192,11 +200,22 @@ func _process(delta: float) -> void:
 	_hud.set(&"status", _status_text())
 	_message.text = _message_text()
 	_tow.visible = _needs_tow()
+	_view.destination = destination
+	_view.lands_x = _line.lands_x() if destination >= 0 else INF
+	var course := course_text()
+	if (course == "") != (String(_hud.get(&"course")) == ""):
+		_hud.set(&"course", course)
+		_place_info()
+	_hud.set(&"course", course)
+	_hud.set(&"on_course", on_course())
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if not key.pressed or key.echo:
+		return
+	if key.physical_keycode >= KEY_0 and key.physical_keycode <= KEY_0 + Zones.COUNT:      # 1 to 6: a destination; 0: none
+		set_destination(key.physical_keycode - KEY_1)
 		return
 	if not OS.is_debug_build():
 		return
@@ -204,7 +223,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		_ship.to_pad()
 		_ship.input.throttle = 0.0
 	elif key.physical_keycode == KEY_L:
-		_line.shown = not _line.shown
+		_line.shown = not _line.shown or destination >= 0
 
 
 ## The signature moment (spec section 5): the first frame the line stops coming back down.
@@ -241,6 +260,25 @@ func _draw_marker() -> void:
 		_marker.draw_line(t * Vector2(0.0, s * 0.6), t * Vector2(0.0, s * (1.0 + 1.6 * _ship.power())), Color(Game.t.color_line, a), s * 0.5)
 	_marker.draw_colored_polygon(PackedVector2Array([t * Vector2(0.0, -s * 1.5), t * Vector2(s, s), t * Vector2(0.0, s * 0.4), t * Vector2(-s, s)]),
 			Color(Game.t.color_astronaut, a))
+
+
+## In the planet view a tap or a click on the round planet chooses the zone under it. Taken
+## before the touch sticks see it: there the whole screen is the map.
+func _input(event: InputEvent) -> void:
+	if not _camera.planet_view or _camera.far < 0.95:
+		return
+	var at := Vector2.INF
+	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
+		at = (event as InputEventScreenTouch).position
+	elif event is InputEventMouseButton and (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		at = (event as InputEventMouseButton).position
+	if at == Vector2.INF or Engine.get_process_frames() == _tap_frame:      # a touch also arrives as a click (and a click as a touch on a desktop): one tap, one choice
+		return
+	_tap_frame = Engine.get_process_frames()
+	var zone := _view.zone_at(get_viewport().canvas_transform.affine_inverse() * at)
+	if zone >= 0:
+		set_destination(zone)
+		get_viewport().set_input_as_handled()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -292,6 +330,50 @@ func _on_touched(impact: int, speed: float) -> void:
 		_camera.kick = KICK_PX * clampf(speed / 120.0, 0.3, 1.0)
 		if Game.t.haptics:
 			Input.vibrate_handheld(150)
+
+
+## Chooses the zone to fly to; the same zone again, or -1, chooses none.
+func set_destination(zone: int) -> void:
+	destination = -1 if zone == destination or zone < 0 or zone >= Zones.COUNT else zone
+	_line.shown = destination >= 0
+
+
+## The zone the ship is over.
+func zone_now() -> int:
+	return Zones.of(def.ring_px, zone_first, _ship.strip.x)
+
+
+## The zone the dotted line comes down in; -1 when it does not within its reach.
+func lands_in() -> int:
+	return Zones.of(def.ring_px, zone_first, _line.lands_x()) if _line.lands_x() != INF else -1
+
+
+## True while the ship is coming down in the destination, or stands in it.
+func on_course() -> bool:
+	return destination >= 0 and (zone_now() if _ship.state.landed else lands_in()) == destination
+
+
+## The destination's line for the HUD: where it is, and where the ship is coming down.
+func course_text() -> String:
+	if destination < 0:
+		return ""
+	var to := Zones.title(destination)
+	if _ship.state.landed:
+		return "YOU ARE IN %s" % to if zone_now() == destination else "TO %s: %s" % [to, _way()]
+	var lands := lands_in()
+	if lands == destination:
+		return "LANDS IN: %s" % to
+	if _line.ending == Trajectory.Ending.ORBIT or _line.ending == Trajectory.Ending.ESCAPE:
+		return "TO %s: %s   NOT COMING DOWN YET" % [to, _way()]
+	return "TO %s: %s   LANDS IN: %s" % [to, _way(), Zones.title(lands) if lands >= 0 else "FAR AHEAD"]
+
+
+## Which way the destination is by the shorter way round, and how many zones.
+func _way() -> String:
+	var n := Zones.hops(zone_now(), destination)
+	if n == 0:
+		return "BELOW YOU"
+	return "%d %s" % [absi(n), "EAST >" if n > 0 else "< WEST"]
 
 
 ## Out of fuel and not on the ground: nothing the player can do but be fetched.

@@ -63,6 +63,12 @@ var ship_x: float = 0.0
 var round_view: float = 0.0
 
 var _dither: ImageTexture
+## The zones on the round planet (tech spec M5 section 6), set by the scene: where zone 0
+## begins along the strip, the zone chosen as the destination (-1: none), and where the
+## dotted line meets the ground (INF: nowhere in its reach).
+var zone_first: float = 0.0
+var destination: int = -1
+var lands_x: float = INF
 var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
 var _clouds: Array[Array] = []     # per band, per slot: [] or [x in the slot, height, shape, front]
@@ -284,11 +290,52 @@ func _draw_planet() -> void:
 	_planet.draw_mesh(_disc_mesh, null)
 	_planet.draw_set_transform(Vector2.ZERO)
 	_planet.draw_arc(centre, radius, 0.0, TAU, RIM_POINTS, t.color_line, maxf(3.0 * px, 2.0))
+	_draw_zones(centre, radius, px)
 	# The launch pad: a beacon that stays the same size on screen
 	var pad := _on_planet(0.0, 0.0)
 	var up := (pad - centre).normalized()
 	_planet.draw_line(pad, pad + up * 30.0 * px, t.color_astronaut, 4.0 * px)
 	_planet.draw_arc(pad + up * 40.0 * px, 10.0 * px, 0.0, TAU, 16, t.color_astronaut, 4.0 * px)
+
+
+## The six zones on the round planet: a tick out from the rim at each border, each zone's
+## name beyond the air over its middle, the destination's stretch of rim bright with its
+## name bright, and a bright dot on the rim where the dotted line comes down.
+const ZONE_FONT := 9               # in the canvas's own px, as the HUD's words are: the same size on a phone as on a desk
+func _draw_zones(centre: Vector2, radius: float, px: float) -> void:
+	var t := Game.t
+	var font := ThemeDB.fallback_font
+	var w := Zones.width(def.ring_px)
+	var unit := px * get_viewport().get_stretch_transform().get_scale().x      # one px of the 480 x 270 canvas, in world px
+	var out := def.atmo_height + 14.0 * unit             # the names stand clear of the air
+	for z in Zones.COUNT:
+		var from := (zone_first + z * w) / radius            # angles round from the pad
+		var chosen := z == destination
+		var edge := _on_planet(from, 0.0)
+		_planet.draw_line(edge, edge + (edge - centre).normalized() * 36.0 * px, t.color_line, 3.0 * px)
+		if chosen:
+			var a0 := (_on_planet(from, 0.0) - centre).angle()
+			_planet.draw_arc(centre, radius, a0, a0 + w / radius, 48, t.color_astronaut, 8.0 * px)
+		var mid := _on_planet(from + w * 0.5 / radius, out)
+		var words := Zones.title(z)
+		var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, ZONE_FONT)
+		_planet.draw_set_transform(mid, 0.0, Vector2(unit, unit))
+		_planet.draw_string(font, Vector2(-size.x * 0.5, size.y * 0.3), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, ZONE_FONT, t.color_astronaut if chosen else t.color_line)
+		_planet.draw_set_transform(Vector2.ZERO)
+	if lands_x != INF:
+		var at := _on_planet(lands_x / radius, 0.0)
+		_planet.draw_circle(at, 9.0 * px, t.color_astronaut)
+		_planet.draw_arc(at, 16.0 * px, 0.0, TAU, 20, t.color_astronaut, 3.0 * px)
+
+
+## The zone under a point of the screen's world, on the round planet: any point from the
+## planet's middle out to a little beyond its air. -1: off the planet.
+func zone_at(world: Vector2) -> int:
+	var rel := world - Vector2(ship_x, def.radius())
+	if rel.length() > def.radius() + def.atmo_height * 2.0:
+		return -1
+	var angle := atan2(rel.x, -rel.y) + ship_x / def.radius()      # round from the pad, as _on_planet takes it
+	return Zones.of(def.ring_px, zone_first, angle * def.radius())
 
 
 ## The fuel clouds in view: each a bright knot of three rings round a bright heart, slowly

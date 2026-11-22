@@ -19,6 +19,7 @@ var _fall := false
 var _vel := Vector2(60.0, -90.0)
 var _coast := false
 var _map := false
+var _dest := -1
 var _cloud := -1                   # --cloud=N: the ship begins 360 px left of fuel cloud N and a little under it, with half a tank, coasting toward it at 80 px/s (it is scooped at about tick 100)
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -28,6 +29,8 @@ func _initialize() -> void:
 		if a.begins_with("--cloud="):
 			_cloud = a.get_slice("=", 1).to_int()
 			_coast = true
+		if a.begins_with("--dest="):                 # --dest=N: zone N chosen as the destination at tick 3
+			_dest = a.get_slice("=", 1).to_int()
 		if a == "--map":
 			_map = true
 		if a == "--fall":
@@ -77,6 +80,8 @@ func _physics_process(_d: float) -> bool:
 		s.landed = false
 		_toy.get_node("Ship").set("strip", strip)
 	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall and not _coast else 0.0
+	if _dest >= 0 and _tick == 3:
+		_toy.call("set_destination", _dest)
 	if _map:
 		_toy.get_node("Camera").set("planet_view", true)
 	inp.turn = 1.0 if _tick >= 420 and _tick < 440 else 0.0

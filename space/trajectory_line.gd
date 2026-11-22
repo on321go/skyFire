@@ -52,6 +52,12 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
+## Where the line meets the ground, along the strip (any lap); INF when it does not within
+## its reach, or the ship stands on the ground.
+func lands_x() -> float:
+	return _lands.x if _lands != Vector2.INF else INF
+
+
 ## The predicted path from round the planet onto the strip, each point placed from the one
 ## before so the line never jumps a ring length at the seam (a lap of orbit is a ring long).
 func _unroll(p: Trajectory.Prediction) -> void:

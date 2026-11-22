@@ -14,6 +14,11 @@ var speed: float = 0.0
 ## 0 to 1.
 var throttle: float = 0.0
 var status := ""
+## The destination's line (tech spec M5 section 6): empty with none chosen. `on_course`:
+## the ship is coming down in the destination, and the line is bright.
+var course := ""
+var on_course := false
+var _course: Label                 # a second label like the first, with a colour of its own
 
 @onready var _bar: Control = $Bar
 @onready var _text: Label = $Text
@@ -22,6 +27,9 @@ var status := ""
 func _ready() -> void:
 	_bar.draw.connect(_draw_bar)
 	_text.add_theme_color_override(&"font_color", Game.t.color_line)
+	_course = _text.duplicate() as Label
+	_course.text = ""
+	add_child(_course)
 	Game.scale_changed.connect(_layout)
 	_layout()
 
@@ -35,13 +43,17 @@ func _layout() -> void:
 
 ## Where the HUD ends, for anything placed under it.
 func bottom() -> float:
-	return _text.position.y + 30.0
+	return _text.position.y + (40.0 if course != "" else 30.0)
 
 
 func _process(_delta: float) -> void:
 	_bar.queue_redraw()
 	_text.text = "FUEL %d%%   THRUST %d%%\nHEIGHT %d   SPEED %d\n%s" % [
 		roundi(fuel * 100.0), roundi(throttle * 100.0), roundi(height), roundi(speed), status]
+	_course.visible = course != ""
+	_course.text = course
+	_course.position = _text.position + Vector2(0.0, 30.0)
+	_course.add_theme_color_override(&"font_color", Game.t.color_astronaut if on_course else Game.t.color_line)
 
 
 func _draw_bar() -> void:
