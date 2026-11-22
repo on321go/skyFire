@@ -416,7 +416,57 @@ func spec(name: String = "SHIP") -> Dictionary:
 			if p.flip_v and g.has("deg"):
 				g["deg"] = -float(g["deg"])
 			features.append(g)
-	return {"name": name, "rows": Array(rows()), "shapes": shapes, "features": features}
+	var out := {"name": name, "rows": Array(rows()), "shapes": shapes, "features": features}
+	var solid := _tiles()
+	if not solid.is_empty():
+		out["tiles"] = solid                         # ShipSpecs.footprint reads these in place of the rows
+	return out
+
+
+## The plan's solid 16 px tiles as rows of '#' and '.', from the top-left of its bounds,
+## when a part of it has tiles of its own (a whole ship from Joey's art: what is solid is
+## its picture, not its cells: docs/tech-spec-ships.md section 2). The other parts' tiles
+## are their cells', as ShipSpecs.footprint counts them. Empty when no part has: the
+## footprint is then the rows', as it always was.
+func _tiles() -> Array:
+	var any := false
+	for p in parts:
+		any = any or p.spec.has("tiles")
+	if not any:
+		return []
+	var b := bounds()
+	var plain: Dictionary[Vector2i, String] = {}     # the hull cells of the parts drawn by cells
+	for p in parts:
+		if not p.spec.has("tiles"):
+			plain.merge(p.hull_cells(), true)
+	var plain_rows: Array = []
+	for y in b.size.y:
+		var line := ""
+		for x in b.size.x:
+			line += plain.get(b.position + Vector2i(x, y), ".")
+		plain_rows.append(line)
+	var fp := ShipSpecs.footprint({"rows": plain_rows})
+	var size: Vector2i = fp["size"]
+	var solid: PackedByteArray = fp["solid"]
+	var per := size.x / b.size.x                     # tiles to a cell, each way
+	for p in parts:
+		if not p.spec.has("tiles"):
+			continue
+		var lines := PackedStringArray(p.spec["tiles"])
+		var from := (p.at - b.position) * per
+		for y in lines.size():
+			var wide := lines[y].length()
+			for x in wide:
+				var q := from + Vector2i(x, y)
+				if lines[y][wide - 1 - x if p.flip else x] == "#" and q.x >= 0 and q.y >= 0 and q.x < size.x and q.y < size.y:
+					solid[q.y * size.x + q.x] = 1
+	var out: Array = []
+	for y in size.y:
+		var line := ""
+		for x in size.x:
+			line += "#" if solid[y * size.x + x] != 0 else "."
+		out.append(line)
+	return out
 
 
 ## A flat polygon of a part, in the plan's cells: mirrored across the part's width if it

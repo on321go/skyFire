@@ -1,0 +1,125 @@
+extends SceneTree
+## Headless smoke test of Joey's whole ships (docs/tech-spec-ships.md step 2), run by
+## tools/check.sh: boots the surface scene, has the parts given, puts one whole ship alone
+## on the fabricator's blueprint by taps, presses BUILD, digs what the drones light, and
+## checks that it stands on the pad as its picture says: solid where its tiles are, open
+## inside its cells where they are not, drawn from the ship's own picture down to its
+## engines. Then takes it apart and does the same with the biggest.
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd
+## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
+
+const SHIPS: Array[StringName] = [&"interceptor", &"heavy"]
+const START := 90
+const MOST_TICKS := 1500
+
+var _surf: Node2D
+var _game: Node
+var _tick := 0
+var _i := -1                      # which of SHIPS is being built; -1: not begun
+var _since := 0
+var _bad := 0
+
+
+func _initialize() -> void:
+	_surf = (load("res://surface/surface.tscn") as PackedScene).instantiate()
+	root.add_child(_surf)
+	_game = root.get_node("Game")
+
+
+func _physics_process(_delta: float) -> bool:
+	_tick += 1
+	if _tick < START:
+		return false
+	var drones := _surf.get_node("Drones")
+	var screen := _surf.get_node("Fabricator")
+	if _i < 0:
+		var sections := _game.get("sections") as SectionState
+		for id: StringName in [&"nose", &"cargo", &"engines"]:
+			sections.advance(id, SectionState.DUG_OUT)
+		drones.call("_wake", false)
+		drones.call("debug_give_parts")
+		screen.call("set_free", true)
+		_begin(0)
+		return false
+	_since += 1
+	if not bool(_game.call("ship_assembled")):
+		for cell: Vector2i in drones.call("_assembly_blocked"):      # the player digs what they light
+			_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+	else:
+		_check(SHIPS[_i])
+		if _i + 1 < SHIPS.size():
+			if not bool(screen.call("take_apart")):
+				printerr("smoke_whole: %s could not be taken apart" % SHIPS[_i])
+				_bad += 1
+			_begin(_i + 1)
+			return false
+		print("smoke_whole: %d failures" % _bad)
+		quit(1 if _bad > 0 else 0)
+		return true
+	if _since > MOST_TICKS:
+		printerr("smoke_whole: %s was not built in %d ticks" % [SHIPS[_i], MOST_TICKS])
+		quit(1)
+		return true
+	return false
+
+
+## The next ship alone on the blueprint, put down by taps, and BUILD pressed.
+func _begin(i: int) -> void:
+	_i = i
+	_since = 0
+	var screen := _surf.get_node("Fabricator")
+	var plan: ShipPlan = _game.get("plan")
+	var on: Array[StringName] = []
+	for p in plan.parts:
+		on.append(p.id)
+	for id in on:
+		screen.call("lift", id)
+	screen.call("tap", SHIPS[i])
+	screen.call("tap_cell", Vector2i(7, 8))
+	plan = _game.get("plan")
+	if plan.parts.size() != 1 or plan.find(SHIPS[i]) == null or not plan.ok() or not bool(screen.call("build")):
+		printerr("smoke_whole: %s could not be put on the blueprint and built: %s" % [SHIPS[i], plan.problems()])
+		quit(1)
+
+
+## The ship stands as its picture says.
+func _check(id: StringName) -> void:
+	var drones := _surf.get_node("Drones")
+	var art_of := root.get_node("ArtProvider")
+	var rect: Rect2i = drones.get("_ship_rect")
+	var spec: Dictionary = ShipSpecs.library()[id]
+	var plan: ShipPlan = _game.get("plan")
+	var want := ShipSpecs.footprint(plan.spec())
+	var solid: PackedByteArray = want["solid"]
+	var wrong := 0
+	var filled := 0
+	var undrawn := 0
+	for y in rect.size.y:
+		for x in rect.size.x:
+			var cell := rect.position + Vector2i(x, y)
+			var is_hull := int(_game.call("tile", cell)) == WorldGen.Tile.WRECK
+			var should := solid[y * rect.size.x + x] != 0
+			filled += 1 if should else 0
+			if is_hull != should:
+				wrong += 1
+				if OS.has_environment("SMOKE_DEBUG"):
+					print("  wrong at %s: tile %s, should be solid %s, structure %d" % [Vector2i(x, y), WorldGen.Tile.keys()[int(_game.call("tile", cell))], should, (_game.get("edits") as WorldEdits).sampler.structures.index_at(cell)])
+			var art: Vector3i = art_of.call("wreck_art", cell)
+			if should and (art.x <= 0 or not bool(art_of.call("is_ship_art", art.x))):
+				undrawn += 1
+	# under its cells: its engines are drawn there (never solid), and no ground hides them
+	var under := 0
+	var hidden := 0
+	for x in rect.size.x:
+		var cell := rect.position + Vector2i(x, rect.size.y)
+		if (art_of.call("wreck_art", cell) as Vector3i).x > 0:
+			under += 1
+			if int(_game.call("tile", cell)) != WorldGen.Tile.AIR:
+				hidden += 1
+	var hull: HullDef = (_game.get("ship") as Ship).hull
+	print("smoke_whole: the %s built alone stands %d by %d tiles: %d solid, %d wrong, %d of them not drawn from its picture; its engines are drawn in %d tiles under it, %d hidden by ground; %d engine slots, %.0f thrust" % [
+			spec["name"], rect.size.x, rect.size.y, filled, wrong, undrawn, under, hidden, hull.engine_slots, hull.thrust])
+	if rect.size != Vector2i(want["size"]) or wrong > 0 or undrawn > 0 or filled == 0 or filled == rect.size.x * rect.size.y or under == 0 or hidden > 0 \
+			or hull.engine_slots != int(spec["stats"]["engine_slots"]) or not is_equal_approx(hull.thrust, float(spec["stats"]["thrust"])):
+		printerr("smoke_whole: the %s does not stand as its picture says" % spec["name"])
+		_bad += 1

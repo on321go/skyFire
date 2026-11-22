@@ -321,10 +321,45 @@ func test_whole_ships() -> void:
 		eq(hull.engine_slots, int(spec["stats"]["engine_slots"]), "%s: its engine slots are its own" % id)
 		check(is_equal_approx(hull.thrust, float(spec["stats"]["thrust"])), "%s: and its thrust" % id)
 		check(not ShipPlan.can_upend(spec), "%s cannot be turned top for bottom: it has bells" % id)
-	# flipped left to right it is still a ship, and a booster may be built on beside one
+	# flipped left to right it is still a ship
 	var flipped := ShipPlan.new()
 	flipped.add(ships[0], Vector2i(2, 2), true)
 	check(flipped.ok(), "the first, flipped, may be built")
+	# on the pad its solid tiles are its picture's, not its cells' (step 2): the plan's footprint
+	# is the ship's own, cut to its hull cells; mirrored when it is flipped; and a part of the
+	# kit built on beside it is solid by its cells, as ever
+	for spec in ships:
+		var id := String(spec["id"])
+		var alone := ShipPlan.new()
+		alone.add(spec, Vector2i(2, 2))
+		var own := ShipSpecs.footprint(spec)
+		var got := ShipSpecs.footprint(alone.spec())
+		var cut := (alone.bounds().position - Vector2i(2, 2)) * 2      # its rows may begin with empty ones: the plan's bounds do not
+		eq(got["size"], alone.bounds().size * 2, "%s: the plan's footprint is its hull cells, in tiles" % id)
+		var same := true
+		var filled := 0
+		for y in int(got["size"].y):
+			for x in int(got["size"].x):
+				same = same and got["solid"][y * got["size"].x + x] == own["solid"][(y + cut.y) * own["size"].x + x + cut.x]
+				filled += got["solid"][y * got["size"].x + x]
+		check(same, "%s: built alone, it is solid where its picture is" % id)
+		check(filled < got["size"].x * got["size"].y, "%s: and not everywhere in its cells" % id)
+		var turned := ShipPlan.new()
+		turned.add(spec, Vector2i(2, 2), true)
+		var mirror := ShipSpecs.footprint(turned.spec())
+		var mirrored := true
+		for y in int(got["size"].y):
+			for x in int(got["size"].x):
+				mirrored = mirrored and mirror["solid"][y * got["size"].x + x] == got["solid"][y * got["size"].x + got["size"].x - 1 - x]
+		check(mirrored, "%s: flipped, its solid tiles are mirrored" % id)
+	var with_kit := ShipPlan.new()
+	with_kit.add(ships[0], Vector2i(3, 2))                # the Interceptor, a plain hull cell beside its left wing root
+	with_kit.add(ShipSpecs.library()[&"hull1"], Vector2i(3, 2))
+	var both := ShipSpecs.footprint(with_kit.spec())
+	var corner := Vector2i(3, 2) - with_kit.bounds().position
+	check(both["solid"][corner.y * 2 * both["size"].x + corner.x * 2] == 1, "a kit part built onto a whole ship is solid by its cells")
+	var plain_plan := ShipPlan.anvil()
+	check(not plain_plan.spec().has("tiles"), "a ship of plain parts has no tiles of its own: its footprint is its rows', as it was")
 
 
 func test_the_test_parts() -> void:

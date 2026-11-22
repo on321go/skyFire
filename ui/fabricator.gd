@@ -642,6 +642,8 @@ func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alph
 	if upended:
 		core.position.y = tex.get_height() - core.end.y
 	var to := Rect2(_grid_at() + Vector2(at) * _cell_px() - core.position * k, tex.get_size() * k)
+	if (_library[id] as Dictionary).has("image"):    # a whole ship from Joey's art: a small picture made for this size, so its thin lines are not lost
+		tex = ArtProvider.section_small(id, k)
 	if flipped or upended:
 		_panel.draw_set_transform(Vector2(to.position.x * 2.0 + to.size.x if flipped else 0.0, to.position.y * 2.0 + to.size.y if upended else 0.0),
 			0.0, Vector2(-1.0 if flipped else 1.0, -1.0 if upended else 1.0))

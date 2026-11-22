@@ -120,6 +120,7 @@ var _build_s := 0.0               # seconds into it
 var _places: Dictionary[StringName, Vector2i] = {}     # each part's top-left hull cell in the ship, from the plan
 var _ship_rect: Rect2i            # the assembled ship's footprint, cells
 var _ship_solid: PackedByteArray
+var _ship_drawn: Array[Vector2i] = []      # tiles, from the footprint's corner, that a whole ship draws in without being solid there (_refresh_pad)
 var _base_mid: Vector2            # the middle of the base section: "at the ship" is measured from here
 var _fanfare := AudioStreamPlayer.new()
 var _dock: Vector2                # the top middle of the base section, world px
@@ -171,6 +172,24 @@ func _refresh_pad() -> void:
 	_places.clear()
 	for p in plan.parts:
 		_places[p.id] = p.at - origin
+	# What a whole ship from Joey's art draws outside its solid tiles (wing tips, guns, the
+	# engines under its cells): ground there would hide it, so it is in the way of the build too.
+	_ship_drawn.clear()
+	for p in plan.parts:
+		if not p.spec.has("image"):
+			continue
+		var img := ArtProvider.section_texture(p.id).get_image()
+		var tile := WorldCoords.TILE_PX
+		var per := HullBuilder.CELL / tile
+		for ty in ceili(img.get_height() / float(tile)):
+			for tx in img.get_width() / tile:
+				var region := Rect2i(tx * tile, ty * tile, tile, mini(tile, img.get_height() - ty * tile))
+				if img.get_region(region).is_invisible():
+					continue
+				var at := (p.at - origin) * per + Vector2i(img.get_width() / tile - 1 - tx if p.flip else tx, ty)
+				var inside := at.x >= 0 and at.y >= 0 and at.x < _ship_rect.size.x and at.y < _ship_rect.size.y
+				if not (inside and _ship_solid[at.y * _ship_rect.size.x + at.x] != 0):
+					_ship_drawn.append(at)
 
 
 ## A tester's short cut (the tuning panel's Give parts, Shift+G in a debug build; Joey,
@@ -527,7 +546,8 @@ func take_apart() -> bool:
 	return true
 
 
-## The ground inside the ship's footprint that is not the base itself.
+## The ground inside the ship's footprint that is not the base itself, and the ground
+## where a whole ship's picture reaches past its solid tiles (_ship_drawn).
 func _assembly_blocked() -> Array[Vector2i]:
 	var out: Array[Vector2i] = []
 	var st := Game.edits.sampler.structures
@@ -536,6 +556,10 @@ func _assembly_blocked() -> Array[Vector2i]:
 			var cell := _ship_rect.position + Vector2i(x, y)
 			if _ship_solid[y * _ship_rect.size.x + x] != 0 and Game.is_solid(cell) and st.index_at(cell) != 0:
 				out.append(cell)
+	for at in _ship_drawn:
+		var cell := WorldCoords.wrap_cell(_ship_rect.position + at, Game.planet.ring_tiles())
+		if Game.is_solid(cell) and st.index_at(cell) != 0:
+			out.append(cell)
 	return out
 
 

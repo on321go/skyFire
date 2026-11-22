@@ -256,6 +256,51 @@ func section_silhouette(id: StringName) -> Texture2D:
 	return _silhouette[id]
 
 
+## A whole ship's picture brought down to `k` of its size (the fabricator's blueprint, about
+## three eighths) so that its lines survive: a pixel of the small picture is line if any
+## pixel it stands for is, so his thin outlines stay unbroken where plain shrinking drops
+## them. Fainter lines count only where they fill half of it.
+var _small: Dictionary[StringName, Texture2D] = {}
+var _small_k := 0.0
+func section_small(id: StringName, k: float) -> Texture2D:
+	if not is_equal_approx(k, _small_k):
+		_small.clear()
+		_small_k = k
+	if not _small.has(id):
+		var t := Game.t
+		var img := section_texture(id).get_image()
+		var size := Vector2i((Vector2(img.get_size()) * k).round())
+		var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+		for y in size.y:
+			for x in size.x:
+				var from := Vector2i(floori(x / k), floori(y / k))
+				var to := Vector2i(mini(img.get_width(), ceili((x + 1) / k)), mini(img.get_height(), ceili((y + 1) / k)))
+				var solid := 0
+				var faint := 0
+				var best := 0                            # 1 line, 2 bright
+				for sy in range(from.y, to.y):
+					for sx in range(from.x, to.x):
+						var c := img.get_pixel(sx, sy)
+						if c.a < 0.5:
+							continue
+						solid += 1
+						if c.is_equal_approx(t.color_astronaut):
+							best = 2
+						elif c.is_equal_approx(t.color_line):
+							best = maxi(best, 1)
+						elif c.is_equal_approx(t.color_dim):
+							faint += 1
+				var n := (to.x - from.x) * (to.y - from.y)
+				if best == 2:
+					out.set_pixel(x, y, t.color_astronaut)
+				elif best == 1:
+					out.set_pixel(x, y, t.color_line)
+				elif solid * 2 >= n:
+					out.set_pixel(x, y, t.color_dim if faint * 2 >= n else t.color_bg)
+		_small[id] = ImageTexture.create_from_image(out)
+	return _small[id]
+
+
 ## A part that is never in the ground (the test kit) is drawn the first time it is asked for.
 func _draw_part_once(id: StringName) -> void:
 	if _section_tex.has(id):
