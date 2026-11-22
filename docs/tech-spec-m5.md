@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 5 (one whole planet)
 
-Nov 22, 2026 · **DRAFT, not agreed. No game code until Joey agrees it.** Written from his answers of 2026-11-22 (11:26 and 11:45; HANDOFF has his words). What he has agreed is marked **agreed**; what the draft assumes beyond that is listed in section 13 for him to confirm. Read HANDOFF first for what exists.
+Nov 22, 2026 · **DRAFT, not agreed. No game code until Joey agrees it.** Written from his answers of 2026-11-22 (11:26, 11:45 and 12:02; HANDOFF has his words). What he has agreed is marked **agreed**; what the draft assumes beyond that is listed in section 13 for him to confirm. Read HANDOFF first for what exists.
 
 ## 1. Scope and exit
 
@@ -16,13 +16,13 @@ Milestone 5 joins the digging game to flight on one planet big enough to need a 
 6. All six of his ships lie on this planet, small to big outward.
 7. Ships in pieces: "pieces is probably better for game play". The Rocket is cut first, as a trial.
 8. Refuelling: ice on the ground and fuel clouds in the air. Fuel from asteroids "and other items in space" is for later (milestone 6).
-9. A destination is chosen on the map and the dotted line shows the way.
+9. A destination is chosen on the map and the dotted line shows the way, **with an autopilot that flies it** (12:02: "I meant a autopilot with the dotted line. As an early way to show people how to hop").
 10. Three save slots, a random planet for each new game.
 11. Teleport pads and a hop tutorial are in. Journal hints and the crash-landing opening are left to milestone 9.
 
 **Exit:** the bible's gate: an hour of play from bare suit to first orbit, then outside testers. Before that: `tools/check.sh` passes on the Mac; the same seed gives the same world on the Mac and the iPhone; a hop to the next zone, a part fetched there, a second ship built there and flown back, all played by Joey.
 
-**Out of scope:** other planets, asteroids, fuel found in space (6); flying inside the digging world; landing anywhere but a landing ground; damage from a hard landing; an autopilot; walkable interiors; the full floating-islands world; journal hints and the opening (9).
+**Out of scope:** other planets, asteroids, fuel found in space (6); flying inside the digging world; landing anywhere but a landing ground; damage from a hard landing; walkable interiors; the full floating-islands world; journal hints and the opening (9).
 
 ## 2. The planet and its zones
 
@@ -95,7 +95,12 @@ One ring map, the dig map grown (it is already the whole planet as a ring).
 - **It shows** the six zones with their names, each landing ground, every parked ship, lit pads, generators, found parts, the player. In the digging world it opens on the zone he is in (that arc, enlarged); a button shows the whole ring.
 - **In flight** the same map opens from the planet-view button. **A tap on a zone makes it the destination** (a tap on it again clears it). While one is set: the dotted line is drawn (`Trajectory` and `TrajectoryLine` exist, switched off since milestone 2); a dot on the map where the line meets the ground; the line **LANDS IN: MESAS**, bright when that is the destination; a marker in the sky over the destination's ground.
 - The target is 608 tiles wide: any soft landing in the zone counts.
-- **Hop tutorial:** on the first flight with a destination, four prompts, each when its moment comes: CLIMB TO THE BRIGHT CLOUDS; LEAN TOWARDS <ZONE>; ENGINES OFF: COAST; TURN ROUND AND BURN TO LAND. Shown once a slot.
+- **Autopilot (agreed 12:02):** with a destination set, an **AUTOPILOT** button. Pressed, the ship flies the hop itself along the dotted line: up to the bright clouds, over, engines off, round, the burn, down onto the zone. `core/flight/hop_pilot.gd` (`HopPilot`, pure): from the ship's numbers, its state and the destination it gives the same `FlightInput` a player's hands would, so it flies by the same physics and burns the same fuel.
+  - **Any push of the stick or the throttle takes the ship back,** at once; AUTOPILOT can be pressed again from wherever the ship then is, in the air or on the ground.
+  - **It is offered on every hop, not only the first:** it is the way for a player who does not want to fly.
+  - **Before it starts it flies the hop in its head** (the same model run ahead, a few thousand steps). If the tank will not reach, the destination reads NOT ENOUGH FUEL FOR <ZONE> and the autopilot is not offered; clouds scooped on the way are not counted, so it errs on the safe side.
+  - It lands on its own only where a player may: a soft landing in the destination's zone.
+- **Hop tutorial:** the first time a destination is set, the game points at AUTOPILOT (WATCH A HOP). While the autopilot flies, each of its moves is named as it happens: CLIMB TO THE BRIGHT CLOUDS; LEAN TOWARDS <ZONE>; ENGINES OFF: COAST; TURN ROUND AND BURN TO LAND. The same four lines prompt a player's first hop by hand. Each set shown once a slot.
 
 ## 7. Refuelling
 
@@ -137,11 +142,11 @@ Fuel becomes real: each ship's tank is saved and a launch starts with what is in
 
 ## 10. One reset, and how the work stays seen before it
 
-Everything that moves what is buried goes in at one step (step 22). Until then:
+Everything that moves what is buried goes in at one step (step 23). Until then:
 
 - **`data/planets/home.tres` is untouched** and a test holds its fingerprint (seed 1: `e1c6acac7aa5`) at every step. Every change to `WorldGen`, `Structures` and `Sites` is behind `zone_count > 0`.
 - **The new world is `data/planets/home5.tres`.** The tools take `--planet=home5` (stills, the sites map, the census). In the tuning panel a debug switch, M5 PLANET, opens it in a slot of its own, so the real saves are never touched.
-- **Step 22 is the switch:** `home5` becomes `home`, the debug switch goes, every old save is set aside by its fingerprint. **Joey is told before that step and it waits for his word.**
+- **Step 23 is the switch:** `home5` becomes `home`, the debug switch goes, every old save is set aside by its fingerprint. **Joey is told before that step and it waits for his word.**
 - If something found after the switch needs the ground moved again, that is a second reset and he is told first.
 
 ## 11. Build steps
@@ -155,34 +160,35 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 3. **The pieces in the game from Give parts:** on the blueprint, built, flown. Check: tests that the pieces add up to the ship he flew and that a wide piece is crated where it lies; `smoke_whole.gd` builds the Rocket from four; stills.
 4. **Fuel is kept, and FUEL with ice:** each ship's tank saved; the hose scene. Check: tests of the sums; smoke: fly, come back part empty, fuel with ice; stills of the Constructor's gauge and the hose.
 5. **Fuel clouds:** the band, the scoop, the regrowing. Check: `tests/test_fuel_clouds.gd`; `smoke_flight.gd` flies through one; a still of the band.
-6. **`Zones`, and a destination in flight:** the map with six zones, the tap, the dotted line, the dot, LANDS IN. Until step 17 a landing still returns to the home pad. Check: `tests/test_zones.gd`; smoke: a destination set, a scripted hop, LANDS IN reads right; stills.
-7. **Save slots** and version 5. Check: `test_save_io.gd` (three slots, version 4 read); stills of the picker.
+6. **`Zones`, and a destination in flight:** the map with six zones, the tap, the dotted line, the dot, LANDS IN. Until step 18 a landing still returns to the home pad. Check: `tests/test_zones.gd`; smoke: a destination set, a scripted hop, LANDS IN reads right; stills.
+7. **The autopilot:** `HopPilot`, the button, taking the ship back, NOT ENOUGH FUEL. Check: `tests/test_hop_pilot.gd`: for each of the eight ships (the Anvil, the pod, his six) and hops of one, two and three zones either way, it lands softly in the destination's zone or says beforehand that the tank will not reach, and what it says beforehand is what happens; smoke: AUTOPILOT pressed, the ship lands in the next zone, a push of the stick on the way takes it back; stills of a hop at its four moments.
+8. **Save slots** and version 5. Check: `test_save_io.gd` (three slots, version 4 read); stills of the picker.
 
 **Part B: the new world, on `home5`, seen in stills and behind the debug switch**
 
-8. **`home5`, the ring three times round, zones on chunk lines.** Check: home's fingerprint unchanged; `test_seam.gd` on the bigger ring; the time to build a world printed; a still of the ring map.
-9. **Looks underground:** `LookDef`, dials blended at borders, a pattern a look, the seam. Check: tests of the blend; four stills underground and one across a border.
-10. **Skylines** by look, faded at borders. Check: the seam rule's assert; stills of each from the surface.
-11. **Landforms and border ridges.** Check: tests of the five rules; stills of each look's surface and of a border.
-12. **Landing grounds:** flat, the PAD tile, pad, berths, teleport pad. Check: tests (flat, clear, one a zone); stills.
-13. **Sites by zone:** the list, his ships and pieces, the wreck. `Drones.crate_test_id` goes: the smoke test lifts the real Interceptor. Check: `test_sites.gd` rewritten for zones; `tools/sites_map.gd --planet=home5`; stills of each ship dug round.
-14. **Leans:** creatures, modules, ice. Check: `tools/loot_census.gd` by zone.
+9. **`home5`, the ring three times round, zones on chunk lines.** Check: home's fingerprint unchanged; `test_seam.gd` on the bigger ring; the time to build a world printed; a still of the ring map.
+10. **Looks underground:** `LookDef`, dials blended at borders, a pattern a look, the seam. Check: tests of the blend; four stills underground and one across a border.
+11. **Skylines** by look, faded at borders. Check: the seam rule's assert; stills of each from the surface.
+12. **Landforms and border ridges.** Check: tests of the five rules; stills of each look's surface and of a border.
+13. **Landing grounds:** flat, the PAD tile, pad, berths, teleport pad. Check: tests (flat, clear, one a zone); stills.
+14. **Sites by zone:** the list, his ships and pieces, the wreck. `Drones.crate_test_id` goes: the smoke test lifts the real Interceptor. Check: `test_sites.gd` rewritten for zones; `tools/sites_map.gd --planet=home5`; stills of each ship dug round.
+15. **Leans:** creatures, modules, ice. Check: `tools/loot_census.gd` by zone.
 
 **Part C: the join, on `home5` behind the debug switch**
 
-15. **Several ships:** `Game.ships`, each standing with its modules and fuel; a second built with the first still standing. Check: tests; smoke builds two; stills of two ships on a ground.
-16. **The drones' reach is the zone; the base moves** to the ground where a ship lands. Check: tests; stills of the fabricator being set down.
-17. **The join:** lift-off from the digging world, touchdown in a zone, the berth, the tow, FULL. Check: a smoke test that builds, hops one zone by script and finds the ship on that ground's berth with the fuel it landed with; stills.
-18. **The flight scene knows the zones:** six grounds with beacons, the look's ridgelines under the ship. Check: stills over two zones.
-19. **Teleport pads.** Check: tests of which are lit; smoke teleports; stills.
-20. **The map when digging:** zones, ships, pads; the zone's arc and the whole ring; the banner on crossing. Check: stills.
-21. **The hop tutorial.** Check: smoke sees each prompt once; stills.
+16. **Several ships:** `Game.ships`, each standing with its modules and fuel; a second built with the first still standing. Check: tests; smoke builds two; stills of two ships on a ground.
+17. **The drones' reach is the zone; the base moves** to the ground where a ship lands. Check: tests; stills of the fabricator being set down.
+18. **The join:** lift-off from the digging world, touchdown in a zone, the berth, the tow, FULL. Check: a smoke test that builds, hops one zone by script and finds the ship on that ground's berth with the fuel it landed with; stills.
+19. **The flight scene knows the zones:** six grounds with beacons, the look's ridgelines under the ship. Check: stills over two zones.
+20. **Teleport pads.** Check: tests of which are lit; smoke teleports; stills.
+21. **The map when digging:** zones, ships, pads; the zone's arc and the whole ring; the banner on crossing. Check: stills.
+22. **The hop tutorial.** Check: smoke sees each prompt once; stills.
 
 **The reset**
 
-22. **The switch.** Told to Joey first. Check: `tools/check.sh` on the Linux build and on the Mac; the fingerprint on the iPhone against the Mac's.
-23. **Tuning after he plays:** fuel and cloud numbers, depths, repair costs for the pieces.
-24. **Playtest:** Joey and the kids: the Interceptor found, lifted and built; a hop; a part fetched in another zone; a second ship. Then the gate.
+23. **The switch.** Told to Joey first. Check: `tools/check.sh` on the Linux build and on the Mac; the fingerprint on the iPhone against the Mac's.
+24. **Tuning after he plays:** fuel and cloud numbers, depths, repair costs for the pieces.
+25. **Playtest:** Joey and the kids: the Interceptor found, lifted and built; a hop; a part fetched in another zone; a second ship. Then the gate.
 
 ## 12. Not known until built
 
@@ -191,20 +197,21 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 - **Frame rate** with landforms and a second skyline fading in; never measured on the oldest iPhone.
 - **Whether the jetpack can clear a border ridge** on one charge. Tunnelling under always works.
 - **Hop times and the fuel a hop costs:** estimates from the toy; nobody has flown a hop to a chosen zone.
-- **Whether the dotted line alone is enough for the kids.** If not, the next thing to try is a FOLLOW button that steers along the line (not in this spec).
+- **Whether one autopilot can fly all eight ships well.** Their lift runs from 1.45 to 2.38 and the pod has 60 s of burn. The test of step 7 is the judge; a ship it cannot fly a given hop is told NOT ENOUGH FUEL or flown a gentler arc.
+- **How an autopilot hop looks:** nobody has watched one.
 - **Whether a piece of a traced hull looks right cut along a cell row:** the reason for step 2.
 
 ## 13. Assumed in the draft: for Joey to confirm
 
-1. **"Pieces is probably better"** is read as: the Rocket, the Needle and the Heavy are all found in pieces if their cuts look right, the Rocket's trial still first; the Interceptor, the Hauler and the Prong stay whole.
+1. **Confirmed 12:02.** "Pieces is probably better" is read as: the Rocket, the Needle and the Heavy are all found in pieces if their cuts look right, the Rocket's trial still first; the Interceptor, the Hauler and the Prong stay whole.
 2. **Which ship lies where** is the table of section 2 (Hauler east, Prong west, Rocket two east, Needle two west, Heavy on the far side), and the looks' working names.
-3. **Pieces may be wider than three cells** and may be put on any ship; a wide piece is crated where it lies.
-4. **"Easier for people that don't want control"** is read as the dotted line and LANDS IN, with no autopilot in this milestone.
-5. **A ground holds three ships** (the pad and two berths); a full zone cannot be chosen.
-6. **A newly built ship starts with a full tank;** after that fuel is ice or clouds. The proposed numbers of section 7 are a first cut.
-7. **The tow is free** and goes to the ground the ship left.
+3. **Confirmed 12:02 ("I am ok with that if it works").** Pieces may be wider than three cells and may be put on any ship; a wide piece is crated where it lies.
+4. **Corrected 12:02: he meant an autopilot** (section 6). New, for him to confirm: it is a button, offered on every hop; any push of the stick takes the ship back; it will not start a hop the tank cannot finish.
+5. **Confirmed 12:02.** A ground holds three ships (the pad and two berths); a full zone cannot be chosen.
+6. **Confirmed 12:02.** A newly built ship starts with a full tank; after that fuel is ice or clouds. The proposed numbers of section 7 are a first cut.
+7. **Confirmed 12:02.** The tow is free and goes to the ground the ship left.
 8. **Teleport pads carry the astronaut only,** between grounds a ship has landed on.
 9. **Ten places in every zone but home; the Interceptor a ninth site at home;** the depths of section 8.
 10. **Landing grounds are floored with a tile that cannot be dug,** and at home the ground is laid round the base where it stands.
 11. **The dig map opens on the zone he is in,** with a button for the whole ring (today any press closes it).
-12. **The order of section 11:** fuel, clouds, the destination and slots first on today's world; the new world in stills; the reset at step 22.
+12. **The order of section 11:** fuel, clouds, the destination, the autopilot and slots first on today's world; the new world in stills; the reset at step 23.
