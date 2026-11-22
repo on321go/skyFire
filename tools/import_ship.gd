@@ -8,7 +8,7 @@ extends SceneTree
 ##        drawing app, drawn over one of the game's 2x concept sheets).
 ## Writes art/ships/<id>.png: the ship at game size in three marker tones, coloured from the
 ##        palette when it is loaded (BG black: inside the hull; DIM grey: his fainter inner
-##        lines; LINE white: his outlines; clear: outside the ship);
+##        lines; LINE white: his outlines; BRIGHT yellow: a muzzle; clear: outside the ship);
 ##        debug_out/ship_import_<id>.png: his drawing beside the game's version, the ship
 ##        with the astronaut and the Anvil for scale, and the cells and solid tiles it would take;
 ##        debug_out/ship_import_fleet.png: all of them on one ground line with the Anvil.
@@ -26,18 +26,32 @@ const DIM := Color(0.5, 0.5, 0.5, 1)
 const LINE := Color(1, 1, 1, 1)
 const FONT: Dictionary = preload("res://tools/ship_concepts.gd").FONT
 
-## id -> [the box round the ship on his sheet, px (clear of his handwriting and the labels),
-## plain]. Plain: only his outlines are kept, none of his fainter inner lines (the three big
-## rockets: "we can simplify the interior markings as they are a little complicated").
+## id -> what to do with one ship of his sheet:
+##   "box":   the box round it on the sheet, px (clear of his handwriting and the labels)
+##   "plain": only his outlines are kept, none of his fainter inner lines (the three big
+##            rockets: "we can simplify the interior markings as they are a little complicated")
+##   "guns":  where he drew a gun, each [x, y, r] in the converted picture's pixels: a circle
+##            round his dome and barrel. What he drew there is taken off and the game's own
+##            cannon (HullBuilder's, one size for all) put in its place on the hull's edge
+##            (Joey, 2026-11-21: "the half done guns I drew ... some are bigger than others
+##            and they should be all standardized")
+##   "foot":  [y, bells]: everything from row y down is taken off, the hull closed with a
+##            flat base there and that many of the game's own engine bells hung under it
+##            (the heavy rocket: "Heavy's engines are drawn badly as well. We can make them
+##            look more like the engines we have already in the system")
 ## The ids are working names until Joey names them; only the Delta has a name on his sheet.
-const SHIPS: Dictionary[String, Array] = {
-	"delta": [Rect2i(56, 26, 324, 160), false],
-	"hauler": [Rect2i(209, 462, 289, 391), false],
-	"prong": [Rect2i(787, 420, 237, 432), false],
-	"heavy": [Rect2i(115, 937, 350, 697), true],
-	"rocket": [Rect2i(518, 1079, 278, 555), true],
-	"needle": [Rect2i(869, 980, 313, 656), true],
+const SHIPS: Dictionary[String, Dictionary] = {
+	"delta": {"box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]]},
+	"hauler": {"box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]]},
+	"prong": {"box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]]},
+	"heavy": {"box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3]},
+	"rocket": {"box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]]},
+	"needle": {"box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]]},
 }
+const BRIGHT := Color(1, 1, 0, 1)                 # a fourth marker tone: the palette's bright (a cannon's muzzle)
+const GUN_R := 0.28 * HullBuilder.CELL            # a cannon's dome, px: the Dart's
+const GUN_DEG := 60.0                             # its barrel, degrees up from level, pointing away from the ship's middle
+const ROOM := 32                                  # px of canvas added round the ship for what is drawn onto it
 
 
 func _init() -> void:
@@ -57,8 +71,9 @@ func _init() -> void:
 	for id: String in SHIPS:
 		if which != "all" and which != id:
 			continue
-		var crop := sheet.get_region(SHIPS[id][0])
-		var marked := convert_ship(crop, SHIPS[id][1] and not detail)
+		var job: Dictionary = SHIPS[id]
+		var crop := sheet.get_region(job["box"])
+		var marked := fitted(convert_ship(crop, job.get("plain", false) and not detail), job)
 		if not detail:
 			marked.save_png("res://art/ships/%s.png" % id)
 			print("art/ships/%s.png  %s" % [id, marked.get_size()])
@@ -131,15 +146,90 @@ static func convert_ship(crop: Image, plain: bool = false) -> Image:
 	return out.get_region(out.get_used_rect())
 
 
+## The converted picture with the game's own fittings in place of his: cannons for his
+## guns, engine bells for a redrawn foot (SHIPS).
+static func fitted(marked: Image, job: Dictionary) -> Image:
+	var hull := marked.duplicate() as Image
+	var cannons: Array[Vector2] = []                 # where each goes: the middle of the hull's edge under his gun
+	for g: Array in job.get("guns", []):
+		cannons.append(_take_off_gun(hull, Vector2i(g[0], g[1]), int(g[2])))
+	var w := hull.get_width()
+	var h := hull.get_height()
+	var bells: Array[Vector2i] = []
+	if job.has("foot"):
+		var cut: int = job["foot"][0]
+		var count: int = job["foot"][1]
+		hull.fill_rect(Rect2i(0, cut, w, h - cut), Color(0, 0, 0, 0))
+		var lo := w
+		var hi := -1
+		for x in w:
+			if hull.get_pixel(x, cut - 1).a > 0.5:
+				lo = mini(lo, x)
+				hi = maxi(hi, x)
+		hull.fill_rect(Rect2i(lo, cut, hi - lo + 1, 2), LINE)        # the flat base
+		for i in count:                                  # the bells, evenly under it, a rim's half-width in from each end
+			var x := lerpf(lo + 16.0, hi - 16.0, float(i) / maxi(count - 1, 1)) if count > 1 else (lo + hi) * 0.5
+			bells.append(Vector2i(roundi(x), cut + 2))
+	var size := Vector2i(w, h) + Vector2i(ROOM, ROOM) * 2
+	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+	for at in cannons:                               # behind the hull, as HullBuilder has them: only the bulge and the barrel show
+		var side := -1.0 if at.x < w * 0.5 else 1.0
+		HullBuilder._cannon(out, at + Vector2(ROOM, ROOM), GUN_R, deg_to_rad(-90.0 + side * (90.0 - GUN_DEG)), LINE, BG, BRIGHT)
+	out.blend_rect(hull, Rect2i(0, 0, w, h), Vector2i(ROOM, ROOM))
+	for at in bells:
+		HullBuilder._engine(out, at + Vector2i(ROOM, ROOM), LINE, DIM, BG)
+	return out.get_region(out.get_used_rect())
+
+
+## Takes his drawn gun off the hull: inside the circle (centre c, radius r, round his dome
+## and barrel), everything on the far side of the hull's edge is cleared. The edge is the
+## chord between the two points where the circle leaves the hull. Returns the chord's
+## middle: where the gun sat on the edge.
+static func _take_off_gun(img: Image, c: Vector2i, r: int) -> Vector2:
+	const STEPS := 720
+	var inside: Array[bool] = []
+	for i in STEPS:
+		var p := Vector2i((Vector2(c) + Vector2.from_angle(TAU * i / STEPS) * r).round())
+		inside.append(p.x >= 0 and p.y >= 0 and p.x < img.get_width() and p.y < img.get_height() and img.get_pixel(p.x, p.y).a > 0.5)
+	var from := 0                                    # the longest run of the circle that is on the hull
+	var to := 0
+	var i := 0
+	while i < STEPS * 2:
+		if inside[i % STEPS]:
+			var j := i
+			while j < STEPS * 2 and inside[j % STEPS]:
+				j += 1
+			if j - i > to - from:
+				from = i
+				to = j
+			i = j
+		else:
+			i += 1
+	var p1 := Vector2(c) + Vector2.from_angle(TAU * from / STEPS) * r
+	var p2 := Vector2(c) + Vector2.from_angle(TAU * (to - 1) / STEPS) * r
+	var inward := Vector2.from_angle(TAU * (from + to) * 0.5 / STEPS)
+	var n := (p2 - p1).orthogonal().normalized()
+	if n.dot(inward) < 0.0:
+		n = -n
+	for y in range(maxi(0, c.y - r), mini(img.get_height(), c.y + r + 1)):
+		for x in range(maxi(0, c.x - r), mini(img.get_width(), c.x + r + 1)):
+			if Vector2(x - c.x, y - c.y).length_squared() <= r * r and (Vector2(x, y) - p1).dot(n) < -0.6:
+				img.set_pixel(x, y, Color(0, 0, 0, 0))
+	return (p1 + p2) * 0.5
+
+
 ## The marker tones as the game's palette shows them.
-static func coloured(marked: Image, line: Color, dim: Color, bg: Color) -> Image:
+static func coloured(marked: Image, line: Color, dim: Color, bg: Color, bright: Color) -> Image:
 	var out := Image.create_empty(marked.get_width(), marked.get_height(), false, Image.FORMAT_RGBA8)
 	for y in marked.get_height():
 		for x in marked.get_width():
 			var c := marked.get_pixel(x, y)
 			if c.a < 0.5:
 				continue
-			out.set_pixel(x, y, line if c.r > 0.75 else (dim if c.r > 0.25 else bg))
+			if c.r > 0.75:
+				out.set_pixel(x, y, bright if c.b < 0.5 else line)
+			else:
+				out.set_pixel(x, y, dim if c.r > 0.25 else bg)
 	return out
 
 
@@ -173,7 +263,7 @@ static func tiles(marked: Image) -> Array:
 
 func _still(id: String, crop: Image, marked: Image) -> void:
 	var t := load("res://data/tunables.tres") as Tunables
-	var ship := coloured(marked, t.color_line, t.color_dim, t.color_bg)
+	var ship := coloured(marked, t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
 	var big := 4 if marked.get_height() < 120 else 2
 	var gap := 24
 	var w := ship.get_width()
@@ -257,7 +347,7 @@ func _fleet(ships: Array[Image], names: Array[String], file: String) -> void:
 	x += man.get_width() + gap
 	var labels: Array = []                           # [x, text]: drawn after the sheet is doubled
 	for i in ships.size():
-		var img := coloured(ships[i], t.color_line, t.color_dim, t.color_bg)
+		var img := coloured(ships[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
 		sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x, ground - img.get_height()))
 		var grid: Array = tiles(ships[i])
 		labels.append([x, names[i].to_upper(), "%s BY %s" % [_word(grid[0]), _word(grid[1])]])
