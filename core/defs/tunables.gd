@@ -80,6 +80,20 @@ class_name Tunables extends Resource
 @export var repair_engines_ice: int = 10    # all of these and lift_ore were halved by Joey after the playtest of 2026-11-20 ("a little monotonous")
 @export var repair_pod_ore: int = 30            # the pod (M4D step 15) is repaired where it lies, as the drones lift it: paid with the lift
 @export var repair_pod_ice: int = 10
+# Joey's whole ships (docs/tech-spec-ships.md section 4) are repaired where they lie, as the
+# pod is, and paid for with the lift (lift_ore on top of these): by size.
+@export var repair_interceptor_ore: int = 30
+@export var repair_interceptor_ice: int = 10
+@export var repair_hauler_ore: int = 70
+@export var repair_hauler_ice: int = 20
+@export var repair_prong_ore: int = 70
+@export var repair_prong_ice: int = 20
+@export var repair_rocket_ore: int = 110
+@export var repair_rocket_ice: int = 30
+@export var repair_needle_ore: int = 130
+@export var repair_needle_ice: int = 30
+@export var repair_heavy_ore: int = 150
+@export var repair_heavy_ice: int = 40
 @export var repair_engines_crystal: int = 0     # the spec had 20, but crystal only lies below row 250, in ground that needs the purple laser: nobody rebuilding the first ship can have any
 @export var drone_carry_speed_tiles: float = 8.0   # how fast it is carried, tiles a second (the astronaut flies at about 8)
 
@@ -181,6 +195,17 @@ class_name Tunables extends Resource
 @export var color_epic: Color = Color("c070ff")
 @export var color_legendary: Color = Color("ff9d3a")
 @export var astronaut_look: int = 1          # AstronautSpriteBuilder.Look the player starts in: 0 blue, 1 white outline, 2 white solid
+
+
+## What repairing a whole ship where it lies costs, by its kind (the pod, or one of Joey's
+## six): { resource: count }, zeros left out; empty for anything else. Paid with the lift.
+func whole_repair_cost(kind: StringName) -> Dictionary[StringName, int]:
+	var cost: Dictionary[StringName, int] = {}
+	for resource: StringName in [&"ore", &"ice"]:
+		var value: Variant = get("repair_%s_%s" % [kind, resource])
+		if value != null and int(value) > 0:
+			cost[resource] = int(value)
+	return cost
 
 
 ## What repairing a delivered section costs: { resource: count }, zeros left out.

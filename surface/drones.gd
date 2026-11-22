@@ -42,7 +42,7 @@ class_name Drones extends Node2D
 ## in its shaft at the height it had reached.
 ## Sits after Creatures in the scene, so they draw over the terrain and the base.
 
-enum Phase { GOING, STANDING, RISING, SHRINKING, CLIMBING, CRUISING, LOWERING }
+enum Phase { GOING, STANDING, PACKING, RISING, SHRINKING, CLIMBING, CRUISING, LOWERING }
 
 const QUIET_TICKS := 30           # awake this early is a loaded game: no scene, no sound
 const CHECK_TICKS := 10           # how often the sections are looked at while asleep
@@ -107,12 +107,17 @@ class Job extends RefCounted:
 	var cruise_y: float
 	var workers: int
 	var shrink: float             # 0: the part as it is; 1: a crate
+	var whole: bool               # a whole ship: shrunk to its crate where it lies (PACKING), and the crate rises
+	var lying: Vector2            # its middle as it lies, world px (PACKING shrinks it from there to its crate's place)
 	var blocked: Array[Vector2i] = []
 
 
 var list: Array[Drone] = []
 var awake: bool = false
 var job: Job
+## A placement treated as a whole ship whatever it holds: for the smoke test, which has no
+## whole ship in the ground to lift until they are buried (docs/tech-spec-ships.md step 6).
+var crate_test_id := &""
 var assembling: bool = false      # ASSEMBLE has been pressed: waiting for the ship's footprint to be clear
 var _lit: Array[Vector2i] = []    # the ground in the way of the assembly
 var _build: Array[BuildStep] = []     # the build under way; empty: none
@@ -386,7 +391,9 @@ func call_state(player: Astronaut) -> Dictionary:
 			short.append("%d %s" % [cost[kind], String(kind).to_upper()])
 	if not short.is_empty():
 		return {"index": best, "text": "NEED %s" % " ".join(short), "ok": false}
-	return {"index": best, "text": "REPAIR AND LIFT POD" if p.part == &"pod" else "CALL DRONES", "ok": true}
+	if p.part == &"pod":
+		return {"index": best, "text": "REPAIR AND LIFT POD", "ok": true}
+	return {"index": best, "text": "REPAIR AND LIFT\n%s" % p.title if crated_where_it_lies(best) else "CALL DRONES", "ok": true}
 
 
 ## Seconds until the drones are free again: what is left of the rise, the shrinking, the
@@ -401,6 +408,8 @@ func busy_seconds() -> float:
 	var left := 0.0
 	var cruise := job.cruise_y if job.phase >= Phase.CLIMBING else _cruise_y()
 	var rest := rest_px(job.id)
+	if job.phase == Phase.PACKING:                   # the crate's shaft is still to come: from where it lies to the ground over it
+		left += maxf(job.start.end.y - Game.surface_y(job.start.position.x), 0) / maxf(t.lift_speed_tiles, 0.1)
 	if job.phase == Phase.RISING:
 		if not job.blocked.is_empty():
 			return -1.0
@@ -420,14 +429,17 @@ func busy_seconds() -> float:
 
 
 ## What calling the drones to placement `index` takes from the ship's store: the lift, and
-## for the pod its repair as well (tech spec M4D section 7: "repaired where it lies"; it
+## for the pod and for one of Joey's whole ships its repair as well (tech spec M4D section 7: "repaired where it lies"; it
 ## is mended and lifted in one call, so there is no half-repaired pod to remember).
 func lift_cost(index: int) -> Dictionary[StringName, int]:
 	var t := Game.t
 	var all: Dictionary[StringName, int] = {LIFT_RESOURCE: t.lift_ore}
-	if Game.edits.sampler.structures.placements[index].part == &"pod":
-		all[&"ore"] = int(all.get(&"ore", 0)) + t.repair_pod_ore
-		all[&"ice"] = int(all.get(&"ice", 0)) + t.repair_pod_ice
+	var part := Game.edits.sampler.structures.placements[index].part
+	var repair: Dictionary[StringName, int] = {}
+	if part == &"pod" or bool(ShipSpecs.site_spec(part).get("whole", false)):      # the pod, or one of Joey's whole ships: mended where it lies
+		repair = t.whole_repair_cost(part)
+	for kind: StringName in repair:
+		all[kind] = int(all.get(kind, 0)) + repair[kind]
 	var cost: Dictionary[StringName, int] = {}
 	for kind: StringName in all:
 		if all[kind] > 0:
@@ -710,6 +722,15 @@ func liftable(index: int) -> bool:
 	return not Structures.is_site(index) or ShipSpecs.is_part_kind(placed[index].part)
 
 
+## True if placement `index` is a whole ship of Joey's: the drones shrink it to its crate
+## where it lies and the crate goes up a narrow shaft, instead of the whole thing rising
+## up one as wide as itself (docs/tech-spec-ships.md section 4). The pod is not: it is in
+## saves, and its shaft is only 4 wide.
+func crated_where_it_lies(index: int) -> bool:
+	var p := Game.edits.sampler.structures.placements[index]
+	return p.id == crate_test_id or bool(ShipSpecs.site_spec(p.part).get("whole", false))
+
+
 ## A part's name in the player's words: a section's or a site's title, or its id.
 func _title(id: StringName) -> String:
 	var placed := Game.edits.sampler.structures.find(id)
@@ -737,6 +758,11 @@ func _begin(index: int, phase: int, rise: float) -> void:
 	job.id = p.id
 	job.phase = phase
 	job.start = LiftPath.start_rect(p.cell, p.size)
+	if crated_where_it_lies(index):                  # its crate's place and shaft, not its own
+		job.whole = true
+		job.start = LiftPath.crate_rect(p.cell, p.size)
+		job.lying = WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
+		job.shrink = 1.0 if phase >= Phase.RISING else 0.0     # picked up mid-lift, it is its crate already
 	job.carry = job.start.size
 	job.rise = rise
 	job.workers = clampi(job.carry.x, 2, list.size())
@@ -764,6 +790,14 @@ func _work(delta: float) -> void:
 				job.blocked = LiftPath.blocked(job.start, t.lift_look_rows, _in_the_way)
 				if LiftPath.fits(job.start, _in_the_way):
 					_lift_out()
+		Phase.PACKING:                               # a whole ship shrinks to its crate where it lies
+			job.shrink = minf(job.shrink + delta / SHRINK_S, 1.0)
+			var crate_at := (Vector2(job.start.position) + Vector2(job.start.size) * 0.5) * tile
+			job.pos = job.lying.lerp(crate_at, smoothstep(0.0, 1.0, job.shrink))
+			if job.shrink >= 1.0:
+				job.phase = Phase.RISING
+				_place_load()
+				Events.drone_news.emit("%s PACKED" % _title(job.id))
 		Phase.RISING:
 			var rect := LiftPath.risen(job.start, floori(job.rise))
 			if _tick % LOOK_TICKS == 0:
@@ -793,7 +827,8 @@ func _work(delta: float) -> void:
 						d.slot = -1
 				job.cruise_y = _cruise_y()
 				job.phase = Phase.CLIMBING
-				Events.drone_news.emit("%s PACKED" % _title(job.id))
+				if not job.whole:                    # a whole ship was packed before it rose
+					Events.drone_news.emit("%s PACKED" % _title(job.id))
 		Phase.CLIMBING:
 			job.pos.y = maxf(job.pos.y - t.drone_carry_speed_tiles * tile * delta, job.cruise_y)
 			if job.pos.y <= job.cruise_y:
@@ -826,8 +861,10 @@ func _lift_out() -> void:
 		for x in p.size.x:
 			if p.solid[y * p.size.x + x] != 0:
 				Game.set_tile(p.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
-	job.phase = Phase.RISING
+	job.phase = Phase.PACKING if job.whole else Phase.RISING
 	job.blocked.clear()
+	if job.whole:
+		job.pos = job.lying
 	_place_load()
 	_play(0.7)
 	Events.section_lifted.emit(job.index)
@@ -853,7 +890,7 @@ func _in_the_way(cell: Vector2i) -> bool:
 
 ## The load's middle while it is in its shaft, from how far it has risen.
 func _place_load() -> void:
-	if job.phase > Phase.RISING:
+	if job.phase > Phase.RISING or job.phase == Phase.PACKING:
 		return
 	var tile := float(WorldCoords.TILE_PX)
 	job.pos = Vector2(job.start.position) * tile + Vector2(job.start.size) * tile * 0.5 - Vector2(0.0, job.rise * tile)
@@ -873,6 +910,8 @@ func _cruise_y() -> float:
 
 ## The load's size as it is now, px: the part as carried, shrinking to its crate.
 func _load_px() -> Vector2:
+	if job.whole and job.phase <= Phase.PACKING:     # the whole ship as it lies, shrinking
+		return (Vector2(Game.edits.sampler.structures.placements[job.index].size) * float(WorldCoords.TILE_PX)).lerp(Vector2(CrateBuilder.SIZE), job.shrink)
 	return (Vector2(job.carry) * float(WorldCoords.TILE_PX)).lerp(Vector2(CrateBuilder.SIZE), job.shrink)
 
 
@@ -953,11 +992,15 @@ func _draw() -> void:
 	if not _build.is_empty():
 		_draw_build(centre, ring, now)
 	# the load in the beam
-	if job != null and job.phase >= Phase.RISING:
+	if job != null and job.phase >= Phase.PACKING:
 		var at := _near(job.pos, centre, ring)
 		var core := ArtProvider.section_core(job.id).size
 		var packed := smoothstep(0.6, 1.0, job.shrink)       # the crate comes up through the last of the shrinking
-		if packed < 1.0:
+		if packed < 1.0 and job.whole:                       # a whole ship: as it lies, turned and mirrored as its placement is
+			var lies := Game.edits.sampler.structures.placements[job.index]
+			_draw_part(job.id, at, lies.turns * PI * 0.5, Color(1.0, 1.0, 1.0, 1.0 - packed),
+					lerpf(1.0, CrateBuilder.SIZE.x / maxf(core.x, core.y), job.shrink * job.shrink * (3.0 - 2.0 * job.shrink)), lies.flip)
+		elif packed < 1.0:
 			_draw_part(job.id, at, 0.0 if Vector2i(core / tile) == job.carry else PI * 0.5,
 					Color(1.0, 1.0, 1.0, 1.0 - packed), lerpf(1.0, CrateBuilder.SIZE.x / maxf(core.x, core.y), job.shrink * job.shrink * (3.0 - 2.0 * job.shrink)))
 		if packed > 0.0:
@@ -996,7 +1039,7 @@ func _draw() -> void:
 			continue
 		var hover := Vector2(SWAY_PX * sin(now * 0.6 + d.phase), BOB_PX * sin(now * 1.9 + d.phase * 2.0)) if d.slot < 0 else Vector2(0.0, sin(now * 5.0 + d.phase))
 		var at := _near(d.pos, centre, ring) + hover
-		if d.slot >= 0 and job != null and job.phase >= Phase.RISING and _build.is_empty():      # its levitation beam: a cone with a dotted heart
+		if d.slot >= 0 and job != null and job.phase >= Phase.PACKING and _build.is_empty():      # its levitation beam: a cone with a dotted heart
 			var from := at + Vector2(0.0, DroneBuilder.SIZE.y * 0.5)
 			var faint := Color(t.color_line, 0.45)
 			var reach := lerpf(BEAM_LEN_PX, CRATE_BEAM_PX, job.shrink)      # a crate is held on a short beam
@@ -1058,9 +1101,9 @@ func _draw_build(centre: Vector2, ring: float, now: float) -> void:
 
 
 ## A section's picture with the middle of its hull at `at`, turned by `turn`, at `scale`.
-func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WHITE, scale: float = 1.0) -> void:
+func _draw_part(id: StringName, at: Vector2, turn: float, tint: Color = Color.WHITE, scale: float = 1.0, mirrored: bool = false) -> void:
 	var core := ArtProvider.section_core(id)
-	draw_set_transform(at.round(), turn, Vector2(scale, scale))
+	draw_set_transform(at.round(), turn, Vector2(-scale if mirrored else scale, scale))
 	draw_texture(ArtProvider.section_texture(id), -(core.position + core.size * 0.5).round(), tint)
 	draw_set_transform(Vector2.ZERO)
 

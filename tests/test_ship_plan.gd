@@ -288,7 +288,8 @@ func test_whole_ships() -> void:
 		kinds[kind["id"]] = true
 	for spec in ships:
 		var id := String(spec["id"])
-		check(not kinds.has(spec["id"]) and ShipSpecs.site_spec(spec["id"]).is_empty(), "%s is not a kind the sites are dealt from: the world is as it was" % id)
+		check(not kinds.has(spec["id"]), "%s is not a kind the sites are dealt from: the world is as it was" % id)
+		check(bool(ShipSpecs.site_spec(spec["id"]).get("whole", false)) and ShipSpecs.is_part_kind(spec["id"]), "%s can lie in a site of its own, as a whole ship the drones can fetch" % id)
 		check(ShipSpecs.library().has(spec["id"]), "%s is in the library" % id)
 		var rows := PackedStringArray(spec["rows"])
 		var tiles := PackedStringArray(spec["tiles"])

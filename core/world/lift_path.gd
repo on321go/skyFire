@@ -26,6 +26,16 @@ static func start_rect(lying_cell: Vector2i, lying_size: Vector2i) -> Rect2i:
 	return Rect2i(lying_cell.x + (lying_size.x - c.x) / 2, lying_cell.y + lying_size.y - c.y, c.x, c.y)
 
 
+## A whole ship is not carried up a shaft as wide as itself: it is shrunk to its crate
+## where it lies and the crate rises (docs/tech-spec-ships.md section 4: the Heavy's shaft
+## would be 14 tiles wide). Where the crate starts: CRATE_TILES, in the middle of where
+## the ship lies. The ground inside it must be open before the ship is packed, as a part's
+## standing place must.
+const CRATE_TILES := Vector2i(2, 1)
+static func crate_rect(lying_cell: Vector2i, lying_size: Vector2i) -> Rect2i:
+	return Rect2i(lying_cell + (lying_size - CRATE_TILES) / 2, CRATE_TILES)
+
+
 ## The part's rectangle once it has risen `rise` whole tiles.
 static func risen(start: Rect2i, rise: int) -> Rect2i:
 	return Rect2i(start.position - Vector2i(0, rise), start.size)

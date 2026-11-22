@@ -124,6 +124,9 @@ static func site_spec(kind: StringName) -> Dictionary:
 			var out := spec.duplicate()
 			out.erase("count")
 			return out
+	for spec in whole_ships():                       # one of Joey's whole ships: a site of its own, never dealt from the bag
+		if spec["id"] == kind:
+			return spec
 	return {}
 
 

@@ -23,6 +23,29 @@ func _dig(rect: Rect2i) -> void:
 			_ground.erase(Vector2i(x, y))
 
 
+## A whole ship's crate (docs/tech-spec-ships.md section 4): two tiles wide, in the middle of where the ship lies.
+func test_a_whole_ships_crate() -> void:
+	eq(LiftPath.CRATE_TILES, Vector2i(2, 1), "a crate's shaft is two tiles wide")
+	var heavy := LiftPath.crate_rect(Vector2i(100, 40), Vector2i(14, 24))      # the Heavy, standing
+	eq(heavy, Rect2i(106, 51, 2, 1), "in the middle of the Heavy as it stands")
+	var lying := LiftPath.crate_rect(Vector2i(100, 40), Vector2i(24, 14))      # and on its side
+	eq(lying, Rect2i(111, 46, 2, 1), "and as it lies on its side")
+	check(Rect2i(Vector2i(100, 40), Vector2i(12, 4)).encloses(LiftPath.crate_rect(Vector2i(100, 40), Vector2i(12, 4))), "inside even the Interceptor")
+	# its shaft is its own width whatever the ship's: 2 tiles, where the ship's own would be 14
+	eq(LiftPath.carry(Vector2i(14, 24))["size"].x, 14, "carried whole, the Heavy would need a shaft 14 tiles wide")
+	var solid := func(cell: Vector2i) -> bool: return cell.y < 30 and cell.y >= 20          # a roof of ground from row 20 to 29
+	var in_way := LiftPath.blocked(LiftPath.risen(heavy, 20), 4, solid)                      # the crate just under the roof (row 31)
+	var columns := {}
+	for cell in in_way:
+		columns[cell.x] = true
+	eq(columns.size(), 2, "what is lit over the rising crate is two tiles wide")
+	var t := Tunables.new()
+	eq(t.whole_repair_cost(&"interceptor"), {&"ore": 30, &"ice": 10} as Dictionary[StringName, int], "the Interceptor is mended for the pod's price")
+	eq(t.whole_repair_cost(&"pod"), {&"ore": t.repair_pod_ore, &"ice": t.repair_pod_ice} as Dictionary[StringName, int], "the pod's is what it was")
+	eq(t.whole_repair_cost(&"rocket"), {&"ore": 110, &"ice": 30} as Dictionary[StringName, int], "the Rocket costs more")
+	check(t.whole_repair_cost(&"delta").is_empty(), "a part that is not a whole ship is not mended where it lies")
+
+
 func test_carried_at_its_narrowest() -> void:
 	eq(LiftPath.carry(Vector2i(12, 2)), {"size": Vector2i(2, 12), "turns": 1}, "the engines go up on end")
 	eq(LiftPath.carry(Vector2i(2, 12)), {"size": Vector2i(2, 12), "turns": 0}, "and are left alone if they already lie that way")

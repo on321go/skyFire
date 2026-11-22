@@ -175,10 +175,13 @@ func _physics_process(_d: float) -> bool:
 			for id: StringName in [&"nose", &"cargo", &"engines"]:
 				(game.get("sections") as SectionState).advance(id, SectionState.DUG_OUT)
 			(game.get("stored") as Dictionary)[&"ore"] = 100
+			(game.get("stored") as Dictionary)[&"ice"] = 100
 			_surf.get_node("Drones").call("_wake", false)
+			if "--crate-test" in OS.get_cmdline_user_args():     # with --lift=pod.6: the pod stands in for a whole ship, crated where it lies (docs/tech-spec-ships.md step 5)
+				_surf.get_node("Drones").set("crate_test_id", _lift)
 			_surf.get_node("Drones").call("call_to", index)
 		var carried: Variant = _surf.get_node("Drones").get("job")
-		if _follow and carried != null and int(carried.get("phase")) >= 2:       # RISING on: he goes with the load, and the shrinking photographs itself
+		if _follow and carried != null and int(carried.get("phase")) >= 2:       # PACKING or RISING on: he goes with the load, and the shrinking photographs itself
 			a.position = (carried.get("pos") as Vector2) + Vector2(56.0, 0.0)
 			var shrink := float(carried.get("shrink"))
 			_packed_ticks += 1 if shrink >= 1.0 else 0
