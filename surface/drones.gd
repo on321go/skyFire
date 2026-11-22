@@ -205,7 +205,7 @@ func debug_give_parts() -> int:
 		Events.section_lifted.emit(i)
 		Events.section_moved.emit(p.id)
 		moved += 1
-	for spec in ShipSpecs.test_parts():              # the test set, unless it is in the list or in the standing ship already
+	for spec in ShipSpecs.test_parts() + ShipSpecs.whole_ships():     # the test set and Joey's whole ships, unless in the list or in the standing ship already
 		if not (Game.ship_assembled() and Game.plan.find(spec["id"]) != null) and Game.fabricator.hold(spec["id"]):
 			moved += 1
 	for kind in Pack.RESOURCES:

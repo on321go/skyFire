@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 15 Give parts and nothing put down (the list, Joey's six whole ships in it); 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
 var _pod := -1                   # --pod=N: see where it is used
@@ -205,7 +205,9 @@ func _physics_process(_d: float) -> bool:
 			[&"engine3", Vector2i(6, 11), false], [&"deltab", Vector2i(9, 10), true], [&"horn", Vector2i(4, 7), true], [&"hornb", Vector2i(9, 7), false]]
 		if _fab == 8:                                # part way: no engines yet, a wing in hand over where it will go
 			steps.resize(4)
-		if _fab >= 11:                               # parts overlapping: shoulders half on the hull, a wing half on each shoulder, an engine under each
+		if _fab >= 15:                               # 15: nothing put down, to see the list with Joey's whole ships in it
+			steps.clear()
+		elif _fab >= 11:                             # parts overlapping: shoulders half on the hull, a wing half on each shoulder, an engine under each
 			steps.clear()
 			for put: Array in [[&"spire3", Vector2i(5, 2), false], [&"hull3", Vector2i(5, 7), false], [&"cargo3", Vector2i(5, 9), false], [&"engine3", Vector2i(5, 11), false],
 					[&"hull2", Vector2i(4, 7), false], [&"hull2b", Vector2i(7, 7), true], [&"wing", Vector2i(4, 6), false], [&"wingb", Vector2i(8, 6), true],

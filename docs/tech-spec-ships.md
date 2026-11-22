@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Joey's ships (whole hulls from his own art)
 
-Nov 21, 2026 · **Draft, not yet agreed.** Written at the end of the ship design conversation, from Joey's choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. Nothing in it is built except the tool that converts his drawings.
+Nov 21, 2026 · **Agreed by Joey 2026-11-21** ("yes lets do it": the six assumptions of section 8 as written). Written at the end of the ship design conversation, from his choices of that evening (HANDOFF has his words). It comes before milestone 5 and stands beside `tech-spec-m4d.md`, which it does not change. **Step 1 of section 7 is built.**
 
 ## 1. What was decided
 
@@ -17,12 +17,14 @@ His guns are replaced with the game's cannon at one size, and the Heavy's engine
 
 | Ship | Id | Picture, px | Grid cells | Solid tiles | Nozzles |
 | --- | --- | --- | --- | --- | --- |
-| DELTA INTERCEPTOR | `interceptor` | 183 x 88 | 6 x 3 | 27 of 72 | 2 |
-| HAULER | `hauler` | 162 x 222 | 6 x 7 | 79 of 168 | 2 (one under each pod) |
-| PRONG | `prong` | 131 x 246 | 5 x 8 | 77 of 160 | 2 (one under each pod) |
-| HEAVY | `heavy` | 198 x 408 | 7 x 13 | 181 of 364 | 3 |
-| ROCKET | `rocket` | 155 x 318 | 5 x 10 | 110 of 200 | 3 |
-| NEEDLE | `needle` | 176 x 378 | 6 x 12 | 135 of 288 | 2 |
+| DELTA INTERCEPTOR | `interceptor` | 192 x 88 | 6 x 2 | 15 of 48 | 2 |
+| HAULER | `hauler` | 192 x 248 | 6 x 7 | 66 of 168 | 2 (one under each pod) |
+| PRONG | `prong` | 160 x 248 | 5 x 7 | 75 of 140 | 2 (one under each pod) |
+| HEAVY | `heavy` | 224 x 408 | 7 x 12 | 175 of 336 | 3 |
+| ROCKET | `rocket` | 160 x 344 | 5 x 10 | 103 of 200 | 3 |
+| NEEDLE | `needle` | 192 x 408 | 6 x 12 | 128 of 288 | 2 |
+
+(As built at step 1. **A ship's cells stop 24 px above the foot of its picture:** its lowest 24 px hang below its cells, as a hull's bells do, so that it stands on its engines on the pad and in flight exactly as the Anvil stands on its bells. That is why the Interceptor is two cells tall, not three, and why these counts are lower than the first stills'.)
 
 **The Delta's id becomes `interceptor`** (the tool's `delta` today): `delta` is already the kit's DELTA FIN, in the ground and in saves.
 
@@ -34,7 +36,7 @@ A whole ship is a part spec like any other (`ShipSpecs.whole_ships()`, and in `l
 
 - **`"image"`: its picture is the file, not HullBuilder's drawing.** One new function, `ShipSpecs.picture(spec, palette, seed)` -> {image, origin}, is asked at the four places that call `HullBuilder.build` today (`ArtProvider` three times, `FlightShip` once): it colours the PNG for an image spec and calls HullBuilder for every other. The PNG is loaded as an imported texture (lossless, no filter), so it is in the iOS export.
 - **Its solid tiles come from the picture, tile by tile** (a 16 px tile is solid when the picture covers at least half of it: `ShipSpecs.footprint` gets the same branch). By 32 px cells almost none of the Interceptor would be solid. Wing tips and gun barrels are drawn but not solid, as fins are today.
-- **Its rows are made from those tiles, once, by the tool, and written into the spec:** a cell with any solid tile is hull (`#`), a cell of its box with none is kept clear (`_`), the cell over each nozzle is `B` (the pod's letter: a bell that is the part's own). So `ShipPlan` needs no change: the grid, the overlap rules, "nothing under an engine", cell counts and `nozzles()` work as they do for the pod. Each has `"cabin": true`, a `"bell"` feature at each nozzle (for the flame) and `"stats"`.
+- **Its rows are made from those tiles, once, by the tool, and written into the spec** (`art/whole_ships.gd`, generated): a cell with any solid tile is hull (`#`), a cell with none is empty (`.`: as built; another part may lie there, under a wing say), the lowest hull cell over each nozzle is `B` (the pod's letter: a bell that is the part's own). So `ShipPlan` needs no change: the grid, the overlap rules, "nothing under an engine", cell counts and `nozzles()` work as they do for the pod. Each has `"cabin": true`, a `"bell"` feature at each nozzle (for the flame) and `"stats"`.
 
 A whole ship may be flipped left to right, never top to bottom (it has bells). Alone on the blueprint it is a ship. It may be built with kit parts, or with another whole ship, under the rules as they are.
 
@@ -80,7 +82,7 @@ Until this step every one of the six can be had from the tuning panel's Give par
 
 Each ends in something to see or a test, is committed on its own, and `tools/check.sh` passes before it is called ready.
 
-1. **Whole ships as specs:** the tool writes rows, nozzles and box for each; `whole_ships()`, `picture()`, footprint from the picture; the `interceptor` id. Give parts hands out all six. Check: tests; a still of the six as the fabricator's list shows them. No reset.
+1. **Whole ships as specs:** the tool writes rows, nozzles and box for each; `whole_ships()`, `picture()`, footprint from the picture; the `interceptor` id. Give parts hands out all six. Check: tests; a still of the six as the fabricator's list shows them. No reset. **Built 2026-11-21** (`tests/test_ship_plan.gd` `test_whole_ships`; `debug_out/ships_1_list.png`; the world's fingerprint is as it was). In the list a whole ship is shown as its own shape in flat colour, not as a diagram of its cells.
 2. **On the blueprint and the pad:** placed in FREE, built in beams, standing as tiles. Check: stills of the Interceptor and the Heavy on the blueprint and built on the pad; the smoke test builds one by script.
 3. **Flight:** a flame at each nozzle; the table of numbers proposed. Check: `smoke_flight.gd -- --ship=<id>` for each; stills on the pad with flames. **Joey flies them** and judges the numbers.
 4. **The catalogue.** Check: stills of the page in its three states; the smoke test lays the Anvil out with one press.
@@ -88,7 +90,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 6. **The reset: the four buried.** Told to Joey first. Check: `tests/test_sites.gd`; `tools/sites_map.gd`; stills of each dug round.
 7. **Playtest:** Joey and the kids find, lift and build the Interceptor.
 
-## 8. Assumed in this draft: for Joey to confirm
+## 8. Assumed in the draft: all agreed by Joey, 2026-11-21
 
 1. The names as in section 1's table, and `interceptor` as the Delta's id.
 2. A whole ship may be combined with kit parts and with another whole ship; flipped left to right only.

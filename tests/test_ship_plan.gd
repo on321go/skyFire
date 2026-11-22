@@ -259,7 +259,7 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
 	eq(ship.modules().size(), 1, "one module fitted")
-	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, and every part a site can hold, the pod among them")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, Joey's whole ships, and every part a site can hold, the pod among them")
 
 
 func test_the_anvil_anywhere() -> void:
@@ -275,6 +275,56 @@ func test_the_anvil_anywhere() -> void:
 	plan.remove(&"nose")
 	check(not plan.is_anvil(), "three parts are not the Anvil")
 	check(not ShipPlan.new().is_anvil(), "nor is nothing")
+
+
+## Joey's own ships, from his art (docs/tech-spec-ships.md section 2): each a part that is a whole ship.
+func test_whole_ships() -> void:
+	var ships := ShipSpecs.whole_ships()
+	eq(ships.size(), 6, "six of them")
+	var kinds := {}
+	for kind in ShipSpecs.part_kinds():
+		kinds[kind["id"]] = true
+	for spec in ships:
+		var id := String(spec["id"])
+		check(not kinds.has(spec["id"]) and ShipSpecs.site_spec(spec["id"]).is_empty(), "%s is not a kind the sites are dealt from: the world is as it was" % id)
+		check(ShipSpecs.library().has(spec["id"]), "%s is in the library" % id)
+		var rows := PackedStringArray(spec["rows"])
+		var tiles := PackedStringArray(spec["tiles"])
+		var cells := Vector2i(rows[0].length(), rows.size())
+		for row in rows:
+			eq(row.length(), cells.x, "%s: every row is as wide as the first" % id)
+		check(cells.x <= ShipPlan.GRID.x and cells.y <= ShipPlan.GRID.y, "%s fits the blueprint grid (%s)" % [id, cells])
+		# its solid tiles are its picture's, two to a cell each way; a cell is hull where any of its tiles is solid
+		var fp := ShipSpecs.footprint(spec)
+		eq(fp["size"], cells * 2, "%s: its footprint is its cells, in tiles" % id)
+		for r in cells.y:
+			for c in cells.x:
+				var any := false
+				for t in 4:
+					any = any or tiles[r * 2 + t / 2][c * 2 + t % 2] == "#"
+				eq(rows[r][c] != ".", any, "%s: cell %d,%d is hull where a tile of it is solid" % [id, c, r])
+		# its picture is its cells exactly, with its engines hanging below them as a hull's bells do
+		var picture := ShipSpecs.picture(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.YELLOW, 1)
+		eq(picture.get_size(), cells * HullBuilder.CELL + Vector2i(0, 24), "%s: its picture is its cells and 24 px of engines under them" % id)
+		eq(ShipSpecs.origin_px(spec), Vector2i.ZERO, "%s: its top-left cell is its picture's corner" % id)
+		check(not picture.get_region(Rect2i(0, picture.get_height() - 1, picture.get_width(), 1)).is_invisible(), "%s stands on the last row of its picture" % id)
+		# a flame for each engine slot, under the picture or inside it, never beside it
+		var nozzles := ShipPlan.nozzles(spec)
+		eq(nozzles.size(), int(spec["stats"]["engine_slots"]), "%s: a nozzle for each engine slot" % id)
+		for at in nozzles:
+			check(at.x > 0.0 and at.x < cells.x and at.y > 0.0 and at.y <= cells.y + 0.1, "%s: the nozzle at %s is under its hull" % [id, at])
+		# alone on the blueprint it is a ship
+		var plan := ShipPlan.new()
+		plan.add(spec, Vector2i(2, 2))
+		eq(plan.problems(), PackedStringArray(), "%s alone may be built" % id)
+		var hull := plan.hull_def()
+		eq(hull.engine_slots, int(spec["stats"]["engine_slots"]), "%s: its engine slots are its own" % id)
+		check(is_equal_approx(hull.thrust, float(spec["stats"]["thrust"])), "%s: and its thrust" % id)
+		check(not ShipPlan.can_upend(spec), "%s cannot be turned top for bottom: it has bells" % id)
+	# flipped left to right it is still a ship, and a booster may be built on beside one
+	var flipped := ShipPlan.new()
+	flipped.add(ships[0], Vector2i(2, 2), true)
+	check(flipped.ok(), "the first, flipped, may be built")
 
 
 func test_the_test_parts() -> void:

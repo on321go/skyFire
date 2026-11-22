@@ -654,6 +654,12 @@ func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alph
 ## shrunk this far loses its lines.)
 func _draw_thumb(id: StringName, r: Rect2, alpha: float) -> void:
 	var t := Game.t
+	if (_library[id] as Dictionary).has("image"):    # a whole ship from Joey's art: its own shape, small (its cells would be a blob)
+		var tex := ArtProvider.section_silhouette(id)
+		var k := minf((TILE.x - 6.0) / tex.get_width(), (TILE.y - 8.0) / tex.get_height())
+		var to := Rect2((r.get_center() - Vector2(tex.get_size()) * k * 0.5 - Vector2(0.0, 2.0)).round(), (Vector2(tex.get_size()) * k).round())
+		_panel.draw_texture_rect(tex, to, false, Color(t.color_line, alpha))
+		return
 	var rows := PackedStringArray((_library[id] as Dictionary)["rows"])
 	var size := _size(id)
 	var c := floorf(minf(THUMB_CELL, minf((TILE.x - 6.0) / size.x, (TILE.y - 10.0) / size.y)))

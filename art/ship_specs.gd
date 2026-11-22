@@ -258,6 +258,54 @@ static func part_kinds() -> Array[Dictionary]:
 			"shapes": [[0.0, 2.0, 0.0, 1.0, 0.3, 0.25, 0.5, 0.05, 0.7, 0.25, 1.0, 1.0, 1.0, 2.0]], "count": 2}]
 
 
+## Joey's own ships, brought in from his drawings as they are (docs/tech-spec-ships.md):
+## each a part that is a whole ship, as the pod is, and never cut into parts. A spec with
+## an "image" is drawn from that picture, not by HullBuilder (picture()); its "tiles" are
+## its solid 16 px tiles, read off the picture (footprint()); its rows are made from those
+## (a cell with any solid tile is hull, 'B' over each nozzle); its bells are "bell"
+## features, for the flames. All of it is written by tools/import_ship.gd into
+## art/whole_ships.gd. **Not in part_kinds():** the buried sites are not dealt from these.
+static func whole_ships() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for spec: Dictionary in WholeShips.DATA:
+		out.append(spec.duplicate(true))
+	return out
+
+
+## A part's picture: HullBuilder's drawing of its spec, or, for a whole ship from Joey's
+## art, its own image coloured from the palette.
+static func picture(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: Color, rng_seed: int) -> Image:
+	if not spec.has("image"):
+		return HullBuilder.build(spec, line, dim, bg, bright, rng_seed)
+	var img := (load(spec["image"]) as Texture2D).get_image()
+	if img.is_compressed():
+		img.decompress()
+	img.convert(Image.FORMAT_RGBA8)
+	return coloured(img, line, dim, bg, bright)
+
+
+## Where a part's top-left hull cell is in picture(): a whole ship's image is its cells
+## exactly, with its engines hanging below them.
+static func origin_px(spec: Dictionary) -> Vector2i:
+	return Vector2i.ZERO if spec.has("image") else HullBuilder.origin_px(spec)
+
+
+## An image in tools/import_ship.gd's marker tones as the palette shows it: black the
+## inside of the hull, grey his fainter lines, white his outlines, yellow the bright.
+static func coloured(marked: Image, line: Color, dim: Color, bg: Color, bright: Color) -> Image:
+	var out := Image.create_empty(marked.get_width(), marked.get_height(), false, Image.FORMAT_RGBA8)
+	for y in marked.get_height():
+		for x in marked.get_width():
+			var c := marked.get_pixel(x, y)
+			if c.a < 0.5:
+				continue
+			if c.r > 0.75:
+				out.set_pixel(x, y, bright if c.b < 0.5 else line)
+			else:
+				out.set_pixel(x, y, dim if c.r > 0.25 else bg)
+	return out
+
+
 ## A part's spec as HullBuilder draws it: the cells it only keeps clear ('_') are empty.
 static func drawn(spec: Dictionary) -> Dictionary:
 	var out := spec.duplicate()
@@ -269,14 +317,14 @@ static func drawn(spec: Dictionary) -> Dictionary:
 
 
 ## Every part there is, by id: what a saved plan's parts are looked up in (ShipPlan.load_data).
-## The Anvil's sections, the test kit, and every part a buried site can hold: a site's id
+## The Anvil's sections, the test kit, Joey's whole ships, and every part a buried site can hold: a site's id
 ## is "<kind>.<n>" (Sites: "delta.0"), n its number among the world's SITE_NUMBERS sites,
 ## and it is that kind's spec under its own id. The pod is in it too; the loot wreck is not a part.
 const SITE_NUMBERS := 20
 static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
 	if _library.is_empty():
-		for spec in anvil_sections() + test_parts():
+		for spec in anvil_sections() + test_parts() + whole_ships():
 			_library[spec["id"]] = spec
 		for kind in part_kinds():
 			for n in SITE_NUMBERS:
@@ -303,6 +351,15 @@ static func is_part_kind(kind: StringName) -> bool:
 ## least half of it, so a 45 degree wedge cell fills three of its four tiles. Fins, engine
 ## bells, legs and antennas ("shapes" and features) are drawn but never solid.
 static func footprint(spec: Dictionary) -> Dictionary:
+	if spec.has("tiles"):                            # a whole ship from Joey's art: its solid tiles are its picture's
+		var lines := PackedStringArray(spec["tiles"])
+		var grid := Vector2i(lines[0].length(), lines.size())
+		var filled := PackedByteArray()
+		filled.resize(grid.x * grid.y)
+		for y in grid.y:
+			for x in grid.x:
+				filled[y * grid.x + x] = 1 if lines[y][x] == "#" else 0
+		return {"size": grid, "solid": filled}
 	var rows := PackedStringArray(spec["rows"])
 	var per := HullBuilder.CELL / WorldCoords.TILE_PX          # tiles per cell side
 	var size := Vector2i(rows[0].length(), rows.size()) * per

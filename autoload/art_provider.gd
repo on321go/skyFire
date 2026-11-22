@@ -116,9 +116,9 @@ func _build_wrecks() -> void:
 				spec = s
 		if Structures.is_site(i):                    # a buried site: a part of the kit, the pod or the loot wreck
 			spec = ShipSpecs.drawn(ShipSpecs.site_spec(p.part))
-		var img := HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
+		var img := ShipSpecs.picture(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
-		_section_core[p.id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
+		_section_core[p.id] = Rect2(ShipSpecs.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
 	rebuild_ship()
 
@@ -193,7 +193,7 @@ func _add_art(spec: Dictionary, img: Image, source: int, cell: Vector2i, fp_size
 	var half := tile * 0.5
 	var box := PackedVector2Array([Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
 	# Onto a canvas that is whole tiles in size, with the core's corner on a tile corner.
-	var o := HullBuilder.origin_px(spec) if core_at.x < 0 else core_at       # where the core's corner is in the picture
+	var o := ShipSpecs.origin_px(spec) if core_at.x < 0 else core_at       # where the core's corner is in the picture
 	var off := Vector2i(posmod(-o.x, tile), posmod(-o.y, tile))
 	var size := Vector2i(ceili((img.get_width() + off.x) / float(tile)), ceili((img.get_height() + off.y) / float(tile))) * tile
 	var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
@@ -242,14 +242,28 @@ func section_texture(id: StringName) -> Texture2D:
 	return _section_tex[id]
 
 
+## A part's shape in flat white, to be tinted: wherever its picture is not clear. For a
+## small picture of a whole ship (the fabricator's list), whose lines would not survive.
+var _silhouette: Dictionary[StringName, Texture2D] = {}
+func section_silhouette(id: StringName) -> Texture2D:
+	if not _silhouette.has(id):
+		var img := section_texture(id).get_image()
+		for y in img.get_height():
+			for x in img.get_width():
+				if img.get_pixel(x, y).a > 0.5:
+					img.set_pixel(x, y, Color.WHITE)
+		_silhouette[id] = ImageTexture.create_from_image(img)
+	return _silhouette[id]
+
+
 ## A part that is never in the ground (the test kit) is drawn the first time it is asked for.
 func _draw_part_once(id: StringName) -> void:
 	if _section_tex.has(id):
 		return
 	var t := Game.t
 	var spec := ShipSpecs.drawn(ShipSpecs.library()[id])
-	_section_tex[id] = ImageTexture.create_from_image(HullBuilder.build(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 500))
-	_section_core[id] = Rect2(HullBuilder.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
+	_section_tex[id] = ImageTexture.create_from_image(ShipSpecs.picture(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 500))
+	_section_core[id] = Rect2(ShipSpecs.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 
 
 ## Where the section's hull is inside section_texture(id), in px.

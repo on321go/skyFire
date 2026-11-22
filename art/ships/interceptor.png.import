@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ckxmk33pa5uue"
-path="res://.godot/imported/delta.png-29448ac58be5833fa77219f5acefc4c7.ctex"
+uid="uid://cdsk180c4f5kk"
+path="res://.godot/imported/interceptor.png-73d7fd2052216b99630696885a6be57f.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://art/ships/delta.png"
-dest_files=["res://.godot/imported/delta.png-29448ac58be5833fa77219f5acefc4c7.ctex"]
+source_file="res://art/ships/interceptor.png"
+dest_files=["res://.godot/imported/interceptor.png-73d7fd2052216b99630696885a6be57f.ctex"]
 
 [params]
 

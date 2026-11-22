@@ -2,12 +2,15 @@ extends SceneTree
 ## Joey's own ship drawings brought into the game as they are (ship design conversation,
 ## 2026-11-21: option 2, whole hulls from his art; HullBuilder's cells made ships "not even
 ## kinda close" to his). Cuts one ship out of his sheet, brings it down to the game's pixel
-## size and snaps it to the game's tones. Nothing in the game uses the result yet.
-##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=delta] [--detail]
+## size and snaps it to the game's tones. The game has them as whole ships (ShipSpecs.whole_ships;
+## docs/tech-spec-ships.md).
+##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=interceptor] [--detail]
 ## Reads  docs/reference/joey-ships-2026-11-21.png (his sheet, a screenshot from his iPad's
 ##        drawing app, drawn over one of the game's 2x concept sheets).
-## Writes art/ships/<id>.png: the ship at game size in three marker tones, coloured from the
-##        palette when it is loaded (BG black: inside the hull; DIM grey: his fainter inner
+## Writes art/whole_ships.gd: every ship's spec (rows, solid tiles, nozzles, numbers), which
+##        ShipSpecs.whole_ships() reads; only when all six are converted;
+##        art/ships/<id>.png: the ship at game size on a canvas of whole hull cells, in marker
+##        tones coloured from the palette when it is loaded (ShipSpecs.picture; BG black: inside the hull; DIM grey: his fainter inner
 ##        lines; LINE white: his outlines; BRIGHT yellow: a muzzle; clear: outside the ship);
 ##        debug_out/ship_import_<id>.png: his drawing beside the game's version, the ship
 ##        with the astronaut and the Anvil for scale, and the cells and solid tiles it would take;
@@ -39,15 +42,21 @@ const FONT: Dictionary = preload("res://tools/ship_concepts.gd").FONT
 ##            flat base there and that many of the game's own engine bells hung under it
 ##            (the heavy rocket: "Heavy's engines are drawn badly as well. We can make them
 ##            look more like the engines we have already in the system")
-## The ids are working names until Joey names them; only the Delta has a name on his sheet.
+##   "name":  as the game shows it (Joey, 2026-11-21: "Im fine with the names")
+##   "nozzles": where each engine's flame comes out, [x, y] in the fitted picture's pixels
+##            (a "foot"'s bells are added by themselves)
+## The Delta's id is `interceptor`: `delta` is the kit's DELTA FIN.
 const SHIPS: Dictionary[String, Dictionary] = {
-	"delta": {"box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]]},
-	"hauler": {"box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]]},
-	"prong": {"box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]]},
-	"heavy": {"box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3]},
-	"rocket": {"box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]]},
-	"needle": {"box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]]},
+	"interceptor": {"name": "DELTA INTERCEPTOR", "box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]], "nozzles": [[84, 88], [100, 88]]},
+	"hauler": {"name": "HAULER", "box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]], "nozzles": [[18, 222], [150, 222]]},
+	"prong": {"name": "PRONG", "box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]], "nozzles": [[13, 210], [118, 210]]},
+	"heavy": {"name": "HEAVY", "box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3]},
+	"rocket": {"name": "ROCKET", "box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]], "nozzles": [[50, 314], [78, 318], [106, 314]]},
+	"needle": {"name": "NEEDLE", "box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]], "nozzles": [[64, 378], [109, 378]]},
 }
+const DATA := "res://art/whole_ships.gd"          # written by this tool: each ship's spec (ShipSpecs.whole_ships)
+const FOOT_PX := 24                               # how far a ship's picture hangs below its cells: its engines stand where a hull's bells do (FlightShip.BELL_PX)
+const FLAME_PX := 22                              # a flame starts this far under the point its bell hangs from (FlightShip)
 const BRIGHT := Color(1, 1, 0, 1)                 # a fourth marker tone: the palette's bright (a cannon's muzzle)
 const GUN_R := 0.28 * HullBuilder.CELL            # a cannon's dome, px: the Dart's
 const GUN_DEG := 60.0                             # its barrel, degrees up from level, pointing away from the ship's middle
@@ -68,18 +77,29 @@ func _init() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
 	var fleet: Array[Image] = []
 	var names: Array[String] = []
+	var specs: Array[String] = []
 	for id: String in SHIPS:
 		if which != "all" and which != id:
 			continue
 		var job: Dictionary = SHIPS[id]
 		var crop := sheet.get_region(job["box"])
-		var marked := fitted(convert_ship(crop, job.get("plain", false) and not detail), job)
+		var nozzles: Array[Vector2i] = []
+		var marked := fitted(convert_ship(crop, job.get("plain", false) and not detail), job, nozzles)
+		for n: Array in job.get("nozzles", []):
+			nozzles.append(Vector2i(n[0], n[1]))
 		if not detail:
-			marked.save_png("res://art/ships/%s.png" % id)
-			print("art/ships/%s.png  %s" % [id, marked.get_size()])
+			var box := boxed(marked)
+			(box["image"] as Image).save_png("res://art/ships/%s.png" % id)
+			print("art/ships/%s.png  %s" % [id, (box["image"] as Image).get_size()])
+			specs.append(_spec_text(id, job, box, nozzles))
 			_still(id, crop, marked)
 		fleet.append(marked)
-		names.append(id)
+		names.append(String(job["name"]))
+	if which == "all" and not detail:
+		var f := FileAccess.open(DATA, FileAccess.WRITE)
+		f.store_string("class_name WholeShips\n## Written by tools/import_ship.gd from Joey's sheet: do not edit by hand, run the tool.\n## Each is a part spec for a whole ship drawn from his own art (docs/tech-spec-ships.md section 2).\n\nconst DATA: Array[Dictionary] = [\n%s]\n" % "".join(specs))
+		f.close()
+		print("art/whole_ships.gd  %d ships" % specs.size())
 	if fleet.size() > 1:
 		_fleet(fleet, names, "ship_import_fleet_detail" if detail else "ship_import_fleet")
 	quit()
@@ -147,8 +167,9 @@ static func convert_ship(crop: Image, plain: bool = false) -> Image:
 
 
 ## The converted picture with the game's own fittings in place of his: cannons for his
-## guns, engine bells for a redrawn foot (SHIPS).
-static func fitted(marked: Image, job: Dictionary) -> Image:
+## guns, engine bells for a redrawn foot (SHIPS). `nozzles` is given where each such bell's
+## flame comes out.
+static func fitted(marked: Image, job: Dictionary, nozzles: Array[Vector2i] = []) -> Image:
 	var hull := marked.duplicate() as Image
 	var cannons: Array[Vector2] = []                 # where each goes: the middle of the hull's edge under his gun
 	for g: Array in job.get("guns", []):
@@ -178,7 +199,10 @@ static func fitted(marked: Image, job: Dictionary) -> Image:
 	out.blend_rect(hull, Rect2i(0, 0, w, h), Vector2i(ROOM, ROOM))
 	for at in bells:
 		HullBuilder._engine(out, at + Vector2i(ROOM, ROOM), LINE, DIM, BG)
-	return out.get_region(out.get_used_rect())
+	var used := out.get_used_rect()
+	for at in bells:                                 # where each bell's flame comes out, in the picture returned
+		nozzles.append(at + Vector2i(ROOM, ROOM) - used.position + Vector2i(0, FOOT_PX))
+	return out.get_region(used)
 
 
 ## Takes his drawn gun off the hull: inside the circle (centre c, radius r, round his dome
@@ -218,32 +242,19 @@ static func _take_off_gun(img: Image, c: Vector2i, r: int) -> Vector2:
 	return (p1 + p2) * 0.5
 
 
-## The marker tones as the game's palette shows them.
-static func coloured(marked: Image, line: Color, dim: Color, bg: Color, bright: Color) -> Image:
-	var out := Image.create_empty(marked.get_width(), marked.get_height(), false, Image.FORMAT_RGBA8)
-	for y in marked.get_height():
-		for x in marked.get_width():
-			var c := marked.get_pixel(x, y)
-			if c.a < 0.5:
-				continue
-			if c.r > 0.75:
-				out.set_pixel(x, y, bright if c.b < 0.5 else line)
-			else:
-				out.set_pixel(x, y, dim if c.r > 0.25 else bg)
-	return out
-
-
-## What the ship would be on the blueprint grid and in the ground: the box of 32 px hull
-## cells round it (its foot on a cell edge, centred), and which 16 px tiles of that box are
-## solid: a tile counts when the ship covers at least half of it, as ShipSpecs.footprint
-## counts. [cells wide, cells tall, PackedByteArray of tiles (row-major), the picture's place in the box (px)].
-static func tiles(marked: Image) -> Array:
+## The ship as the game has it: its picture on a canvas of whole hull cells (32 px) with
+## FOOT_PX more underneath, centred, its lowest pixel on the canvas's last row, so that it
+## stands on its engines as a hull stands on its bells. Which 16 px tiles of the cells are
+## solid: a tile counts when the picture covers at least half of it, as ShipSpecs.footprint
+## counts. {"image", "cells": Vector2i, "solid": PackedByteArray of tiles (row-major), "at": the picture's place on the canvas}.
+static func boxed(marked: Image) -> Dictionary:
 	var cell := HullBuilder.CELL
 	var tile := WorldCoords.TILE_PX
 	var cw := ceili(marked.get_width() / float(cell))
-	var ch := ceili(marked.get_height() / float(cell))
-	var ox := (cw * cell - marked.get_width()) / 2
-	var oy := ch * cell - marked.get_height()
+	var ch := maxi(1, ceili((marked.get_height() - FOOT_PX) / float(cell)))
+	var at := Vector2i((cw * cell - marked.get_width()) / 2, ch * cell + FOOT_PX - marked.get_height())
+	var image := Image.create_empty(cw * cell, ch * cell + FOOT_PX, false, Image.FORMAT_RGBA8)
+	image.blit_rect(marked, Rect2i(Vector2i.ZERO, marked.get_size()), at)
 	var tw := cw * cell / tile
 	var th := ch * cell / tile
 	var solid := PackedByteArray()
@@ -253,17 +264,54 @@ static func tiles(marked: Image) -> Array:
 			var covered := 0
 			for py in tile:
 				for px in tile:
-					var x := c * tile + px - ox
-					var y := r * tile + py - oy
-					if x >= 0 and y >= 0 and x < marked.get_width() and y < marked.get_height() and marked.get_pixel(x, y).a > 0.5:
+					if image.get_pixel(c * tile + px, r * tile + py).a > 0.5:
 						covered += 1
 			solid[r * tw + c] = 1 if covered * 2 >= tile * tile else 0
-	return [cw, ch, solid, Vector2i(ox, oy)]
+	return {"image": image, "cells": Vector2i(cw, ch), "solid": solid, "at": at}
+
+
+## One ship's spec as a line of art/whole_ships.gd. Its rows: a cell with any solid tile is
+## hull; the lowest hull cell in each nozzle's column is 'B' (a bell of the part's own, as
+## the pod's). Its numbers by the rules there are (ShipPlan), four solid tiles to a cell.
+func _spec_text(id: String, job: Dictionary, box: Dictionary, nozzles: Array[Vector2i]) -> String:
+	var cells: Vector2i = box["cells"]
+	var solid: PackedByteArray = box["solid"]
+	var tw := cells.x * 2
+	var rows: Array[String] = []
+	var tiles: Array[String] = []
+	var count := 0
+	for r in cells.y * 2:
+		var line := ""
+		for c in tw:
+			line += "#" if solid[r * tw + c] != 0 else "."
+			count += solid[r * tw + c]
+		tiles.append(line)
+	for r in cells.y:
+		var line := ""
+		for c in cells.x:
+			line += "#" if (tiles[r * 2].substr(c * 2, 2) + tiles[r * 2 + 1].substr(c * 2, 2)).contains("#") else "."
+		rows.append(line)
+	var bells: Array[String] = []
+	for n in nozzles:
+		var px := Vector2(n + (box["at"] as Vector2i))
+		var col := clampi(int(px.x) / HullBuilder.CELL, 0, cells.x - 1)
+		var low := -1
+		for r in cells.y:
+			if rows[r][col] != ".":
+				low = r
+		assert(low >= 0, "%s: no hull over the nozzle at %s" % [id, n])
+		rows[low] = rows[low].substr(0, col) + "B" + rows[low].substr(col + 1)
+		bells.append('{"type": "bell", "x": %.3f, "y": %.3f}' % [px.x / HullBuilder.CELL, (px.y - FLAME_PX) / HullBuilder.CELL])
+	var n_cells := count / 4.0
+	return '\t{"id": &"%s", "name": "%s", "whole": true, "cabin": true, "image": "res://art/ships/%s.png",\n\t\t"rows": %s,\n\t\t"tiles": %s,\n\t\t"features": [%s],\n\t\t"stats": {"mass": %.2f, "fuel": %.2f, "thrust": %.1f, "engine_slots": %d, "open_slots": %.2f}},\n' % [
+		id, job["name"], id, JSON.stringify(rows), JSON.stringify(tiles), ", ".join(bells),
+		ShipPlan.REF_MASS * n_cells / ShipPlan.REF_CELLS, ShipPlan.REF_FUEL * n_cells / ShipPlan.REF_CELLS,
+		ShipPlan.THRUST_PER_BELL * nozzles.size(), nozzles.size(), n_cells / ShipPlan.CELLS_PER_SLOT]
 
 
 func _still(id: String, crop: Image, marked: Image) -> void:
 	var t := load("res://data/tunables.tres") as Tunables
-	var ship := coloured(marked, t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
+	var ship := ShipSpecs.coloured(marked, t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
 	var big := 4 if marked.get_height() < 120 else 2
 	var gap := 24
 	var w := ship.get_width()
@@ -285,20 +333,20 @@ func _still(id: String, crop: Image, marked: Image) -> void:
 	scene.blend_rect(ship, Rect2i(Vector2i.ZERO, ship.get_size()), Vector2i(man.get_width() + 8, ground - h))
 	scene.blend_rect(anvil, Rect2i(Vector2i.ZERO, anvil.get_size()), Vector2i(man.get_width() + 8 + w + 16, ground - anvil.get_height() + HullBuilder.PAD))
 	scene.resize(scene.get_width() * 2, scene.get_height() * 2, Image.INTERPOLATE_NEAREST)
-	var grid: Array = tiles(marked)
+	var box := boxed(marked)
 	var cell := HullBuilder.CELL
 	var tile := WorldCoords.TILE_PX
-	var cw: int = grid[0]
-	var ch: int = grid[1]
-	var solid: PackedByteArray = grid[2]
+	var cw: int = (box["cells"] as Vector2i).x
+	var ch: int = (box["cells"] as Vector2i).y
+	var solid: PackedByteArray = box["solid"]
 	var tw := cw * cell / tile
-	var boxes := Image.create_empty(cw * cell + 1, ch * cell + 1, false, Image.FORMAT_RGBA8)
+	var boxes := Image.create_empty(cw * cell + 1, ch * cell + FOOT_PX + 1, false, Image.FORMAT_RGBA8)
 	var count := 0
 	for i in solid.size():
 		if solid[i] != 0:
 			count += 1
 			boxes.fill_rect(Rect2i((i % tw) * tile + 1, (i / tw) * tile + 1, tile - 1, tile - 1), t.color_dim.darkened(0.3))
-	boxes.blend_rect(ship, Rect2i(Vector2i.ZERO, ship.get_size()), grid[3])
+	boxes.blend_rect(ship, Rect2i(Vector2i.ZERO, ship.get_size()), box["at"])
 	for r in ch + 1:
 		for x in range(0, cw * cell + 1, 2):
 			boxes.set_pixel(x, r * cell, t.color_dim)
@@ -347,10 +395,10 @@ func _fleet(ships: Array[Image], names: Array[String], file: String) -> void:
 	x += man.get_width() + gap
 	var labels: Array = []                           # [x, text]: drawn after the sheet is doubled
 	for i in ships.size():
-		var img := coloured(ships[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
+		var img := ShipSpecs.coloured(ships[i], t.color_line, t.color_dim, t.color_bg, t.color_astronaut)
 		sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x, ground - img.get_height()))
-		var grid: Array = tiles(ships[i])
-		labels.append([x, names[i].to_upper(), "%s BY %s" % [_word(grid[0]), _word(grid[1])]])
+		var cells: Vector2i = boxed(ships[i])["cells"]
+		labels.append([x, names[i].to_upper(), "%s BY %s" % [_word(cells.x), _word(cells.y)]])
 		x += img.get_width() + gap
 	sheet.blend_rect(anvil, Rect2i(Vector2i.ZERO, anvil.get_size()), Vector2i(x, ground - anvil.get_height() + HullBuilder.PAD))
 	labels.append([x, "THE ANVIL", "SIX BY FIVE"])
