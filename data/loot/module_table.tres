@@ -8,3 +8,4 @@ one_in_dirt = 600
 one_in_rock = 600
 one_in_hard = 600
 one_in_deep = 600
+one_in_site = 14

@@ -8,6 +8,10 @@ class_name LootTable extends Resource
 @export var one_in_hard: int = 110
 @export var one_in_deep: int = 90
 @export var deep_from: int = 250             # hard rock at or below this row counts as the deep layer
+## Only read from the modules' table (tech spec M4D step 14): the ground within
+## LootGen.SITE_REACH tiles of a buried site holds one module per this many tiles, whatever
+## the layer. 0: no more there than anywhere.
+@export var one_in_site: int = 0
 
 @export_group("Rarity weights: common, uncommon, rare, epic, legendary")
 @export var mix_dirt: PackedInt32Array = [75, 22, 3, 0, 0]

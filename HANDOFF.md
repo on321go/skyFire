@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 13 and 16 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 14 and 16 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -99,7 +99,16 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-21, late: step 12 of part 4D, the sites and the re-cut Anvil, is built, was played by Joey and was changed twice on his word; step 16, the drones fetching the sites' parts, was pulled forward and is built but NOT played. Read the notes below from the top: the newest is first. He has since fetched a fin and snapped it on ("that worked"), and step 13, the loot wreck's hold, is built and NOT played. Next: his verdict on the hold and its blue-laser lock, then step 14, then 15.)**
+**THE NEXT SESSION STARTS HERE (written 2026-11-21, late: step 12 of part 4D, the sites and the re-cut Anvil, is built, was played by Joey and was changed twice on his word; step 16, the drones fetching the sites' parts, was pulled forward and is built but NOT played. Read the notes below from the top: the newest is first. He has since fetched a fin and snapped it on ("that worked"), and step 13, the loot wreck's hold, is built and NOT played. Step 14, modules thick round the sites, is built too and NOT played. Next: his verdict on the hold's blue-laser lock (asked, not answered), then step 15, the pod.)**
+
+**4D step 14: modules lie thick round the sites (2026-11-21, evening). Built; a test and a count; NOT played, and no good still.** Joey after step 13: "Ok, lets continue" (he did not answer whether to keep the hold's blue-laser lock: still open).
+- The ground within `LootGen.SITE_REACH` (3) tiles of any buried site (not the Anvil's own sections) holds **one ship module per `one_in_site` (14) tiles**, against one in 600 elsewhere: `LootTable.one_in_site`, set in `data/loot/module_table.tres`; `ModuleGen.roll(..., near_site)`; `LootGen.near_site(cell)`. Still only in cells the suit's roll left empty, still dirt, rock and hard rock, the colour by the layer's mix as any module, and a purple one still needs the purple laser. 0 switches it off.
+- **Seed 1, modules beside each site** (`tools/sites_map.gd --list` prints it): the fins 5 and 4, the boosters 0 (the one with its cone showing: almost no ground round it) and 6, HULL 3 4, SPIRE 3 11, the pod 7, ENGINE 3 3, the wreck 10, the far parts 1 to 7.
+- **No reset**: loot is not in the world's fingerprint; the recorded loot fingerprint did not change either. In a game already dug, the modules are simply there in the ground that is left.
+- The slider `one_in_site` shows on the panel's LOOT page as well as MODULES (the panel lists every field of the table); on LOOT it does nothing.
+- **Checks:** `tests/test_module_gen.gd` `test_thick_round_the_sites` (three seeds: about one in fourteen, every one passes the quick filter, none beside the cargo, nothing with the rate at 0). `tools/check.sh` passes on the Linux build; not run on the Mac.
+- **Still:** `debug_out/thick_1_booster_scan.png`: the buried booster cleared by script with the scanner pressed. It shows a tank picked up and one glint; **the script's clearing dug the very ground the modules lie in, so it does not show them lying thick.** Not seen: the scanner lighting a cluster round a site still in the ground, which is how a player would meet this.
+- **Next: step 15 (the pod as a second ship), then 17 (tuning and the kids' playtest).**
 
 **4D step 13: the loot wreck's hold and the purple laser (2026-11-21, evening). Built; smoke and stills; NOT played. Joey after the REMOVE fix: "ok that worked lets continue".**
 - **The hold** (`core/loot/wreck_hold.gd`, `WreckHold`, pure): when the loot wreck is dug out (Salvage's 80% rule, as any site) its hold opens and throws out `WreckHold.contents(seed)`: **the purple laser** and **six modules** (two blue engines, a blue and a green tank, a blue gyro, and one purple module of a kind the seed chooses). `Salvage._spill`: they are dropped as pickups over the wreck's middle, fanned out. Once only: it happens when the wreck's stage first becomes DUG_OUT, which is saved; the pickups on the ground are saved as any are.

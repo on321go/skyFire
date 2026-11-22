@@ -10,13 +10,18 @@ const SALT := 40                 # the modules' own draws start here
 
 ## True for the few cells whose draw could hold a module if their tile allows it: never
 ## false for a cell that roll() fills.
-static func maybe(table: LootTable, world_seed: int, cell: Vector2i) -> bool:
+## `near_site` as roll's.
+static func maybe(table: LootTable, world_seed: int, cell: Vector2i, near_site: bool = false) -> bool:
+	if near_site and table.one_in_site > 0:
+		return LootGen._hash(world_seed, cell, SALT + 1) % LootGen.DRAW < LootGen.DRAW / table.one_in_site or maybe(table, world_seed, cell)
 	var commonest := maxi(1, mini(mini(table.one_in_dirt, table.one_in_rock), mini(table.one_in_hard, table.one_in_deep)))
 	return LootGen._hash(world_seed, cell, SALT + 1) % LootGen.DRAW < LootGen.DRAW / commonest
 
 
 ## The module the generated world holds at a cell, or null. Dirt, rock and hard rock only.
-static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int, max_rarity: int = Rarity.LEGENDARY) -> Item:
+## `near_site`: the cell is beside a buried site, where the table's one_in_site is the rate
+## if it is the thicker (LootGen says which cells are).
+static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int, max_rarity: int = Rarity.LEGENDARY, near_site: bool = false) -> Item:
 	var one_in := 0
 	var mix: PackedInt32Array
 	match tile_id:
@@ -32,6 +37,8 @@ static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int
 			mix = table.mix_deep if deep else table.mix_hard
 		_:
 			return null
+	if near_site and table.one_in_site > 0 and (one_in <= 0 or table.one_in_site < one_in):
+		one_in = table.one_in_site
 	if one_in <= 0 or LootGen._hash(world_seed, cell, SALT + 1) % LootGen.DRAW >= LootGen.DRAW / one_in:
 		return null
 	var total := 0

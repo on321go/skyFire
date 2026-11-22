@@ -51,14 +51,31 @@ func at(cell: Vector2i) -> Item:
 	var tile_id := _sampler.tile(c)
 	var part := roll(_table, _seed, c, tile_id, _max_rarity)
 	if part == null and _modules != null:            # a ship module only where the suit's roll left nothing
-		return ModuleGen.roll(_modules, _seed, c, tile_id, _max_rarity)
+		return ModuleGen.roll(_modules, _seed, c, tile_id, _max_rarity, near_site(c))
 	return part
 
 
 ## True for the few cells whose hash could hold a component if their tile allows it. A
 ## quick filter for scanning many cells: never false for a cell that at() fills.
 func maybe(cell: Vector2i) -> bool:
-	return _hash(_seed, cell, 1) % DRAW < DRAW / _commonest_one_in() or (_modules != null and ModuleGen.maybe(_modules, _seed, cell))
+	if _hash(_seed, cell, 1) % DRAW < DRAW / _commonest_one_in() or (_modules != null and ModuleGen.maybe(_modules, _seed, cell)):
+		return true
+	# beside a buried site the modules lie thick: the draw first (it lets few cells by), then the look for a site
+	return _modules != null and _modules.one_in_site > 0 and ModuleGen.maybe(_modules, _seed, cell, true) and near_site(cell)
+
+
+## True if the cell is within SITE_REACH tiles of a buried site (Sites: a part, the pod,
+## the loot wreck; not the crashed ship's own sections), where ship modules lie thick
+## (tech spec M4D section 7: "Modules lie thick in the ground touching any site").
+const SITE_REACH := 3
+func near_site(cell: Vector2i) -> bool:
+	var st := _sampler.structures
+	if st == null or not st.touches(cell - Vector2i(SITE_REACH, SITE_REACH), SITE_REACH * 2 + 1):
+		return false
+	for i in range(Structures.SECTIONS, st.placements.size()):
+		if st.distance_to(i, cell) <= SITE_REACH:
+			return true
+	return false
 
 
 func _commonest_one_in() -> int:

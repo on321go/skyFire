@@ -56,8 +56,15 @@ func _print(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 	var st := sampler.structures
 	var ring := planet.ring_tiles()
 	print("seed %d  gen %s  base at x %d" % [world_seed, WorldGen.fingerprint(planet, world_seed), st.placements[0].cell.x])
+	var loot := LootGen.new(planet, world_seed, sampler, load("res://data/loot/loot_table.tres") as LootTable, null, load("res://data/loot/module_table.tres") as LootTable)
 	for i in st.placements.size():
 		var p := st.placements[i]
+		var modules := 0                             # ship modules in the ground within LootGen.SITE_REACH of it (M4D step 14)
+		for y in range(-LootGen.SITE_REACH, p.size.y + LootGen.SITE_REACH):
+			for x in range(-LootGen.SITE_REACH, p.size.x + LootGen.SITE_REACH):
+				var item := loot.at(p.cell + Vector2i(x, y))
+				if item != null and Item.SHIP_TYPES.has(item.type):
+					modules += 1
 		var open := 0
 		for y in range(p.cell.y - Structures.HIDE_MARGIN, p.cell.y + p.size.y + Structures.HIDE_MARGIN):
 			for x in range(p.cell.x - Structures.HIDE_MARGIN, p.cell.x + p.size.x + Structures.HIDE_MARGIN):
@@ -65,7 +72,7 @@ func _print(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 					open += 1
 		print("  %2d %-12s %-13s %5d from base  top %3d under the surface (row %3d)  %2d x %-2d  turns %d%s%s" % [i, p.id, p.title,
 			_from_base(st, p, ring), p.cell.y - sampler.surface_y(p.cell.x + p.size.x / 2), p.cell.y, p.size.x, p.size.y, p.turns, " flipped" if p.flip else "",
-			"" if open == 0 or i == 0 else "  (%d open tiles near it)" % open])
+			"" if open == 0 or i == 0 else "  (%d open tiles near it)" % open], "  modules beside it: %d" % modules)
 
 
 func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, half: int, px: int, name: String) -> void:
