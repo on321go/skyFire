@@ -27,19 +27,6 @@ in_wall = true
 guarded = true
 salt = 12
 
-[sub_resource type="Resource" id="purple"]
-script = ExtResource("2")
-type = &"laser"
-rarity = 3
-lock_tier = 3
-near = 300
-far = 450
-shallow = 60
-deep = 90
-in_wall = true
-guarded = true
-salt = 13
-
 [resource]
 script = ExtResource("1")
-finds = Array[ExtResource("2")]([SubResource("green"), SubResource("blue"), SubResource("purple")])
+finds = Array[ExtResource("2")]([SubResource("green"), SubResource("blue")])

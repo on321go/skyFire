@@ -76,9 +76,13 @@ func _check() -> void:
 	var st := Game.edits.sampler.structures
 	for i in range(1, st.placements.size()):
 		if not _points.has(i) and _dirty.has(i):
-			_dirty.erase(i)
 			if Game.edits.section_uncovered(i) >= Game.t.uncover_fraction:
+				if st.placements[i].part == &"wreck" and not _hold_opens(i):
+					continue                         # dug out but sealed: looked at again every check, until a laser that opens it is beside it
+				_dirty.erase(i)
 				_uncover(i)
+			else:
+				_dirty.erase(i)
 	_started = true
 	for p in Game.players:
 		var cell := WorldCoords.px_to_cell(p.position)
@@ -124,7 +128,9 @@ func _uncover(i: int) -> void:
 	_found[i] = true
 	var st := Game.edits.sampler.structures
 	var p := st.placements[i]
-	Game.sections.advance(p.id, SectionState.DUG_OUT)        # no effect on a section already further along
+	var first := Game.sections.advance(p.id, SectionState.DUG_OUT)       # false, and no effect, on a section already further along
+	if p.part == &"wreck" and first:
+		_spill(i)
 	var point := RechargePoint.new()
 	point.position = WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
 	_homes[i] = point.position.x
@@ -136,6 +142,47 @@ func _uncover(i: int) -> void:
 		Events.site_uncovered.emit(p.id)
 	else:
 		Events.section_uncovered.emit(p.id, uncovered_count(), Structures.SECTIONS - 1)
+
+
+## The loot wreck (tech spec M4D step 13). Dug out, its hold opens only for a laser of
+## WreckHold.OPENS_WITH or better worn by a player beside it; a hold that has opened
+## before (a loaded game) is simply open. Until then the HUD says what it needs, now and then.
+const SEALED_REPEAT_TICKS := 420
+var _sealed_said := -SEALED_REPEAT_TICKS
+func _hold_opens(i: int) -> bool:
+	var st := Game.edits.sampler.structures
+	if Game.sections.stage(st.placements[i].id) >= SectionState.DUG_OUT:
+		return true
+	var beside := false
+	for p in Game.players:
+		if st.distance_to(i, WorldCoords.px_to_cell(p.position)) <= Game.t.find_radius_tiles:
+			beside = true
+			if WreckHold.opens(p.stats.laser_tier):
+				return true
+	if beside and _tick - _sealed_said >= SEALED_REPEAT_TICKS:
+		_sealed_said = _tick
+		Events.drone_news.emit("THE WRECK'S HOLD IS SEALED: A BLUE LASER OPENS IT")
+	return false
+
+
+## The hold opens: everything in it (WreckHold.contents) is thrown out over the wreck, and
+## its whole hull is drawn.
+func _spill(i: int) -> void:
+	var p := Game.edits.sampler.structures.placements[i]
+	var pickups := get_node_or_null(^"../Pickups") as Pickups
+	var from := p.cell + Vector2i(p.size.x / 2, -1)  # over its middle, or failing that any open tile round it
+	if Game.is_solid(from):
+		for d in p.around:
+			if not Game.is_solid(p.cell + d):
+				from = p.cell + d
+				break
+	if pickups != null:
+		var items := WreckHold.contents(Game.world_seed, Game.planet.max_rarity)
+		for n in items.size():
+			var drop := pickups.drop_item(items[n], WorldCoords.cell_center_px(from))
+			drop.vel.x = lerpf(-Pickups.HOP.x, Pickups.HOP.x, (n + 0.5) / items.size()) * 1.6      # fanned out, not all on one spot
+	Events.wreck_opened.emit(i)
+	Save.request_save()
 
 
 func _play(sound: AudioStreamPlayer, pitch: float) -> void:

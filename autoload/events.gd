@@ -18,6 +18,10 @@ signal section_uncovered(id: StringName, done: int, total: int)
 ## point, as a section is, but is not one of the crashed ship's parts and is not counted.
 @warning_ignore("unused_signal")
 signal site_uncovered(id: StringName)
+## The loot wreck's hold has opened (Salvage): its whole hull is drawn from now on.
+## `index`: its place in Structures.placements.
+@warning_ignore("unused_signal")
+signal wreck_opened(index: int)
 ## The drones have woken (all the buried sections are dug out) and are coming out of the base.
 signal drones_woke
 ## The drones have set the fabricator down (FabricatorState): it is there from now on.

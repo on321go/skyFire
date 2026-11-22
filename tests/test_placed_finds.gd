@@ -103,9 +103,31 @@ func test_no_orange_on_the_home_planet() -> void:
 	check(capped > 100, "the sample held parts (%d)" % capped)
 
 
-## A blue laser frees the placed purple laser's own tile, and no other purple part.
-func test_the_purple_laser_does_not_need_itself() -> void:
-	var purple: PlacedFind = _finds.finds[2]
-	eq(purple.rarity, Rarity.EPIC, "the third find is the purple laser")
-	check(SuitStats.LASER_TIER[Rarity.RARE] >= purple.lock_tier, "a blue laser cuts it free")
-	check(SuitStats.LASER_TIER[Rarity.RARE] < Gate.PART_TIER[Rarity.EPIC], "but no other purple part")
+## The purple laser is not placed in the ground any more: it is in the loot wreck's hold
+## (M4D step 13), which a blue laser opens, as a blue laser cut its tile free.
+func test_the_purple_laser_is_in_the_wreck() -> void:
+	eq(_finds.finds.size(), 2, "two placed finds: the green and the blue laser")
+	for find in _finds.finds:
+		check(find.type == &"laser" and find.rarity < Rarity.EPIC, "neither is purple")
+	for world_seed in SEEDS:
+		var hold := WreckHold.contents(world_seed, _planet.max_rarity)
+		var lasers := 0
+		var modules := 0
+		for item in hold:
+			check(item.rarity <= _planet.max_rarity, "seed %d: nothing in the hold is better than purple" % world_seed)
+			if item.type == &"laser":
+				lasers += 1
+				eq(item.rarity, Rarity.EPIC, "seed %d: the hold's laser is the purple one" % world_seed)
+			else:
+				modules += 1
+				check(Item.SHIP_TYPES.has(item.type), "seed %d: the rest are ship modules (%s)" % [world_seed, item.type])
+		eq([lasers, modules], [1, 6], "seed %d: one laser and six modules" % world_seed)
+	check(WreckHold.opens(SuitStats.LASER_TIER[Rarity.RARE]) and not WreckHold.opens(SuitStats.LASER_TIER[Rarity.UNCOMMON]), "a blue laser opens the hold, a green one does not")
+	check(SuitStats.LASER_TIER[Rarity.RARE] < Gate.PART_TIER[Rarity.EPIC], "and a blue laser still frees no purple part from the ground")
+	var twice: Array = []
+	for n in 2:
+		var arrays := []
+		for item in WreckHold.contents(5):
+			arrays.append(item.to_array())
+		twice.append(arrays)
+	eq(twice[0], twice[1], "the same seed, the same hold")

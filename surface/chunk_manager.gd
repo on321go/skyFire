@@ -41,6 +41,7 @@ func _ready() -> void:
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.glow_changed.connect(_on_glow_changed)
 	Events.section_lifted.connect(_on_section_lifted)
+	Events.wreck_opened.connect(_on_section_lifted)  # every cell of the wreck is drawn afresh: all of its hull shows now
 
 
 ## A section has left the ground: every cell its art covered is drawn afresh (the fins and

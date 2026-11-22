@@ -20,6 +20,8 @@ var _lift_i := 0
 var _own := false                 # and again, as a ship of the tester's own from the test parts
 var _odd := false                 # the ship has been taken apart again and built as a tower
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
+var _hold_at := -1               # ticks since he was put beside the loot wreck; negative: not yet
+var _hold_pickups := 0
 var _fetch := false              # the last thing: a site's part is fetched with a ship standing
 var _crated := {}                # the parts seen as crates in the drones' hands
 const LIFT_ORDER: Array[StringName] = [&"cargo", &"nose", &"engines"]
@@ -181,6 +183,33 @@ func _physics_process(_delta: float) -> bool:
 			quit(1)
 			return true
 		return false
+	elif _stage == 4 and _hold_at >= 0:     # the loot wreck's hold: sealed to a green laser, opened by a blue one (M4D step 13)
+		_hold_at += 1
+		var sections := _game.get("sections") as SectionState
+		var st := (_game.get("edits") as WorldEdits).sampler.structures
+		var wreck := st.find(&"wreck.10")
+		_a.position = WorldCoords.cell_center_px(wreck.cell + Vector2i(-2, wreck.size.y - 1))
+		_a.set("velocity", Vector2.ZERO)
+		var lying := (_surf.get_node("Pickups").get("list") as Array).size() - _hold_pickups
+		if _hold_at == 5:
+			(_a.get("suit") as Suit).equip(Item.make(&"laser", Rarity.UNCOMMON))
+		if _hold_at == 90:
+			if sections.stage(&"wreck.10") != SectionState.BURIED or lying > 0 or bool(_game.call("hold_open", st.placements.find(wreck))):
+				printerr("smoke: the wreck's hold opened for a green laser")
+				_bad += 1
+			(_a.get("suit") as Suit).equip(Item.make(&"laser", Rarity.RARE))
+		if _hold_at == 200:
+			var in_pack := 0                         # what was thrown out is on the ground or already in his pack
+			for item: Item in (_a.get("pack") as Pack).items:
+				in_pack += 1
+			var open := bool(_game.call("hold_open", st.placements.find(wreck)))
+			print("smoke: the loot wreck dug round stayed sealed to a green laser; with a blue one its hold is %s and threw out %d things (%d on the ground, %d picked up)" % [
+				"open" if open else "STILL SHUT", lying + in_pack, lying, in_pack])
+			if not open or sections.stage(&"wreck.10") != SectionState.DUG_OUT or lying + in_pack < WreckHold.contents(1).size() or bool(_surf.get_node("Drones").call("liftable", st.placements.find(wreck))):
+				printerr("smoke: the wreck's hold did not open as it should")
+				_bad += 1
+			quit(mini(_bad, 125))
+			return true
 	elif _stage == 4 and _fetch:            # the fin is fetched from its site with a ship standing (M4D step 16)
 		_lift_ticks += 1
 		var sections := _game.get("sections") as SectionState
@@ -199,8 +228,18 @@ func _physics_process(_delta: float) -> bool:
 					or String(screen.call("_title", &"delta.0")) != "DELTA FIN":
 				printerr("smoke: the site's part did not reach the fabricator as it should")
 				_bad += 1
-			quit(mini(_bad, 125))
-			return true
+			# M4D step 13: on to the loot wreck. He is put beside it and the ground is cleared from round it.
+			_fetch = false
+			_hold_at = 0
+			var wreck := st.find(&"wreck.10")
+			for y in range(-2, wreck.size.y + 2):
+				for x in range(-2, wreck.size.x + 2):
+					var c := wreck.cell + Vector2i(x, y)
+					if st.index_at(c) < 0 and int(_game.call("tile", c)) != WorldGen.Tile.AIR:
+						_game.call("set_tile", c, WorldGen.Tile.AIR, -1)
+			_a.position = WorldCoords.cell_center_px(wreck.cell + Vector2i(-2, wreck.size.y - 1))
+			_hold_pickups = (_surf.get_node("Pickups").get("list") as Array).size()
+			return false
 		if _lift_ticks > 6000:
 			printerr("smoke: the drones did not bring the fin home in 6000 ticks (stage %d)" % sections.stage(&"delta.0"))
 			quit(1)

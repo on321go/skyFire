@@ -74,7 +74,9 @@ func _ready() -> void:
 	Events.site_uncovered.connect(func(id: StringName) -> void:
 		var site := Game.edits.sampler.structures.find(id)
 		var title := site.title if site != null else String(id).to_upper()
-		if site != null and not ShipSpecs.is_part_kind(site.part):
+		if site != null and site.part == &"wreck":
+			_show_note("THE WRECK'S HOLD IS OPEN")
+		elif site != null and not ShipSpecs.is_part_kind(site.part):
 			_show_note("DUG OUT: %s" % title)
 		else:                                        # a part: say what to do with it, or why nothing can be done yet
 			_show_note("%s DUG OUT: %s" % [title, "CALL THE DRONES" if Game.fabricator.is_set else "THE DRONES MUST WAKE TO FETCH IT"]))

@@ -227,6 +227,13 @@ func section_gone(index: int) -> bool:
 	return sections.stage(placed[index].id) >= SectionState.IN_BEAM
 
 
+## True if placed thing `index` is the loot wreck with its hold open: it is dug out, so
+## all of its hull is drawn, not only the tiles beside open air.
+func hold_open(index: int) -> bool:
+	var placed := edits.sampler.structures.placements
+	return index >= 0 and index < placed.size() and placed[index].part == &"wreck" and sections.stage(placed[index].id) >= SectionState.DUG_OUT
+
+
 ## True once the drones have put the crashed ship back together.
 func ship_assembled() -> bool:
 	return fabricator.ship_built or sections.stage(&"nose") == SectionState.ASSEMBLED     # the second: a save from before ships of any plan

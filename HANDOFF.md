@@ -2,7 +2,7 @@
 
 Living status doc. Read this first in any new session, then `docs/roadmap.md`,
 `docs/tech-spec-m4.md` (milestone 4, agreed 2026-11-19: parts 4A to 4C are built, steps 1
-to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 12 and 16 of its 17
+to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; steps 1 to 13 and 16 of its 17
 are built). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
@@ -99,7 +99,17 @@ everything to go ok. I think we need to go over parts and ship construction a li
    lifts on its belly and is pushed along by rear engines is a change to it, which belongs
    with hops (milestone 5). Until then a hull's rear engines can be a trait, a number.
 
-**THE NEXT SESSION STARTS HERE (written 2026-11-21, late: step 12 of part 4D, the sites and the re-cut Anvil, is built, was played by Joey and was changed twice on his word; step 16, the drones fetching the sites' parts, was pulled forward and is built but NOT played. Read the notes below from the top: the newest is first. Next: how fetching plays, then step 13, the loot wreck and the purple laser; 14 and 15 after it.)**
+**THE NEXT SESSION STARTS HERE (written 2026-11-21, late: step 12 of part 4D, the sites and the re-cut Anvil, is built, was played by Joey and was changed twice on his word; step 16, the drones fetching the sites' parts, was pulled forward and is built but NOT played. Read the notes below from the top: the newest is first. He has since fetched a fin and snapped it on ("that worked"), and step 13, the loot wreck's hold, is built and NOT played. Next: his verdict on the hold and its blue-laser lock, then step 14, then 15.)**
+
+**4D step 13: the loot wreck's hold and the purple laser (2026-11-21, evening). Built; smoke and stills; NOT played. Joey after the REMOVE fix: "ok that worked lets continue".**
+- **The hold** (`core/loot/wreck_hold.gd`, `WreckHold`, pure): when the loot wreck is dug out (Salvage's 80% rule, as any site) its hold opens and throws out `WreckHold.contents(seed)`: **the purple laser** and **six modules** (two blue engines, a blue and a green tank, a blue gyro, and one purple module of a kind the seed chooses). `Salvage._spill`: they are dropped as pickups over the wreck's middle, fanned out. Once only: it happens when the wreck's stage first becomes DUG_OUT, which is saved; the pickups on the ground are saved as any are.
+- **The purple laser is no longer a placed find:** `data/loot/placed_finds.tres` holds the green and the blue laser only; its guarded cave is gone. `LootGen` and the loot fingerprint were not otherwise touched. **No world reset** (seed 1 is still `gen e1c6acac7aa5`): loot is not in the world's fingerprint. A game that already took the purple laser from its cave keeps it and can get a second from the wreck.
+- **The lock, the assistant's choice (the spec says only "at 80% uncovered its hold opens"):** the hold opens only when a player beside the dug-out wreck wears **a blue laser or better** (`WreckHold.OPENS_WITH` 3). That is the lock the purple laser's own tile had, kept so that the laser ladder stays as agreed; the wreck lies 55 to 75 tiles down in rock any laser cuts, so without it a grey laser would reach purple. Until then the HUD says THE WRECK'S HOLD IS SEALED: A BLUE LASER OPENS IT (every seven seconds while he is beside it), and the progress line reads WRECK 100%. **Joey has not been asked; one number to change, or 1 to switch it off.**
+- **The whole hull shows once the hold is open** (`Game.hold_open`, `Chunk._draw_cell`, `Events.wreck_opened` redraws it): the patches of rock inside the dug-round wreck are gone from then. Sealed, it still has them.
+- The HUD says THE WRECK'S HOLD IS OPEN. The wreck is still TOO BIG FOR THE DRONES, and is a recharge point once open, as any dug-out site.
+- **Checks:** `test_placed_finds.gd` `test_the_purple_laser_is_in_the_wreck`; `tools/smoke.gd` ends at the wreck: dug round, sealed to a green laser, opened by a blue one, seven things thrown out. `tools/check.sh` passes on the Linux build; not run on the Mac.
+- **Seen as stills:** `debug_out/hold_0_sealed.png` (dug round with a green laser: WRECK 100%, rock patches in the hull), `hold_2_open.png` (blue laser: the whole hull, the seven things lying on its roof, THE WRECK'S HOLD IS OPEN), `hold_1_opening.png` (a moment after it opens). **Not seen:** the things being thrown (motion), the sealed line as it appears, anyone walking 400 tiles to it. **The seven things land in a heap on the wreck's roof in the still; whether that reads as "thrown out" is his to judge.**
+- **Next: step 14 (modules thick in the ground touching any site), then 15 (the pod as a second ship), then 17 (tuning and the kids' playtest).**
 
 **4D step 16, pulled ahead of 13 to 15: the drones fetch the sites' parts (2026-11-21). Built; smoke and stills; NOT played.**
 - **Why now:** Joey built the Anvil and went to the fin with its tip showing: it "wouldn't call the drones before I built the anvil or after". Both were as built (sites could not be lifted until this step, and **CALL DRONES was never offered while a ship stood**: `Drones.button_state` returned nothing once `ship_assembled`). He agreed to do 16 before 13 ("I am fine moving to 16 over 13 if it makes sense"). **Steps 13, 14 and 15 are still to do; 13 is next.**

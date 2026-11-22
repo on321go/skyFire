@@ -64,7 +64,7 @@ res://
 | --- | --- | --- | --- | --- |
 | Green laser | 8 to 25 tiles | 2 to 6 | Dirt or rock (as now) | Any laser |
 | Blue laser | 90 to 140 | 40 to 80 | A cave wall, with a Zapper guard | Green laser |
-| Purple laser | 300 to 450 | 60 to 90 | A guarded cave wall **until step 21**, then inside the loot wreck | Blue laser |
+| Purple laser | 300 to 450 | 60 to 90 | A guarded cave wall **until step 21**, then inside the loot wreck (**done 2026-11-21, M4D step 13: it is in the wreck's hold, which a blue laser opens**) | Blue laser |
 
 `lock_tier` is per find because of the next rule: without it the purple laser would need itself.
 
