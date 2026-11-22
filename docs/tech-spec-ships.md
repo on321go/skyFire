@@ -50,12 +50,14 @@ By the rules there are (step 9 of 4D): mass and fuel in proportion to hull cells
 
 | Ship | Thrust | Mass | Fuel | Lift | Burn | Engine slots | Open slots | Up in 6 s | Own numbers |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DELTA INTERCEPTOR | 600 | 2.5 | 6.0 | 2.35 | 30 s | 2 | 1 | 422 px | thrust, mass, fuel, open slots |
+| DELTA INTERCEPTOR | 600 | 2.5 | 6.0 | 2.35 | 30 s | 2 | 3 | 422 px | thrust, mass, fuel |
 | HAULER | 1,000 | 5.9 | 14.1 | 1.66 | 71 s | 2 | 4 | 224 px | none |
 | PRONG | 1,000 | 6.7 | 16.1 | 1.46 | 80 s | 2 | 4 | 164 px | none |
 | HEAVY | 2,400 | 15.6 | 37.5 | 1.51 | 187 s | 3 | 9 | 173 px | thrust |
 | ROCKET | 1,500 | 9.2 | 22.1 | 1.60 | 110 s | 3 | 6 | 202 px | none |
 | NEEDLE | 1,750 | 11.4 | 27.4 | 1.50 | 137 s | 2 | 7 | 172 px | thrust |
+
+**No ship has fewer than five slots, engines' and open together** (`ShipPlan.MIN_SLOTS`; Joey, 2026-11-22, after building the Delta: "it does not have a lot of spaces for upgrades and runs out of fuel fast. We should probably give even the smallest ship at least 5 upgrade slots so all ships can be upgraded a lot"). It is a rule for every ship, so the Interceptor has 2 and 3, the pod 1 and 4 (it had 2 open), and a small ship of kit parts the same; a ship that already had five or more is as it was. The tanks stay as they are: the Interceptor's 30 s is made longer by tanks in its three open slots.
 
 (The pod: 500 thrust, lift 1.63, 34 s, 248 px.) The thought behind them: the Interceptor is the lively planet hopper with a small tank; the big ships bare are about the Anvil's strain and are made good by the engines fitted to them, with tanks that reach space. Turning comes from mass as for every ship (the Interceptor's is twice the Anvil's).
 

@@ -48,7 +48,9 @@ func test_numbers_scale_with_size() -> void:
 	var small := ShipPlan.new()
 	small.add({"id": &"pod", "cabin": true, "rows": ["##", "EE"]}, Vector2i.ZERO)
 	check(small.hull_def().turn_accel > 6.0 * 2.0, "a small ship is nimble")
-	eq(small.hull_def().open_slots, 1, "with a slot")
+	eq(small.hull_def().open_slots, 3, "with open slots enough to make five in all: no ship has fewer (ShipPlan.MIN_SLOTS)")
+	eq(small.hull_def().engine_slots + small.hull_def().open_slots, ShipPlan.MIN_SLOTS, "two for its bells, three open")
+	eq(ShipPlan.anvil().hull_def().open_slots, 6, "a ship with more than five is as it was: the Anvil's six open slots")
 
 
 func test_one_piece() -> void:
@@ -251,14 +253,14 @@ func test_a_ship_changes_hull() -> void:
 	check(ship.fit(0, Item.make(&"engine", 1)) == null, "an engine in the first engine slot")
 	check(ship.fit(2, Item.make(&"engine", 0)) == null, "and one in the third")
 	check(ship.fit(3, Item.make(&"tank", 2)) == null, "a tank in the first open slot")
-	# a pod: one bell, one open slot. Slot 0 is still an engine slot, slot 1 is now open.
+	# a pod: one bell, and open slots to make five in all. Slot 0 is still an engine slot, slots 1 to 4 are now open.
 	var pod := ShipPlan.new()
 	pod.add({"id": &"pod", "cabin": true, "rows": ["##", "#E"]}, Vector2i.ZERO)
 	var loose := ship.set_hull(pod.hull_def())
-	eq(ship.hull.slot_count(), 2, "two slots now")
+	eq(ship.hull.slot_count(), 5, "five slots now: the least any ship has")
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
-	eq(loose.size(), 2, "the other engine and the tank have no slot: handed back for the store")
-	eq(ship.modules().size(), 1, "one module fitted")
+	eq(loose.size(), 1, "the other engine has no engine slot: handed back for the store")
+	eq(ship.modules().size(), 2, "the first engine and the tank still fitted")
 	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, Joey's whole ships, and every part a site can hold, the pod among them")
 
 

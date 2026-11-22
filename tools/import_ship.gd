@@ -51,7 +51,7 @@ const FONT: Dictionary = preload("res://tools/ship_concepts.gd").FONT
 ##            (a "foot"'s bells are added by themselves)
 ## The Delta's id is `interceptor`: `delta` is the kit's DELTA FIN.
 const SHIPS: Dictionary[String, Dictionary] = {
-	"interceptor": {"name": "DELTA INTERCEPTOR", "box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]], "nozzles": [[84, 88], [100, 88]], "stats": {"thrust": 600.0, "mass": 2.5, "fuel": 6.0, "open_slots": 1.0}},
+	"interceptor": {"name": "DELTA INTERCEPTOR", "box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]], "nozzles": [[84, 88], [100, 88]], "stats": {"thrust": 600.0, "mass": 2.5, "fuel": 6.0}},
 	"hauler": {"name": "HAULER", "box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]], "nozzles": [[18, 222], [150, 222]]},
 	"prong": {"name": "PRONG", "box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]], "nozzles": [[13, 210], [118, 210]]},
 	"heavy": {"name": "HEAVY", "box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3], "stats": {"thrust": 2400.0}},
