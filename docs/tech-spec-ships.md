@@ -46,20 +46,24 @@ A whole ship may be flipped left to right, never top to bottom (it has bells). A
 
 By the rules there are (step 9 of 4D): mass and fuel in proportion to hull cells, here **four solid tiles to a cell**; 500 thrust and an engine slot for each nozzle; an open slot for every five cells. Three ships are given numbers of their own where those rules fail (the tool's `"stats"`): by the rules the Interceptor was a fifth of the Anvil's weight on 1,000 thrust (1,553 px up in six seconds against the pod's 248), and the Heavy and the Needle could not leave the ground (lift 0.94 and 0.86).
 
-**Proposed 2026-11-22 and accepted by Joey after flying them ("they work great")** (lift: thrust over weight with a full tank, under 1 cannot take off, the bare Anvil is 1.47; burn: seconds at full throttle, the bare Anvil has 120):
+**First cut, 2026-11-22:** flown by Joey ("I flew them and they work great"). Then, after building the Delta: "it does not have a lot of spaces for upgrades and runs out of fuel fast"; "With 3 green fuel efficiency upgrades I got half way around the planet on a full tank. That seem a lot less than I thought, so we should make sure that beyond the engines each ship at least 5 upgrade slots and increase the fuel capacity of the Delta, and the other ships to make them all make sense with the delta upgrade."
 
-| Ship | Thrust | Mass | Fuel | Lift | Burn | Engine slots | Open slots | Up in 6 s | Own numbers |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| DELTA INTERCEPTOR | 600 | 2.5 | 6.0 | 2.35 | 30 s | 2 | 3 | 422 px | thrust, mass, fuel |
-| HAULER | 1,000 | 5.9 | 14.1 | 1.66 | 71 s | 2 | 4 | 224 px | none |
-| PRONG | 1,000 | 6.7 | 16.1 | 1.46 | 80 s | 2 | 4 | 164 px | none |
-| HEAVY | 2,400 | 15.6 | 37.5 | 1.51 | 187 s | 3 | 9 | 173 px | thrust |
-| ROCKET | 1,500 | 9.2 | 22.1 | 1.60 | 110 s | 3 | 6 | 202 px | none |
-| NEEDLE | 1,750 | 11.4 | 27.4 | 1.50 | 137 s | 2 | 7 | 172 px | thrust |
+**Second cut, the same morning: not yet flown.** Every tank is bigger, and since fuel weighs, every thrust is raised by as much as keeps the lift-off he flew (lift: thrust over weight with a full tank; under 1 cannot take off; the bare Anvil is 1.47. Burn: seconds at full throttle; the bare Anvil has 120):
 
-**No ship has fewer than five slots, engines' and open together** (`ShipPlan.MIN_SLOTS`; Joey, 2026-11-22, after building the Delta: "it does not have a lot of spaces for upgrades and runs out of fuel fast. We should probably give even the smallest ship at least 5 upgrade slots so all ships can be upgraded a lot"). It is a rule for every ship, so the Interceptor has 2 and 3, the pod 1 and 4 (it had 2 open), and a small ship of kit parts the same; a ship that already had five or more is as it was. The tanks stay as they are: the Interceptor's 30 s is made longer by tanks in its three open slots.
+| Ship | Thrust | Mass | Fuel | Lift | Burn (was) | Engine slots | Open slots | Up in 6 s (was) |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| DELTA INTERCEPTOR | 1,500 | 5.0 | 16 | 2.38 | 80 s (30) | 2 | 5 | 413 px (422) |
+| HAULER | 1,400 | 5.9 | 22 | 1.67 | 110 s (71) | 2 | 5 | 225 px (224) |
+| PRONG | 1,250 | 6.7 | 22 | 1.45 | 110 s (80) | 2 | 5 | 159 px (164) |
+| ROCKET | 1,900 | 9.2 | 30 | 1.62 | 150 s (110) | 3 | 6 | 206 px (202) |
+| NEEDLE | 2,150 | 11.4 | 36 | 1.51 | 180 s (137) | 2 | 7 | 175 px (172) |
+| HEAVY | 2,700 | 15.6 | 44 | 1.51 | 220 s (187) | 3 | 9 | 173 px (173) |
 
-(The pod: 500 thrust, lift 1.63, 34 s, 248 px.) The thought behind them: the Interceptor is the lively planet hopper with a small tank; the big ships bare are about the Anvil's strain and are made good by the engines fitted to them, with tanks that reach space. Turning comes from mass as for every ship (the Interceptor's is twice the Anvil's).
+- **The order makes sense of the sizes:** the Delta has the smallest tank and the Heavy the biggest, each step up a real one; the Heavy alone is over the 200 s of "space and back".
+- **By his measure** (three green tanks are 1.94 times the burn; 58 s took the Delta half way round), the bare Delta now goes about two thirds of the way round and with three green tanks about one and a third times round. An estimate from his one flight, not flown.
+- **The Delta weighs 5.0, not 2.5:** with a tank of 16 on a hull of 2.5 it would be six times as lively empty as full. At 5.0 it is about as it was full (2.38) and empty (10 against 8). **Its turning comes down with it, from 12 to 8.5 rad/s^2** (turning is from mass for every ship; the Anvil's is 6, the pod's 10): his to judge.
+- **No ship has fewer than five open slots, besides its engines'** (`ShipPlan.MIN_OPEN_SLOTS`). A rule for every ship: the Delta, the Hauler and the Prong have 5 (they had 1, 4 and 4); **the pod has 5 (it had 2)**, and so has any small ship of kit parts; the Rocket, the Needle, the Heavy and the Anvil (6) are as they were.
+- The pod's tank (34 s) is not changed: asked of him.
 
 ## 4. Lifting a whole ship
 

@@ -39,7 +39,7 @@ const REF_TURN := 6.0                 # ... and turn like this
 const REF_SPIN := 2.5
 const THRUST_PER_BELL := 500.0
 const CELLS_PER_SLOT := 5.0
-const MIN_SLOTS := 5                  # the least slots any ship has, engines' and open together (Joey, 2026-11-22, after building the Delta: "We should probably give even the smallest ship at least 5 upgrade slots so all ships can be upgraded a lot")
+const MIN_OPEN_SLOTS := 5             # the least open slots any ship has, besides its engines' (Joey, 2026-11-22, after building the Delta: "beyond the engines each ship at least 5 upgrade slots", "so all ships can be upgraded a lot")
 
 const BELLS := "EB"                   # the cells with an engine's bell under them: 'E' (HullBuilder draws the bell), 'B' (the part's own features do: the pod)
 const CLEAR := "_"                    # a cell a part keeps clear round its shape: its own, never hull (ShipSpecs.test_parts)
@@ -364,8 +364,8 @@ func hull_def(id: StringName = &"custom", title: String = "CUSTOM") -> HullDef:
 	def.thrust = total["thrust"]
 	def.mass = total["mass"]
 	def.fuel = total["fuel"]
-	# and never fewer than MIN_SLOTS in all, engines' and open together (Joey, 2026-11-22)
-	def.open_slots = maxi(ceili(float(total["open_slots"]) - 0.0001), MIN_SLOTS - def.engine_slots)
+	# and never fewer than MIN_OPEN_SLOTS, however small the ship (Joey, 2026-11-22)
+	def.open_slots = maxi(ceili(float(total["open_slots"]) - 0.0001), MIN_OPEN_SLOTS)
 	def.turn_accel = REF_TURN / sqrt(size)
 	def.max_spin = REF_SPIN / sqrt(size)
 	return def

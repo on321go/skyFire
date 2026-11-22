@@ -43,20 +43,24 @@ const FONT: Dictionary = preload("res://tools/ship_concepts.gd").FONT
 ##            (the heavy rocket: "Heavy's engines are drawn badly as well. We can make them
 ##            look more like the engines we have already in the system")
 ##   "name":  as the game shows it (Joey, 2026-11-21: "Im fine with the names")
-##   "stats": its own numbers where the rules' are wrong for it (step 3, proposed to Joey
-##            2026-11-22): by the rules (four solid tiles to a cell, 500 thrust a nozzle) the
-##            Interceptor is a fifth of the pod's weight on twice its thrust, and the Heavy
-##            and the Needle are too heavy to leave the ground
+##   "stats": its own numbers where the rules' (four solid tiles to a cell, 500 thrust a
+##            nozzle, fuel in proportion to size) are wrong for it. Second cut, 2026-11-22,
+##            after Joey flew them ("they work great") and then found the Delta's range
+##            short ("With 3 green fuel efficiency upgrades I got half way around the
+##            planet on a full tank ... increase the fuel capacity of the Delta, and the
+##            other ships to make them all make sense"): each has a bigger tank (80 s of
+##            full throttle for the Delta, up to 220 s for the Heavy) and the thrust that
+##            keeps the lift-off he flew, since fuel weighs. docs/tech-spec-ships.md section 3
 ##   "nozzles": where each engine's flame comes out, [x, y] in the fitted picture's pixels
 ##            (a "foot"'s bells are added by themselves)
 ## The Delta's id is `interceptor`: `delta` is the kit's DELTA FIN.
 const SHIPS: Dictionary[String, Dictionary] = {
-	"interceptor": {"name": "DELTA INTERCEPTOR", "box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]], "nozzles": [[84, 88], [100, 88]], "stats": {"thrust": 600.0, "mass": 2.5, "fuel": 6.0}},
-	"hauler": {"name": "HAULER", "box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]], "nozzles": [[18, 222], [150, 222]]},
-	"prong": {"name": "PRONG", "box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]], "nozzles": [[13, 210], [118, 210]]},
-	"heavy": {"name": "HEAVY", "box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3], "stats": {"thrust": 2400.0}},
-	"rocket": {"name": "ROCKET", "box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]], "nozzles": [[50, 314], [78, 318], [106, 314]]},
-	"needle": {"name": "NEEDLE", "box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]], "nozzles": [[64, 378], [109, 378]], "stats": {"thrust": 1750.0}},
+	"interceptor": {"name": "DELTA INTERCEPTOR", "box": Rect2i(56, 26, 324, 160), "guns": [[41, 46, 11], [140, 46, 11]], "nozzles": [[84, 88], [100, 88]], "stats": {"thrust": 1500.0, "mass": 5.0, "fuel": 16.0}},
+	"hauler": {"name": "HAULER", "box": Rect2i(209, 462, 289, 391), "guns": [[46, 53, 14], [112, 61, 12]], "nozzles": [[18, 222], [150, 222]], "stats": {"thrust": 1400.0, "fuel": 22.0}},
+	"prong": {"name": "PRONG", "box": Rect2i(787, 420, 237, 432), "guns": [[41, 45, 16], [102, 68, 13]], "nozzles": [[13, 210], [118, 210]], "stats": {"thrust": 1250.0, "fuel": 22.0}},
+	"heavy": {"name": "HEAVY", "box": Rect2i(115, 937, 350, 697), "plain": true, "guns": [[62, 84, 19], [136, 89, 19]], "foot": [382, 3], "stats": {"thrust": 2700.0, "fuel": 44.0}},
+	"rocket": {"name": "ROCKET", "box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]], "nozzles": [[50, 314], [78, 318], [106, 314]], "stats": {"thrust": 1900.0, "fuel": 30.0}},
+	"needle": {"name": "NEEDLE", "box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]], "nozzles": [[64, 378], [109, 378]], "stats": {"thrust": 2150.0, "fuel": 36.0}},
 }
 const DATA := "res://art/whole_ships.gd"          # written by this tool: each ship's spec (ShipSpecs.whole_ships)
 const FOOT_PX := 24                               # how far a ship's picture hangs below its cells: its engines stand where a hull's bells do (FlightShip.BELL_PX)
