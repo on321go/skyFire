@@ -81,8 +81,14 @@ static func longhaul_standing() -> Dictionary:
 ## It is a part as well as a ship (M4D step 15): fetched, it goes on the blueprint like any
 ## other, and alone it is a whole ship (a cabin, engines, nothing under them). Its foot is
 ## 'B' (ShipPlan.BELLS): hull whose bells are its own features, not HullBuilder's 'E'. Its
-## numbers are its own: one engine slot and a booster's thrust, on a hull a third the
-## Anvil's weight.
+## numbers are its own: one engine slot, on a hull under a third the Anvil's weight. Its
+## tank was its size's share (6.9: 34 s of full throttle) and its thrust a booster's (500)
+## until Joey asked for more range (2026-11-22: "Yes, the POD should also be enhanced",
+## with the bigger tanks of his own six; he had found it "ran out of fuel very fast"):
+## now 12 (60 s, under the Delta's 80), and the thrust that keeps the lift-off he flew,
+## since fuel weighs.
+const POD_FUEL := 12.0
+const POD_THRUST := 765.0
 static func pod() -> Dictionary:
 	var spec := on_tail(dart())
 	var rows: Array = spec["rows"]
@@ -90,7 +96,7 @@ static func pod() -> Dictionary:
 	spec["id"] = &"pod"
 	spec["name"] = "POD"
 	spec["cabin"] = true
-	spec["stats"] = {"thrust": 500.0, "engine_slots": 1}
+	spec["stats"] = {"thrust": POD_THRUST, "fuel": POD_FUEL, "engine_slots": 1}
 	return spec
 
 

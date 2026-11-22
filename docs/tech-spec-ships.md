@@ -63,7 +63,8 @@ By the rules there are (step 9 of 4D): mass and fuel in proportion to hull cells
 - **By his measure** (three green tanks are 1.94 times the burn; 58 s took the Delta half way round), the bare Delta now goes about two thirds of the way round and with three green tanks about one and a third times round. An estimate from his one flight, not flown.
 - **The Delta weighs 5.0, not 2.5:** with a tank of 16 on a hull of 2.5 it would be six times as lively empty as full. At 5.0 it is about as it was full (2.38) and empty (10 against 8). **Its turning comes down with it, from 12 to 8.5 rad/s^2** (turning is from mass for every ship; the Anvil's is 6, the pod's 10): his to judge.
 - **No ship has fewer than five open slots, besides its engines'** (`ShipPlan.MIN_OPEN_SLOTS`). A rule for every ship: the Delta, the Hauler and the Prong have 5 (they had 1, 4 and 4); **the pod has 5 (it had 2)**, and so has any small ship of kit parts; the Rocket, the Needle, the Heavy and the Anvil (6) are as they were.
-- The pod's tank (34 s) is not changed: asked of him.
+- **The pod as well (Joey, 09:21: "Yes, the POD should also be enhanced"):** its tank is 12 (60 s, was 6.9 and 34 s) and its thrust 765 (was 500), which is the same lift-off (1.72). Its weight and turning are as they were; it is livelier than before when nearly empty.
+- **Refuelling is not designed** (Joey: "We will eventually need to figure out a fun way for refueling"): milestone 5.
 
 ## 4. Lifting a whole ship
 

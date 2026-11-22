@@ -96,7 +96,7 @@ func _fly_pod() -> bool:
 	print("smoke_flight: the pod flies: %d flames under it, thrust %.0f, %.0f px up after six seconds" % [flames, def.thrust, height])
 	_check(flames == 3, "a flame under each of the pod's three bells (%d)" % flames)
 	_check(hull.id == &"pod" and hull.engine_slots == 1, "it is the POD, with one engine slot")
-	_check(is_equal_approx(def.thrust, 500.0), "on its own bare thrust (%.0f)" % def.thrust)
+	_check(is_equal_approx(def.thrust, ShipSpecs.POD_THRUST) and is_equal_approx(def.fuel_max, ShipSpecs.POD_FUEL), "on its own bare thrust and tank (%.0f, %.1f)" % [def.thrust, def.fuel_max])
 	_check(height > 100.0, "and it climbs (%.0f px)" % height)
 	for f in _fails:
 		printerr("smoke_flight: FAILED: " + f)
