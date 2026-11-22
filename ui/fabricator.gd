@@ -61,6 +61,8 @@ var _back := Button.new()
 var _mode := Button.new()
 var _flip := Button.new()
 var _flip_v := Button.new()
+var _nudge_l := Button.new()          # FREE: the chosen part half a cell left, or right (Joey, 2026-11-22: "a half or full click over so noses are easier to center")
+var _nudge_r := Button.new()
 var _remove := Button.new()
 var _clear := Button.new()            # CLEAR ALL: every part off the blueprint, for another ship
 var _ships := Button.new()            # SHIPS / PARTS: the right-hand side is the catalogue of whole ships, or the parts
@@ -97,7 +99,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear, _ships, _lay]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -111,6 +113,10 @@ func _ready() -> void:
 	_flip.pressed.connect(flip)
 	_flip_v.text = "FLIP\nUP-DN"
 	_flip_v.pressed.connect(flip_v)
+	_nudge_l.text = "< HALF"
+	_nudge_l.pressed.connect(func() -> void: nudge(-1))
+	_nudge_r.text = "HALF >"
+	_nudge_r.pressed.connect(func() -> void: nudge(1))
 	_ships.pressed.connect(func() -> void: set_catalogue(not catalogue))
 	_lay.text = "LAY OUT"
 	_lay.pressed.connect(func() -> void: lay_out(_ship_sel))
@@ -197,7 +203,7 @@ func _title(id: StringName) -> String:
 ## Every part on the blueprint is one of the Anvil's, unflipped, in its snapped place.
 func _plan_snapped() -> bool:
 	for p in Game.plan.parts:
-		if p.flip_v or not _snap.has(p.id) or p.flip != _snap_flip.get(p.id, false) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
+		if p.flip_v or p.half or not _snap.has(p.id) or p.flip != _snap_flip.get(p.id, false) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
 			return false
 	return true
 
@@ -378,13 +384,13 @@ func set_free(on: bool) -> void:
 
 ## Puts a part the fabricator holds on the blueprint with its top-left cell at `at`. A part
 ## that costs nothing to repair is ready at once. False if it is not there to place.
-func place_at(id: StringName, at: Vector2i, flipped: bool = false, upended: bool = false) -> bool:
+func place_at(id: StringName, at: Vector2i, flipped: bool = false, upended: bool = false, half: bool = false) -> bool:
 	var fab := Game.fabricator
 	if Game.ship_assembled() or not _library.has(id) or not _have(id) or Game.plan.find(id) != null:
 		return false
-	if not _fits(id, at, flipped, upended):
+	if not _fits(id, at, flipped, upended, half):
 		return false
-	Game.plan.add(_library[id], at, flipped, upended)
+	Game.plan.add(_library[id], at, flipped, upended, half)
 	if fab.state(id) == FabricatorState.HELD:
 		fab.place(id)
 		if Game.t.repair_cost(id).is_empty() and _drones() != null:
@@ -399,13 +405,13 @@ func place_at(id: StringName, at: Vector2i, flipped: bool = false, upended: bool
 ## True if the part, put down with its top-left cell at `at` (and lifted from where it is,
 ## if it is on the blueprint), would lie wholly on the grid and overlap the others no more
 ## than a plan allows (ShipPlan.overlap_problems). If not, _why says why not.
-func _fits(id: StringName, at: Vector2i, flipped: bool, upended: bool) -> bool:
+func _fits(id: StringName, at: Vector2i, flipped: bool, upended: bool, half: bool = false) -> bool:
 	var trial := ShipPlan.new()
 	for p in Game.plan.parts:
 		if p.id != id:
-			trial.add(p.spec, p.at, p.flip, p.flip_v)
-	for cell: Vector2i in trial.add(_library[id], at, flipped, upended).cells():
-		if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(cell):
+			trial.add(p.spec, p.at, p.flip, p.flip_v, p.half)
+	for cell: Vector2i in trial.add(_library[id], at, flipped, upended, half).fine(false):      # in half cells: it may sit half a cell over
+		if not Rect2i(0, 0, ShipPlan.GRID.x * 2, ShipPlan.GRID.y).has_point(cell):
 			_why = "NO ROOM THERE: TRY ANOTHER SQUARE"
 			return false
 	var wrong := trial.overlap_problems()
@@ -475,9 +481,9 @@ func flip(over: bool = false) -> void:
 		var part := Game.plan.find(_sel)
 		var side := part.flip != (not over)
 		var up := part.flip_v != over
-		if _fits(_sel, part.at, side, up):
+		if _fits(_sel, part.at, side, up, part.half):
 			Game.plan.remove(_sel)                   # and back on at the end of the list: on top, as _fits tried it
-			Game.plan.add(_library[_sel], part.at, side, up)
+			Game.plan.add(_library[_sel], part.at, side, up, part.half)
 			_said = ""
 			Save.request_save()
 		else:
@@ -487,6 +493,29 @@ func flip(over: bool = false) -> void:
 
 func flip_v() -> void:
 	flip(true)
+
+
+## Moves the chosen part on the blueprint half a cell left (-1) or right (1): two presses
+## are a whole cell. So a nose three cells wide can be centred on a body of four. As a
+## move, it goes on top of what it overlaps. False, and nothing changes, if it would not
+## fit there.
+func nudge(way: int) -> bool:
+	var part := Game.plan.find(_sel)
+	if part == null or Game.ship_assembled() or not free:
+		return false
+	var x2 := part.x2() + signi(way)
+	var to := Vector2i(floori(x2 / 2.0), part.at.y)
+	var half := posmod(x2, 2) == 1
+	if not _fits(_sel, to, part.flip, part.flip_v, half):
+		_said = _why
+		_refresh()
+		return false
+	Game.plan.remove(_sel)
+	Game.plan.add(_library[_sel], to, part.flip, part.flip_v, half)
+	_said = ""
+	Save.request_save()
+	_refresh()
+	return true
 
 
 ## Pays for a placed part out of the ship's store.
@@ -647,6 +676,8 @@ func _refresh() -> void:
 	_flip.visible = not built and not catalogue and free and (_hand != &"" or Game.plan.find(_sel) != null)
 	var held := _hand if _hand != &"" else _sel
 	_flip_v.visible = _flip.visible and _library.has(held) and ShipPlan.can_upend(_library[held])
+	_nudge_l.visible = not built and not catalogue and free and _hand == &"" and Game.plan.find(_sel) != null
+	_nudge_r.visible = _nudge_l.visible
 	# REMOVE in SNAP as well, for the chosen part on the blueprint (Joey, 2026-11-21: he snapped
 	# his one fin onto the Anvil, wanted it off again, "and the remove button wasn't there")
 	_remove.visible = not built and not catalogue and ((free and _hand != &"") or Game.plan.find(_sel) != null)
@@ -704,7 +735,7 @@ func _tile() -> Vector2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear, _ships, _lay]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
@@ -715,6 +746,8 @@ func _layout() -> void:
 	_flip_v.position = Vector2(_flip.position.x - 3.0 - _flip_v.size.x, _top())
 	var beside := _flip_v if _flip_v.visible else (_flip if _flip.visible else _mode)     # in SNAP there is no FLIP: it sits beside the mode button
 	_remove.position = Vector2(beside.position.x - 3.0 - _remove.size.x, _top())
+	_nudge_l.position = Vector2(_grid_rect().position.x, _grid_rect().end.y + 3.0)      # under the grid's left corner
+	_nudge_r.position = Vector2(_nudge_l.position.x + _nudge_l.size.x + 3.0, _nudge_l.position.y)
 	for b: Button in [_repair, _build, _apart, _lay]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
 	if _apart.visible and _lay.visible:
@@ -792,9 +825,12 @@ func _draw_panel() -> void:
 	# the parts on the blueprint: faint until paid for
 	for p in Game.plan.parts:
 		var paid := built or fab.state(p.id) == FabricatorState.REPAIRED
-		_draw_part(p.id, p.at, p.flip, p.flip_v, 1.0 if paid else 0.4)
+		var over := Vector2(floorf(_cell_px() * 0.5) if p.half else 0.0, 0.0)      # half a cell to the right of its square
+		_draw_part(p.id, p.at, p.flip, p.flip_v, 1.0 if paid else 0.4, over)
 		if p.id == _sel and not built:
-			_panel.draw_rect(_cells_rect(p.at, p.size()).grow(1.0), t.color_astronaut, false, 1.0)
+			var box := _cells_rect(p.at, p.size())
+			box.position += over
+			_panel.draw_rect(box.grow(1.0), t.color_astronaut, false, 1.0)
 	# FREE: the part in hand, where it would go (a pointer shows it; a finger just taps)
 	if _hand != &"" and Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(_hover):
 		var at := _hover - _size(_hand) / 2
@@ -825,7 +861,10 @@ func _draw_panel() -> void:
 	var named := _hand if _hand != &"" else _sel
 	if named != &"" and not built and not catalogue:
 		var state := "IN HAND" if named == _hand else ("ON THE BLUEPRINT" if fab.state(named) == FabricatorState.REPAIRED else "NEEDS REPAIR")
-		_panel.draw_string(font, Vector2(grid.position.x, grid.end.y + 10.0), "%s: %s" % [_title(named), state], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		if _nudge_l.visible:                         # < HALF and HALF > are under the grid's corner: its name beside them, and NEEDS REPAIR is on the REPAIR button
+			_panel.draw_string(font, Vector2(_nudge_r.position.x + _nudge_r.size.x + 5.0, grid.end.y + 10.0), _title(named), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		else:
+			_panel.draw_string(font, Vector2(grid.position.x, grid.end.y + 10.0), "%s: %s" % [_title(named), state], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# what the ship's store holds, and what to do next
 	var at_text := Vector2(_left(), view.y - MARGIN - 14.0)
 	var store := "IN THE SHIP:"
@@ -839,7 +878,7 @@ func _draw_panel() -> void:
 
 
 ## A part's own picture with its top-left hull cell at grid cell `at`.
-func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alpha: float) -> void:
+func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alpha: float, over: Vector2 = Vector2.ZERO) -> void:
 	var k := _cell_px() / HullBuilder.CELL
 	var tex := ArtProvider.section_texture(id)
 	var core := ArtProvider.section_core(id)
@@ -847,7 +886,7 @@ func _draw_part(id: StringName, at: Vector2i, flipped: bool, upended: bool, alph
 		core.position.x = tex.get_width() - core.end.x
 	if upended:
 		core.position.y = tex.get_height() - core.end.y
-	var to := Rect2(_grid_at() + Vector2(at) * _cell_px() - core.position * k, tex.get_size() * k)
+	var to := Rect2(_grid_at() + Vector2(at) * _cell_px() + over - core.position * k, tex.get_size() * k)
 	if (_library[id] as Dictionary).has("image"):    # a whole ship from Joey's art: a small picture made for this size, so its thin lines are not lost
 		tex = ArtProvider.section_small(id, k)
 	if flipped or upended:

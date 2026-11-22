@@ -231,6 +231,11 @@ func _physics_process(_d: float) -> bool:
 			if step[2]:
 				free_screen.call("flip")
 			free_screen.call("tap_cell", step[1])
+		if _fab == 25 or _fab == 26:                 # 25, 26: the Needle with the Rocket's nose cone on it, moved half a cell over to its middle (HALF >); 26 built
+			free_screen.call("lay_out", &"needle")
+			free_screen.call("lift", &"needle_nose")
+			free_screen.call("place_at", &"rocket_nose", Vector2i(5, 2))
+			free_screen.call("nudge", 1)
 		if _fab == 23 or _fab == 24:                 # 23, 24: the Rocket laid out from its four pieces by the catalogue (docs/tech-spec-m5.md step 3); 24 built
 			free_screen.call("lay_out", &"rocket")
 		if _fab == 8:
@@ -238,7 +243,7 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("tap", &"deltab")
 			free_screen.call("flip")
 			free_screen.set("_hover", Vector2i(9, 10))
-		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24:
+		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24 or _fab == 26:
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
@@ -249,6 +254,8 @@ func _physics_process(_d: float) -> bool:
 				free_screen.call("set_catalogue", true)
 				if _fab == 21:
 					free_screen.call("tap_ship", &"heavy")
+			if _fab == 25:                           # the nose cone chosen: < HALF and HALF > are up under the grid
+				free_screen.call("tap_cell", Vector2i(6, 3))
 			if _fab == 13:                           # a turned-over fin chosen: both FLIP buttons and REMOVE are up
 				free_screen.call("tap_cell", Vector2i(3, 7))
 	elif _pod >= 0 and _tick == 70:                  # --pod=N: the pod is in the fabricator; 0 on the blueprint alone with the screen open, 1 built (look from tick 300), 2 with a booster each side on the blueprint

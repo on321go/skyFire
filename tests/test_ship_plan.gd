@@ -409,6 +409,70 @@ func test_the_catalogue() -> void:
 	check(ShipCatalogue.entry(&"nothing").is_empty() and ShipCatalogue.plan({}, all_four, lib) == null, "a ship there is not is nothing")
 
 
+## A part half a cell over (Joey, 2026-11-22: "a half or full click over so noses are easier to center").
+func test_half_a_cell_over() -> void:
+	var lib := ShipSpecs.library()
+	var hull := {"id": &"h", "rows": ["####", "####"]}            # four wide
+	var nose := {"id": &"n", "cabin": true, "rows": ["###"]}      # three wide: never centred on it by whole cells
+	var engines := {"id": &"e", "rows": ["EEEE"]}
+	var plan := ShipPlan.new()
+	plan.add(hull, Vector2i(4, 3))
+	plan.add(engines, Vector2i(4, 5))
+	var top := plan.add(nose, Vector2i(4, 2), false, false, true)
+	eq(top.x2(), 9, "its left edge is at four and a half cells")
+	eq(plan.problems(), PackedStringArray(), "a nose half a cell over, centred on the hull, may be built")
+	eq(plan.bounds(), Rect2i(4, 2, 4, 4), "it stays inside the hull's width")
+	var fp := ShipSpecs.footprint(plan.spec())
+	eq(fp["size"], Vector2i(8, 8), "the ship is eight tiles wide")
+	var line := ""
+	for x in 8:
+		line += "#" if fp["solid"][x] != 0 else "."
+	eq(line, ".######.", "and the nose's tiles are one tile in from each side: centred")
+	eq(plan.hull_def().engine_slots, 4, "its numbers are its parts', as ever")
+	# the rules are counted in half cells
+	var apart := ShipPlan.new()
+	apart.add(hull, Vector2i(4, 3))
+	apart.add(nose, Vector2i(8, 3), false, false, true)           # half a cell clear of the hull's right side
+	check(apart.problems().has(ShipPlan.APART), "half a cell away is not touching")
+	apart.parts[1].half = false
+	check(not apart.problems().has(ShipPlan.APART), "beside it, it is")
+	var over := ShipPlan.new()
+	over.add(hull, Vector2i(4, 3))
+	over.add({"id": &"s", "rows": ["#"]}, Vector2i(7, 3), false, false, true)      # half on the hull, half off
+	check(not over.overlap_problems().has(ShipPlan.COVERED), "half of a part on another is allowed")
+	over.parts[1].half = false
+	check(over.overlap_problems().has(ShipPlan.COVERED), "all of it is not")
+	var under := ShipPlan.new()
+	under.add({"id": &"c", "cabin": true, "rows": ["##"]}, Vector2i(4, 2))
+	under.add({"id": &"e1", "rows": ["E"]}, Vector2i(4, 3))
+	under.add({"id": &"b", "rows": ["#"]}, Vector2i(4, 4), false, false, true)      # half under the engine
+	check(under.problems().has(ShipPlan.BLOCKED), "half a cell under an engine is under it")
+	var edge := ShipPlan.new()
+	edge.add({"id": &"w", "cabin": true, "rows": ["#E"]}, Vector2i(ShipPlan.GRID.x - 2, 2), false, false, true)
+	check(edge.problems().has(ShipPlan.OUTSIDE), "half a cell off the grid is outside it")
+	# an engine half a cell over: its flame is too
+	var lit := ShipPlan.new()
+	lit.add({"id": &"c", "cabin": true, "rows": ["##"]}, Vector2i(4, 2))
+	lit.add({"id": &"e1", "rows": ["E"]}, Vector2i(4, 3), false, false, true)
+	var flames := ShipPlan.nozzles(lit.spec())
+	check(flames.size() == 1 and is_equal_approx(flames[0].x, 1.0) and is_equal_approx(flames[0].y, 2.0), "the flame is under the engine where it sits (%s)" % [flames])
+	# saved and read back
+	var back := ShipPlan.new()
+	var small: Dictionary[StringName, Dictionary] = {&"h": hull, &"n": nose, &"e": engines}
+	back.load_data(plan.to_data(), small)
+	check(back.find(&"n").half and not back.find(&"h").half, "half a cell over is saved with the part")
+	check(not plan.is_anvil(), "and such a plan is never the Anvil")
+	# his screenshot: the Rocket's nose cone (three wide) on the Needle's neck (its hull two wide), centred
+	var mixed := ShipPlan.new()
+	mixed.add(lib[&"needle_neck"], Vector2i(5, 5))
+	mixed.add(lib[&"needle_body"], Vector2i(4, 7))
+	mixed.add(lib[&"needle_engines"], Vector2i(4, 12))
+	mixed.add(lib[&"rocket_nose"], Vector2i(5, 2), false, false, true)
+	eq(mixed.problems(), PackedStringArray(), "the Rocket's nose cone centred on the Needle may be built")
+	var tiles := PackedStringArray(mixed.spec()["tiles"])
+	eq(tiles[2].find("#"), tiles[2].length() - 1 - tiles[2].rfind("#"), "its solid tiles are as far from one side of the ship as from the other (%s)" % tiles[2])
+
+
 ## His ships that are found in pieces (docs/tech-spec-m5.md section 8 and step 3).
 func test_ship_pieces() -> void:
 	var lib := ShipSpecs.library()

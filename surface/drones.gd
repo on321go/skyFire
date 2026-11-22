@@ -176,7 +176,7 @@ func _refresh_pad() -> void:
 	var origin := plan.bounds().position
 	_places.clear()
 	for p in plan.parts:
-		_places[p.id] = p.at - origin
+		_places[p.id] = (p.at - origin) * 2 + Vector2i(1 if p.half else 0, 0)     # in half cells: a part may sit half a cell over (ShipPlan.Part.half)
 	# What a whole ship from Joey's art draws outside its solid tiles (wing tips, guns, the
 	# engines under its cells): ground there would hide it, so it is in the way of the build too.
 	_ship_drawn.clear()
@@ -191,7 +191,7 @@ func _refresh_pad() -> void:
 				var region := Rect2i(tx * tile, ty * tile, tile, mini(tile, img.get_height() - ty * tile))
 				if img.get_region(region).is_invisible():
 					continue
-				var at := (p.at - origin) * per + Vector2i(img.get_width() / tile - 1 - tx if p.flip else tx, ty)
+				var at := (p.at - origin) * per + Vector2i(img.get_width() / tile - 1 - tx if p.flip else tx, ty) + Vector2i(per / 2 if p.half else 0, 0)
 				var inside := at.x >= 0 and at.y >= 0 and at.x < _ship_rect.size.x and at.y < _ship_rect.size.y
 				if not (inside and _ship_solid[at.y * _ship_rect.size.x + at.x] != 0):
 					_ship_drawn.append(at)
@@ -673,7 +673,7 @@ func _build_done(step: BuildStep) -> float:
 
 ## Where a section's hull is in the standing ship: its top-left, world px.
 func _built_px(id: StringName) -> Vector2:
-	return Vector2(_ship_rect.position) * float(WorldCoords.TILE_PX) + Vector2(_places[id]) * float(HullBuilder.CELL)
+	return Vector2(_ship_rect.position) * float(WorldCoords.TILE_PX) + Vector2(_places[id]) * (HullBuilder.CELL * 0.5)
 
 
 ## The pictures become the whole ship: tiles, with its own art.

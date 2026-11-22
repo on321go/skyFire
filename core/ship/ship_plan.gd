@@ -16,6 +16,13 @@ class_name ShipPlan extends RefCounted
 ##   2. a cabin: a part with a window to fly from (its spec says "cabin": a nose, a cabin);
 ##   3. engines (cells with a bell, 'E'), and nothing in the column under any of them.
 ##
+## A part may sit half a cell to the right of its square (Part.half; Joey, 2026-11-22: "We
+## should allow a half or full click over so noses are easier to center": a part an odd
+## number of cells wide never centres on one an even number wide). Half a cell is one 16 px
+## tile, so a ship still stands on the world's tiles. Sideways only: an engine's bells hang
+## a fixed way under its cells. So every rule above is counted in half cells (Part.fine):
+## each cell is two of them, side by side.
+##
 ## What follows from a plan: its merged rows (for HullBuilder and the footprint), and its
 ## HullDef, the numbers it flies with. **Every part has its own numbers and the ship's are
 ## their sum** (Joey, 2026-11-20: "Stats could just be made part specific and the total
@@ -63,6 +70,22 @@ class Part extends RefCounted:
 	var at: Vector2i                  # its top-left cell on the grid
 	var flip: bool
 	var flip_v: bool                  # top for bottom (Joey, 2026-11-21: "I would like to flip pieces vertical and horizontal"); never a part with a bell
+	var half: bool                    # half a cell to the right of `at`
+
+	## Its left edge, in half cells.
+	func x2() -> int:
+		return at.x * 2 + (1 if half else 0)
+
+	## Its cells in half cells: (half-cell column, row) -> character, two for each cell.
+	## `hull`: only its hull, not the cells it keeps clear. What the plan's rules count.
+	func fine(hull: bool) -> Dictionary[Vector2i, String]:
+		var out: Dictionary[Vector2i, String] = {}
+		var from := hull_cells() if hull else cells()
+		var shift := 1 if half else 0
+		for c: Vector2i in from:
+			out[Vector2i(c.x * 2 + shift, c.y)] = from[c]
+			out[Vector2i(c.x * 2 + shift + 1, c.y)] = from[c]
+		return out
 
 	## Its rows as placed: mirrored if it is flipped, turned over if it is flipped top for bottom.
 	func rows() -> PackedStringArray:
@@ -141,7 +164,7 @@ func is_anvil() -> bool:
 	var origin := nose.at - places[&"nose"]
 	var sections := 0
 	for p in parts:
-		if p.flip_v:
+		if p.flip_v or p.half:
 			return false
 		if places.has(p.id):
 			if p.flip or p.at != origin + places[p.id]:
@@ -170,11 +193,12 @@ static func can_upend(spec: Dictionary) -> bool:
 
 
 ## Puts a part on the plan. Nothing is checked here: problems() says what is wrong.
-func add(spec: Dictionary, at: Vector2i, flip: bool = false, flip_v: bool = false) -> Part:
+func add(spec: Dictionary, at: Vector2i, flip: bool = false, flip_v: bool = false, half: bool = false) -> Part:
 	var p := Part.new()
 	p.id = spec["id"]
 	p.spec = spec
 	p.at = at
+	p.half = half
 	p.flip = flip
 	p.flip_v = flip_v and ShipPlan.can_upend(spec)
 	parts.append(p)
@@ -198,7 +222,9 @@ func remove(id: StringName) -> bool:
 
 
 ## Every hull cell of the plan and its character (cells only kept clear are not among
-## them). Where two parts overlap, the later wins.
+## them). Where two parts overlap, the later wins. In whole cells: a part half a cell over
+## is counted on its own square (`at`), so this is for counting and for the merged rows,
+## not for the rules (fine_hull()).
 func cells() -> Dictionary[Vector2i, String]:
 	var out: Dictionary[Vector2i, String] = {}
 	for p in parts:
@@ -214,9 +240,18 @@ func filled() -> Dictionary[Vector2i, String]:
 	return out
 
 
-## The smallest rectangle of cells that holds every part's hull; empty with no parts.
+## Every hull cell of the plan in half cells (Part.fine), later parts over earlier.
+func fine_hull() -> Dictionary[Vector2i, String]:
+	var out: Dictionary[Vector2i, String] = {}
+	for p in parts:
+		out.merge(p.fine(true), true)
+	return out
+
+
+## The smallest rectangle of cells that holds every part's hull; empty with no parts. A
+## part half a cell over may leave half a cell of it empty at either side.
 func bounds() -> Rect2i:
-	var all := cells()
+	var all := fine_hull()
 	if all.is_empty():
 		return Rect2i()
 	var lo := Vector2i(1 << 30, 1 << 30)
@@ -224,7 +259,8 @@ func bounds() -> Rect2i:
 	for c: Vector2i in all:
 		lo = lo.min(c)
 		hi = hi.max(c)
-	return Rect2i(lo, hi - lo + Vector2i.ONE)
+	var left := floori(lo.x / 2.0)
+	return Rect2i(left, lo.y, floori(hi.x / 2.0) - left + 1, hi.y - lo.y + 1)
 
 
 ## The plan as one hull's rows, from the top-left of its bounds: what HullBuilder draws
@@ -261,8 +297,8 @@ func problems() -> PackedStringArray:
 	var hull := _hull_owners()
 	var outside := false
 	for i in parts.size():
-		for c: Vector2i in parts[i].cells():
-			outside = outside or c.x < 0 or c.y < 0 or c.x >= GRID.x or c.y >= GRID.y
+		for c: Vector2i in parts[i].fine(false):
+			outside = outside or c.x < 0 or c.y < 0 or c.x >= GRID.x * 2 or c.y >= GRID.y
 			seen[c] = i
 	if outside:
 		out.append(OUTSIDE)
@@ -274,7 +310,7 @@ func problems() -> PackedStringArray:
 		cabin = cabin or bool(p.spec.get("cabin", false))
 	if not cabin:
 		out.append(NO_CABIN)
-	var all := cells()
+	var all := fine_hull()
 	var engines := 0
 	var blocked := false
 	var low := bounds().end.y
@@ -303,7 +339,7 @@ func overlap_problems() -> PackedStringArray:
 	var covered := false
 	var on_bell := false
 	for i in parts.size():
-		var own := parts[i].hull_cells()
+		var own := parts[i].fine(true)
 		var on_others := 0
 		for c: Vector2i in own:
 			on_bell = on_bell or (ShipPlan.BELLS.contains(own[c]) and hull[c].size() > 1)
@@ -318,11 +354,11 @@ func overlap_problems() -> PackedStringArray:
 	return out
 
 
-## Every hull cell and the parts (their places in `parts`) whose hull is in it.
+## Every half cell of hull and the parts (their places in `parts`) whose hull is in it.
 func _hull_owners() -> Dictionary[Vector2i, Array]:
 	var out: Dictionary[Vector2i, Array] = {}
 	for i in parts.size():
-		for c: Vector2i in parts[i].hull_cells():
+		for c: Vector2i in parts[i].fine(true):
 			out.get_or_add(c, []).append(i)
 	return out
 
@@ -398,7 +434,7 @@ func spec(name: String = "SHIP") -> Dictionary:
 	var shapes: Array = []
 	var features: Array = []
 	for p in parts:
-		var off := Vector2(p.at - origin)
+		var off := Vector2(p.at - origin) + Vector2(0.5 if p.half else 0.0, 0.0)
 		var wide := float(p.size().x)
 		var tall := float(p.size().y) if p.flip_v else -1.0
 		for flat: Array in p.spec.get("shapes", []):
@@ -418,7 +454,17 @@ func spec(name: String = "SHIP") -> Dictionary:
 			if p.flip_v and g.has("deg"):
 				g["deg"] = -float(g["deg"])
 			features.append(g)
-	var out := {"name": name, "rows": Array(rows()), "shapes": shapes, "features": features}
+	var merged := Array(rows())
+	for p in parts:                                  # a part half a cell over: its bells are half a cell over too, which rows cannot say
+		if not p.half:
+			continue
+		var own := p.hull_cells()
+		for c: Vector2i in own:
+			var at := c - origin
+			if own[c] == "E" and String(merged[at.y])[at.x] == "E":
+				merged[at.y] = String(merged[at.y]).substr(0, at.x) + "#" + String(merged[at.y]).substr(at.x + 1)
+				features.append({"type": "bell", "x": at.x + 1.0, "y": at.y + 1.0})
+	var out := {"name": name, "rows": merged, "shapes": shapes, "features": features}
 	var solid := _tiles()
 	if not solid.is_empty():
 		out["tiles"] = solid                         # ShipSpecs.footprint reads these in place of the rows
@@ -427,19 +473,22 @@ func spec(name: String = "SHIP") -> Dictionary:
 
 ## The plan's solid 16 px tiles as rows of '#' and '.', from the top-left of its bounds,
 ## when a part of it has tiles of its own (a whole ship from Joey's art: what is solid is
-## its picture, not its cells: docs/tech-spec-ships.md section 2). The other parts' tiles
-## are their cells', as ShipSpecs.footprint counts them. Empty when no part has: the
-## footprint is then the rows', as it always was.
+## its picture, not its cells: docs/tech-spec-ships.md section 2) or sits half a cell over
+## (which rows of whole cells cannot say). The other parts' tiles are their cells', as
+## ShipSpecs.footprint counts them. Empty when no part has or does: the footprint is then
+## the rows', as it always was.
 func _tiles() -> Array:
 	var any := false
+	var halves := false
 	for p in parts:
-		any = any or p.spec.has("tiles")
+		any = any or p.spec.has("tiles") or p.half
+		halves = halves or p.half
 	if not any:
 		return []
 	var b := bounds()
-	var plain: Dictionary[Vector2i, String] = {}     # the hull cells of the parts drawn by cells
+	var plain: Dictionary[Vector2i, String] = {}     # the hull cells of the parts drawn by cells and on their squares
 	for p in parts:
-		if not p.spec.has("tiles"):
+		if not p.spec.has("tiles") and not p.half:
 			plain.merge(p.hull_cells(), true)
 	var plain_rows: Array = []
 	for y in b.size.y:
@@ -451,11 +500,22 @@ func _tiles() -> Array:
 	var size: Vector2i = fp["size"]
 	var solid: PackedByteArray = fp["solid"]
 	var per := size.x / b.size.x                     # tiles to a cell, each way
+	for p in parts:                                  # a part drawn by cells, half a cell over: its own footprint, moved
+		if p.spec.has("tiles") or not p.half:
+			continue
+		var own := ShipSpecs.footprint({"rows": Array(p.rows())})
+		var own_size: Vector2i = own["size"]
+		var at := (p.at - b.position) * per + Vector2i(per / 2, 0)
+		for y in own_size.y:
+			for x in own_size.x:
+				var q := at + Vector2i(x, y)
+				if own["solid"][y * own_size.x + x] != 0 and q.x >= 0 and q.y >= 0 and q.x < size.x and q.y < size.y:
+					solid[q.y * size.x + q.x] = 1
 	for p in parts:
 		if not p.spec.has("tiles"):
 			continue
 		var lines := PackedStringArray(p.spec["tiles"])
-		var from := (p.at - b.position) * per
+		var from := (p.at - b.position) * per + Vector2i(per / 2 if p.half else 0, 0)
 		for y in lines.size():
 			var wide := lines[y].length()
 			for x in wide:
@@ -489,13 +549,15 @@ static func _moved(flat: Array, off: Vector2, wide: float, flip: bool, tall: flo
 
 
 ## The save's form: [{ "id": "nose", "at": [0, 0], "flip": false }, ...], with
-## "flip_v": true on a part that is turned over.
+## "flip_v": true on a part that is turned over, "half": true on one half a cell over.
 func to_data() -> Array:
 	var out := []
 	for p in parts:
 		var entry := {"id": String(p.id), "at": [p.at.x, p.at.y], "flip": p.flip}
 		if p.flip_v:
 			entry["flip_v"] = true
+		if p.half:
+			entry["half"] = true
 		out.append(entry)
 	return out
 
@@ -510,4 +572,4 @@ func load_data(data: Array, library: Dictionary[StringName, Dictionary]) -> void
 		var id := StringName(str((entry as Dictionary).get("id", "")))
 		var at: Variant = (entry as Dictionary).get("at")
 		if library.has(id) and at is Array and (at as Array).size() == 2 and find(id) == null:
-			add(library[id], Vector2i(int(at[0]), int(at[1])), bool((entry as Dictionary).get("flip", false)), bool((entry as Dictionary).get("flip_v", false)))
+			add(library[id], Vector2i(int(at[0]), int(at[1])), bool((entry as Dictionary).get("flip", false)), bool((entry as Dictionary).get("flip_v", false)), bool((entry as Dictionary).get("half", false)))
