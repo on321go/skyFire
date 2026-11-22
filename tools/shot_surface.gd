@@ -27,7 +27,7 @@ var _lift := &""                # --lift=ID: the drones are called to that secti
 var _follow := false             # --follow (with --lift and --shaft): he is held beside the load as it rises, and stills are written as it shrinks (three) and of the crate being carried
 var _marks := {}
 var _packed_ticks := 0
-var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 15 Give parts and nothing put down (the list, Joey's six whole ships in it); 16 his Interceptor alone on the blueprint, 17 it built (look from tick 300), 18 and 19 the same for the Heavy; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
+var _fab := -1                   # --fab=N: at tick 70 the drones are awake and the fabricator's screen is opened in state N: 0 two crates in its list, 1 one ready, one placed and chosen, one in the list, one in the ground, 2 all ready, 3 the ship built (BUILD SHIP at tick 70, the screen opened again at 440); 4 is 3 taken apart at 440, the screen closed (the bare pad); 5 is 3 with the screen left closed, to watch the build in beams from tick 70; 6 is 5 taken apart and built again at 440; 8 is free placing part way (Give parts, two test parts down, a flipped wing in hand), 9 a whole ship of test parts ready to build, 10 that ship built (look from tick 470); 11 a ship whose parts overlap on the blueprint, 12 that ship built, 13 and 14 the same with three parts flipped top for bottom; 15 Give parts and nothing put down (the list, Joey's six whole ships in it); 16 his Interceptor alone on the blueprint, 17 it built (look from tick 300), 18 and 19 the same for the Heavy; 20 the SHIPS page after Give parts (the pod found, the rest here), 21 with the Heavy chosen (LAY OUT); 22 the SHIPS page at the start of a game; 7 is 5 with the four parts planned as a tower, the cargo flipped (a ship from another plan: M4D step 10)
 var _map := -1                   # --map=T: the dig map is opened at tick T; with --yard, each lifted part has left its generator; --found=ID has that buried part showing
 var _found := &""
 var _pod := -1                   # --pod=N: see where it is used
@@ -196,7 +196,11 @@ func _physics_process(_d: float) -> bool:
 				for x in range(rect.position.x, rect.end.x):
 					if st.index_at(Vector2i(x, y)) < 0 and int(game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 						game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
-	if _fab >= 8 and _tick == 70:                    # free placing (M4D step 11): Give parts, FREE, a ship of test parts put down tap by tap
+	if _fab == 22 and _tick == 70:                   # the SHIPS page at the start of a game: the Anvil found (its base is here), nothing else
+		_surf.get_node("Fabricator").call("toggle")
+		_surf.get_node("Fabricator").call("set_catalogue", true)
+		_surf.get_node("Fabricator").call("tap_ship", &"anvil")
+	elif _fab >= 8 and _tick == 70:                  # free placing (M4D step 11): Give parts, FREE, a ship of test parts put down tap by tap
 		var free_screen := _surf.get_node("Fabricator")
 		_surf.get_node("Drones").call("debug_give_parts")
 		_surf.get_node("Drones").call("_wake", false)
@@ -207,7 +211,7 @@ func _physics_process(_d: float) -> bool:
 			steps.resize(4)
 		if _fab >= 15:                               # 15: nothing put down, to see the list with Joey's whole ships in it
 			steps.clear()
-			if _fab >= 16:                           # 16 to 19: one of his whole ships alone on the blueprint
+			if _fab >= 16 and _fab <= 19:            # 16 to 19: one of his whole ships alone on the blueprint
 				steps.append([&"interceptor", Vector2i(7, 8), false] if _fab < 18 else [&"heavy", Vector2i(7, 8), false])       # a tap puts its middle on the square
 		elif _fab >= 11:                             # parts overlapping: shoulders half on the hull, a wing half on each shoulder, an engine under each
 			steps.clear()
@@ -235,6 +239,11 @@ func _physics_process(_d: float) -> bool:
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
 		else:
 			free_screen.call("toggle")
+			if _fab == 20 or _fab == 21:             # the SHIPS page after Give parts: the pod seen in the ground (FOUND), the rest HERE; 21 with the Heavy chosen
+				(game.get("sections") as SectionState).advance(&"pod.6", SectionState.DUG_OUT)
+				free_screen.call("set_catalogue", true)
+				if _fab == 21:
+					free_screen.call("tap_ship", &"heavy")
 			if _fab == 13:                           # a turned-over fin chosen: both FLIP buttons and REMOVE are up
 				free_screen.call("tap_cell", Vector2i(3, 7))
 	elif _pod >= 0 and _tick == 70:                  # --pod=N: the pod is in the fabricator; 0 on the blueprint alone with the screen open, 1 built (look from tick 300), 2 with a booster each side on the blueprint

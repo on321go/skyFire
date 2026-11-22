@@ -30,6 +30,12 @@ class_name Fabricator extends CanvasLayer
 ## paid for: BUILD SHIP, and the drones build it on the pad. While a ship stands there:
 ## TAKE APART, which puts it back in here as its parts, paid for, its modules back in the
 ## store, the plan still on the blueprint to build again or rearrange.
+## SHIPS (beside BACK; it reads PARTS while it is up) turns the right-hand side into the
+## catalogue of whole ships (ShipCatalogue; docs/tech-spec-ships.md section 5): the Anvil,
+## the pod and Joey's six, each a shape: grey and NOT FOUND, FOUND (seen in the ground, or
+## some of its parts here), or HERE. Tap one: a line says where the player is with it, and
+## for one that is all here LAY OUT clears the blueprint and puts it on, ready to repair
+## and build.
 ## The world keeps running; Surface stops the astronaut's input while it is open. Esc or
 ## gamepad B closes it; Enter or A presses whichever of REPAIR, BUILD, TAKE APART shows.
 
@@ -57,6 +63,13 @@ var _flip := Button.new()
 var _flip_v := Button.new()
 var _remove := Button.new()
 var _clear := Button.new()            # CLEAR ALL: every part off the blueprint, for another ship
+var _ships := Button.new()            # SHIPS / PARTS: the right-hand side is the catalogue of whole ships, or the parts
+var _lay := Button.new()              # LAY OUT: the chosen ship of the catalogue, all here, goes on the blueprint
+var catalogue := false                # the SHIPS page is up (docs/tech-spec-ships.md section 5)
+var _ship_sel := &""                   # the ship chosen on it, or none
+var _shapes: Dictionary[StringName, Texture2D] = {}     # a catalogue ship's shape in flat white
+const SHIP_TILE := Vector2(66.0, 92.0)   # a ship's tile on the SHIPS page
+const SHIPS_ACROSS := 4
 var _sel := &""                          # the part chosen on the blueprint, or none
 var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
@@ -84,7 +97,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear, _ships, _lay]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -98,6 +111,9 @@ func _ready() -> void:
 	_flip.pressed.connect(flip)
 	_flip_v.text = "FLIP\nUP-DN"
 	_flip_v.pressed.connect(flip_v)
+	_ships.pressed.connect(func() -> void: set_catalogue(not catalogue))
+	_lay.text = "LAY OUT"
+	_lay.pressed.connect(func() -> void: lay_out(_ship_sel))
 	_clear.text = "CLEAR\nALL"
 	_clear.pressed.connect(clear_all)
 	_remove.text = "REMOVE"
@@ -125,6 +141,8 @@ func toggle() -> void:
 	_drop_hand()
 	_sel = &""
 	_said = ""
+	catalogue = false
+	_ship_sel = &""
 	if is_open:
 		if not free and not Game.plan.parts.is_empty() and not _plan_snapped():
 			free = true                              # a blueprint that is not the Anvil's can only be worked on in FREE
@@ -141,7 +159,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle()
 		get_viewport().set_input_as_handled()
 	elif is_open and event.is_action_pressed(&"ui_accept"):
-		for b: Button in [_repair, _build, _apart]:
+		for b: Button in [_lay, _repair, _build, _apart]:
 			if b.visible and not b.disabled:
 				b.pressed.emit()
 				break
@@ -182,6 +200,162 @@ func _plan_snapped() -> bool:
 		if p.flip_v or not _snap.has(p.id) or p.flip != _snap_flip.get(p.id, false) or p.at != ShipPlan.SNAP_AT + _snap[p.id]:
 			return false
 	return true
+
+
+# ---- the catalogue of whole ships ----
+
+## Every part the player has: in the fabricator, on the blueprint, or in the standing ship.
+func _all_have() -> Array[StringName]:
+	var out := Game.fabricator.ids()
+	for p in Game.plan.parts:
+		if not out.has(p.id):
+			out.append(p.id)
+	return out
+
+
+## The kinds of the buried parts that have been found: seen in the ground or dug out, by
+## the rule that marks one on the dig map.
+func _found_kinds() -> Array[StringName]:
+	var out: Array[StringName] = []
+	var placed := Game.edits.sampler.structures.placements
+	for i in range(1, placed.size()):
+		if Game.sections.stage(placed[i].id) >= SectionState.DUG_OUT or Game.edits.section_showing(i):
+			out.append(placed[i].part)
+	return out
+
+
+func ship_state(id: StringName) -> int:
+	return ShipCatalogue.state(ShipCatalogue.entry(id), _all_have(), _found_kinds(), _library)
+
+
+## SHIPS or PARTS on the right-hand side.
+func set_catalogue(on: bool) -> void:
+	catalogue = on
+	_ship_sel = &""
+	_said = ""
+	_drop_hand()
+	_refresh()
+
+
+## A tap on a ship of the catalogue: chosen, and one line says where the player is with it.
+func tap_ship(id: StringName) -> void:
+	_ship_sel = id
+	_said = ""
+	_refresh()
+
+
+## LAY OUT: a ship that is all here goes on the blueprint in one press, in place of
+## whatever was on it (Joey's "store of completed ship blueprints"). The Anvil as SNAP
+## has it; any other in the middle of the grid, in FREE. Paid-for parts stay paid for.
+func lay_out(id: StringName) -> bool:
+	if Game.ship_assembled():
+		_said = "TAKE THE SHIP APART TO CHANGE IT"
+		_refresh()
+		return false
+	var e := ShipCatalogue.entry(id)
+	var laid := ShipCatalogue.plan(e, _all_have(), _library)
+	if laid == null:
+		return false
+	clear_all()
+	for p in laid.parts:
+		place_at(p.id, p.at, p.flip, p.flip_v)
+	free = id != &"anvil"
+	if not free:                                     # and its fins, if they have been fetched
+		for fin in FINS:
+			if _have(fin):
+				place(fin)
+	catalogue = false
+	_ship_sel = &""
+	_sel = &""
+	for p in Game.plan.parts:                        # the first part with something to pay is chosen
+		if Game.fabricator.state(p.id) == FabricatorState.PLACED:
+			_sel = p.id
+			break
+	_said = "THE %s IS ON THE BLUEPRINT" % e["name"]
+	_refresh()
+	return true
+
+
+## A ship's tile on the SHIPS page: rows of SHIPS_ACROSS.
+func _ship_rect(index: int) -> Rect2:
+	var from := Vector2(_grid_rect().end.x + 10.0, _top() + 30.0)
+	return Rect2(from + Vector2((index % SHIPS_ACROSS) * (SHIP_TILE.x + TILE_GAP), floorf(index / float(SHIPS_ACROSS)) * (SHIP_TILE.y + TILE_GAP)), SHIP_TILE)
+
+
+## A catalogue ship's shape in flat white, to be tinted: the Anvil whole, the pod, or one
+## of Joey's ships.
+func _shape(id: StringName) -> Texture2D:
+	if not _shapes.has(id):
+		if id == &"anvil":
+			var img: Image = ArtProvider.ship_picture(ShipPlan.anvil())["image"]
+			img = img.duplicate()
+			for y in img.get_height():
+				for x in img.get_width():
+					if img.get_pixel(x, y).a > 0.5:
+						img.set_pixel(x, y, Color.WHITE)
+			_shapes[id] = ImageTexture.create_from_image(img)
+		else:
+			var kind: StringName = ShipCatalogue.entry(id)["parts"][0]
+			var part := kind
+			if not _library.has(part):                   # a part from a site: any of that kind has its picture
+				for key: StringName in _library:
+					if _library[key].get("kind", &"") == kind:
+						part = key
+						break
+			_shapes[id] = ArtProvider.section_silhouette(part)
+	return _shapes[id]
+
+
+## What the catalogue says of the chosen ship, in a line.
+func _ship_words(id: StringName) -> String:
+	var e := ShipCatalogue.entry(id)
+	var name := String(e["name"])
+	var n := (e["parts"] as Array).size()
+	var here := ShipCatalogue.parts_here(e, _all_have(), _library)
+	match ship_state(id):
+		ShipCatalogue.HERE:
+			return "%s: STANDING ON THE PAD" % name if Game.ship_assembled() and Game.plan.find(ShipCatalogue.part_for(e["parts"][0], _all_have(), _library)) != null \
+					else "%s: ALL HERE. LAY OUT PUTS IT ON THE BLUEPRINT" % name
+		ShipCatalogue.FOUND:
+			if here > 0:
+				return "%s: %d OF ITS %d PARTS ARE HERE. THE REST ARE IN THE GROUND" % [name, here, n]
+			if n > 1:
+				return "%s: FOUND. ITS PARTS ARE IN THE GROUND: DIG THEM OUT AND CALL THE DRONES" % name
+			return "%s: FOUND. IT IS ON THE MAP: DIG IT OUT AND CALL THE DRONES" % name
+	return "%s: NOT FOUND YET. IT IS SOMEWHERE OUT THERE IN THE GROUND" % name
+
+
+func _draw_catalogue(font: Font, dim_label: Color) -> void:
+	var t := Game.t
+	var list := ShipCatalogue.entries()
+	var have := _all_have()
+	_panel.draw_string(font, _ship_rect(0).position + Vector2(0.0, -6.0), "SHIPS", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+	for i in list.size():
+		var e := list[i]
+		var id: StringName = e["id"]
+		var r := _ship_rect(i)
+		var state := ship_state(id)
+		_panel.draw_rect(r, Color(t.color_dim, 0.1 if state == ShipCatalogue.NOT_FOUND else 0.25))
+		# its shape: grey until it is found
+		var tex := _shape(id)
+		var room := Vector2(r.size.x - 8.0, r.size.y - 41.0)
+		var k := minf(1.0, minf(room.x / tex.get_width(), room.y / tex.get_height()))
+		var to := Rect2((r.position + Vector2(r.size.x * 0.5, 4.0 + room.y * 0.5) - Vector2(tex.get_size()) * k * 0.5).round(), (Vector2(tex.get_size()) * k).round())
+		_panel.draw_texture_rect(tex, to, false, Color(t.color_dim, 0.7) if state == ShipCatalogue.NOT_FOUND else Color(t.color_line, 0.55 if state == ShipCatalogue.FOUND else 1.0))
+		# its name, and where the player is with it
+		var ink := dim_label if state == ShipCatalogue.NOT_FOUND else t.color_line
+		_panel.draw_multiline_string(font, Vector2(r.position.x + 2.0, r.end.y - 28.0), String(e["name"]), HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4.0, FONT_SIZE, 2, ink)
+		var word := "NOT FOUND"
+		if state == ShipCatalogue.HERE:
+			word = "HERE"
+		elif state == ShipCatalogue.FOUND:
+			var here := ShipCatalogue.parts_here(e, have, _library)
+			word = "%d OF %d" % [here, (e["parts"] as Array).size()] if here > 0 else "FOUND"
+		_panel.draw_string(font, Vector2(r.position.x + 2.0, r.end.y - 3.0), word, HORIZONTAL_ALIGNMENT_CENTER, r.size.x - 4.0, FONT_SIZE, t.color_astronaut if state == ShipCatalogue.HERE else ink)
+		if state == ShipCatalogue.NOT_FOUND:
+			_dashed_rect(r.grow(-1.0), dim_label)
+		if id == _ship_sel:
+			_panel.draw_rect(r, t.color_astronaut, false, 1.0)
 
 
 # ---- what a press does ----
@@ -456,22 +630,24 @@ func _refresh() -> void:
 	var fab := Game.fabricator
 	var built := Game.ship_assembled()
 	var drones := _drones()
-	_repair.visible = not built and _hand == &"" and fab.state(_sel) == FabricatorState.PLACED
+	_repair.visible = not built and not catalogue and _hand == &"" and fab.state(_sel) == FabricatorState.PLACED
 	if _repair.visible:
 		var words := _cost_words(_sel)
 		_repair.disabled = words[1] != ""
 		_repair.text = "%s NEEDS\n%s" % [_title(_sel), words[1]] if words[1] != "" else "REPAIR %s\n%s" % [_title(_sel), words[0]]
-	_build.visible = not built and not _repair.visible and _hand == &"" and drones != null and drones.plan_ready()
+	_build.visible = not built and not catalogue and not _repair.visible and _hand == &"" and drones != null and drones.plan_ready()
+	_ships.text = "PARTS" if catalogue else "SHIPS"      # what a press goes to
+	_lay.visible = catalogue and not built and _ship_sel != &"" and ship_state(_ship_sel) == ShipCatalogue.HERE
 	_apart.visible = built
-	_mode.visible = not built
+	_mode.visible = not built and not catalogue
 	_mode.text = "SNAP\nANVIL" if free else "FREE\nBUILD"     # what a press goes to, not the mode it is in
-	_clear.visible = not built and _hand == &"" and not Game.plan.parts.is_empty()
-	_flip.visible = not built and free and (_hand != &"" or Game.plan.find(_sel) != null)
+	_clear.visible = not built and not catalogue and _hand == &"" and not Game.plan.parts.is_empty()
+	_flip.visible = not built and not catalogue and free and (_hand != &"" or Game.plan.find(_sel) != null)
 	var held := _hand if _hand != &"" else _sel
 	_flip_v.visible = _flip.visible and _library.has(held) and ShipPlan.can_upend(_library[held])
 	# REMOVE in SNAP as well, for the chosen part on the blueprint (Joey, 2026-11-21: he snapped
 	# his one fin onto the Anvil, wanted it off again, "and the remove button wasn't there")
-	_remove.visible = not built and ((free and _hand != &"") or Game.plan.find(_sel) != null)
+	_remove.visible = not built and not catalogue and ((free and _hand != &"") or Game.plan.find(_sel) != null)
 	_layout()
 	_panel.queue_redraw()
 
@@ -513,18 +689,21 @@ func _row_rect(index: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _remove, _clear, _ships, _lay]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
 	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
-	_mode.position = Vector2(_back.position.x - 3.0 - _mode.size.x, _top())
+	_ships.position = Vector2(_back.position.x - 3.0 - _ships.size.x, _top())
+	_mode.position = Vector2(_ships.position.x - 3.0 - _mode.size.x, _top())
 	_flip.position = Vector2(_mode.position.x - 3.0 - _flip.size.x, _top())
 	_flip_v.position = Vector2(_flip.position.x - 3.0 - _flip_v.size.x, _top())
 	var beside := _flip_v if _flip_v.visible else (_flip if _flip.visible else _mode)     # in SNAP there is no FLIP: it sits beside the mode button
 	_remove.position = Vector2(beside.position.x - 3.0 - _remove.size.x, _top())
-	for b: Button in [_repair, _build, _apart]:
+	for b: Button in [_repair, _build, _apart, _lay]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
+	if _apart.visible and _lay.visible:
+		_lay.position.x = _apart.position.x - 3.0 - _lay.size.x
 	var corner := _repair if _repair.visible else (_build if _build.visible else null)     # CLEAR ALL sits left of whichever is up
 	_clear.position = Vector2((corner.position.x - 3.0 if corner != null else view.x - MARGIN) - _clear.size.x, view.y - MARGIN - _clear.size.y)
 
@@ -545,6 +724,12 @@ func _on_panel_input(event: InputEvent) -> void:
 		press = true
 		at = (event as InputEventScreenTouch).position
 	if not press:
+		return
+	if catalogue:                                    # the SHIPS page: a ship is chosen; the blueprint is left alone
+		var ships := ShipCatalogue.entries()
+		for i in ships.size():
+			if _ship_rect(i).has_point(at):
+				tap_ship(ships[i]["id"])
 		return
 	var listed := _listed()
 	for i in listed.size():
@@ -600,27 +785,30 @@ func _draw_panel() -> void:
 		var at := _hover - _size(_hand) / 2
 		_draw_part(_hand, at, _hand_flip, _hand_flip_v, 0.6)
 		_dashed_rect(_cells_rect(at, _size(_hand)), t.color_astronaut)
-	# the parts: a small picture of each, all to one scale
-	var head := _row_rect(0).position
-	_panel.draw_string(font, head + Vector2(0.0, -6.0), "THE SHIP STANDS ON THE PAD" if built else "PARTS", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
-	var listed := _listed()
-	for i in listed.size():
-		var id := listed[i]
-		var r := _row_rect(i)
-		var on_plan := Game.plan.find(id) != null
-		var there := on_plan or _have(id)
-		_panel.draw_rect(r, Color(t.color_dim, 0.25 if there else 0.1))
-		_draw_thumb(id, r, 0.3 if on_plan or not there else 1.0)
-		if on_plan:                                      # a tick: it is on the blueprint (or in the ship)
-			var c := r.end - Vector2(9.0, 7.0)
-			_panel.draw_polyline(PackedVector2Array([c, c + Vector2(2.0, 3.0), c + Vector2(6.0, -3.0)]), t.color_astronaut if fab.state(id) == FabricatorState.REPAIRED or built else t.color_line, 1.0)
-		elif not there:
-			_dashed_rect(r.grow(-1.0), dim_label)
-		if (id == _sel or id == _hand) and not built:
-			_panel.draw_rect(r, t.color_astronaut, false, 1.0)
+	if catalogue:
+		_draw_catalogue(font, dim_label)
+	else:
+		# the parts: a small picture of each, all to one scale
+		var head := _row_rect(0).position
+		_panel.draw_string(font, head + Vector2(0.0, -6.0), "THE SHIP STANDS ON THE PAD" if built else "PARTS", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
+		var listed := _listed()
+		for i in listed.size():
+			var id := listed[i]
+			var r := _row_rect(i)
+			var on_plan := Game.plan.find(id) != null
+			var there := on_plan or _have(id)
+			_panel.draw_rect(r, Color(t.color_dim, 0.25 if there else 0.1))
+			_draw_thumb(id, r, 0.3 if on_plan or not there else 1.0)
+			if on_plan:                                      # a tick: it is on the blueprint (or in the ship)
+				var c := r.end - Vector2(9.0, 7.0)
+				_panel.draw_polyline(PackedVector2Array([c, c + Vector2(2.0, 3.0), c + Vector2(6.0, -3.0)]), t.color_astronaut if fab.state(id) == FabricatorState.REPAIRED or built else t.color_line, 1.0)
+			elif not there:
+				_dashed_rect(r.grow(-1.0), dim_label)
+			if (id == _sel or id == _hand) and not built:
+				_panel.draw_rect(r, t.color_astronaut, false, 1.0)
 	# the part in hand or chosen: its name and how it stands
 	var named := _hand if _hand != &"" else _sel
-	if named != &"" and not built:
+	if named != &"" and not built and not catalogue:
 		var state := "IN HAND" if named == _hand else ("ON THE BLUEPRINT" if fab.state(named) == FabricatorState.REPAIRED else "NEEDS REPAIR")
 		_panel.draw_string(font, Vector2(grid.position.x, grid.end.y + 10.0), "%s: %s" % [_title(named), state], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# what the ship's store holds, and what to do next
@@ -629,7 +817,10 @@ func _draw_panel() -> void:
 	for kind in Pack.RESOURCES:
 		store += "  %d %s" % [int(Game.stored.get(kind, 0)), String(kind).to_upper()]
 	_panel.draw_string(font, at_text, store, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
-	_panel.draw_string(font, at_text + Vector2(0.0, 11.0), _said if _said != "" else _next_words(), HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+	var line := _said if _said != "" else _next_words()
+	if catalogue and _said == "":
+		line = _ship_words(_ship_sel) if _ship_sel != &"" else "TAP A SHIP. ONE THAT IS ALL HERE CAN BE LAID OUT ON THE BLUEPRINT"
+	_panel.draw_string(font, at_text + Vector2(0.0, 11.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 
 
 ## A part's own picture with its top-left hull cell at grid cell `at`.

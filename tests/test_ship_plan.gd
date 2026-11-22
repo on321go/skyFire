@@ -362,6 +362,49 @@ func test_whole_ships() -> void:
 	check(not plain_plan.spec().has("tiles"), "a ship of plain parts has no tiles of its own: its footprint is its rows', as it was")
 
 
+## The catalogue of whole ships (docs/tech-spec-ships.md section 5).
+func test_the_catalogue() -> void:
+	var lib := ShipSpecs.library()
+	var list := ShipCatalogue.entries()
+	eq(list.size(), 2 + ShipSpecs.whole_ships().size(), "the Anvil, the pod and Joey's six")
+	eq(list[0]["id"], &"anvil", "the Anvil first")
+	eq(list[1]["id"], &"pod", "then the pod")
+	var none: Array[StringName] = []
+	var base_only: Array[StringName] = [&"base"]
+	var anvil := ShipCatalogue.entry(&"anvil")
+	var pod := ShipCatalogue.entry(&"pod")
+	var heavy := ShipCatalogue.entry(&"heavy")
+	# at the start: the base is all there is
+	eq(ShipCatalogue.state(anvil, base_only, none, lib), ShipCatalogue.FOUND, "with only the base, the Anvil is found, not here")
+	eq(ShipCatalogue.parts_here(anvil, base_only, lib), 1, "one of its four parts")
+	check(ShipCatalogue.plan(anvil, base_only, lib) == null, "and cannot be laid out")
+	eq(ShipCatalogue.state(pod, base_only, none, lib), ShipCatalogue.NOT_FOUND, "the pod is not found")
+	eq(ShipCatalogue.state(heavy, base_only, none, lib), ShipCatalogue.NOT_FOUND, "nor the Heavy")
+	# seen in the ground: found
+	var seen: Array[StringName] = [&"pod", &"nose"]
+	eq(ShipCatalogue.state(pod, base_only, seen, lib), ShipCatalogue.FOUND, "the pod seen in the ground is found")
+	check(ShipCatalogue.plan(pod, base_only, lib) == null, "and cannot be laid out until it is fetched")
+	# fetched: a site's part is of its kind
+	var with_pod: Array[StringName] = [&"base", &"pod.6"]
+	eq(ShipCatalogue.part_for(&"pod", with_pod, lib), &"pod.6", "the pod from its site is the pod")
+	eq(ShipCatalogue.state(pod, with_pod, none, lib), ShipCatalogue.HERE, "fetched, it is here")
+	var laid := ShipCatalogue.plan(pod, with_pod, lib)
+	check(laid != null and laid.parts.size() == 1 and laid.parts[0].id == &"pod.6" and laid.problems().is_empty(), "and is laid out as a ship that may be built")
+	# all four sections: the Anvil is here, laid out where SNAP has it
+	var all_four: Array[StringName] = [&"base", &"nose", &"cargo", &"engines"]
+	eq(ShipCatalogue.state(anvil, all_four, none, lib), ShipCatalogue.HERE, "all four sections: the Anvil is here")
+	var snapped := ShipCatalogue.plan(anvil, all_four, lib)
+	check(snapped != null and snapped.is_anvil() and snapped.bounds().position == ShipPlan.SNAP_AT, "laid out as the Anvil, where SNAP puts it")
+	# each of Joey's ships, handed out whole: here, and laid out inside the grid
+	for spec in ShipSpecs.whole_ships():
+		var own: Array[StringName] = [spec["id"]]
+		var e := ShipCatalogue.entry(spec["id"])
+		eq(ShipCatalogue.state(e, own, none, lib), ShipCatalogue.HERE, "%s in the fabricator is here" % spec["id"])
+		var one := ShipCatalogue.plan(e, own, lib)
+		check(one != null and one.problems().is_empty(), "%s is laid out as a ship that may be built" % spec["id"])
+	check(ShipCatalogue.entry(&"nothing").is_empty() and ShipCatalogue.plan({}, all_four, lib) == null, "a ship there is not is nothing")
+
+
 func test_the_test_parts() -> void:
 	var seen := {}
 	for spec in ShipSpecs.test_parts():

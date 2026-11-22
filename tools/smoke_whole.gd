@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless smoke test of Joey's whole ships (docs/tech-spec-ships.md step 2), run by
-## tools/check.sh: boots the surface scene, has the parts given, puts one whole ship alone
-## on the fabricator's blueprint by taps, presses BUILD, digs what the drones light, and
+## tools/check.sh: boots the surface scene, has the parts given, lays the Anvil out from the
+## catalogue, then puts one whole ship alone on the fabricator's blueprint (LAY OUT), presses BUILD, digs what the drones light, and
 ## checks that it stands on the pad as its picture says: solid where its tiles are, open
 ## inside its cells where they are not, drawn from the ship's own picture down to its
 ## engines. Then takes it apart and does the same with the biggest.
@@ -39,6 +39,15 @@ func _physics_process(_delta: float) -> bool:
 		drones.call("_wake", false)
 		drones.call("debug_give_parts")
 		screen.call("set_free", true)
+		# the catalogue (step 4): the Anvil, all here, is laid out in one press, snapped; the pod is not found
+		var laid := bool(screen.call("lay_out", &"anvil"))
+		var anvil: ShipPlan = _game.get("plan")
+		print("smoke_whole: the catalogue laid the Anvil out in one press: %s (%d parts, the Anvil's own plan: %s, SNAP: %s); the pod is %s" % [laid, anvil.parts.size(), anvil.is_anvil(), not bool(screen.get("free")),
+				["NOT FOUND", "FOUND", "HERE"][int(screen.call("ship_state", &"pod"))]])
+		if not laid or not anvil.is_anvil() or bool(screen.get("free")) or int(screen.call("ship_state", &"pod")) != ShipCatalogue.NOT_FOUND or int(screen.call("ship_state", &"heavy")) != ShipCatalogue.HERE \
+				or bool(screen.call("lay_out", &"pod")):
+			printerr("smoke_whole: the catalogue did not lay the Anvil out, or laid out a ship that is not here")
+			_bad += 1
 		_begin(0)
 		return false
 	_since += 1
@@ -74,8 +83,11 @@ func _begin(i: int) -> void:
 		on.append(p.id)
 	for id in on:
 		screen.call("lift", id)
-	screen.call("tap", SHIPS[i])
-	screen.call("tap_cell", Vector2i(7, 8))
+	if i == 0:                                       # the first by the catalogue's LAY OUT, the next by taps
+		screen.call("lay_out", SHIPS[i])
+	else:
+		screen.call("tap", SHIPS[i])
+		screen.call("tap_cell", Vector2i(7, 8))
 	plan = _game.get("plan")
 	if plan.parts.size() != 1 or plan.find(SHIPS[i]) == null or not plan.ok() or not bool(screen.call("build")):
 		printerr("smoke_whole: %s could not be put on the blueprint and built: %s" % [SHIPS[i], plan.problems()])
