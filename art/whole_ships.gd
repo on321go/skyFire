@@ -5,9 +5,9 @@ class_name WholeShips
 const DATA: Array[Dictionary] = [
 	{"id": &"interceptor", "name": "DELTA INTERCEPTOR", "whole": true, "cabin": true, "image": "res://art/ships/interceptor.png",
 		"rows": ["..##..",".#BB#."],
-		"tiles": ["............",".....##.....","....#####...","..########.."],
+		"tiles": ["............",".....##.....","...######...","..########.."],
 		"features": [{"type": "bell", "x": 2.750, "y": 2.062}, {"type": "bell", "x": 3.250, "y": 2.062}],
-		"stats": {"mass": 5.00, "fuel": 16.00, "thrust": 1500.0, "engine_slots": 2, "open_slots": 0.75}},
+		"stats": {"mass": 5.00, "fuel": 16.00, "thrust": 1500.0, "engine_slots": 2, "open_slots": 0.80}},
 	{"id": &"hauler", "name": "HAULER", "whole": true, "cabin": true, "image": "res://art/ships/hauler.png",
 		"rows": ["......","..##..","..##..","..##..","..##..","######","#B###B"],
 		"tiles": ["............","............",".....##.....",".....##.....","....####....","....####....","....####....","....####....","....####....","....####....",".##.####.##.",".##########.",".##########.",".##########."],

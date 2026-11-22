@@ -62,6 +62,11 @@ const SHIPS: Dictionary[String, Dictionary] = {
 	"rocket": {"name": "ROCKET", "box": Rect2i(518, 1079, 278, 555), "plain": true, "guns": [[44, 63, 15], [98, 37, 16]], "nozzles": [[50, 314], [78, 318], [106, 314]], "stats": {"thrust": 1900.0, "fuel": 30.0}},
 	"needle": {"name": "NEEDLE", "box": Rect2i(869, 980, 313, 656), "plain": true, "guns": [[62, 62, 14], [106, 46, 14]], "nozzles": [[64, 378], [109, 378]], "stats": {"thrust": 2150.0, "fuel": 36.0}},
 }
+## The ships whose picture in the game is HullBuilder's drawing of their traced outline
+## (art/ship_traces.gd), not his picture brought in: each on Joey's word, one at a time
+## (2026-11-22: "I will definitely want to change to your version"). For these `box` is
+## only what the stills show beside it, and `guns`, `foot` and `nozzles` are for --bare.
+const TRACED: Array[String] = ["interceptor"]
 const DATA := "res://art/whole_ships.gd"          # written by this tool: each ship's spec (ShipSpecs.whole_ships)
 const FOOT_PX := 24                               # how far a ship's picture hangs below its cells: its engines stand where a hull's bells do (FlightShip.BELL_PX)
 const FLAME_PX := 22                              # a flame starts this far under the point its bell hangs from (FlightShip)
@@ -92,9 +97,19 @@ func _init() -> void:
 		var job: Dictionary = SHIPS[id]
 		var crop := sheet.get_region(job["box"])
 		var nozzles: Array[Vector2i] = []
-		var marked := fitted(convert_ship(crop, job.get("plain", false) and not detail), job, nozzles)
-		for n: Array in job.get("nozzles", []):
-			nozzles.append(Vector2i(n[0], n[1]))
+		var marked: Image
+		if TRACED.has(id) and not detail and not "--bare" in OS.get_cmdline_user_args():
+			# drawn by HullBuilder from its traced outline (art/ship_traces.gd), in the marker tones;
+			# its flames come out under its bells
+			var drawn := HullBuilder.build(ShipTraces.spec(StringName(id)), LINE, DIM, BG, BRIGHT, int(ShipTraces.TRACES[StringName(id)]["seed"]))
+			var used := drawn.get_used_rect()
+			marked = drawn.get_region(used)
+			for n in ShipTraces.nozzles(StringName(id)):
+				nozzles.append(n - used.position)
+		else:
+			marked = fitted(convert_ship(crop, job.get("plain", false) and not detail), job, nozzles)
+			for n: Array in job.get("nozzles", []):
+				nozzles.append(Vector2i(n[0], n[1]))
 		if not detail:
 			var box := boxed(marked)
 			(box["image"] as Image).save_png("res://art/ships/%s.png" % id)

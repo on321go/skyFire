@@ -300,7 +300,8 @@ static func origin_px(spec: Dictionary) -> Vector2i:
 
 
 ## An image in tools/import_ship.gd's marker tones as the palette shows it: black the
-## inside of the hull, grey his fainter lines, white his outlines, yellow the bright.
+## inside of the hull, grey his fainter lines, white his outlines, yellow the bright;
+## and for a ship HullBuilder drew (art/ship_traces.gd), a lighter grey its softer line.
 static func coloured(marked: Image, line: Color, dim: Color, bg: Color, bright: Color) -> Image:
 	var out := Image.create_empty(marked.get_width(), marked.get_height(), false, Image.FORMAT_RGBA8)
 	for y in marked.get_height():
@@ -308,8 +309,12 @@ static func coloured(marked: Image, line: Color, dim: Color, bg: Color, bright: 
 			var c := marked.get_pixel(x, y)
 			if c.a < 0.5:
 				continue
-			if c.r > 0.75:
-				out.set_pixel(x, y, bright if c.b < 0.5 else line)
+			if c.r > 0.75 and c.b < 0.5:
+				out.set_pixel(x, y, bright)
+			elif c.r > 0.9:
+				out.set_pixel(x, y, line)
+			elif c.r > 0.65:                             # HullBuilder's softer line (a traced ship: its frame and seams)
+				out.set_pixel(x, y, line.darkened(0.2))
 			else:
 				out.set_pixel(x, y, dim if c.r > 0.25 else bg)
 	return out
