@@ -4,7 +4,7 @@ extends SceneTree
 ## kinda close" to his). Cuts one ship out of his sheet, brings it down to the game's pixel
 ## size and snaps it to the game's tones. The game has them as whole ships (ShipSpecs.whole_ships;
 ## docs/tech-spec-ships.md).
-##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=interceptor] [--detail]
+##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=interceptor] [--detail] [--bare]
 ## Reads  docs/reference/joey-ships-2026-11-21.png (his sheet, a screenshot from his iPad's
 ##        drawing app, drawn over one of the game's 2x concept sheets).
 ## Writes art/whole_ships.gd: every ship's spec (rows, solid tiles, nozzles, numbers), which
@@ -199,6 +199,9 @@ static func fitted(marked: Image, job: Dictionary, nozzles: Array[Vector2i] = []
 		for i in count:                                  # the bells, evenly under it, a rim's half-width in from each end
 			var x := lerpf(lo + 16.0, hi - 16.0, float(i) / maxi(count - 1, 1)) if count > 1 else (lo + hi) * 0.5
 			bells.append(Vector2i(roundi(x), cut + 2))
+	if "--bare" in OS.get_cmdline_user_args():       # the hull alone, his guns off and nothing of the game's put on: what tools/ship_traced.gd's outlines were traced from
+		hull.save_png("res://debug_out/ship_bare_%s.png" % String(job["name"]).to_lower().replace(" ", "_"))
+		print("  bare hull %s; a cannon at each of %s" % [hull.get_size(), cannons])
 	var size := Vector2i(w, h) + Vector2i(ROOM, ROOM) * 2
 	var out := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
 	for at in cannons:                               # behind the hull, as HullBuilder has them: only the bulge and the barrel show

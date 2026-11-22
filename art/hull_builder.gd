@@ -8,9 +8,14 @@ class_name HullBuilder
 ##   "shapes":   extra hull sections as polygons, flat [x0, y0, x1, y1, ...] in cell units
 ##               measured from the core's top-left. They join the core: same outline, frame
 ##               and panelling. Noses, fins, towers, booms, belly pods.
+##   "seams":    true: every extra section's own edge is drawn where it lies inside the
+##               hull, so sections that join each other (a fuselage and its wings, on a
+##               hull with no core: tools/ship_traced.gd) show where they join. Without
+##               it only the core's edge is kept, as it always was.
 ##   "features": attachments, each {"type": ...}:
 ##       thruster  {x, y, len}  rear engine pointing left on a nacelle tube `len` cells long
-##       bell      {x, y}       engine bell hanging down from (x, y)
+##       bell      {x, y, s}    engine bell hanging down from (x, y); s: its size, 1 if not given
+##                                (0.6 for a small ship whose two engines are close together)
 ##       leg       {x, y, len}  landing leg hanging down from (x, y), `len` cells long (default 0.65)
 ##       window    {poly}       glass of any shape (cockpits)
 ##       port      {x, y, s}    porthole centred at (x, y), s px across (default 14)
@@ -116,6 +121,20 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 				if core_mask.get_bit(x, y) and not core_inner.get_bit(x, y) and interior.get_bit(x, y):
 					img.set_pixel(x, y, soft)
 
+	# 3c. "seams": each extra section's own edge, where it is inside the hull
+	if spec.get("seams", false):
+		for poly in shapes:
+			var px_poly := _to_px(poly, off)
+			var box := _bounds(px_poly).grow(1).intersection(full)
+			for y in range(box.position.y, box.end.y):
+				for x in range(box.position.x, box.end.x):
+					if not interior.get_bit(x, y) or not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5), px_poly):
+						continue
+					for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+						if not Geometry2D.is_point_in_polygon(Vector2(x + 0.5, y + 0.5) + d, px_poly):
+							img.set_pixel(x, y, soft)
+							break
+
 	# 4. panel work inside the frame, on the 32 px lattice across core and extra sections alike
 	var c0 := floori(lo.x)
 	var r0 := floori(lo.y)
@@ -193,7 +212,7 @@ static func build(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: 
 	for f: Dictionary in features:
 		match f["type"]:
 			"bell":
-				_engine(img, Vector2i(_at(f, off)), line, dim, bg)
+				_engine(img, Vector2i(_at(f, off)), line, dim, bg, float(f.get("s", 1.0)))
 			"leg":
 				_leg(img, Vector2i(_at(f, off)), line, int(float(f.get("len", 0.65)) * CELL))
 			"port":
@@ -237,7 +256,7 @@ static func _extent(rows: PackedStringArray, shapes: Array[PackedVector2Array], 
 				lo = lo.min(Vector2(at.x - float(f["len"]) - 0.5, at.y - 0.5))
 				hi = hi.max(at + Vector2(0.0, 0.5))
 			"bell":
-				hi = hi.max(at + Vector2(0.5, 0.8))
+				hi = hi.max(at + Vector2(0.5, 0.8))              # (a smaller bell is inside this too)
 			"leg":
 				hi = hi.max(at + Vector2(0.5, float(f.get("len", 0.65)) + 0.15))
 			"cannon":
@@ -440,18 +459,22 @@ static func _door(img: Image, clip: BitMap, o: Vector2i, line: Color, dim: Color
 
 
 ## Engine bell hanging down from `top` (centre x, y of the surface it hangs from).
-static func _engine(img: Image, top: Vector2i, line: Color, dim: Color, bg: Color) -> void:
+## `k`: its size (1: the bell every hull has had; smaller for a small ship).
+static func _engine(img: Image, top: Vector2i, line: Color, dim: Color, bg: Color, k: float = 1.0) -> void:
 	var cx := top.x
 	var y0 := top.y
-	_fill(img, Rect2i(cx - 7, y0, 14, 5), line)              # neck collar
-	_fill(img, Rect2i(cx - 5, y0 + 2, 10, 3), bg)
-	for i in 16:                                             # flare
-		var half := 5 + int(i * 0.5)
+	var neck := int(7 * k)
+	var rows := int(16 * k)
+	_fill(img, Rect2i(cx - neck, y0, neck * 2, 5), line)     # neck collar
+	_fill(img, Rect2i(cx - neck + 2, y0 + 2, neck * 2 - 4, 3), bg)
+	for i in rows:                                           # flare
+		var half := int(5 * k) + int(i * 0.5)
 		var y := y0 + 5 + i
 		for x in range(cx - half, cx + half):
 			var edge := mini(x - (cx - half), (cx + half - 1) - x)
 			_put(img, x, y, line if edge < 2 else (dim if (x + y) % 3 == 0 and i > 3 else bg))
-	_fill(img, Rect2i(cx - 14, y0 + 21, 28, 3), line)        # rim
+	var rim := int(5 * k) + int((rows - 1) * 0.5) + 2        # 14 at full size
+	_fill(img, Rect2i(cx - rim, y0 + 5 + rows, rim * 2, 3), line)        # rim
 
 
 ## Rear thruster: a nacelle tube running left from `at` for `length` px, ending in a bell.
