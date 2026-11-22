@@ -65,6 +65,9 @@ var _sound_thud := AudioStreamPlayer.new()
 var _sound_down := AudioStreamPlayer.new()
 var _sound_engine := AudioStreamPlayer.new()
 var _since_haptic_s: float = 0.0
+const SCOOP_SHOWN_S := 1.6
+var clouds: FuelClouds             # the fuel clouds of this world (tech spec M5 section 7)
+var _scooped_s := 99.0             # seconds since a cloud was scooped
 var _message := Label.new()        # the one line in the middle of the screen: landings, warnings, refuelling
 var _tow := Button.new()
 
@@ -89,6 +92,8 @@ func _enter_tree() -> void:
 	if Game.fly_built:                           # the built ship's fuel is real (tech spec M5 section 7): nothing fills it on the ground here
 		def.refuel_s = INF
 	(get_node(^"PlanetView") as PlanetView).def = def
+	clouds = FuelClouds.new(def, Game.world_seed)
+	(get_node(^"PlanetView") as PlanetView).fuel_clouds = clouds
 	(get_node(^"Ship") as FlightShip).def = def
 
 
@@ -143,6 +148,21 @@ func _ready() -> void:
 	_camera.make_current()
 	Game.scale_changed.connect(_place_info)
 	_place_info()
+
+
+## The fuel clouds: each one the ship is inside is scooped into its tank.
+func _physics_process(delta: float) -> void:
+	clouds.step(delta)
+	_scooped_s += delta
+	var s := _ship.state
+	if s.landed:
+		return
+	# from the ship's middle (its node; `strip` is its feet), as far as half its width reaches
+	var taken := clouds.scoop(def, _ship.position.x, -_ship.position.y, float(_ship.get("_half_wide")))
+	if taken > 0:
+		s.fuel = minf(s.fuel + taken * def.cloud_fuel * def.fuel_max, def.fuel_max)
+		_scooped_s = 0.0
+		_sound_orbit.play()
 
 
 func _process(delta: float) -> void:
@@ -292,6 +312,8 @@ func _message_text() -> String:
 	var s := _ship.state
 	if _needs_tow():
 		return "OUT OF FUEL"
+	if _scooped_s < SCOOP_SHOWN_S:
+		return "FUEL CLOUD  +%d%%" % roundi(def.cloud_fuel * 100.0)
 	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max and is_finite(def.refuel_s) else ""
 	if Game.fly_built and s.landed and s.fuel <= 0.0:
 		refuelling = "THE TANK IS EMPTY: GO BACK AND FUEL IT WITH ICE"

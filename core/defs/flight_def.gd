@@ -42,6 +42,16 @@ class_name FlightDef extends Resource
 @export var ignite_s: float = 1.0            # fire and smoke on the pad before the ship is released
 @export var refuel_s: float = 3.0            # landed with the throttle at zero: a full refill takes this long
 
+@export_group("Fuel clouds")
+## A band of bright clouds in the top of the air (tech spec M5 section 7): flying through
+## one scoops fuel. Where they are comes from the world's seed (FuelClouds).
+@export var cloud_low: float = 2300.0        # px above the ground: the band's foot
+@export var cloud_high: float = 2700.0       # and its top: under the top of the air
+@export var cloud_spacing: float = 1500.0    # px of ring to a cloud
+@export var cloud_radius: float = 90.0       # px: the ship's middle this near a cloud's takes it
+@export var cloud_fuel: float = 0.06         # share of a full tank one cloud gives
+@export var cloud_back_s: float = 60.0       # seconds until a taken cloud is back
+
 @export_group("Landing")
 @export var safe_speed: float = 40.0         # px/s
 @export var safe_tilt_deg: float = 25.0      # from upright

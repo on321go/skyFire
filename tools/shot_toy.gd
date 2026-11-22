@@ -19,10 +19,14 @@ var _fall := false
 var _vel := Vector2(60.0, -90.0)
 var _coast := false
 var _map := false
+var _cloud := -1                   # --cloud=N: the ship begins 360 px left of fuel cloud N and a little under it, with half a tank, coasting toward it at 80 px/s (it is scooped at about tick 100)
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--vel="):
 			_vel = Vector2(a.get_slice("=", 1).get_slice(",", 0).to_float(), a.get_slice("=", 1).get_slice(",", 1).to_float())
+			_coast = true
+		if a.begins_with("--cloud="):
+			_cloud = a.get_slice("=", 1).to_int()
 			_coast = true
 		if a == "--map":
 			_map = true
@@ -62,6 +66,16 @@ func _physics_process(_d: float) -> bool:
 		s.pos = Vector2(0.0, -(s.pos.length() + _start))
 		s.vel = Vector2(70.0, 120.0) if _fall else _vel
 		s.landed = false
+	if _cloud >= 0 and _tick == 2:
+		var s: FlightState = _toy.get_node("Ship").get("state")
+		var def: FlightDef = _toy.get("def")
+		var p: Vector2 = (_toy.get("clouds") as FuelClouds).places[_cloud]
+		var strip := Vector2(p.x - 360.0, -(p.y - 30.0 - float(_toy.get_node("Ship").get("_pivot_up"))))      # its feet: its middle is 30 px under the cloud's
+		s.fuel = def.fuel_max * 0.5
+		s.pos = StripMap.to_circle(def, strip)
+		s.vel = StripMap.vel_to_circle(def, strip, Vector2(80.0, 0.0))
+		s.landed = false
+		_toy.get_node("Ship").set("strip", strip)
 	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall and not _coast else 0.0
 	if _map:
 		_toy.get_node("Camera").set("planet_view", true)

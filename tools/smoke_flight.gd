@@ -11,6 +11,7 @@ extends SceneTree
 var _pod := false                 # --pod: fly the pod alone and stop
 var _tower := false               # --tower: fly a ship built to another plan and stop
 var _whole := &""                 # --ship=ID: fly one of Joey's whole ships alone and stop
+var _cloud := false               # --cloud: the test ship put in a fuel cloud with half a tank: it is scooped once (docs/tech-spec-m5.md step 5)
 var _fuel := false                # --fuel: the Anvil as built with half a tank: no free fuel on the pad, and what is left comes back with the ship (docs/tech-spec-m5.md step 4)
 var _fuel_was := 0.0
 var _pieces := false              # --pieces=ID: the same ship built from its pieces
@@ -49,6 +50,7 @@ func _initialize() -> void:
 		plan.find(&"engines").at = Vector2i(0, 6)
 		game.call("refresh_ship_hull")
 		game.set("fly_built", true)
+	_cloud = "--cloud" in OS.get_cmdline_user_args()
 	_fuel = "--fuel" in OS.get_cmdline_user_args()
 	if _fuel:
 		var game := root.get_node("Game")
@@ -167,6 +169,36 @@ func _fly_whole() -> bool:
 	return true
 
 
+## In a fuel cloud with half a tank, engines off: the cloud is scooped once, for its share
+## of the tank, and is gone.
+func _fly_cloud() -> bool:
+	var s: FlightState = _ship.get("state")
+	var def: FlightDef = _toy.get("def")
+	var clouds: FuelClouds = _toy.get("clouds")
+	_inp.turn = 0.0
+	_inp.throttle = 0.0
+	if _tick == 5:
+		var p := clouds.places[2]
+		var feet := Vector2(p.x, -(p.y - float(_ship.get("_pivot_up"))))       # its middle in the cloud's
+		s.pos = StripMap.to_circle(def, feet)
+		s.vel = Vector2.ZERO
+		s.landed = false
+		s.fuel = def.fuel_max * 0.5
+		_ship.set("strip", feet)
+	if _tick < 20:
+		return false
+	var gained := s.fuel / def.fuel_max - 0.5
+	print("smoke_flight: a fuel cloud scooped: %d of %d clouds, the third gone: %s; the tank went from 50%% to %.1f%%; the line says %s" % [
+			clouds.places.size(), roundi(def.ring_px / def.cloud_spacing), not clouds.there(2), s.fuel / def.fuel_max * 100.0, (_toy.call("_message_text") as String)])
+	_check(not clouds.there(2) and clouds.there(1) and clouds.there(3), "the cloud it is in is taken, and no other")
+	_check(is_equal_approx(gained, def.cloud_fuel), "for its share of the tank, once (%.3f)" % gained)
+	_check((_toy.call("_message_text") as String).begins_with("FUEL CLOUD"), "and the screen says so")
+	for f in _fails:
+		printerr("smoke_flight: FAILED: " + f)
+	quit(mini(_fails.size(), 125))
+	return true
+
+
 ## Half a tank: it starts with that, the pad gives it nothing, it burns, and what is left
 ## is the ship's when the flight is over.
 func _fly_fuel() -> bool:
@@ -227,6 +259,8 @@ func _physics_process(_delta: float) -> bool:
 		return _fly_tower()
 	if _fuel:
 		return _fly_fuel()
+	if _cloud:
+		return _fly_cloud()
 	var s: FlightState = _ship.get("state")
 	var height := FlightModel.altitude(_def, s)
 	_top = maxf(_top, height)

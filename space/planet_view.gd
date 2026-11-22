@@ -63,6 +63,7 @@ var ship_x: float = 0.0
 var round_view: float = 0.0
 
 var _dither: ImageTexture
+var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
 var _clouds: Array[Array] = []     # per band, per slot: [] or [x in the slot, height, shape, front]
 var _planet := Node2D.new()    # the round planet, behind the strip's scenery
@@ -180,6 +181,7 @@ func _draw_back() -> void:
 			_back.draw_rect(Rect2(view.position.x, -lift, view.size.x, lift), t.color_bg)
 	for b in range(1, CLOUD_BANDS.size()):
 		_draw_clouds(_back, view, b, false)
+	_draw_fuel_clouds(_back, view)
 
 
 ## A strip of sky right across the view from height y0 to y1, shading from one colour to the other.
@@ -287,6 +289,31 @@ func _draw_planet() -> void:
 	var up := (pad - centre).normalized()
 	_planet.draw_line(pad, pad + up * 30.0 * px, t.color_astronaut, 4.0 * px)
 	_planet.draw_arc(pad + up * 40.0 * px, 10.0 * px, 0.0, TAU, 16, t.color_astronaut, 4.0 * px)
+
+
+## The fuel clouds in view: each a bright knot of three rings round a bright heart, slowly
+## breathing, big enough to steer for. One that has been scooped is a faint ring that
+## closes as it grows back. The same clouds every lap of the ring.
+func _draw_fuel_clouds(on: Node2D, view: Rect2) -> void:
+	if fuel_clouds == null:
+		return
+	var t := Game.t
+	var r := def.cloud_radius
+	var beat := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 400.0)
+	for i in fuel_clouds.places.size():
+		var p := fuel_clouds.places[i]
+		var x := p.x + roundf((view.get_center().x - p.x) / def.ring_px) * def.ring_px      # the lap of it nearest the view
+		var at := Vector2(x, -p.y)
+		if not view.grow(r).has_point(at):
+			continue
+		if not fuel_clouds.there(i):
+			on.draw_arc(at, r * 0.5, -PI * 0.5, -PI * 0.5 + TAU * fuel_clouds.grown(def, i), 24, Color(t.color_line, 0.5), 2.0)
+			continue
+		for k: Vector3 in [Vector3(-0.42, 0.12, 0.5), Vector3(0.4, 0.16, 0.46), Vector3(0.0, -0.2, 0.62)]:
+			var c := at + Vector2(k.x, k.y) * r
+			on.draw_circle(c, k.z * r, Color(t.color_astronaut, 0.10 + 0.05 * beat))
+			on.draw_arc(c, k.z * r, 0.0, TAU, 32, Color(t.color_astronaut, 0.9), 3.0)
+		on.draw_circle(at, r * (0.16 + 0.05 * beat), t.color_astronaut)
 
 
 ## The clouds of one band that are in view, either the ones behind the ship or the ones in front.
