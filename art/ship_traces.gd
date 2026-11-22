@@ -46,6 +46,18 @@ const TRACES: Dictionary[StringName, Dictionary] = {
 		"grilles": [[7.0, 157.0, 18.0, 11.0], [7.0, 174.0, 18.0, 11.0]],
 		"guns": [[51.5, 57.0]],
 		"bells": [[15.5, 208.0, 0.8]]},
+	&"prong": {"mid": 65.0, "at": Vector2(15.0, 0.0), "rows": 8, "seed": 5,
+		"middle": [
+			[Vector2(65, 70), Vector2(60, 67), Vector2(57, 1), Vector2(50, 0), Vector2(18, 110), Vector2(22, 124), Vector2(22, 150), Vector2(65, 150)],
+			[Vector2(65, 148), Vector2(40, 148), Vector2(40, 188), Vector2(38, 191), Vector2(43, 208), Vector2(43, 238), Vector2(52, 245), Vector2(65, 245)]],
+		"sides": [
+			[Vector2(22, 150), Vector2(41, 150), Vector2(41, 190), Vector2(24, 190)],
+			[Vector2(7, 112), Vector2(17, 112), Vector2(22, 124), Vector2(24, 134), Vector2(24, 199), Vector2(22, 203), Vector2(3, 203), Vector2(1, 199), Vector2(0, 134), Vector2(2, 124)]],
+		"windows": [[Vector2(65, 78), Vector2(58, 78), Vector2(54, 84), Vector2(54, 112), Vector2(57, 116), Vector2(65, 116)]],
+		"ports": [[41.0, 124.0, 12], [65.0, 187.0, 12]],
+		"grilles": [[59.0, 158.0, 6.0, 14.0], [8.0, 150.0, 10.0, 12.0]],
+		"guns": [[33.7, 56.0]],
+		"bells": [[12.5, 203.0, 0.8]]},
 }
 const GUN_R := 0.28               # a cannon's dome, cells: the Dart's, on every ship
 const GUN_DEG := 60.0             # its barrel, degrees up from level, pointing away from the middle
