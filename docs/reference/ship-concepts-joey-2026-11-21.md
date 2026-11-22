@@ -21,6 +21,8 @@ on the sheet.
 | 7 | Bottom middle | Wedge: the same family, smaller and plainer, three bells | |
 | 8 | Bottom right | Dagger: a very tall narrow triangle with a spine down the middle, small fins on its flanks, two bells | Taller than the 14 x 16 blueprint grid is likely to allow at this scale |
 
+**From Joey the same evening:** all eight are vertical, nose up. The second is his top-down view of the Razor Crest, guns beside the nose; the set is "very star wars inspired"; fine for testing, to be changed before shipping. **The assistant does not redraw the second, the third or the three wedges into the game** (known film ships); the first, the fourth and the fifth were redrawn for batch 2 (`tools/ship_concepts.gd -- --sheet=batch`), with three new ships in place of the other five.
+
 ## What adding them would take (so it is not found out at the time)
 
 - **They are drawn in a finer hand than HullBuilder draws:** thin double outlines, fine
