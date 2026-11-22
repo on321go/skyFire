@@ -1,6 +1,6 @@
 extends SceneTree
 ## Concept sheets, drawn with HullBuilder at 2x with the astronaut for scale. Not in the game yet.
-##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|batch|all [--lying]
+##   godot --headless --path . -s res://tools/ship_concepts.gd -- --sheet=base|variants|parts|sections|all [--lying]
 ## Writes debug_out/ship_concepts_v5.png (base), ship_variants_v5.png, ship_parts.png, ship_sections.png (the crashed Anvil, its four sections, a delta fin, and the six rebuilt).
 ##
 ## Sheet v5 (2026-11-20, tech spec M4D section 5): every ship takes off vertically. A Dart, B Mule,
@@ -139,53 +139,6 @@ func variant_hulls() -> Array[Dictionary]:
 	return out
 
 
-## A polygon mirrored left for right across a core `wide` cells wide, wound the same way.
-static func _mirror(flat: Array, wide: float) -> Array:
-	var out: Array = []
-	for i in range(flat.size() - 2, -1, -2):
-		out.append(wide - float(flat[i]))
-		out.append(flat[i + 1])
-	return out
-
-
-## Batch 2 (2026-11-21), for Joey to accept before any goes into the game: three of the
-## eight ships he drew (docs/reference/ship-concepts-joey-2026-11-21.png: the Delta
-## Interceptor, the hauler, the fork) redrawn as HullBuilder draws, and three new ones of
-## the assistant's in place of the five on his sheet that follow well-known film ships.
-## All stand on their bells. A side engine pod is a shape with a bell under it.
-func batch_hulls() -> Array[Dictionary]:
-	var P := ShipParts
-	var out: Array[Dictionary] = []
-	# P DELTA INTERCEPTOR: nearly all wing, a pointed cockpit in the middle, two small bells
-	var wing: Array = [0.08, 0.75, -3.3, 2.05, -2.7, 2.3, -1.2, 1.95, 0.08, 2.0]
-	out.append({"name": "P DELTA INTERCEPTOR", "rows": ["1C2", "#C#", "E#E"],
-		"shapes": [wing, _mirror(wing, 3.0), [1.0, 0.1, 1.5, -1.1, 2.0, 0.1]],
-		"features": [{"type": "port", "x": -1.3, "y": 1.75, "s": 10}, {"type": "port", "x": 4.3, "y": 1.75, "s": 10}]})
-	# Q HAULER: a round nose with a long canopy, a neck, a wide hold with six round hatches, an engine pod each side
-	var pod: Array = [-0.05, 4.2, -0.35, 3.7, -1.05, 3.7, -1.35, 4.2, -1.35, 6.9, -0.05, 6.9]
-	out.append({"name": "Q HAULER", "rows": [".1C2.", ".#C#.", ".#C#.", ".###.", "1###2", "#WWW#", "#WWW#", "4E#E3"],
-		"shapes": [pod, _mirror(pod, 5.0)],
-		"features": [{"type": "bell", "x": -0.7, "y": 6.9}, {"type": "bell", "x": 5.7, "y": 6.9}]})
-	# R FORK: two tall prongs at the nose with the canopy between them, an engine pod each side
-	var side: Array = [-0.05, 2.3, -0.3, 1.9, -0.9, 1.9, -1.15, 2.3, -1.15, 4.4, -0.05, 4.4]
-	out.append({"name": "R FORK", "rows": ["1CC2", "#CC#", "#SS#", "#WD#", "4EE3"],
-		"shapes": [P.place(P.TOWER, Vector2(0.9, 0.5), 0.7), P.place(P.TOWER, Vector2(3.1, 0.5), 0.7, 0, true), side, _mirror(side, 4.0)],
-		"features": [{"type": "bell", "x": -0.6, "y": 4.4}, {"type": "bell", "x": 4.6, "y": 4.4}]})
-	# S HERON (new): a tall slim hull, wings swept forward so their tips stand above the shoulders, a wide tail
-	var heron: Array = [0.05, 3.3, -1.9, 1.3, -1.5, 3.5, 0.05, 4.4]
-	var tail: Array = [0.05, 4.9, -0.9, 6.0, 0.05, 6.0]
-	out.append({"name": "S HERON", "rows": ["12", "CC", "##", "#W", "S#", "#D", "EE"],
-		"shapes": [heron, _mirror(heron, 2.0), tail, _mirror(tail, 2.0)], "features": []})
-	# T TORTOISE (new): a low wide dome, a band of cargo round its middle, four bells and a stub fin each side
-	var stub: Array = [0.05, 2.1, -0.8, 2.6, -0.8, 3.4, 0.05, 3.9]
-	out.append({"name": "T TORTOISE", "rows": ["..1AA2..", ".1#CC#2.", "1##CC##2", "#SS##SS#", "#W#DD#W#", "4E#EE#E3"],
-		"shapes": [stub, _mirror(stub, 8.0)], "features": []})
-	# U TWIN (new): two hulls side by side, joined by a bridge that carries the cockpit
-	out.append({"name": "U TWIN", "rows": ["1#..#2", "#WCCW#", "######", "#S..S#", "#D..##", "E#..#E"],
-		"shapes": [], "features": [{"type": "port", "x": 3.0, "y": 2.5, "s": 14}]})
-	return out
-
-
 ## Every hull section and component on its own, each on a 2 x 2 stub of hull.
 func part_hulls() -> Array[Dictionary]:
 	var P := ShipParts
@@ -258,8 +211,6 @@ func _init() -> void:
 		_sheet(base, "ship_concepts" if _lying else "ship_concepts_v5", 1000, 100)
 	if which == "variants" or which == "all":
 		_sheet(variants, "ship_variants" if _lying else "ship_variants_v5", 1000, 200)
-	if which == "batch":
-		_sheet(batch_hulls(), "ship_batch_2", 1000, 600)
 	if which == "parts" or which == "all":
 		_sheet(part_hulls(), "ship_parts", 760, 300)
 	if which == "sections" or which == "all":
