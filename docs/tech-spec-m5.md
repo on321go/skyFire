@@ -155,8 +155,8 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 **Part A: no reset, playable on today's world**
 
-1. **The landing assist's default,** after Joey has tried the three settings in the toy's tuning panel. Check: `test_flight_model.gd` for the setting he chose.
-2. **The Rocket cut, as a still:** four pieces beside the whole ship and on the grid. Nothing in the game. Then the Needle and the Heavy, each on his word.
+1. **Skipped for now (Joey, 12:39).** The landing assist's default, after Joey has tried the three settings in the toy's tuning panel. Check: `test_flight_model.gd` for the setting he chose.
+2. **The Rocket cut, as a still:** four pieces beside the whole ship and on the grid. Nothing in the game. Then the Needle and the Heavy, each on his word. **The Rocket's still is made (2026-11-22: `art/ship_pieces.gd`, `tools/ship_pieces.gd`, `debug_out/ship_pieces_rocket.png`); his verdict is awaited.**
 3. **The pieces in the game from Give parts:** on the blueprint, built, flown. Check: tests that the pieces add up to the ship he flew and that a wide piece is crated where it lies; `smoke_whole.gd` builds the Rocket from four; stills.
 4. **Fuel is kept, and FUEL with ice:** each ship's tank saved; the hose scene. Check: tests of the sums; smoke: fly, come back part empty, fuel with ice; stills of the Constructor's gauge and the hose.
 5. **Fuel clouds:** the band, the scoop, the regrowing. Check: `tests/test_fuel_clouds.gd`; `smoke_flight.gd` flies through one; a still of the band.
