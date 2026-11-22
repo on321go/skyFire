@@ -46,6 +46,12 @@ for id in interceptor hauler prong heavy rocket needle; do
     if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
     grep "^smoke_flight:" "$LOG"
 done
+# His three big ships, each built from its four pieces: the same numbers, the same picture's size, the same flames.
+for id in rocket needle heavy; do
+    "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd -- --pieces=$id >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+    if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+    grep "^smoke_flight:" "$LOG"
+done
 # One of Joey's whole ships put on the blueprint, built and standing as its picture says; then the biggest.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

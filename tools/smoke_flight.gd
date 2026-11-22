@@ -11,6 +11,7 @@ extends SceneTree
 var _pod := false                 # --pod: fly the pod alone and stop
 var _tower := false               # --tower: fly a ship built to another plan and stop
 var _whole := &""                 # --ship=ID: fly one of Joey's whole ships alone and stop
+var _pieces := false              # --pieces=ID: the same ship built from its pieces
 var _toy: Node2D
 var _ship: Node2D
 var _cam: Camera2D
@@ -61,6 +62,16 @@ func _initialize() -> void:
 			var plan := ShipPlan.new()
 			plan.add(ShipSpecs.library()[_whole], Vector2i(4, 2))
 			game.set("plan", plan)
+			game.call("refresh_ship_hull")
+			game.set("fly_built", true)
+		if a.begins_with("--pieces="):               # --pieces=ID: one of his ships that is found in pieces, laid out from them as the catalogue does, built and flown (docs/tech-spec-m5.md step 3)
+			_whole = StringName(a.get_slice("=", 1))
+			_pieces = true
+			var game := root.get_node("Game")
+			var have: Array[StringName] = []
+			for piece in ShipSpecs.pieces_of(_whole):
+				have.append(piece["id"])
+			game.set("plan", ShipCatalogue.plan(ShipCatalogue.entry(_whole), have, ShipSpecs.library()))
 			game.call("refresh_ship_hull")
 			game.set("fly_built", true)
 	_toy = (load("res://space/launch_toy.tscn") as PackedScene).instantiate()
@@ -127,8 +138,14 @@ func _fly_whole() -> bool:
 		var at := flame.position
 		if at.x > box.position.x and at.x < box.end.x and at.y > box.get_center().y and at.y <= box.end.y + 1.0:
 			under += 1
-	print("smoke_flight: the %s flies: %d flames, %d of them at the foot of its picture (%s); thrust %.0f, mass %.2f; %.0f px up after six seconds" % [
-			spec["name"], flames, under, picture.texture.get_size(), def.thrust, hull.mass, height])
+	print("smoke_flight: the %s%s flies: %d flames, %d of them at the foot of its picture (%s); thrust %.0f, mass %.2f; %.0f px up after six seconds" % [
+			spec["name"], " from its pieces" if _pieces else "", flames, under, picture.texture.get_size(), def.thrust, hull.mass, height])
+	if _pieces:                                      # the pieces together are the ship that was flown whole
+		var own := ShipPlan.new()
+		own.add(spec, Vector2i(4, 2))
+		var was := own.hull_def()
+		_check(is_equal_approx(hull.thrust, was.thrust) and absf(hull.mass - was.mass) < 0.01 and absf(hull.fuel - was.fuel) < 0.01 and hull.engine_slots == was.engine_slots and hull.open_slots == was.open_slots,
+				"its numbers are the whole ship's (thrust %.0f and %.0f, mass %.2f and %.2f, fuel %.2f and %.2f, slots %d+%d and %d+%d)" % [hull.thrust, was.thrust, hull.mass, was.mass, hull.fuel, was.fuel, hull.engine_slots, hull.open_slots, was.engine_slots, was.open_slots])
 	_check(flames == int(spec["stats"]["engine_slots"]) and under == flames, "a flame at each of its nozzles, in the lower half of its picture (%d of %d)" % [under, flames])
 	_check(Vector2i(picture.texture.get_size()) == ShipSpecs.picture(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.YELLOW, 1).get_size(), "the launch toy flies its own picture")
 	_check(is_equal_approx(box.end.y, float(_ship.get("_pivot_up"))), "it stands on the foot of its picture (%.0f, %.0f)" % [box.end.y, float(_ship.get("_pivot_up"))])

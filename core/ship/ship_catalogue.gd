@@ -16,7 +16,12 @@ static func entries() -> Array[Dictionary]:
 		{"id": &"anvil", "name": "ANVIL", "parts": [&"base", &"nose", &"cargo", &"engines"] as Array[StringName]},
 		{"id": &"pod", "name": "POD", "parts": [&"pod"] as Array[StringName]}]
 	for spec in ShipSpecs.whole_ships():
-		out.append({"id": spec["id"], "name": spec["name"], "parts": [spec["id"]] as Array[StringName]})
+		var parts: Array[StringName] = []
+		for piece in ShipSpecs.pieces_of(spec["id"]):    # a ship found in pieces (docs/tech-spec-m5.md section 8) is made of them
+			parts.append(piece["id"])
+		if parts.is_empty():
+			parts.append(spec["id"])
+		out.append({"id": spec["id"], "name": spec["name"], "parts": parts})
 	return out
 
 
@@ -63,14 +68,21 @@ static func state(e: Dictionary, have: Array[StringName], found: Array[StringNam
 
 
 ## The ship laid out on the blueprint grid, from the parts in `have`: the Anvil where SNAP
-## puts it, a one-part ship in the middle of the grid. Null unless it is HERE.
+## puts it, any other in the middle of the grid. Null unless it is HERE.
 static func plan(e: Dictionary, have: Array[StringName], library: Dictionary[StringName, Dictionary]) -> ShipPlan:
 	if e.is_empty() or parts_here(e, have, library) != (e["parts"] as Array).size():
 		return null
 	if e["id"] == &"anvil":
 		return ShipPlan.anvil(ShipPlan.SNAP_AT)
+	# its parts where its own spec has them ("at": a piece's place in its ship; a ship that is one part has none)
+	var ids: Array[StringName] = []
+	var size := Vector2i.ZERO
+	for kind: StringName in e["parts"]:
+		var id := part_for(kind, have, library)
+		var rows := PackedStringArray(library[id]["rows"])
+		size = size.max(Vector2i(library[id].get("at", Vector2i.ZERO)) + Vector2i(rows[0].length(), rows.size()))
+		ids.append(id)
 	var out := ShipPlan.new()
-	var id := part_for(e["parts"][0], have, library)
-	var rows := PackedStringArray(library[id]["rows"])
-	out.add(library[id], (ShipPlan.GRID - Vector2i(rows[0].length(), rows.size())) / 2)
+	for id in ids:
+		out.add(library[id], (ShipPlan.GRID - size) / 2 + Vector2i(library[id].get("at", Vector2i.ZERO)))
 	return out

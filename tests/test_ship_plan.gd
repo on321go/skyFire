@@ -261,7 +261,7 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 1, "the other engine has no engine slot: handed back for the store")
 	eq(ship.modules().size(), 2, "the first engine and the tank still fitted")
-	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, Joey's whole ships, and every part a site can hold, the pod among them")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() + ShipSpecs.ship_pieces().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, Joey's whole ships and the pieces of those that are cut, and every part a site can hold, the pod among them")
 
 
 func test_the_anvil_anywhere() -> void:
@@ -398,14 +398,102 @@ func test_the_catalogue() -> void:
 	eq(ShipCatalogue.state(anvil, all_four, none, lib), ShipCatalogue.HERE, "all four sections: the Anvil is here")
 	var snapped := ShipCatalogue.plan(anvil, all_four, lib)
 	check(snapped != null and snapped.is_anvil() and snapped.bounds().position == ShipPlan.SNAP_AT, "laid out as the Anvil, where SNAP puts it")
-	# each of Joey's ships, handed out whole: here, and laid out inside the grid
+	# each of Joey's ships, handed out whole or in its pieces: here, and laid out inside the grid
 	for spec in ShipSpecs.whole_ships():
-		var own: Array[StringName] = [spec["id"]]
 		var e := ShipCatalogue.entry(spec["id"])
+		var own: Array[StringName] = []
+		own.assign(e["parts"])
 		eq(ShipCatalogue.state(e, own, none, lib), ShipCatalogue.HERE, "%s in the fabricator is here" % spec["id"])
 		var one := ShipCatalogue.plan(e, own, lib)
 		check(one != null and one.problems().is_empty(), "%s is laid out as a ship that may be built" % spec["id"])
 	check(ShipCatalogue.entry(&"nothing").is_empty() and ShipCatalogue.plan({}, all_four, lib) == null, "a ship there is not is nothing")
+
+
+## His ships that are found in pieces (docs/tech-spec-m5.md section 8 and step 3).
+func test_ship_pieces() -> void:
+	var lib := ShipSpecs.library()
+	var kinds := {}
+	for kind in ShipSpecs.part_kinds():
+		kinds[kind["id"]] = true
+	var cut: Array[StringName] = [&"rocket", &"needle", &"heavy"]
+	eq(ShipSpecs.ship_pieces().size(), 12, "three ships in four pieces each")
+	for ship in cut:
+		var pieces := ShipSpecs.pieces_of(ship)
+		eq(pieces.size(), 4, "%s is in four pieces" % ship)
+		var whole: Dictionary = lib[ship]
+		var have: Array[StringName] = []
+		for i in pieces.size():
+			var spec := pieces[i]
+			var id := String(spec["id"])
+			have.append(spec["id"])
+			check(lib.has(spec["id"]) and not kinds.has(spec["id"]), "%s is in the library and is not a kind the sites are dealt from" % id)
+			check(ShipSpecs.is_part_kind(spec["id"]) and not bool(spec.get("whole", false)), "%s can lie in a site of its own, as a part" % id)
+			eq(bool(spec.get("cabin", false)), i == 0, "%s: the top piece is the one to fly from" % id)
+			var rows := PackedStringArray(spec["rows"])
+			var tiles := PackedStringArray(spec["tiles"])
+			var cells := Vector2i(rows[0].length(), rows.size())
+			var widest := 0
+			for r in cells.y:
+				eq(rows[r].length(), cells.x, "%s: every row is as wide as the first" % id)
+				for c in cells.x:
+					var any := false
+					for t in 4:
+						any = any or tiles[r * 2 + t / 2][c * 2 + t % 2] == "#"
+					eq(rows[r][c] != ".", any, "%s: cell %d,%d is hull where a tile of it is solid" % [id, c, r])
+				var line := rows[r].replace("B", "#")
+				if line.contains("#"):
+					widest = maxi(widest, line.rfind("#") - line.find("#") + 1)
+			eq(ShipSpecs.crated(spec), widest > 3, "%s: crated where it lies if its hull is wider than three cells (%d)" % [id, widest])
+			var last := i == pieces.size() - 1
+			var picture := ShipSpecs.picture(spec, Color.WHITE, Color.GRAY, Color.BLACK, Color.YELLOW, 1)
+			eq(picture.get_size(), cells * HullBuilder.CELL + Vector2i(0, 24 if last else 0), "%s: its picture is its cells%s" % [id, ", and 24 px of engines under the last" if last else ""])
+			eq(ShipPlan.nozzles(spec).size(), int(whole["stats"]["engine_slots"]) if last else 0, "%s: the bells are all on the last piece" % id)
+			eq(ShipPlan.can_upend(spec), not last, "%s: only a piece with bells cannot be turned top for bottom" % id)
+		# one piece is not a ship; the four laid out as the catalogue has them are the ship that was flown whole
+		var alone := ShipPlan.new()
+		alone.add(pieces[0], Vector2i(4, 2))
+		check(not alone.ok(), "%s: its nose alone is not a ship" % ship)
+		var e := ShipCatalogue.entry(ship)
+		eq((e["parts"] as Array).size(), 4, "%s: the catalogue has it as its four pieces" % ship)
+		var none: Array[StringName] = []
+		var three := have.slice(0, 3)
+		eq(ShipCatalogue.state(e, three, none, lib), ShipCatalogue.FOUND, "%s: three of four is found, not here" % ship)
+		eq(ShipCatalogue.state(e, none, [have[2]] as Array[StringName], lib), ShipCatalogue.FOUND, "%s: a piece seen in the ground is the ship found" % ship)
+		var plan := ShipCatalogue.plan(e, have, lib)
+		check(plan != null and plan.parts.size() == 4, "%s: all four here, it is laid out" % ship)
+		eq(plan.problems(), PackedStringArray(), "%s: and may be built" % ship)
+		var own := ShipPlan.new()
+		own.add(whole, Vector2i(4, 2))
+		eq(plan.bounds().size, own.bounds().size, "%s: the pieces fill the cells the whole ship did" % ship)
+		var hull := plan.hull_def()
+		var was := own.hull_def()
+		check(is_equal_approx(hull.thrust, was.thrust) and hull.engine_slots == was.engine_slots and hull.open_slots == was.open_slots, "%s: its thrust and slots are the whole ship's (%.0f, %d + %d)" % [ship, hull.thrust, hull.engine_slots, hull.open_slots])
+		check(absf(hull.mass - was.mass) < 0.01 and absf(hull.fuel - was.fuel) < 0.01, "%s: and its mass and fuel (%.3f and %.3f, %.3f and %.3f)" % [ship, hull.mass, was.mass, hull.fuel, was.fuel])
+		var flames := ShipPlan.nozzles(plan.spec())
+		var were := ShipPlan.nozzles(own.spec())
+		eq(flames.size(), were.size(), "%s: a flame for each of the whole ship's" % ship)
+		for at in were:
+			var near := false
+			for got in flames:
+				near = near or (got - at).length() < 0.05
+			check(near, "%s: a flame where the whole ship has one (%s)" % [ship, at])
+	# Give parts hands out the pieces, and not those three whole
+	var given := {}
+	for spec in ShipSpecs.given_parts():
+		given[spec["id"]] = true
+	for ship in cut:
+		check(not given.has(ship), "%s is not handed out whole" % ship)
+	check(given.has(&"interceptor") and given.has(&"heavy_engines") and given.has(&"rocket_nose"), "the whole ships and the pieces are")
+	# a piece is a kit part: the Rocket's nose cone on a three-wide hull and an engine block is a ship
+	var mixed := ShipPlan.new()
+	mixed.add(lib[&"rocket_nose"], Vector2i(4, 2))
+	for spec in ShipSpecs.test_parts():
+		if spec["id"] == &"hull3":
+			mixed.add(spec, Vector2i(4, 5))
+		if spec["id"] == &"engine3":
+			mixed.add(spec, Vector2i(4, 5 + PackedStringArray(lib[&"hull3"]["rows"]).size()))
+	eq(mixed.parts.size(), 3, "a hull and an engine block from the kit")
+	eq(mixed.problems(), PackedStringArray(), "the Rocket's nose cone on a ship of kit parts may be built")
 
 
 func test_the_test_parts() -> void:

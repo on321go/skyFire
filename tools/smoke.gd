@@ -370,7 +370,7 @@ func _physics_process(_delta: float) -> bool:
 				var left := fab.ids()
 				var sections_now := _game.get("sections") as SectionState
 				print("smoke: a ship of test parts alone, placed by taps, stands: %d engine slots, %.0f thrust; %d parts still in the fabricator" % [hull.engine_slots, hull.thrust, left.size()])
-				if hull.id != &"custom" or hull.engine_slots != 5 or not is_equal_approx(hull.thrust, 2500.0) or left.size() != 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() - 8 or not left.has(&"nose") or not left.has(&"hull2") \
+				if hull.id != &"custom" or hull.engine_slots != 5 or not is_equal_approx(hull.thrust, 2500.0) or left.size() != 4 + ShipSpecs.given_parts().size() - 8 or not left.has(&"nose") or not left.has(&"hull2") \
 						or sections_now.stage(&"nose") != SectionState.REPAIRED or left.has(&"capsule3"):
 					printerr("smoke: the tester's own ship is not as it was placed")
 					_bad += 1

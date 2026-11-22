@@ -229,7 +229,7 @@ func debug_give_parts() -> int:
 		Events.section_lifted.emit(i)
 		Events.section_moved.emit(p.id)
 		moved += 1
-	for spec in ShipSpecs.test_parts() + ShipSpecs.whole_ships():     # the test set and Joey's whole ships, unless in the list or in the standing ship already
+	for spec in ShipSpecs.given_parts():             # the test set, Joey's whole ships and the pieces of those that are cut, unless in the list or in the standing ship already
 		if not (Game.ship_assembled() and Game.plan.find(spec["id"]) != null) and Game.fabricator.hold(spec["id"]):
 			moved += 1
 	for kind in Pack.RESOURCES:
@@ -728,7 +728,7 @@ func liftable(index: int) -> bool:
 ## saves, and its shaft is only 4 wide.
 func crated_where_it_lies(index: int) -> bool:
 	var p := Game.edits.sampler.structures.placements[index]
-	return p.id == crate_test_id or bool(ShipSpecs.site_spec(p.part).get("whole", false))
+	return p.id == crate_test_id or ShipSpecs.crated(ShipSpecs.site_spec(p.part))
 
 
 ## A part's name in the player's words: a section's or a site's title, or its id.

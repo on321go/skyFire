@@ -9,7 +9,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
-const SHIPS: Array[StringName] = [&"interceptor", &"heavy"]
+const SHIPS: Array[StringName] = [&"interceptor", &"hauler", &"heavy"]      # the Heavy is found in four pieces (docs/tech-spec-m5.md step 3)
 const START := 90
 const MOST_TICKS := 1500
 
@@ -158,13 +158,14 @@ func _begin(i: int) -> void:
 		on.append(p.id)
 	for id in on:
 		screen.call("lift", id)
-	if i == 0:                                       # the first by the catalogue's LAY OUT, the next by taps
+	var pieces := ShipSpecs.pieces_of(SHIPS[i]).size()
+	if i == 0 or pieces > 0:                         # the first by the catalogue's LAY OUT, as is a ship in pieces; a whole one after that by taps
 		screen.call("lay_out", SHIPS[i])
 	else:
 		screen.call("tap", SHIPS[i])
 		screen.call("tap_cell", Vector2i(7, 8))
 	plan = _game.get("plan")
-	if plan.parts.size() != 1 or plan.find(SHIPS[i]) == null or not plan.ok() or not bool(screen.call("build")):
+	if plan.parts.size() != maxi(pieces, 1) or (pieces == 0 and plan.find(SHIPS[i]) == null) or not plan.ok() or not bool(screen.call("build")):
 		printerr("smoke_whole: %s could not be put on the blueprint and built: %s" % [SHIPS[i], plan.problems()])
 		quit(1)
 
@@ -204,8 +205,8 @@ func _check(id: StringName) -> void:
 			if int(_game.call("tile", cell)) != WorldGen.Tile.AIR:
 				hidden += 1
 	var hull: HullDef = (_game.get("ship") as Ship).hull
-	print("smoke_whole: the %s built alone stands %d by %d tiles: %d solid, %d wrong, %d of them not drawn from its picture; its engines are drawn in %d tiles under it, %d hidden by ground; %d engine slots, %.0f thrust" % [
-			spec["name"], rect.size.x, rect.size.y, filled, wrong, undrawn, under, hidden, hull.engine_slots, hull.thrust])
+	print("smoke_whole: the %s built %s stands %d by %d tiles: %d solid, %d wrong, %d of them not drawn from its picture; its engines are drawn in %d tiles under it, %d hidden by ground; %d engine slots, %.0f thrust" % [
+			spec["name"], "alone" if plan.parts.size() == 1 else "from its %d pieces" % plan.parts.size(), rect.size.x, rect.size.y, filled, wrong, undrawn, under, hidden, hull.engine_slots, hull.thrust])
 	if rect.size != Vector2i(want["size"]) or wrong > 0 or undrawn > 0 or filled == 0 or filled == rect.size.x * rect.size.y or under == 0 or hidden > 0 \
 			or hull.engine_slots != int(spec["stats"]["engine_slots"]) or not is_equal_approx(hull.thrust, float(spec["stats"]["thrust"])):
 		printerr("smoke_whole: the %s does not stand as its picture says" % spec["name"])

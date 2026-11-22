@@ -156,8 +156,8 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 **Part A: no reset, playable on today's world**
 
 1. **Skipped for now (Joey, 12:39).** The landing assist's default, after Joey has tried the three settings in the toy's tuning panel. Check: `test_flight_model.gd` for the setting he chose.
-2. **The Rocket cut, as a still:** four pieces beside the whole ship and on the grid. Nothing in the game. Then the Needle and the Heavy, each on his word. **The Rocket's still is made (2026-11-22: `art/ship_pieces.gd`, `tools/ship_pieces.gd`, `debug_out/ship_pieces_rocket.png`); his verdict is awaited.**
-3. **The pieces in the game from Give parts:** on the blueprint, built, flown. Check: tests that the pieces add up to the ship he flew and that a wide piece is crated where it lies; `smoke_whole.gd` builds the Rocket from four; stills.
+2. **The Rocket cut, as a still:** four pieces beside the whole ship and on the grid. Nothing in the game. Then the Needle and the Heavy, each on his word. **The Rocket's still is made (2026-11-22: `art/ship_pieces.gd`, `tools/ship_pieces.gd`, `debug_out/ship_pieces_rocket.png`); all three cuts accepted by him the same day.**
+3. **The pieces in the game from Give parts:** on the blueprint, built, flown. Check: tests that the pieces add up to the ship he flew and that a wide piece is crated where it lies; `smoke_whole.gd` builds the Rocket from four; stills. **Built 2026-11-22.** As built: the pieces are generated as the whole ships are (`tools/import_ship.gd -- --pieces`, `art/ship_piece_specs.gd`); a cut is made on the cell rows of the ship as it stands in the game, which moved the Needle's cuts 5 px and the Heavy's 1 px from the stills of step 2; `smoke_whole.gd` builds the Heavy from its four and `smoke_flight.gd -- --pieces=` flies all three; the whole specs of the three stay in the library until step 13; the fabricator's list lowers its tiles past six rows (a paged list is wanted by step 13). Stills: `debug_out/m5_3_*.png`.
 4. **Fuel is kept, and FUEL with ice:** each ship's tank saved; the hose scene. Check: tests of the sums; smoke: fly, come back part empty, fuel with ice; stills of the Constructor's gauge and the hose.
 5. **Fuel clouds:** the band, the scoop, the regrowing. Check: `tests/test_fuel_clouds.gd`; `smoke_flight.gd` flies through one; a still of the band.
 6. **`Zones`, and a destination in flight:** the map with six zones, the tap, the dotted line, the dot, LANDS IN. Until step 18 a landing still returns to the home pad. Check: `tests/test_zones.gd`; smoke: a destination set, a scripted hop, LANDS IN reads right; stills.
@@ -171,7 +171,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 11. **Skylines** by look, faded at borders. Check: the seam rule's assert; stills of each from the surface.
 12. **Landforms and border ridges.** Check: tests of the five rules; stills of each look's surface and of a border.
 13. **Landing grounds:** flat, the PAD tile, pad, berths, teleport pad. Check: tests (flat, clear, one a zone); stills.
-14. **Sites by zone:** the list, his ships and pieces, the wreck. `Drones.crate_test_id` goes: the smoke test lifts the real Interceptor. Check: `test_sites.gd` rewritten for zones; `tools/sites_map.gd --planet=home5`; stills of each ship dug round.
+14. **Sites by zone:** (With it: the fabricator's parts list paged or scrolled, and the whole `rocket`, `needle` and `heavy` specs retired.) the list, his ships and pieces, the wreck. `Drones.crate_test_id` goes: the smoke test lifts the real Interceptor. Check: `test_sites.gd` rewritten for zones; `tools/sites_map.gd --planet=home5`; stills of each ship dug round.
 15. **Leans:** creatures, modules, ice. Check: `tools/loot_census.gd` by zone.
 
 **Part C: the join, on `home5` behind the debug switch**

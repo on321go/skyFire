@@ -67,6 +67,7 @@ const SHIPS: Dictionary[String, Dictionary] = {
 ## (2026-11-22: "I will definitely want to change to your version"). For these `box` is
 ## only what the stills show beside it, and `guns`, `foot` and `nozzles` are for --bare.
 const TRACED: Array[String] = ["interceptor", "hauler", "prong", "rocket", "needle", "heavy"]
+const PIECES := "res://art/ship_piece_specs.gd"   # written by this tool with --pieces: the pieces of the ships that are cut (ShipSpecs.ship_pieces)
 const DATA := "res://art/whole_ships.gd"          # written by this tool: each ship's spec (ShipSpecs.whole_ships)
 const FOOT_PX := 24                               # how far a ship's picture hangs below its cells: its engines stand where a hull's bells do (FlightShip.BELL_PX)
 const FLAME_PX := 22                              # a flame starts this far under the point its bell hangs from (FlightShip)
@@ -77,6 +78,10 @@ const ROOM := 32                                  # px of canvas added round the
 
 
 func _init() -> void:
+	if "--pieces" in OS.get_cmdline_user_args():     # only the pieces cut from the big ships (tech spec M5 step 3): art/ship_piece_specs.gd and their pictures
+		_write_pieces()
+		quit()
+		return
 	var which := "all"
 	var detail := false                              # --detail: the plain ships with their inner lines kept, to compare (files end _detail)
 	for arg in OS.get_cmdline_user_args():
@@ -187,6 +192,109 @@ static func convert_ship(crop: Image, plain: bool = false) -> Image:
 			elif not outside.get_bit(x, y):
 				out.set_pixel(x, y, DIM if dim.get_bit(x, y) else BG)
 	return out.get_region(out.get_used_rect())
+
+
+## The pieces of the ships that are cut (art/ship_pieces.gd), each as a part spec with a
+## picture of its own, as the whole ships are: `-- --pieces` writes art/ships/<piece>.png
+## and art/ship_piece_specs.gd. A piece's picture is HullBuilder's drawing of it (the same
+## seeds as tools/ship_pieces.gd's stills) on a canvas of whole cells, the ship's middle on
+## the canvas's; the last piece has the 24 px under its cells that a whole ship has, for
+## its bells. Columns of cells with nothing drawn in them are cut off both sides. Solid
+## tiles, rows and bells as a whole ship's (_spec_text). Numbers: the whole ship's own
+## (art/whole_ships.gd: what Joey flew), its mass, fuel and open slots shared out by solid
+## tiles, all its thrust and engine slots on the piece with the bells: so the pieces
+## together are that ship. "cabin": the top piece, with the windows. "crate": its hull is
+## wider than three cells, so the drones crate it where it lies (ShipSpecs.crated).
+func _write_pieces() -> void:
+	var cell := HullBuilder.CELL
+	var tile := WorldCoords.TILE_PX
+	var lines: Array[String] = []
+	for id: StringName in ShipPieces.CUTS:
+		var whole: Dictionary = {}
+		for s: Dictionary in WholeShips.DATA:
+			if s["id"] == id:
+				whole = s
+		assert(not whole.is_empty(), "%s is cut into pieces but is not a whole ship" % id)
+		var cols := String(ShipTraces.spec(id)["rows"][0]).length()
+		var seed_n := int(ShipTraces.TRACES[id]["seed"])
+		var pieces := ShipPieces.pieces(id)
+		var made: Array[Dictionary] = []
+		var total := 0
+		for i in pieces.size():
+			var p: Dictionary = pieces[i]
+			var last := i == pieces.size() - 1
+			var drawn := HullBuilder.build(p["spec"], LINE, DIM, BG, BRIGHT, seed_n + 1 + i)
+			var size := Vector2i(cols * cell, int(p["size"].y) * cell + (FOOT_PX if last else 0))
+			var at := Vector2i(int(p["cell"].x) * cell, 0) - HullBuilder.origin_px(p["spec"])
+			var used := drawn.get_used_rect()
+			# (a plate that is cut leaves one row of its edge's pixels on the cut itself, under the piece: that row is not kept)
+			assert(Rect2i(Vector2i.ZERO, size + Vector2i(0, 0 if last else 1)).encloses(Rect2i(used.position + at, used.size)), "%s is drawn outside its canvas: %s in %s" % [p["id"], Rect2i(used.position + at, used.size), size])
+			var canvas := Image.create_empty(size.x, size.y, false, Image.FORMAT_RGBA8)
+			canvas.blit_rect(drawn, Rect2i(Vector2i.ZERO, drawn.get_size()), at)
+			var lo := cols                               # the cell columns anything is drawn in
+			var hi := -1
+			for c in cols:
+				if not canvas.get_region(Rect2i(c * cell, 0, cell, size.y)).is_invisible():
+					lo = mini(lo, c)
+					hi = maxi(hi, c)
+			canvas = canvas.get_region(Rect2i(lo * cell, 0, (hi - lo + 1) * cell, size.y))
+			var cw := hi - lo + 1
+			var ch := int(p["size"].y)
+			var tiles: Array[String] = []
+			var count := 0
+			for r in ch * 2:
+				var line := ""
+				for c in cw * 2:
+					var covered := 0
+					for py in tile:
+						for px in tile:
+							if canvas.get_pixel(c * tile + px, r * tile + py).a > 0.5:
+								covered += 1
+					var solid := covered * 2 >= tile * tile
+					line += "#" if solid else "."
+					count += 1 if solid else 0
+				tiles.append(line)
+			var rows: Array[String] = []
+			var widest := 0
+			for r in ch:
+				var line := ""
+				for c in cw:
+					line += "#" if (tiles[r * 2].substr(c * 2, 2) + tiles[r * 2 + 1].substr(c * 2, 2)).contains("#") else "."
+				rows.append(line)
+				if line.contains("#"):
+					widest = maxi(widest, line.rfind("#") - line.find("#") + 1)
+			assert(count > 0, "%s has no solid tile" % p["id"])
+			var bells: Array[String] = []
+			for f: Dictionary in p["spec"]["features"]:
+				if f["type"] != "bell":
+					continue
+				var px := (Vector2(f["x"], f["y"]) * cell + Vector2((int(p["cell"].x) - lo) * cell, ShipTraces.bell_drop(float(f["s"])))).round()      # in the picture kept: the piece's cells begin at its corner
+				var col := clampi(int(px.x) / cell, 0, cw - 1)
+				var low := -1
+				for r in ch:
+					if rows[r][col] != ".":
+						low = r
+				assert(low >= 0, "%s: no hull over the nozzle at %s" % [p["id"], px])
+				rows[low] = rows[low].substr(0, col) + "B" + rows[low].substr(col + 1)
+				bells.append('{"type": "bell", "x": %.3f, "y": %.3f}' % [px.x / cell, (px.y - FLAME_PX) / cell])
+			canvas.save_png("res://art/ships/%s.png" % p["id"])
+			print("art/ships/%s.png  %s  %s  %d solid tiles, %d bells" % [p["id"], canvas.get_size(), rows, count, bells.size()])
+			total += count
+			made.append({"id": p["id"], "name": p["name"], "at": Vector2i(lo, int(p["cell"].y)), "rows": rows, "tiles": tiles, "bells": bells, "count": count, "crate": widest > 3})
+		var stats: Dictionary = whole["stats"]
+		for i in made.size():
+			var m: Dictionary = made[i]
+			var share := float(m["count"]) / total
+			var numbers := '"mass": %.4f, "fuel": %.4f, "open_slots": %.4f' % [float(stats["mass"]) * share, float(stats["fuel"]) * share, float(stats["open_slots"]) * share]
+			if not (m["bells"] as Array).is_empty():
+				numbers += ', "thrust": %.1f, "engine_slots": %d' % [float(stats["thrust"]), int(stats["engine_slots"])]
+			lines.append('\t{"id": &"%s", "name": "%s", "of": &"%s", "at": Vector2i(%d, %d),%s%s "image": "res://art/ships/%s.png",\n\t\t"rows": %s,\n\t\t"tiles": %s,\n\t\t"features": [%s],\n\t\t"stats": {%s}},\n' % [
+				m["id"], m["name"], id, m["at"].x, m["at"].y, ' "cabin": true,' if i == 0 else "", ' "crate": true,' if m["crate"] else "", m["id"],
+				JSON.stringify(m["rows"]), JSON.stringify(m["tiles"]), ", ".join(m["bells"]), numbers])
+	var f := FileAccess.open(PIECES, FileAccess.WRITE)
+	f.store_string("class_name ShipPieceSpecs\n## Written by tools/import_ship.gd -- --pieces from art/ship_pieces.gd: do not edit by hand, run the tool.\n## Each is a part spec for one piece of a ship of Joey's that is found in pieces (docs/tech-spec-m5.md section 8).\n\nconst DATA: Array[Dictionary] = [\n%s]\n" % "".join(lines))
+	f.close()
+	print("art/ship_piece_specs.gd  %d pieces" % lines.size())
 
 
 ## The converted picture with the game's own fittings in place of his: cannons for his

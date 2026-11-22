@@ -124,7 +124,7 @@ static func site_spec(kind: StringName) -> Dictionary:
 			var out := spec.duplicate()
 			out.erase("count")
 			return out
-	for spec in whole_ships():                       # one of Joey's whole ships: a site of its own, never dealt from the bag
+	for spec in whole_ships() + ship_pieces():       # one of Joey's whole ships, or a piece of one: a site of its own, never dealt from the bag
 		if spec["id"] == kind:
 			return spec
 	return {}
@@ -281,6 +281,48 @@ static func whole_ships() -> Array[Dictionary]:
 	return out
 
 
+## The pieces of Joey's ships that are found in pieces (docs/tech-spec-m5.md section 8:
+## the Rocket, the Needle, the Heavy), top to bottom, ship by ship. Each is a part with a
+## picture of its own, as a whole ship is ("image", "tiles", rows made from them), and a
+## kit part once it is in the fabricator: it may go on any ship. "of": the ship it was cut
+## from; "at": its box's place in that ship, cells; "cabin": the top piece; "crate": its
+## hull is wider than three cells (crated()). Their numbers add up to the whole ship's.
+## Written by tools/import_ship.gd -- --pieces into art/ship_piece_specs.gd. Not in
+## part_kinds(): there is one of each.
+static func ship_pieces() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for spec: Dictionary in ShipPieceSpecs.DATA:
+		out.append(spec.duplicate(true))
+	return out
+
+
+## The pieces of one ship, top to bottom; none if it is not cut.
+static func pieces_of(ship: StringName) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for spec in ship_pieces():
+		if spec["of"] == ship:
+			out.append(spec)
+	return out
+
+
+## What the tuning panel's Give parts hands out besides the Anvil's sections: the test
+## kit, Joey's ships that are whole, and the pieces of those that are cut.
+static func given_parts() -> Array[Dictionary]:
+	var out := test_parts()
+	for spec in whole_ships():
+		if pieces_of(spec["id"]).is_empty():
+			out.append(spec)
+	out.append_array(ship_pieces())
+	return out
+
+
+## True for a part the drones shrink to its crate where it lies, the crate going up a
+## narrow shaft: one of Joey's whole ships (docs/tech-spec-ships.md section 4), or a piece
+## of one whose hull is wider than three cells (docs/tech-spec-m5.md section 8).
+static func crated(spec: Dictionary) -> bool:
+	return bool(spec.get("whole", false)) or bool(spec.get("crate", false))
+
+
 ## A part's picture: HullBuilder's drawing of its spec, or, for a whole ship from Joey's
 ## art, its own image coloured from the palette.
 static func picture(spec: Dictionary, line: Color, dim: Color, bg: Color, bright: Color, rng_seed: int) -> Image:
@@ -338,7 +380,7 @@ const SITE_NUMBERS := 20
 static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
 	if _library.is_empty():
-		for spec in anvil_sections() + test_parts() + whole_ships():
+		for spec in anvil_sections() + test_parts() + whole_ships() + ship_pieces():
 			_library[spec["id"]] = spec
 		for kind in part_kinds():
 			for n in SITE_NUMBERS:

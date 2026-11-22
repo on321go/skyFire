@@ -231,12 +231,14 @@ func _physics_process(_d: float) -> bool:
 			if step[2]:
 				free_screen.call("flip")
 			free_screen.call("tap_cell", step[1])
+		if _fab == 23 or _fab == 24:                 # 23, 24: the Rocket laid out from its four pieces by the catalogue (docs/tech-spec-m5.md step 3); 24 built
+			free_screen.call("lay_out", &"rocket")
 		if _fab == 8:
 			free_screen.call("toggle")
 			free_screen.call("tap", &"deltab")
 			free_screen.call("flip")
 			free_screen.set("_hover", Vector2i(9, 10))
-		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19:
+		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24:
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)

@@ -30,6 +30,7 @@ const CUTS: Dictionary[StringName, Array] = {
 		{"id": &"heavy_engines", "name": "HEAVY ENGINES", "rows": [11, 12]},
 	],
 }
+const FOOT_PX := 24                        # a ship's picture hangs this far under its cells (tools/import_ship.gd, FlightShip.BELL_PX)
 const EDGE := 3.0 / HullBuilder.CELL      # a fitting moved off a cut keeps this far from it
 const SLIVER := 8.0 / HullBuilder.CELL    # a cut-off scrap of glass or plate thinner than this is dropped
 
@@ -41,8 +42,8 @@ static func has(id: StringName) -> bool:
 ## The pieces of ship `id`, top to bottom. Each: {"id", "name", "cell": where its box of
 ## cells is in the whole ship's cells, "size": that box in cells, "spec": for HullBuilder}.
 static func pieces(id: StringName) -> Array[Dictionary]:
-	var whole := ShipTraces.spec(id)
 	var cuts: Array = CUTS[id]
+	var whole := _stood(ShipTraces.spec(id), int(cuts[cuts.size() - 1]["rows"][1]))
 	var out: Array[Dictionary] = []
 	for i in cuts.size():
 		var cut: Dictionary = cuts[i]
@@ -92,6 +93,32 @@ static func pieces(id: StringName) -> Array[Dictionary]:
 			rows.append(".".repeat(c1 - c0))
 		out.append({"id": cut["id"], "name": cut["name"], "cell": Vector2i(c0, int(r0)), "size": Vector2i(c1 - c0, int(r1 - r0)),
 			"spec": {"name": cut["name"], "rows": rows, "seams": true, "shapes": shapes, "features": features}})
+	return out
+
+
+## The traced spec moved down so that its lowest point (the foot of its bells) is FOOT_PX
+## under its last row of cells: where the whole ship's picture has it on its canvas of
+## cells (tools/import_ship.gd's boxed()), so that the rows cut here are the rows of the
+## ship in the game, and the pieces put together stand as the whole ship stands.
+static func _stood(spec: Dictionary, rows: int) -> Dictionary:
+	var lowest := 0.0
+	for flat: Array in spec["shapes"]:
+		for i in range(1, flat.size(), 2):
+			lowest = maxf(lowest, float(flat[i]))
+	for f: Dictionary in spec["features"]:
+		if f["type"] == "bell":
+			lowest = maxf(lowest, float(f["y"]) + ShipTraces.bell_drop(float(f["s"])) / float(HullBuilder.CELL))
+	var down := rows + FOOT_PX / float(HullBuilder.CELL) - lowest
+	var out := spec.duplicate(true)
+	for flat: Array in out["shapes"]:
+		for i in range(1, flat.size(), 2):
+			flat[i] = float(flat[i]) + down
+	for f: Dictionary in out["features"]:
+		if f.has("poly"):
+			for i in range(1, (f["poly"] as Array).size(), 2):
+				f["poly"][i] = float(f["poly"][i]) + down
+		if f.has("y"):
+			f["y"] = float(f["y"]) + down
 	return out
 
 

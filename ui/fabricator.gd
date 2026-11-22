@@ -296,6 +296,8 @@ func _shape(id: StringName) -> Texture2D:
 			_shapes[id] = ImageTexture.create_from_image(img)
 		else:
 			var kind: StringName = ShipCatalogue.entry(id)["parts"][0]
+			if _library.has(id):                         # one of Joey's ships, whole or found in pieces: the whole ship's own shape
+				kind = id
 			var part := kind
 			if not _library.has(part):                   # a part from a site: any of that kind has its picture
 				for key: StringName in _library:
@@ -683,7 +685,20 @@ func _cells_rect(at: Vector2i, size: Vector2i) -> Rect2:
 ## A part's tile on the right: rows of TILES_ACROSS.
 func _row_rect(index: int) -> Rect2:
 	var from := Vector2(_grid_rect().end.x + 10.0, _top() + 30.0)
-	return Rect2(from + Vector2((index % TILES_ACROSS) * (TILE.x + TILE_GAP), floorf(index / float(TILES_ACROSS)) * (TILE.y + TILE_GAP)), TILE)
+	var tile := _tile()
+	return Rect2(from + Vector2((index % TILES_ACROSS) * (tile.x + TILE_GAP), floorf(index / float(TILES_ACROSS)) * (tile.y + TILE_GAP)), tile)
+
+
+## A part's tile: TILE, or lower when there are more parts than TILE_ROWS rows of them,
+## so that every row is still above the buttons at the foot of the screen (Give parts
+## hands out more than that since the three big ships came in pieces: M5 step 3). A list
+## that pages or scrolls is wanted before the sites bring this many in play.
+const TILE_ROWS := 6
+func _tile() -> Vector2:
+	var rows := ceili(_listed().size() / float(TILES_ACROSS))
+	if rows <= TILE_ROWS:
+		return TILE
+	return Vector2(TILE.x, floorf(TILE_ROWS * (TILE.y + TILE_GAP) / rows - TILE_GAP))
 
 
 func _layout() -> void:
@@ -849,13 +864,13 @@ func _draw_thumb(id: StringName, r: Rect2, alpha: float) -> void:
 	var t := Game.t
 	if (_library[id] as Dictionary).has("image"):    # a whole ship from Joey's art: its own shape, small (its cells would be a blob)
 		var tex := ArtProvider.section_silhouette(id)
-		var k := minf((TILE.x - 6.0) / tex.get_width(), (TILE.y - 8.0) / tex.get_height())
+		var k := minf((_tile().x - 6.0) / tex.get_width(), (_tile().y - 8.0) / tex.get_height())
 		var to := Rect2((r.get_center() - Vector2(tex.get_size()) * k * 0.5 - Vector2(0.0, 2.0)).round(), (Vector2(tex.get_size()) * k).round())
 		_panel.draw_texture_rect(tex, to, false, Color(t.color_line, alpha))
 		return
 	var rows := PackedStringArray((_library[id] as Dictionary)["rows"])
 	var size := _size(id)
-	var c := floorf(minf(THUMB_CELL, minf((TILE.x - 6.0) / size.x, (TILE.y - 10.0) / size.y)))
+	var c := floorf(minf(THUMB_CELL, minf((_tile().x - 6.0) / size.x, (_tile().y - 10.0) / size.y)))
 	var from := (r.get_center() - Vector2(size) * c * 0.5 - Vector2(0.0, 2.0)).round()
 	var body := Color(t.color_line, alpha)
 	for flat: Array in (_library[id] as Dictionary).get("shapes", []):      # its shape, if it has one
