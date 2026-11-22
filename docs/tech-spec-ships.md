@@ -15,16 +15,16 @@ Joey drew six ships of his own. HullBuilder's 32 px cells could not draw them ("
 
 His guns are replaced with the game's cannon at one size, and the Heavy's engines with three of the game's bells (his ask; done in the tool).
 
-| Ship | Id | Picture, px | Grid cells | Solid tiles | Nozzles |
+| Ship | Id | Picture, px | Grid cells | Solid tiles | Engines |
 | --- | --- | --- | --- | --- | --- |
-| DELTA INTERCEPTOR | `interceptor` | 192 x 88 | 6 x 2 | 15 of 48 | 2 |
-| HAULER | `hauler` | 192 x 248 | 6 x 7 | 66 of 168 | 2 (one under each pod) |
-| PRONG | `prong` | 160 x 248 | 5 x 7 | 75 of 140 | 2 (one under each pod) |
-| HEAVY | `heavy` | 224 x 408 | 7 x 12 | 175 of 336 | 3 |
-| ROCKET | `rocket` | 160 x 344 | 5 x 10 | 103 of 200 | 3 |
-| NEEDLE | `needle` | 192 x 408 | 6 x 12 | 128 of 288 | 2 |
+| DELTA INTERCEPTOR | `interceptor` | 192 x 88 | 6 x 2 | 16 of 48 | 2 small bells |
+| HAULER | `hauler` | 160 x 248 | 5 x 7 | 70 of 140 | a bell under each pod |
+| PRONG | `prong` | 160 x 248 | 5 x 7 | 74 of 140 | a bell under each pod |
+| HEAVY | `heavy` | 224 x 408 | 7 x 12 | 168 of 336 | 3 bells |
+| ROCKET | `rocket` | 160 x 312 | 5 x 9 | 104 of 180 | 3 bells |
+| NEEDLE | `needle` | 192 x 376 | 6 x 11 | 125 of 264 | 2 bells |
 
-(As built at step 1. **A ship's cells stop 24 px above the foot of its picture:** its lowest 24 px hang below its cells, as a hull's bells do, so that it stands on its engines on the pad and in flight exactly as the Anvil stands on its bells. That is why the Interceptor is two cells tall, not three, and why these counts are lower than the first stills'.)
+(As the game has them since 2026-11-22: **each is HullBuilder's drawing of an outline traced off his drawing (`art/ship_traces.gd`), not his picture brought in**: section 9. A ship's cells stop 24 px above the foot of its picture: its lowest 24 px hang below its cells, as a hull's bells do, so that it stands on its engines on the pad and in flight exactly as the Anvil stands on its bells.)
 
 **The Delta's id becomes `interceptor`** (the tool's `delta` today): `delta` is already the kit's DELTA FIN, in the ground and in saves.
 
@@ -120,3 +120,13 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 4. The costs of section 4, and the pod's lift left as it is.
 5. The Interceptor as a ninth site in reach at about 85 down; the far places of section 6.
 6. The order of section 7: everything playable from Give parts first, the reset last.
+
+## 9. Redrawn by HullBuilder from traced outlines (2026-11-22)
+
+With the six in the game as imported pictures, Joey asked to try the option he had passed over: "I think this is a good place to try option 1 Finer HullBuilder, traced by hand. TO see if it will work and look more like the other ships and modules." On the Delta: "This came out great! I think we should do the rest, but one at a time ... I will definitely want to change to your version, and potentially make parts if the rest go this well." Each of the other five was shown as a still beside his drawing and taken into the game on his word.
+
+- **`art/ship_traces.gd`** holds each trace: the outline of his hull with his guns off (`tools/import_ship.gd -- --bare`), followed by hand in that picture's pixels and made the same on both sides; sections that join (a nose, a waist, a body, pods), his windows, hatches as ports, panels as plates, vents as grilles, his guns as the game's cannons where he put them, his engines as the game's bells.
+- **HullBuilder draws them**, with four things it does only where a spec asks, so that every hull there was is drawn exactly as before (the concept sheets are the same files byte for byte): `"seams"` (each section's own edge inside the hull), a bell's size `"s"`, a `"grille"`, a `"plate"`.
+- **Nothing else changed:** `tools/import_ship.gd` (`TRACED`) writes HullBuilder's drawing where it wrote his picture, and the canvas of cells, solid tiles, rows, nozzles and numbers follow as before. Sizes moved a little (the table in section 1); slots, tanks and thrust did not.
+- `tools/ship_traced.gd -- --ship=<id>` writes the comparison still; `debug_out/ship_import_fleet.png` the six as the game has them.
+- **Parts cut from them are put off to milestone 5**, with the burying.
