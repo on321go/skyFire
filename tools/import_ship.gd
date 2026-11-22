@@ -3,14 +3,15 @@ extends SceneTree
 ## 2026-11-21: option 2, whole hulls from his art; HullBuilder's cells made ships "not even
 ## kinda close" to his). Cuts one ship out of his sheet, brings it down to the game's pixel
 ## size and snaps it to the game's tones. Nothing in the game uses the result yet.
-##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=delta]
+##   godot --headless --path . -s res://tools/import_ship.gd [-- --ship=delta] [--detail]
 ## Reads  docs/reference/joey-ships-2026-11-21.png (his sheet, a screenshot from his iPad's
 ##        drawing app, drawn over one of the game's 2x concept sheets).
 ## Writes art/ships/<id>.png: the ship at game size in three marker tones, coloured from the
 ##        palette when it is loaded (BG black: inside the hull; DIM grey: his fainter inner
 ##        lines; LINE white: his outlines; clear: outside the ship);
 ##        debug_out/ship_import_<id>.png: his drawing beside the game's version, the ship
-##        with the astronaut and the Anvil for scale, and the cells and solid tiles it would take.
+##        with the astronaut and the Anvil for scale, and the cells and solid tiles it would take;
+##        debug_out/ship_import_fleet.png: all of them on one ground line with the Anvil.
 
 const SHEET := "res://docs/reference/joey-ships-2026-11-21.png"
 ## His sheet's pixels to one game pixel: the label under the Delta is 67 game px long in the
@@ -25,30 +26,52 @@ const DIM := Color(0.5, 0.5, 0.5, 1)
 const LINE := Color(1, 1, 1, 1)
 const FONT: Dictionary = preload("res://tools/ship_concepts.gd").FONT
 
-## id -> the box round the ship on his sheet, px (clear of his handwriting and the label).
-const SHIPS: Dictionary[String, Rect2i] = {
-	"delta": Rect2i(56, 26, 324, 160),
+## id -> [the box round the ship on his sheet, px (clear of his handwriting and the labels),
+## plain]. Plain: only his outlines are kept, none of his fainter inner lines (the three big
+## rockets: "we can simplify the interior markings as they are a little complicated").
+## The ids are working names until Joey names them; only the Delta has a name on his sheet.
+const SHIPS: Dictionary[String, Array] = {
+	"delta": [Rect2i(56, 26, 324, 160), false],
+	"hauler": [Rect2i(209, 462, 289, 391), false],
+	"prong": [Rect2i(787, 420, 237, 432), false],
+	"heavy": [Rect2i(115, 937, 350, 697), true],
+	"rocket": [Rect2i(518, 1079, 278, 555), true],
+	"needle": [Rect2i(869, 980, 313, 656), true],
 }
 
 
 func _init() -> void:
-	var which := "delta"
+	var which := "all"
+	var detail := false                              # --detail: the plain ships with their inner lines kept, to compare (files end _detail)
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--ship="):
 			which = arg.trim_prefix("--ship=")
+		if arg == "--detail":
+			detail = true
 	var sheet := Image.load_from_file(ProjectSettings.globalize_path(SHEET))
 	sheet.convert(Image.FORMAT_RGBA8)
-	var crop := sheet.get_region(SHIPS[which])
-	var marked := convert_ship(crop)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://art/ships"))
-	marked.save_png("res://art/ships/%s.png" % which)
-	print("art/ships/%s.png  %s" % [which, marked.get_size()])
-	_still(which, crop, marked)
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
+	var fleet: Array[Image] = []
+	var names: Array[String] = []
+	for id: String in SHIPS:
+		if which != "all" and which != id:
+			continue
+		var crop := sheet.get_region(SHIPS[id][0])
+		var marked := convert_ship(crop, SHIPS[id][1] and not detail)
+		if not detail:
+			marked.save_png("res://art/ships/%s.png" % id)
+			print("art/ships/%s.png  %s" % [id, marked.get_size()])
+			_still(id, crop, marked)
+		fleet.append(marked)
+		names.append(id)
+	if fleet.size() > 1:
+		_fleet(fleet, names, "ship_import_fleet_detail" if detail else "ship_import_fleet")
 	quit()
 
 
 ## His drawing of one ship (a crop of the sheet) as the game's picture of it, in marker tones.
-static func convert_ship(crop: Image) -> Image:
+static func convert_ship(crop: Image, plain: bool = false) -> Image:
 	# 1. how bright each pixel is over the sheet's background, 0 to 1
 	var w := crop.get_width()
 	var h := crop.get_height()
@@ -76,7 +99,7 @@ static func convert_ship(crop: Image) -> Image:
 			var v := glow.get_pixel(x, y).r / top
 			if v >= LINE_AT:
 				line.set_bit(x + MARGIN, y + MARGIN, true)
-			elif v >= DIM_AT:
+			elif v >= DIM_AT and not plain:
 				dim.set_bit(x + MARGIN, y + MARGIN, true)
 	# 4. inside the hull: whatever cannot be reached from the border without crossing an
 	#    outline (the outline closed by one pixel first, so a one-pixel gap does not leak)
@@ -151,7 +174,7 @@ static func tiles(marked: Image) -> Array:
 func _still(id: String, crop: Image, marked: Image) -> void:
 	var t := load("res://data/tunables.tres") as Tunables
 	var ship := coloured(marked, t.color_line, t.color_dim, t.color_bg)
-	var big := 4
+	var big := 4 if marked.get_height() < 120 else 2
 	var gap := 24
 	var w := ship.get_width()
 	var h := ship.get_height()
@@ -208,9 +231,45 @@ func _still(id: String, crop: Image, marked: Image) -> void:
 	var x3 := gap * 2 + scene.get_width()
 	_text(sheet, Vector2i(x3, y2 + 6), "ON THE GRID   %s CELLS BY %s   SOLID TILES SHADED" % [_word(cw), _word(ch)], t.color_line)
 	sheet.blend_rect(boxes, Rect2i(Vector2i.ZERO, boxes.get_size()), Vector2i(x3, y2 + label))
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
 	sheet.save_png("res://debug_out/ship_import_%s.png" % id)
 	print("debug_out/ship_import_%s.png  %s  (%d by %d cells, %d of %d tiles solid)" % [id, sheet.get_size(), cw, ch, count, solid.size()])
+
+
+## Every imported ship on one ground line at twice the game's size, with the astronaut and
+## the Anvil, each over its working name and its size in cells.
+func _fleet(ships: Array[Image], names: Array[String], file: String) -> void:
+	var t := load("res://data/tunables.tres") as Tunables
+	var gap := 14
+	var anvil := HullBuilder.build(ShipSpecs.anvil(), t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400)
+	var man := AstronautSpriteBuilder.build_image(t.astronaut_look, t.color_astronaut, t.color_line, t.color_bg).get_region(Rect2i(Vector2i.ZERO, AstronautSpriteBuilder.FRAME))
+	var w := gap + man.get_width() + gap + anvil.get_width() + gap
+	var h := anvil.get_height()
+	for img in ships:
+		w += img.get_width() + gap
+		h = maxi(h, img.get_height())
+	var ground := gap + h
+	var sheet := Image.create_empty(w, ground + 22, false, Image.FORMAT_RGBA8)
+	sheet.fill(t.color_bg)
+	for gx in range(0, w, 2):
+		sheet.set_pixel(gx, ground, t.color_dim)
+	var x := gap
+	sheet.blend_rect(man, Rect2i(Vector2i.ZERO, man.get_size()), Vector2i(x, ground - man.get_height()))
+	x += man.get_width() + gap
+	var labels: Array = []                           # [x, text]: drawn after the sheet is doubled
+	for i in ships.size():
+		var img := coloured(ships[i], t.color_line, t.color_dim, t.color_bg)
+		sheet.blend_rect(img, Rect2i(Vector2i.ZERO, img.get_size()), Vector2i(x, ground - img.get_height()))
+		var grid: Array = tiles(ships[i])
+		labels.append([x, names[i].to_upper(), "%s BY %s" % [_word(grid[0]), _word(grid[1])]])
+		x += img.get_width() + gap
+	sheet.blend_rect(anvil, Rect2i(Vector2i.ZERO, anvil.get_size()), Vector2i(x, ground - anvil.get_height() + HullBuilder.PAD))
+	labels.append([x, "THE ANVIL", "SIX BY FIVE"])
+	sheet.resize(sheet.get_width() * 2, sheet.get_height() * 2, Image.INTERPOLATE_NEAREST)
+	for l: Array in labels:
+		_text(sheet, Vector2i(int(l[0]) * 2, ground * 2 + 8), l[1], t.color_line)
+		_text(sheet, Vector2i(int(l[0]) * 2, ground * 2 + 24), l[2], t.color_dim.lightened(0.3))
+	sheet.save_png("res://debug_out/%s.png" % file)
+	print("debug_out/%s.png  %s" % [file, sheet.get_size()])
 
 
 ## A small number in words: the labels' font has no digits.
