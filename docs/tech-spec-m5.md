@@ -185,6 +185,8 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 21. **The map when digging:** zones, ships, pads; the zone's arc and the whole ring; the banner on crossing. Check: stills.
 22. **The hop tutorial.** Check: smoke sees each prompt once; stills.
 
+**Asked for on 2026-11-23, not yet scheduled (Joey: "landing anywhere should be something that can be done. Even if its not on a flat surface"; out of scope in section 1 as agreed on the 22nd):** a ship may come down anywhere in a zone and stand there; the fabricator and the rest stay at the landing grounds; a RECALL button at the berths brings a ship back. About one step; no reset. HANDOFF has his words and the estimate. He offered to put it after milestone 6 if it were a lot of work; the assistant recommended a step here, before 23.
+
 **The reset**
 
 23. **The switch.** Told to Joey first. Check: `tools/check.sh` on the Linux build and on the Mac; the fingerprint on the iPhone against the Mac's.
