@@ -229,6 +229,13 @@ everything to go ok. I think we need to go over parts and ship construction a li
   - **Checks:** `tools/check.sh` OK (34 test files, 85,033 checks; `tests/test_looks.gd` new).
   - **Seen as stills** (`tools/dump_view.gd -- --planet=home5`, tiles only, no sprites or sky): `look_mesas`, `look_ice`, `look_mushroom` near the surface, `look_border` (mountains to mesas at column 320) and `look_deep_border` (mesas to ice spires in hard rock at 928,135). **Not seen:** `look_mountains` was made but not looked at (it is today's ground); any of it in play; the surface line of each zone from above ground (the ice spires step up to 3.9 tiles a column, steeper than anything today: not walked); zones 4 and 5.
   - First-cut dials: his to judge; step 24 tunes them.
+- **Step 10 accepted (Joey, 2026-11-22 17:50):** "Ok this looks great, whats next".
+- **Step 11 built 2026-11-22: skylines by look.** Waiting for his review.
+  - `LookDef.skyline`; `BackgroundBuilder.Shape` and `skyline()` (mesas: flat tops, sides stepped in twice, strata; spires: thin needles in ones to threes; caps: a stem and a dome); `ArtProvider.skyline(shape, near)`, lazy; `surface/background.gd` rewritten round `_add_layer` with a far and near layer a shape; `PlanetDef.skyline_shares(x, fade)` says how much of each shows. `home` has only the peaks: `ridge()` and its seeds are untouched and no per-frame work runs.
+  - Fade: 64 tiles either side of a border; one skyline is always whole (tested for every column of the ring; no share steps more than 2% a column).
+  - **Checks:** `tools/check.sh` OK (34 files, 88,701 checks).
+  - **Seen as stills** (`shot_surface.gd -- --planet=home5 --stand=X`): MESAS at 624, ICE SPIRES at 1232, MUSHROOM FOREST at 1840, and the fade at 290 (mesas ghosting in over the peaks). Made but not looked at: 100 (the mountains) and 350. **Not seen:** the fade moving, in play; the far layer on its own (the near one and the debug text cover much of it in the stills); the look of any of it on a phone.
+  - Not asked of him yet, his to judge: the spires are very thin at this size and read as lines; the shapes' sizes and how many there are.
 - **Still his to report:** `tools/check.sh` on the Mac; which landing-assist setting he prefers.
 
 **The ship design conversation has begun (2026-11-21, 21:50): how Joey's drawings get in is settled; all six of his ships are converted as stills (the Delta accepted: "perfect") and the batch is agreed, all six points. Since 22:40 they are parts in the game (Give parts): see the end of this note.**

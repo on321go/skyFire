@@ -134,3 +134,51 @@ func test_a_border_is_neither_wall_nor_void() -> void:
 		print("      (border %d, rows 40 to 300: %.0f%% open west of it, %.0f%% in the blend, %.0f%% east)" % [z, shares[0], shares[1], shares[2]])
 		check(shares[1] < maxf(shares[0], shares[2]) + 15.0, "the blend at border %d is not a void" % z)
 		check(shares[1] > 5.0, "nor solid")
+
+
+## The skylines (step 11): a shape a look, which shows by where the camera is, and the
+## rule that keeps a layer from jumping at the ring's seam.
+func test_the_skylines() -> void:
+	var seen := {}
+	for z in _p.zone_count:
+		var shape: int = _p.look_of(z).skyline
+		seen[shape] = true
+		eq(_p.skyline_shares(_p.zone_middle(z)), {shape: 1.0}, "over the middle of zone %d only its own skyline shows" % z)
+	eq(seen.size(), 4, "four shapes on the planet")
+	var worst := 0.0
+	var last: Dictionary = _p.skyline_shares(-1)
+	for x in _p.ring_tiles():
+		var now: Dictionary = _p.skyline_shares(x)
+		var whole := false
+		for shape: int in now:
+			whole = whole or is_equal_approx(now[shape], 1.0)
+			worst = maxf(worst, absf(float(now[shape]) - float(last.get(shape, 0.0))))
+		for shape: int in last:
+			worst = maxf(worst, absf(float(last[shape]) - float(now.get(shape, 0.0))))
+		check(whole, "over column %d one skyline is whole" % x)
+		last = now
+	check(worst < 0.02, "no skyline's share steps by more than 2%% a column (%.3f)" % worst)
+	var edge := _p.zone_first() + _p.zone_tiles()           # the border of zones 0 and 1
+	var before: Dictionary = _p.skyline_shares(edge - 40)
+	check(is_equal_approx(before[0], 1.0) and before[1] > 0.1 and before[1] < 0.5, "40 tiles before a border the next skyline is coming in over the whole one")
+	var after: Dictionary = _p.skyline_shares(edge + 40)
+	check(is_equal_approx(after[1], 1.0) and after[0] > 0.1 and after[0] < 0.5, "40 after, the last is going out under it")
+	for scale: float in [0.125, 0.25, 0.5]:
+		check(is_zero_approx(fmod(_p.ring_px() * scale, 1216.0)), "a 1,216 px layer at scale %.3f does not jump at the bigger ring's seam" % scale)
+	# each shape is its own picture, joins at its ends, and is opaque at the bottom
+	var pics := {}
+	for shape: int in [BackgroundBuilder.Shape.MESAS, BackgroundBuilder.Shape.SPIRES, BackgroundBuilder.Shape.CAPS]:
+		var img := BackgroundBuilder.skyline(shape, 1216, 128, 30 + shape, 62, 122, 26, Color.WHITE, Color.GRAY, Color.BLACK)
+		pics[img.get_data().hex_encode().md5_text()] = true
+		var tops := []
+		for x: int in [0, 1215]:
+			var y := 0
+			while img.get_pixel(x, y).a == 0.0:
+				y += 1
+			tops.append(y)
+		check(absi(tops[0] - tops[1]) <= 2, "shape %d joins at its ends (%d and %d)" % [shape, tops[0], tops[1]])
+		var solid := true
+		for x in 1216:
+			solid = solid and img.get_pixel(x, 127).a == 1.0
+		check(solid, "and has no hole along its foot")
+	eq(pics.size(), 3, "three pictures")

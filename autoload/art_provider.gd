@@ -422,6 +422,20 @@ func tileset() -> TileSet:
 	return _tileset
 
 
+## A look's skyline (BackgroundBuilder.Shape), far or near: today's two ridges for PEAKS;
+## the others drawn the first time they are asked for.
+func skyline(shape: int, near: bool) -> Texture2D:
+	if shape == BackgroundBuilder.Shape.PEAKS:
+		return _textures[BG_NEAR if near else BG_FAR]
+	var id := StringName("bg_%s_%d" % ["near" if near else "far", shape])
+	if not _textures.has(id):
+		var t := Game.t
+		_textures[id] = ImageTexture.create_from_image(
+			BackgroundBuilder.skyline(shape, BG_WIDTH, 80, 40 + shape, 30, 72, 12, t.color_line.darkened(0.25), t.color_dim, t.color_bg) if near
+			else BackgroundBuilder.skyline(shape, BG_WIDTH, 128, 30 + shape, 62, 122, 26, t.color_dim.lerp(t.color_line, 0.35), t.color_dim.darkened(0.35), t.color_bg))
+	return _textures[id]
+
+
 func texture(id: StringName) -> Texture2D:
 	assert(_textures.has(id), "ArtProvider: unknown texture id %s" % id)
 	return _textures[id]

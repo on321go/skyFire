@@ -135,6 +135,33 @@ func pattern_at(x: int) -> int:
 	return look_of(zone_of(x)).pattern
 
 
+## How much of each skyline shows with the camera over column `x` (surface/background.gd):
+## BackgroundBuilder.Shape -> 0..1; `fade` tiles either side of a border. Inside
+## a zone, its own. Across a border the next fades in over the first half of the way and
+## the last fades out over the second, so one of them is always whole.
+func skyline_shares(x: int, fade: int = 64) -> Dictionary:
+	var zone := zone_of(x)
+	var own := look_of(zone).skyline
+	var wide := zone_tiles()
+	var into := posmod(x - zone_first(), ring_tiles()) % wide
+	var out := {own: 1.0}
+	var t := -1.0                                    # how far across the border's fade, west to east
+	var other := zone
+	if into < fade:
+		t = 0.5 + (into + 0.5) / (fade * 2.0)
+		other = zone - 1
+	elif into >= wide - fade:
+		t = 0.5 - (wide - into - 0.5) / (fade * 2.0)
+		other = zone + 1
+	if t >= 0.0:
+		var theirs := look_of(other).skyline
+		var mine := minf(1.0, 2.0 * t) if other < zone else minf(1.0, 2.0 * (1.0 - t))
+		var their := minf(1.0, 2.0 * (1.0 - t)) if other < zone else minf(1.0, 2.0 * t)
+		out[own] = mine
+		out[theirs] = maxf(out.get(theirs, 0.0), their)
+	return out
+
+
 ## The most the ground can rise above row 0, in tiles: the tallest look's.
 func highest_ground() -> int:
 	var amp := surface_amp
