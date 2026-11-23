@@ -2,8 +2,8 @@ extends SceneTree
 ## Headless smoke test of the join (docs/tech-spec-m5.md step 18), run by tools/check.sh on
 ## the planet of zones, saves on, in a folder of its own:
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5
-## The Hauler is built at home and LAUNCH pressed: it lifts off in the digging world and the
-## flight opens over home's ground. The autopilot hops it to the next zone; the soft landing
+## The Hauler is built at home and LAUNCH pressed: the flight opens at once with it standing
+## on home's ground. The autopilot hops it to the next zone; the soft landing
 ## ends the flight and the digging world opens there: the ship comes down onto a berth with
 ## the fuel it landed with, the astronaut beside it, and the base follows. Then from there:
 ## a zone whose berths are taken cannot be chosen, and landing in it tows the ship back
@@ -126,7 +126,7 @@ func _physics_process(_delta: float) -> bool:
 				for x in rect.size.x:
 					if int(_game.call("tile", rect.position + Vector2i(x, y))) == WorldGen.Tile.WRECK:
 						left += 1
-			_check(left == 0 and bool(drones.call("moving")) and _flight().get("from") == 0 and _flight().get("place") == &"build" and not bool(_game.call("flight_arriving")), "its tiles are gone and it is rising; the flight is from home's build pad (%s)" % _flight())
+			_check(left == 0 and not bool(drones.call("moving")) and _flight().get("from") == 0 and _flight().get("place") == &"build" and not bool(_game.call("flight_arriving")), "its tiles are gone, with nothing shown of a lift-off here; the flight is from home's build pad (%s)" % _flight())
 			_check(bool(_game.call("ship_assembled")), "it is still the pad's ship (a game closed now comes back with it standing there)")
 			_next()
 		2:      # the flight opens over home's ground; the autopilot hops to the next zone
@@ -140,7 +140,7 @@ func _physics_process(_delta: float) -> bool:
 			_check(is_equal_approx((ship.get("state") as FlightState).fuel, (_game.call("ship_now") as Ship).fuel), "with what is in its tank")
 			toy.call("set_destination", 1)
 			_check(bool(toy.call("start_autopilot")), "the autopilot takes it to the next zone")
-			print("smoke_join: lift-off from home's pad; the flight opened over zone %d after %d ticks; AUTOPILOT TO %s" % [toy.call("zone_now"), _since, Zones.title(1)])
+			print("smoke_join: LAUNCH at home's pad; the flight opened over zone %d after %d ticks; AUTOPILOT TO %s" % [toy.call("zone_now"), _since, Zones.title(1)])
 			_next()
 		3:      # the soft landing ends the flight
 			if bool(_game.call("flight_arriving")) and _fuel_landed < 0.0:

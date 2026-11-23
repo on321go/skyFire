@@ -2,8 +2,7 @@ extends SceneTree
 ## Debug: pictures of the join (docs/tech-spec-m5.md step 18), as tools/shot_surface.gd
 ## makes them (a GL context: xvfb-run ... --rendering-driver opengl3 --resolution 1920x1080):
 ##   ... --fixed-fps 60 -s res://tools/shot_join.gd -- --planet=home5
-## The Hauler is built at home and launched; debug_out/join_1_liftoff.png as it rises,
-## join_2_flight.png in the flight scene on home's ground; the flight is ended in zone 1
+## The Hauler is built at home and launched; join_2_flight.png in the flight scene on home's ground; the flight is ended in zone 1
 ## (not flown: a hop takes minutes to draw here); join_3_landing.png as it comes down,
 ## join_4_base.png as the base arrives, join_5_there.png when all is still.
 
@@ -54,8 +53,6 @@ func _physics_process(_delta: float) -> bool:
 			_step = 2
 			_since = 0
 		2:
-			if _since == 55:
-				_shot("1_liftoff")
 			if toy != null:
 				_step = 3
 				_since = 0

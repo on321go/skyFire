@@ -1265,10 +1265,6 @@ func _work_move(delta: float) -> void:
 	var to_pad: bool = _move["to_pad"]
 	var kind: StringName = _move.get("kind", &"carry")
 	_move = {}
-	if kind == &"rise":                              # off the top of the screen: the flight opens over the ground it left
-		Game.fly_built = true
-		get_tree().change_scene_to_file.call_deferred("res://space/launch_toy.tscn")
-		return
 	if kind == &"land":
 		_landed(s, to_pad)
 		return
@@ -1285,13 +1281,12 @@ func _work_move(delta: float) -> void:
 
 func _move_s() -> float:
 	var kind: StringName = _move.get("kind", &"carry")
-	return LIFT_OFF_S if kind == &"rise" else (LANDING_S if kind == &"land" else MOVE_S)
+	return LANDING_S if kind == &"land" else MOVE_S
 
 
-# ---- the join: lift-off and touchdown in the digging world (tech spec M5 section 5, step 18) ----
+# ---- the join: leaving for a flight, and touchdown in the digging world (tech spec M5 section 5, step 18) ----
 
-const LIFT_OFF_S := 2.0           # the ship rises off the top of the screen
-const LANDING_S := 2.4            # and comes down the last screen onto its place
+const LANDING_S := 2.4            # the ship comes down the last screen onto its place
 const SKY_TILES := 30.0           # how far up "off the screen" is
 
 
@@ -1310,9 +1305,9 @@ func launch_refusal(s: StandingShip) -> String:
 	return ""
 
 
-## LAUNCH (the Constructor), on a planet of zones: the ship in hand lifts off here. Its
-## tiles go, its engines light and it rises off the top of the screen; then the flight
-## scene opens with it on the ground of the zone it left (Game.flight). It is still the
+## LAUNCH (the Constructor), on a planet of zones: the ship in hand leaves the digging
+## world. Its tiles go and the flight scene opens at once with it standing on the ground
+## of the zone it left (Game.flight), for the player to launch. It is still the
 ## pad's ship, or still in Game.parked, all the while: a game closed in flight comes back
 ## with it standing where it was.
 func lift_off() -> bool:
@@ -1321,12 +1316,7 @@ func lift_off() -> bool:
 	if why != "":
 		Events.drone_news.emit(why)
 		return false
-	var tile := float(WorldCoords.TILE_PX)
-	var from: Vector2
-	var tex: Texture2D
 	if s != null:
-		from = Vector2(s.cell) * tile - Vector2(ArtProvider.parked_origin(s))
-		tex = ArtProvider.parked_texture(s)
 		var fp := s.footprint()
 		s.arriving = true                            # not drawn on its berth while it is away
 		for y in int(fp["size"].y):
@@ -1336,8 +1326,6 @@ func lift_off() -> bool:
 		Events.section_lifted.emit(s.art - 1)
 		Game.flight = {"ship": s, "from": s.zone, "place": s.place}
 	else:
-		from = Vector2(_ship_rect.position) * tile - Vector2(ArtProvider.ship_origin())
-		tex = ArtProvider.ship_texture()
 		ArtProvider.pad_hidden = true
 		for y in _ship_rect.size.y:
 			for x in _ship_rect.size.x:
@@ -1345,10 +1333,12 @@ func lift_off() -> bool:
 					Game.set_tile(_ship_rect.position + Vector2i(x, y), WorldGen.Tile.AIR, -1)
 		Events.section_lifted.emit(Game.edits.sampler.structures.placements.size())
 		Game.flight = {"ship": null, "from": Game.fabricator.zone, "place": StandingShip.BUILD}
-	_move = {"s": s, "to_pad": s == null, "kind": &"rise", "from": from, "to": from - Vector2(0.0, SKY_TILES * tile), "tex": tex, "t": 0.0}
+	# Straight to the flight, the ship on the ground there for the player to launch himself
+	# (Joey, 2026-11-23: a lift-off shown here first "puts the player in a launch that
+	# hasn't been done yet").
 	Events.ship_changed.emit()
-	Events.drone_news.emit("LIFT-OFF")
-	_play(0.5)
+	Game.fly_built = true
+	get_tree().change_scene_to_file.call_deferred("res://space/launch_toy.tscn")
 	return true
 
 
@@ -1431,8 +1421,6 @@ func _move_px() -> Vector2:
 	var to: Vector2 = _move["to"]
 	var kind: StringName = _move.get("kind", &"carry")
 	var share := clampf(float(_move["t"]) / _move_s(), 0.0, 1.0)
-	if kind == &"rise":                              # slowly, then away
-		return from.lerp(to, share * share)
 	if kind == &"land":                              # fast, then gently down
 		return from.lerp(to, 1.0 - (1.0 - share) * (1.0 - share))
 	var k := smoothstep(0.0, 1.0, share)
