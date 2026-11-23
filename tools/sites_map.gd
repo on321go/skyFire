@@ -37,6 +37,9 @@ func _init() -> void:
 		if arg == "--list":
 			only_list = true
 	var planet := load("res://data/planets/home.tres") as PlanetDef
+	for arg in OS.get_cmdline_user_args():           # --planet=home5: the planet of milestone 5 (its pictures' names end _home5)
+		if arg.begins_with("--planet="):
+			planet = load("res://data/planets/%s.tres" % arg.get_slice("=", 1)) as PlanetDef
 	for world_seed in seeds:
 		var sampler := WorldGen.Sampler.new(planet, world_seed)
 		_print(planet, world_seed, sampler)

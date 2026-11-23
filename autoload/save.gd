@@ -54,6 +54,11 @@ func _ready() -> void:
 ## What the slot picker shows of slot `n`: {"empty": no save; "stale": a save of another
 ## world, which is set aside when the slot is opened; "seed", "played_s", "ships" (standing),
 ## "zone", "look"}.
+## The zone the first astronaut stands in (0 on a planet with none): what a slot's card names.
+func _zone_now() -> int:
+	return Game.planet.zone_of(floori(Game.players[0].position.x / WorldCoords.TILE_PX)) if not Game.players.is_empty() else 0
+
+
 func slot_summary(n: int) -> Dictionary:
 	var meta := SaveIO.read_meta(slot_dir(n))
 	if meta.is_empty():
@@ -178,7 +183,7 @@ func save_now() -> void:
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
 		"ships": [Game.ship.to_data()],
-		"summary": {"ships": 1 if Game.ship_assembled() else 0, "zone": 0},      # the zone is home until the world has zones (tech spec M5 step 9)
+		"summary": {"ships": 1 if Game.ship_assembled() else 0, "zone": _zone_now()},
 		"plan": Game.plan.to_data(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,

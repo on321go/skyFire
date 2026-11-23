@@ -150,8 +150,21 @@ var edits: WorldEdits:
 		return edits
 
 
+## Another planet for this run: its file in data/planets (use_planet("home5")). Before the
+## world is asked for: nothing made for the planet there was is carried over.
+func use_planet(id: String) -> bool:
+	var path := "res://data/planets/%s.tres" % id
+	if not ResourceLoader.exists(path):
+		return false
+	planet = load(path) as PlanetDef
+	return true
+
+
 func _ready() -> void:
 	saves_enabled = DisplayServer.get_name() != "headless" or "--save" in OS.get_cmdline_user_args()
+	for arg in OS.get_cmdline_user_args():           # `-- --planet=home5`: the tools' way to another planet (tech spec M5 section 10)
+		if arg.begins_with("--planet=") and not use_planet(arg.get_slice("=", 1)):
+			push_error("no planet %s" % arg.get_slice("=", 1))
 	t_defaults = t.duplicate() as Tunables
 	loot_table_defaults = loot_table.duplicate(true) as LootTable
 	module_table_defaults = module_table.duplicate(true) as LootTable

@@ -156,6 +156,22 @@ func _draw_panel() -> void:
 	for row in Game.planet.layer_depths:               # where the ground changes, faintly: something to judge depth by
 		_panel.draw_arc(mid, RIM_R - row * (RIM_R - CORE_R) / Game.planet.depth_tiles(), 0.0, TAU, 96, Color(t.color_line, 0.18), 1.0)
 	_panel.draw_polyline(rim, t.color_line, 1.0)
+	# the zones (tech spec M5 section 2): a tick out from the ground at each border, each zone's name outside it
+	if Game.planet.zone_count > 0:
+		var wide := Game.planet.zone_tiles()
+		var here := -1
+		for p in Game.players:
+			here = Game.planet.zone_of(floori(p.position.x / WorldCoords.TILE_PX))
+		for z in Game.planet.zone_count:
+			var edge := float(Game.planet.zone_first() + z * wide)
+			var from := _on_map(Vector2(edge, 0.0))
+			_panel.draw_line(from, from + (from - mid).normalized() * 9.0, t.color_line, 1.0)
+			var at := _on_map(Vector2(edge + wide * 0.5, 0.0))
+			var out := (at - mid).normalized()
+			at += out * 16.0
+			var words := Zones.title(z)
+			var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
+			_panel.draw_string(font, at + Vector2(size.x * 0.5 * (out.x - 1.0), 3.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if z == here else dim_label)
 	# what has been found: parts still in the ground, generators, the fabricator, the base or ship
 	var shown := {"part": false, "generator": false, "fabricator": false}
 	for i in range(1, st.placements.size()):

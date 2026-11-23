@@ -23,6 +23,12 @@ var _texts: Array[Label] = []     # each card's words, under its astronaut
 var _held := -1                   # the slot whose DELETE is held down
 var _held_s := 0.0
 var _opening := false
+## Until milestone 5's world replaces today's (tech spec M5 section 10 and step 23): a
+## button to play on it, in slots of its own, so no save of today's world is touched.
+const NEW_PLANET := "home5"
+const NEW_ROOT := "user://slots_home5"
+var _try: Button
+var _old_root := ""
 
 
 func _ready() -> void:
@@ -60,6 +66,12 @@ func _ready() -> void:
 		delete.button_up.connect(func() -> void: _held = -1)
 		add_child(delete)
 		_deletes.append(delete)
+	_try = Button.new()
+	_try.focus_mode = Control.FOCUS_NONE
+	SceneSwitch.dress(_try)
+	_try.pressed.connect(toggle_new_planet)
+	add_child(_try)
+	_old_root = Save.root
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
 	refresh()
@@ -77,8 +89,19 @@ func open(n: int) -> void:
 	get_tree().change_scene_to_file.call_deferred(GAME)
 
 
+## TRY THE NEW PLANET: the three slots become that planet's own, and back.
+func toggle_new_planet() -> void:
+	if _opening:
+		return
+	var on := String(Game.planet.id) != NEW_PLANET
+	Game.use_planet(NEW_PLANET if on else "home")
+	Save.root = NEW_ROOT if on else _old_root
+	refresh()
+
+
 ## What each card says, from what is in its slot now.
 func refresh() -> void:
+	_try.text = "BACK TO TODAY'S PLANET" if String(Game.planet.id) == NEW_PLANET else "TRY THE NEW PLANET"
 	for n in Save.SLOTS:
 		var s := Save.slot_summary(n)
 		var used := not bool(s["empty"]) and not bool(s.get("stale", false))
@@ -123,6 +146,9 @@ func _layout() -> void:
 		_deletes[n].custom_minimum_size = Hub.BUTTON_MM * Game.px_per_mm
 		_deletes[n].size = Vector2.ZERO
 		_deletes[n].position = Vector2(at.x + (CARD.x - _deletes[n].size.x) * 0.5, at.y + CARD.y + 6.0)
+	_try.custom_minimum_size = Hub.BUTTON_MM * Game.px_per_mm
+	_try.size = Vector2.ZERO
+	_try.position = Vector2(view.x - _try.size.x - 6.0, view.y - _try.size.y - 6.0)
 	queue_redraw()
 
 
@@ -144,7 +170,7 @@ func _draw() -> void:
 	var font := ThemeDB.fallback_font
 	var title := "SKY-FIRE"
 	draw_string(font, Vector2((view.x - font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, TITLE_FONT).x) * 0.5, 30.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, TITLE_FONT, t.color_astronaut)
-	var line := "CHOOSE A GAME"
+	var line := "CHOOSE A GAME" if String(Game.planet.id) != NEW_PLANET else "THE NEW PLANET: SIX ZONES, THREE TIMES ROUND. ITS OWN SAVES"
 	draw_string(font, Vector2((view.x - font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT).x) * 0.5, 46.0), line, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT, t.color_line)
 	if _held >= 0:                                   # the hold filling up along the button's foot
 		var b := _deletes[_held]

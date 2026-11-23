@@ -5,6 +5,11 @@ class_name PlanetDef extends Resource
 @export var ring_chunks: int = 38      # 38 * 32 = 1216 tiles around
 @export var depth_chunks: int = 10     # 320 tiles down
 @export var sky_chunks: int = 2
+## How many zones the ring is cut into (Zones; tech spec M5 section 2). 0: none, a planet
+## as it was before milestone 5. The zones lie on chunk lines: ring_chunks is a whole
+## number of zones, and zone 0 is the chunks centred on chunk 0, where the base stands.
+## Not part of world generation by itself.
+@export var zone_count: int = 0
 @export var gravity: float = 900.0     # px/s^2
 @export var surface_amp: float = 26.0  # tiles: mountains and valleys
 @export var layer_depths: PackedInt32Array = [28, 130, 250]
@@ -69,3 +74,26 @@ func ring_px() -> int:
 
 func depth_tiles() -> int:
 	return depth_chunks * WorldCoords.CHUNK_TILES
+
+
+## A zone's width in tiles; 0 with no zones.
+func zone_tiles() -> int:
+	return ring_tiles() / zone_count if zone_count > 0 else 0
+
+
+## The column where zone 0 begins: on a chunk line, as many whole chunks west of chunk 0
+## as east of it (19 chunks a zone: the nine before chunk 0, chunk 0, the nine after).
+func zone_first() -> int:
+	if zone_count <= 0:
+		return 0
+	return -((ring_chunks / zone_count) / 2) * WorldCoords.CHUNK_TILES
+
+
+## The zone column `x` is in (any lap of the ring); 0 with no zones.
+func zone_of(x: int) -> int:
+	return Zones.of(float(ring_tiles()), float(zone_first()), float(x), zone_count) if zone_count > 0 else 0
+
+
+## The column at a zone's middle: where its landing ground is.
+func zone_middle(zone: int) -> int:
+	return roundi(Zones.middle(float(ring_tiles()), float(zone_first()), zone, zone_count)) if zone_count > 0 else 0
