@@ -56,6 +56,10 @@ static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 	for p in Sampler.new(planet, world_seed).structures.placements:
 		layout.append([String(p.id), p.cell, p.size, p.turns, p.flip, p.solid])
 	ctx.update(var_to_bytes(layout))
+	if not planet.looks.is_empty():                # a planet of zones: each look's dials are part of its world
+		for z in planet.zone_count:
+			ctx.update(planet.look_of(z).dials().to_byte_array())
+		ctx.update(var_to_bytes([planet.blend_tiles, planet.zone_first()]))
 	return ctx.finish().hex_encode().left(12)
 
 
@@ -81,12 +85,16 @@ class Sampler extends RefCounted:
 	var _boulder: FastNoiseLite
 	var _glow: FastNoiseLite
 	var structures: Structures       # shared and read-only; see Structures.for_world
+	var _flat: PackedFloat64Array    # the dials of a planet with no looks: the same at every column
+	var _dials := {}                 # wrapped column -> its dials, on a planet of looks (filled as columns are asked for)
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
 		_p = planet
 		_ring = planet.ring_tiles()
 		_radius = _ring / TAU
 		_depth = planet.depth_tiles()
+		if planet.looks.is_empty():
+			_flat = LookDef.of_planet(planet)
 		_surface = _noise(world_seed, "surface", planet.freq_surface, 4)
 		_cavern = _noise(world_seed, "cavern", planet.freq_cavern, 2)
 		_island = _noise(world_seed, "island", planet.freq_island, 2)
@@ -102,7 +110,28 @@ class Sampler extends RefCounted:
 	## Terrain height in tiles at column x (negative is above nominal surface).
 	func surface_h(x: int) -> float:
 		var p := _ring_point(x)
-		return _p.surface_amp * _surface.get_noise_2dv(p)
+		return dials(x)[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
+
+	## The generation dials at column x (LookDef.Dial): PlanetDef.dials_at, remembered.
+	func dials(x: int) -> PackedFloat64Array:
+		if not _flat.is_empty():
+			return _flat
+		var c := posmod(x, _ring)
+		if not _dials.has(c):
+			_dials[c] = _p.dials_at(c)
+		return _dials[c]
+
+	## The cave field at a column: one sample, or two mixed where two looks that stretch
+	## their caves differently meet.
+	## `band`: the field is used for how near zero it is (the worm tunnels), so the two
+	## are mixed by size: mixed as they are they would cancel, and the border would be
+	## all tunnel.
+	func _stretched(n: FastNoiseLite, p: Vector2, y: int, d: PackedFloat64Array, band: bool = false) -> float:
+		var v := n.get_noise_3d(p.x, p.y, y * d[LookDef.Dial.Y_SCALE])
+		if d[LookDef.Dial.Y_SHARE] > 0.0:
+			var w := n.get_noise_3d(p.x, p.y, y * d[LookDef.Dial.Y_SCALE_OTHER])
+			v = lerpf(absf(v), absf(w), d[LookDef.Dial.Y_SHARE]) if band else lerpf(v, w, d[LookDef.Dial.Y_SHARE])
+		return v
 
 	## First row at column x that is not sky.
 	func surface_y(x: int) -> int:
@@ -118,7 +147,8 @@ class Sampler extends RefCounted:
 		var p := _ring_point(cell.x)
 		var y := cell.y
 		# 1. sky
-		var h := _p.surface_amp * _surface.get_noise_2dv(p)
+		var k := dials(cell.x)
+		var h := k[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
 		if y < h:
 			return Tile.AIR
 		# 2. bedrock
@@ -129,41 +159,41 @@ class Sampler extends RefCounted:
 		var wall := false                          # just inside a cave or cavern wall: glow can grow
 		if below >= _p.cave_min_depth:
 			var ease := clampf((below - _p.cave_min_depth) / (_p.cave_ease_depth - _p.cave_min_depth), 0.0, 1.0)
-			var thr := lerpf(1.0, _p.cave_threshold, ease)
-			var cave := _cave.get_noise_3d(p.x, p.y, y * _p.cave_y_scale)
+			var thr := lerpf(1.0, k[LookDef.Dial.CAVE], ease)
+			var cave := _stretched(_cave, p, y, k)
 			if cave > thr:
 				return Tile.AIR
 			wall = cave > thr - _p.glow_band
-			if absf(_tunnel.get_noise_3d(p.x, p.y, y * _p.cave_y_scale)) < _p.tunnel_width * ease:
+			if absf(_stretched(_tunnel, p, y, k, true)) < k[LookDef.Dial.TUNNEL] * ease:
 				return Tile.AIR
 		# 4b. giant caverns: open wherever the cavern field is high, except where the island
 		#     field leaves rock standing, which gives floating hills and bridges inside them
 		if below >= _p.cavern_min_depth:
-			var open := _cavern.get_noise_3d(p.x, p.y, y) - _p.cavern_threshold
+			var open := _cavern.get_noise_3d(p.x, p.y, y) - k[LookDef.Dial.CAVERN]
 			if open > 0.0:
-				var keep := _island.get_noise_3d(p.x, p.y, y * 1.4) - _p.island_threshold
+				var keep := _island.get_noise_3d(p.x, p.y, y * 1.4) - k[LookDef.Dial.ISLAND]
 				if keep <= 0.0:
 					return Tile.AIR
 				wall = wall or keep < _p.glow_band
 			else:
 				wall = wall or open > -_p.glow_band * 0.5
-		if wall and _glow.get_noise_3d(p.x, p.y, y) > _p.glow_threshold:
+		if wall and _glow.get_noise_3d(p.x, p.y, y) > k[LookDef.Dial.GLOW]:
 			return Tile.GLOW
 		# 3. base material by layer, boundaries offset by low-frequency noise
 		var d := _p.layer_depths
 		var lump := _boulder.get_noise_3d(p.x, p.y, y)
 		if y < d[0] + _wobble(p, 0):
 			# 5a. boulders of rock (and their ore) in the dirt, then ice lenses
-			if lump > _p.boulder_threshold:
-				return Tile.ORE if _ore.get_noise_3d(p.x, p.y, y) > _p.ore_threshold - 0.12 else Tile.ROCK
-			if _ice.get_noise_3d(p.x, p.y, y * ICE_SQUASH) > _p.ice_threshold:
+			if lump > k[LookDef.Dial.BOULDER]:
+				return Tile.ORE if _ore.get_noise_3d(p.x, p.y, y) > k[LookDef.Dial.ORE] - 0.12 else Tile.ROCK
+			if _ice.get_noise_3d(p.x, p.y, y * ICE_SQUASH) > k[LookDef.Dial.ICE]:
 				return Tile.ICE
 			return Tile.DIRT
 		if y < d[1] + _wobble(p, 1):
 			# 5b. ore veins in rock, and pockets of dirt
-			if _ore.get_noise_3d(p.x, p.y, y) > _p.ore_threshold:
+			if _ore.get_noise_3d(p.x, p.y, y) > k[LookDef.Dial.ORE]:
 				return Tile.ORE
-			if lump < -_p.dirt_pocket_threshold:
+			if lump < -k[LookDef.Dial.DIRT_POCKET]:
 				return Tile.DIRT
 			return Tile.ROCK
 		if y >= d[2] + _wobble(p, 2) and _ore.get_noise_3d(p.x, p.y, y) > _p.crystal_threshold:

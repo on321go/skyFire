@@ -10,6 +10,7 @@ var coord: Vector2i            # canonical chunk coordinate (x wrapped)
 var data: PackedByteArray
 
 var _wreck_art: bool                   # a hull section's art reaches into this chunk: cells must ask for it
+var _patterns := PackedByteArray()      # per column: the pattern its ground is drawn in (PlanetDef.pattern_at)
 var _ground_rows: PackedInt32Array     # per column: first row (chunk-local, 0..32) that is below the generated surface
 var _backing := Node2D.new()           # opaque underground backdrop, so the sky never shows through caves
 
@@ -28,6 +29,9 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 	for lx in N:
 		_ground_rows[lx] = clampi(surface_rows[lx] - coord.y * N, 0, N)
 	_backing.queue_redraw()
+	_patterns.resize(N)
+	for lx in N:
+		_patterns[lx] = Game.planet.pattern_at(coord.x * N + lx)
 	_wreck_art = ArtProvider.wreck_near(WorldCoords.chunk_to_cell(coord), N)
 	for ly in N:
 		var i := (ly + 1) * STRIDE + 1
@@ -103,7 +107,7 @@ func _draw_cell(local: Vector2i, i: int) -> void:
 	if id == WorldGen.Tile.WRECK:
 		id = Game.edits.sampler.terrain(cell)
 	if id != WorldGen.Tile.AIR:
-		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), TileAtlasBuilder.variant_for(id, cell)))
+		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), TileAtlasBuilder.variant_for(id, cell), _patterns[local.x]))
 		return
 	var h := TileAtlasBuilder.cell_hash(cell)
 	var below := data[i + STRIDE]

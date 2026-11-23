@@ -587,6 +587,6 @@ func _mismatches() -> int:
 					m |= TileAtlasBuilder.DOWN
 				if e.tile(cell + Vector2i.LEFT) == WorldGen.Tile.AIR:
 					m |= TileAtlasBuilder.LEFT
-				if got != TileAtlasBuilder.atlas_coords(id, m, TileAtlasBuilder.variant_for(id, cell)):
+				if got != TileAtlasBuilder.atlas_coords(id, m, TileAtlasBuilder.variant_for(id, cell), (_game.get("planet") as PlanetDef).pattern_at(cell.x)):
 					bad += 1
 	return bad

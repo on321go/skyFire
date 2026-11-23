@@ -7,10 +7,16 @@ class_name TileAtlasBuilder
 ## ground always looks the same but neighbouring tiles do not repeat on a grid. Dirt also
 ## comes in a light tone, laid down in patches a few tiles across, and two of its looks have
 ## a stone embedded in them.
+## Patterns (tech spec M5 section 3): the ground of each zone's look is drawn in a pattern
+## of its own, in the same two colours, and the seam on a border in a fifth. Each pattern
+## after the first is a block of rows below the last (BLOCK rows a block) holding only the
+## tiles that differ: dirt, rock and hard rock, and the ore and crystal that lie in them.
 
 const TILE := WorldCoords.TILE_PX
 const MASKS := 16
 const VARIANTS := 6
+const PATTERNS := 5              # LookDef.Pattern
+const BLOCK := 10                # rows a pattern: one per tile type (ids 1 to 9), then the decorations' row
 const LIGHT := VARIANTS          # column-group offset of the light tone (dirt only)
 const STONE_SMALL := 4           # dirt looks with an embedded stone
 const STONE_LARGE := 5
@@ -32,8 +38,13 @@ const SPARKLE_ORE: Array[Vector2i] = [Vector2i(4, 6), Vector2i(5, 5), Vector2i(6
 const SPARKLE_CRYSTAL: Array[Vector2i] = [Vector2i(8, 4), Vector2i(6, 6), Vector2i(10, 6), Vector2i(8, 8), Vector2i(4, 12)]
 
 
-static func atlas_coords(id: int, mask: int, variant: int = 0) -> Vector2i:
-	return Vector2i(mask + variant * MASKS, id - 1)
+static func atlas_coords(id: int, mask: int, variant: int = 0, pattern: int = 0) -> Vector2i:
+	return Vector2i(mask + variant * MASKS, id - 1 + (pattern * BLOCK if patterned(id) else 0))
+
+
+## The tiles a look draws its own way; every other is the same everywhere.
+static func patterned(id: int) -> bool:
+	return id == WorldGen.Tile.DIRT or id == WorldGen.Tile.ROCK or id == WorldGen.Tile.HARD_ROCK or id == WorldGen.Tile.ORE or id == WorldGen.Tile.CRYSTAL
 
 
 static func decor_coords(kind: int, tile_rows: int) -> Vector2i:
@@ -67,15 +78,17 @@ static func tile_rows(defs: Array[TileDef]) -> int:
 
 static func build_image(defs: Array[TileDef], line: Color, dim: Color, bright: Color = Color.WHITE) -> Image:
 	var rows := tile_rows(defs)
-	var img := Image.create_empty(MASKS * VARIANTS * 2 * TILE, (rows + 1) * TILE, false, Image.FORMAT_RGBA8)   # transparent
+	assert(rows + 1 == BLOCK, "a pattern's block is every tile type and the decorations")
+	var img := Image.create_empty(MASKS * VARIANTS * 2 * TILE, PATTERNS * BLOCK * TILE, false, Image.FORMAT_RGBA8)   # transparent
 	var light := dim.lerp(line, 0.55)
-	for d in defs:
-		if d.id == WorldGen.Tile.AIR:
-			continue
-		for tone in (2 if d.id == WorldGen.Tile.DIRT else 1):
-			for variant in VARIANTS:
-				for mask in MASKS:
-					_draw_tile(img, atlas_coords(d.id, mask, variant + tone * LIGHT) * TILE, d, mask, variant, line, light if tone == 1 else dim, bright)
+	for pattern in PATTERNS:
+		for d in defs:
+			if d.id == WorldGen.Tile.AIR or (pattern > 0 and not patterned(d.id)):
+				continue
+			for tone in (2 if d.id == WorldGen.Tile.DIRT else 1):
+				for variant in VARIANTS:
+					for mask in MASKS:
+						_draw_tile(img, atlas_coords(d.id, mask, variant + tone * LIGHT, pattern) * TILE, d, mask, variant, line, light if tone == 1 else dim, bright, pattern)
 	for kind in DECOR_COUNT:
 		_draw_decor(img, decor_coords(kind, rows) * TILE, kind, line.darkened(0.15))
 	return img
@@ -94,27 +107,28 @@ static func build_tileset(atlas: Texture2D, defs: Array[TileDef]) -> TileSet:
 	for d in defs:
 		if d.id == WorldGen.Tile.AIR:
 			continue
-		for variant in (VARIANTS * 2 if d.id == WorldGen.Tile.DIRT else VARIANTS):
-			for mask in MASKS:
-				var at := atlas_coords(d.id, mask, variant)
-				src.create_tile(at)
-				if d.solid:
-					var td := src.get_tile_data(at, 0)
-					td.add_collision_polygon(0)
-					td.set_collision_polygon_points(0, 0, box)
+		for pattern in (PATTERNS if patterned(d.id) else 1):
+			for variant in (VARIANTS * 2 if d.id == WorldGen.Tile.DIRT else VARIANTS):
+				for mask in MASKS:
+					var at := atlas_coords(d.id, mask, variant, pattern)
+					src.create_tile(at)
+					if d.solid:
+						var td := src.get_tile_data(at, 0)
+						td.add_collision_polygon(0)
+						td.set_collision_polygon_points(0, 0, box)
 	for kind in DECOR_COUNT:
 		src.create_tile(decor_coords(kind, tile_rows(defs)))      # no collision
 	return ts
 
 
-static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color, bright: Color) -> void:
+static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color, bright: Color, pattern: int = 0) -> void:
 	var last := TILE - 1
 	var clear := Color(0, 0, 0, 0)
 	# 1. transparent already. 2. dither, broken up per variant.
 	var fill_color := line if d.fill == Fill.GLINT else dim   # ice has no dots; its strokes must read
 	for y in TILE:
 		for x in TILE:
-			if _fill_at(d.fill, x, y, variant, d.id):
+			if _fill_at(d.fill, x, y, variant, d.id, pattern):
 				img.set_pixel(at.x + x, at.y + y, fill_color)
 	# 2a. dirt looks with a stone in them: a light outline with a dark middle, for contrast
 	if d.fill == Fill.SPARSE and variant >= STONE_SMALL:
@@ -219,8 +233,10 @@ static func _h(a: int, b: int, c: int) -> int:
 	return (h ^ (h >> 16)) & 0x7fffffff
 
 
-static func _fill_at(fill: int, x: int, y: int, variant: int, id: int) -> bool:
+static func _fill_at(fill: int, x: int, y: int, variant: int, id: int, pattern: int = 0) -> bool:
 	var block := _h(variant * 31 + id, x / 4, y / 4) % 16      # one roll per 4 x 4 block
+	if pattern > 0 and (fill == Fill.SPARSE or fill == Fill.CHECKER or fill == Fill.HATCH):
+		return _look_fill_at(pattern, fill, x, y, variant, block)
 	match fill:
 		Fill.SPARSE:      # clusters: single dots, dashes, little triangles and squares, and gaps
 			var lx := x % 4
@@ -255,6 +271,49 @@ static func _fill_at(fill: int, x: int, y: int, variant: int, id: int) -> bool:
 			var o := variant * 3
 			return (x + y == 11 + o % 5 and x >= 4 and x <= 7) or (x + y == 20 - o % 4 and x >= 9 and x <= 12)
 	return false
+
+
+## The ground of the looks after the first: dirt (SPARSE), rock (CHECKER) and hard rock
+## (HATCH) in each look's own pattern. Every pattern repeats within 16 px both ways, so
+## tiles join; `block` is the roll of the 4 x 4 block the pixel is in.
+static func _look_fill_at(pattern: int, fill: int, x: int, y: int, variant: int, block: int) -> bool:
+	var lx := x % 4
+	var ly := y % 4
+	var row := (block >> 2) % 3
+	match pattern:
+		1:                # MESAS: strata, everything lying flat
+			if fill == Fill.SPARSE:
+				if block < 7:
+					return ly == row and lx <= 2                                   # a dash
+				return block < 10 and ly == row and lx == 1                        # a dot
+			if fill == Fill.CHECKER:
+				return (ly == 0 and block > 1) or (ly == 2 and x % 8 == (variant * 2) % 8)
+			return ly == 0 or (x % 8 == (4 if (y / 4) % 2 == 1 else 0) and block > 2)   # courses of blocks
+		2:                # ICE SPIRES: shards, everything on the slant
+			if fill == Fill.SPARSE:
+				if block < 7:
+					return lx + ly == 3 and lx >= 1 and lx <= 2                    # a slanted pair
+				return block < 10 and ly == row and lx == 2
+			if fill == Fill.CHECKER:
+				return (2 * x + y) % 4 == 0 and block > 0                          # steep strokes
+			return (x + y) % 8 == 0 or posmod(x - y, 8) == 0                       # facets
+		3:                # MUSHROOM FOREST: spores and scales, everything round
+			if fill == Fill.SPARSE:
+				if block < 5:
+					return (lx == 1 and (ly == 0 or ly == 2)) or (ly == 1 and (lx == 0 or lx == 2))   # a ring
+				return block < 9 and lx == 1 and ly == 1
+			if fill == Fill.CHECKER:
+				return y % 2 == 0 and (x + (y / 2) % 2 * 2) % 4 == 0 and block > 0      # staggered dots
+			var cx := (x + (y / 4) % 2 * 4) % 8
+			return (ly == 0 and cx >= 2 and cx <= 5) or (ly == 1 and (cx == 1 or cx == 6)) or (ly >= 2 and (cx == 0 or cx == 7))   # scales
+	# the seam: everything stood on end
+	if fill == Fill.SPARSE:
+		if block < 8:
+			return lx == 1 + row % 2 and ly <= 2
+		return block < 11 and lx == 1 and ly == row
+	if fill == Fill.CHECKER:
+		return lx == 0 and (block > 1 or ly == 0)
+	return x % 2 == 0 and not (block == 0 and ly == 3)
 
 
 ## Two-frame twinkle (5 x 5 each, side by side): a plus, then a dot.

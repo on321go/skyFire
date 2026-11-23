@@ -10,6 +10,14 @@ class_name PlanetDef extends Resource
 ## number of zones, and zone 0 is the chunks centred on chunk 0, where the base stands.
 ## Not part of world generation by itself.
 @export var zone_count: int = 0
+## Each zone's look, eastward from zone 0 (LookDef; tech spec M5 section 3). Empty: the
+## whole planet is the dials below. **Part of world generation.**
+@export var looks: Array[Resource] = []
+## Two looks' dials are mixed over this many tiles either side of a border. Part of world generation.
+@export var blend_tiles: int = 48
+## The seam: the band of marked ground on each border, this many tiles wide, half in each
+## zone. It hides the change of pattern. Drawing only: resets no save.
+@export var seam_tiles: int = 8
 @export var gravity: float = 900.0     # px/s^2
 @export var surface_amp: float = 26.0  # tiles: mountains and valleys
 @export var layer_depths: PackedInt32Array = [28, 130, 250]
@@ -92,6 +100,47 @@ func zone_first() -> int:
 ## The zone column `x` is in (any lap of the ring); 0 with no zones.
 func zone_of(x: int) -> int:
 	return Zones.of(float(ring_tiles()), float(zone_first()), float(x), zone_count) if zone_count > 0 else 0
+
+
+## A zone's look; null on a planet with none.
+func look_of(zone: int) -> LookDef:
+	return looks[posmod(zone, looks.size())] as LookDef if not looks.is_empty() else null
+
+
+## The generation dials at column `x` (LookDef.Dial order): the planet's own with no
+## looks; a zone's look inside it; two looks mixed over blend_tiles either side of a border.
+func dials_at(x: int) -> PackedFloat64Array:
+	if looks.is_empty() or zone_count <= 0:
+		return LookDef.of_planet(self)
+	var wide := zone_tiles()
+	var into := posmod(x - zone_first(), ring_tiles()) % wide
+	var zone := zone_of(x)
+	var own := look_of(zone).dials()
+	var to_border := mini(into, wide - 1 - into) + 0.5          # the border is between two columns
+	if to_border >= blend_tiles:
+		return own
+	var other := look_of(zone - 1 if into * 2 < wide else zone + 1).dials()
+	return LookDef.mixed(own, other, 0.5 * smoothstep(0.0, 1.0, 1.0 - to_border / blend_tiles))
+
+
+## The pattern the ground at column `x` is drawn in (LookDef.Pattern): its zone's, or the
+## seam's on a border.
+func pattern_at(x: int) -> int:
+	if looks.is_empty() or zone_count <= 0:
+		return LookDef.Pattern.MOUNTAINS
+	var wide := zone_tiles()
+	var into := posmod(x - zone_first(), ring_tiles()) % wide
+	if mini(into, wide - 1 - into) < seam_tiles / 2:
+		return LookDef.Pattern.SEAM
+	return look_of(zone_of(x)).pattern
+
+
+## The most the ground can rise above row 0, in tiles: the tallest look's.
+func highest_ground() -> int:
+	var amp := surface_amp
+	for l in looks:
+		amp = maxf(amp, (l as LookDef).surface_amp)
+	return ceili(amp)
 
 
 ## The column at a zone's middle: where its landing ground is.

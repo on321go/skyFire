@@ -212,7 +212,7 @@ func _scan(t: Tunables) -> void:
 	_sun_in = t.sun_check_ticks
 	var cell := WorldCoords.px_to_cell(position)
 	_in_sun = cell.y <= Game.surface_y(cell.x) + t.sun_max_depth
-	var top := -ceili(Game.planet.surface_amp) - 2
+	var top := -Game.planet.highest_ground() - 2
 	var y := cell.y - 1
 	while _in_sun and y >= top:
 		_in_sun = not Game.is_solid(Vector2i(cell.x, y))

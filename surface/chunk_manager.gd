@@ -155,7 +155,7 @@ func _refresh_wanted() -> void:
 
 
 func _top_row() -> int:
-	return WorldCoords.cell_to_chunk(Vector2i(0, -ceili(Game.planet.surface_amp) - 2)).y
+	return WorldCoords.cell_to_chunk(Vector2i(0, -Game.planet.highest_ground() - 2)).y
 
 
 func _unload_unwanted() -> void:

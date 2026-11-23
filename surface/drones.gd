@@ -810,7 +810,7 @@ func _begin(index: int, phase: int, rise: float) -> void:
 func _work(delta: float) -> void:
 	var t := Game.t
 	var tile := float(WorldCoords.TILE_PX)
-	var top_row := -ceili(Game.planet.surface_amp) - 2
+	var top_row := -Game.planet.highest_ground() - 2
 	match job.phase:
 		Phase.GOING:
 			var there := true
