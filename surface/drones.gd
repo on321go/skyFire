@@ -639,8 +639,8 @@ func button_state(player: Astronaut) -> Dictionary:
 	var to_fab := Game.ring_distance(player.position, _fab_px() + Vector2(FabricatorBuilder.SIZE) * 0.5) if awake and Game.fabricator.is_set else INF
 	if to_fab <= reach and to_fab <= to_ship and not assembling:
 		return {"show": true, "text": "FABRICATOR", "ok": true, "do": &"fabricator", "arg": null}
-	if to_ship <= reach:                             # the rebuilt ship: BUILD opens the Constructor
-		return {"show": true, "text": "BUILD", "ok": true, "do": &"build", "arg": beside}
+	if to_ship <= reach:                             # a standing ship: BOARD opens its Constructor, where LAUNCH is (Joey, 2026-11-23: "the button says build, even though the ship is already built ... 'Enter ship' Or 'Board'")
+		return {"show": true, "text": "BOARD", "ok": true, "do": &"build", "arg": beside}
 	if not awake or assembling:
 		return none
 	var state := call_state(player)                  # with a ship standing too: the sites' parts are fetched after it is built
