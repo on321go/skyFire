@@ -3,7 +3,7 @@ class_name WorldGen
 ## Terrain comes from noise; placed structures (Structures: wreck hull sections) lie over it.
 ## x is wrapped onto a circle before any noise lookup, so the ring is seamless.
 
-enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK, LANDFORM }
+enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK, LANDFORM, PAD }
 
 const APRON_TILES := WorldCoords.CHUNK_TILES + 2   # 34: the chunk plus a one-cell apron
 const ICE_SQUASH := 2.5                            # y stretch on ice noise: flat lenses
@@ -64,6 +64,11 @@ static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 		for f in Sampler.new(planet, world_seed).landforms.forms:
 			forms.append([f.x, f.wide, f.tall, f.root, f.shape, f.salt])
 		ctx.update(var_to_bytes(forms))
+		var s := Sampler.new(planet, world_seed)
+		var grounds := [planet.landing_half_tiles]
+		for z in planet.zone_count:
+			grounds.append(s.ground_level(z))
+		ctx.update(var_to_bytes(grounds))
 	return ctx.finish().hex_encode().left(12)
 
 
@@ -93,6 +98,10 @@ class Sampler extends RefCounted:
 	var landforms: Landforms         # shared and read-only; see Landforms.for_world
 	var _form_rows := {}             # wrapped column -> the rows that are LANDFORM there (from, to), or ZERO
 	var _form_base := {}             # form -> the lowest ground under it (its row)
+	var _grounds: bool               # the planet has landing grounds (LandingGrounds): flat round each zone's middle
+	var _ground_level := {}          # zone -> the row its landing ground's floor is
+	var _col_h := {}                 # wrapped column -> the ground's height there, on a planet of grounds (flattened)
+	var _pad_blocked := PackedByteArray()   # per wrapped column: something is buried here, so the floor above it is ordinary ground
 	var _dials := {}                 # wrapped column -> its dials, on a planet of looks (filled as columns are asked for)
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
@@ -100,6 +109,7 @@ class Sampler extends RefCounted:
 		_ring = planet.ring_tiles()
 		_radius = _ring / TAU
 		_depth = planet.depth_tiles()
+		_grounds = LandingGrounds.has(planet)
 		if planet.looks.is_empty():
 			_flat = LookDef.of_planet(planet)
 		_surface = _noise(world_seed, "surface", planet.freq_surface, 4)
@@ -117,8 +127,47 @@ class Sampler extends RefCounted:
 
 	## Terrain height in tiles at column x (negative is above nominal surface).
 	func surface_h(x: int) -> float:
+		if _grounds:
+			return _ground_h(x)
 		var p := _ring_point(x)
 		return dials(x)[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
+
+	## The row a zone's landing ground lies on: near the ground's own height at the
+	## zone's middle, and never far from row 0.
+	func ground_level(zone: int) -> int:
+		if not _ground_level.has(zone):
+			var mid := _p.zone_middle(zone)
+			_ground_level[zone] = clampi(roundi(dials(mid)[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(_ring_point(mid))), -LandingGrounds.LEVEL_MAX, LandingGrounds.LEVEL_MAX)
+		return _ground_level[zone]
+
+	## The ground's height at column x on a planet of landing grounds: level on a ground,
+	## the hills as they are away from one, and eased between over LandingGrounds.RAMP.
+	func _ground_h(x: int) -> float:
+		var c := posmod(x, _ring)
+		if _col_h.has(c):
+			return _col_h[c]
+		var h: float = dials(c)[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(_ring_point(c))
+		var out := LandingGrounds.from_middle(_p, c) - _p.landing_half_tiles
+		if out < LandingGrounds.RAMP:
+			var level := float(ground_level(_p.zone_of(c)))
+			h = level if out <= 0 else lerpf(level, h, smoothstep(0.0, 1.0, float(out) / LandingGrounds.RAMP))
+		_col_h[c] = h
+		return h
+
+	## True where the landing ground's floor is PAD: on the flat, except over anything
+	## buried (a site, a section), where it is ordinary ground that can be dug.
+	func _is_pad(x: int, y: int) -> bool:
+		if not LandingGrounds.on_flat(_p, x) or y != ground_level(_p.zone_of(x)):
+			return false
+		if structures == null:
+			return true                    # while Structures is being placed
+		if _pad_blocked.is_empty():
+			_pad_blocked.resize(_ring)
+			for i in range(1, structures.placements.size()):
+				var pl := structures.placements[i]
+				for bx in range(pl.cell.x - Landforms.CLEAR, pl.cell.x + pl.size.x + Landforms.CLEAR):
+					_pad_blocked[posmod(bx, _ring)] = 1
+		return _pad_blocked[posmod(x, _ring)] == 0
 
 	## The rows at column x that are a landform's: from x up to but not y; ZERO for none.
 	## A form stands on the lowest ground under it, so it never floats; where the ground
@@ -188,9 +237,11 @@ class Sampler extends RefCounted:
 			if y >= rows.x and y < rows.y:
 				return Tile.LANDFORM
 		var k := dials(cell.x)
-		var h := k[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
+		var h := _ground_h(cell.x) if _grounds else k[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
 		if y < h:
 			return Tile.AIR
+		if _grounds and y < h + 1.0 and _is_pad(cell.x, y):
+			return Tile.PAD
 		# 2. bedrock
 		if y >= _depth:
 			return Tile.BEDROCK

@@ -15,6 +15,7 @@ const COLORS: PackedColorArray = [
 	Color("5cff8a"),  # GLOW
 	Color("ff3c6e"),  # WRECK
 	Color("ffe14a"),  # LANDFORM
+	Color("ffffff"),  # PAD
 ]
 
 

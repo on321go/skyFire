@@ -69,7 +69,7 @@ func test_every_tile_type_exists() -> void:
 		for x in range(0, _planet.ring_tiles(), 5):
 			seen[sampler.tile(Vector2i(x, y))] = true
 	for id: int in WorldGen.Tile.values():
-		if id == WorldGen.Tile.LANDFORM:
+		if id == WorldGen.Tile.LANDFORM or id == WorldGen.Tile.PAD:
 			check(not seen.has(id), "today's planet has no landform")      # only a planet of looks has (tests/test_landforms.gd)
 		else:
 			check(seen.has(id), "generator produces %s" % WorldGen.Tile.keys()[id])

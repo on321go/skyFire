@@ -28,6 +28,7 @@ func test_the_new_planet() -> void:
 	eq(p.zone_of(-289), 5, "and before it the west")
 	eq(p.zone_of(1824), 3, "the far side")
 	eq(p.zone_middle(0), 16, "home's middle is in chunk 0")
+	eq(p.crash_x, 16, "and the base comes down on it")
 	eq(p.zone_middle(1), 624, "the next landing ground is 608 tiles on")
 	var t0 := Time.get_ticks_msec()
 	var s := WorldGen.Sampler.new(p, 1)

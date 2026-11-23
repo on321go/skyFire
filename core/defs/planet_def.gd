@@ -13,9 +13,9 @@ class_name PlanetDef extends Resource
 ## Each zone's look, eastward from zone 0 (LookDef; tech spec M5 section 3). Empty: the
 ## whole planet is the dials below. **Part of world generation.**
 @export var looks: Array[Resource] = []
-## A landing ground is kept clear this far either side of a zone's middle: no landform
-## stands on it (Landforms rule 5). Part of world generation.
-@export var landing_half_tiles: int = 48
+## A landing ground is flat this far either side of a zone's middle (LandingGrounds), and
+## no landform stands on it (Landforms rule 5). Part of world generation.
+@export var landing_half_tiles: int = 56
 ## Old wrecks stand half buried in the skylines (BackgroundBuilder.add_wrecks). Scenery: resets no save.
 @export var sky_wrecks: bool = false
 ## Two looks' dials are mixed over this many tiles either side of a border. Part of world generation.

@@ -15,7 +15,7 @@ const DIGITS: Dictionary[String, Array] = {"0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 
 	"5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 1, 1, 1], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7]}
 const GROUND: PackedColorArray = [
 	Color("0f1424"), Color("1d3049"), Color("2a4666"), Color("3a618a"), Color("31506f"),
-	Color("2a4666"), Color("3a618a"), Color("f2f6fa"), Color("2a4666"), Color("ff3c6e"), Color("ffe14a")]
+	Color("2a4666"), Color("3a618a"), Color("f2f6fa"), Color("2a4666"), Color("ff3c6e"), Color("ffe14a"), Color("ffffff")]
 const SECTION := Color("ffd23c")
 const PICKED := Color("5cff8a")
 const FAR := Color("ff8a5c")
