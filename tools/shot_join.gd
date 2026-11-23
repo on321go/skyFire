@@ -3,7 +3,7 @@ extends SceneTree
 ## makes them (a GL context: xvfb-run ... --rendering-driver opengl3 --resolution 1920x1080):
 ##   ... --fixed-fps 60 -s res://tools/shot_join.gd -- --planet=home5
 ## The Hauler is built at home and launched; join_2_flight.png in the flight scene on home's ground; the flight is ended in zone 1
-## (not flown: a hop takes minutes to draw here); join_3_landing.png as it comes down,
+## (not flown: a hop takes minutes to draw here); join_3_arrived.png the moment the digging world is up (the ship simply stands),
 ## join_4_base.png as the base arrives, join_5_there.png when all is still.
 
 var _game: Node
@@ -66,9 +66,8 @@ func _physics_process(_delta: float) -> bool:
 		4:
 			if dig == null:
 				return false
-			var drones := dig.get_node("Drones")
-			if bool(drones.call("moving")) and float((drones.get("_move") as Dictionary)["t"]) > 1.3:
-				_shot("3_landing")
+			if (_game.get("flight") as Dictionary).is_empty() and _since > 30:      # it simply stands there: nothing is shown of a landing here
+				_shot("3_arrived")
 				_step = 5
 				_since = 0
 		5:

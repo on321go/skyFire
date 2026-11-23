@@ -82,10 +82,14 @@ func _physics_process(_d: float) -> bool:
 		for a in OS.get_cmdline_user_args():         # --zone=Z: the ship stands on zone Z's landing ground (with --planet=home5: its skyline and its ground); --hold: the engines stay off
 			if a.begins_with("--zone="):
 				var def: FlightDef = _toy.get("def")
-				_toy.get_node("Ship").call("to_ground", Zones.middle(def.ring_px, float(_toy.get("zone_first")), a.get_slice("=", 1).to_int()))
+				var shift := 0.0                         # --shift=PX: that far east of the ground's middle (half a zone, 4,864 px on home5, is the border)
+				for b in OS.get_cmdline_user_args():
+					if b.begins_with("--shift="):
+						shift = b.get_slice("=", 1).to_float()
+				_toy.get_node("Ship").call("to_ground", Zones.middle(def.ring_px, float(_toy.get("zone_first")), a.get_slice("=", 1).to_int()) + shift)
 	if _start > 0.0 and _tick == 2:
 		var s: FlightState = _toy.get_node("Ship").get("state")
-		s.pos = Vector2(0.0, -(s.pos.length() + _start))
+		s.pos = s.pos.normalized() * (s.pos.length() + _start)     # straight up from where it stands (the pad, or --zone's ground)
 		s.vel = Vector2(70.0, 120.0) if _fall else _vel
 		s.landed = false
 	if _cloud >= 0 and _tick == 2:

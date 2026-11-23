@@ -4,7 +4,7 @@ extends SceneTree
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5
 ## The Hauler is built at home and LAUNCH pressed: the flight opens at once with it standing
 ## on home's ground. The autopilot hops it to the next zone; the soft landing
-## ends the flight and the digging world opens there: the ship comes down onto a berth with
+## ends the flight and the digging world opens there: the ship stands on a berth with
 ## the fuel it landed with, the astronaut beside it, and the base follows. Then from there:
 ## a zone whose berths are taken cannot be chosen, and landing in it tows the ship back
 ## with its fuel; a tow for an empty tank brings it back empty.

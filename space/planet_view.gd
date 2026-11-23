@@ -26,6 +26,11 @@ const STAR_DRIFT := 0.25       # stars slide past at a quarter of the ship's spe
 ## of the ship's speed, sinks at this share of the ship's climb]. Sinking slower than the
 ## ground is what makes them seem to stand up behind it as the ship leaves.
 const RIDGES: Array[Array] = [[ArtProvider.BG_FAR, 3.0, 0.3, 0.8], [ArtProvider.BG_NEAR, 2.0, 0.6, 0.92]]
+## On a planet of zones a third, taller ridge stands behind the two, faint: the far one's
+## picture half as big again, so the zone's skyline still shows from higher up (Joey,
+## 2026-11-23: flying high "I tend to skim right over the top point of the back ground
+## and I have to fly down every now and then to see where I am"). [scale, slide, sink, alpha].
+const TALL_RIDGE: Array[float] = [4.6, 0.18, 0.7, 0.5]
 const VIEW_Y_ON_PAD := -200.0  # px: about where the camera's middle is while the ship stands on the pad
 const HAZE := 0.6              # how strongly the air tints the sky at the ground
 const EDGE_BAND := 60.0        # px: the pale band at the top of the air
@@ -80,8 +85,8 @@ var looks: Array[int] = []
 var full: Array[bool] = []
 const FADE_TILES := 64             # as surface/background.gd
 const BEACON_TALL := 110.0         # px: a ground's mast
-const MARKER_FROM := 320.0         # px above the ground: the destination's column of chevrons begins here ...
-const MARKER_TO := 2300.0          # ... and ends at the bright clouds
+const MARKER_FROM := 320.0         # px above the ground: a ground's column of chevrons begins here ...
+const MARKER_REACH := 40000.0      # ... and goes as high as anyone flies
 const MARKER_STEP := 150.0
 var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
@@ -194,6 +199,18 @@ func _draw_back() -> void:
 	# Ridgelines on the horizon, the far one first. Each stands on a solid body down to the ground.
 	var climbed := maxf(VIEW_Y_ON_PAD - cam.y, 0.0)
 	var shown := {BackgroundBuilder.Shape.PEAKS: 1.0} if looks.is_empty() else Game.planet.skyline_shares(_column(ship_x), FADE_TILES)
+	if not looks.is_empty():                             # the tall one, behind the others
+		var tall_lift := climbed * (1.0 - TALL_RIDGE[2])
+		for shape: int in shown:
+			if float(shown[shape]) <= 0.0:
+				continue
+			var tex := ArtProvider.skyline(shape, false, false)
+			var dst := Rect2(view.position.x, -tall_lift - tex.get_height() * TALL_RIDGE[0], view.size.x, tex.get_height() * TALL_RIDGE[0])
+			if dst.position.y < view.end.y:
+				_back.draw_texture_rect_region(tex, dst, Rect2((view.position.x - cam.x * (1.0 - TALL_RIDGE[1])) / TALL_RIDGE[0] + 400.0, 0.0, view.size.x / TALL_RIDGE[0], tex.get_height()),
+						Color(1.0, 1.0, 1.0, float(shown[shape]) * TALL_RIDGE[3]))
+		if -tall_lift < view.end.y:
+			_back.draw_rect(Rect2(view.position.x, -tall_lift, view.size.x, tall_lift), t.color_bg)
 	for i in RIDGES.size():
 		var ridge := RIDGES[i]
 		var s: float = ridge[1]
@@ -211,14 +228,51 @@ func _draw_back() -> void:
 	for b in range(1, CLOUD_BANDS.size()):
 		_draw_clouds(_back, view, b, false)
 	_draw_fuel_clouds(_back, view)
-	if not looks.is_empty() and destination >= 0:    # over the destination's ground: a column of bright chevrons pointing down at it
-		var x := _ground_x(destination, cam.x)
-		var blink := 0.55 + 0.45 * sin(Game.now() * 4.0)
-		var y := -MARKER_FROM
-		while y > -MARKER_TO:
-			if y < view.end.y and y > view.position.y - 40.0 and x > view.position.x - 40.0 and x < view.end.x + 40.0:
-				_back.draw_polyline(PackedVector2Array([Vector2(x - 26.0, y - 22.0), Vector2(x, y), Vector2(x + 26.0, y - 22.0)]), Color(t.color_astronaut, blink), 4.0)
-			y -= MARKER_STEP
+	if not looks.is_empty():
+		_draw_sky_marks(view, cam)
+
+
+## What tells a pilot where he is from any height (Joey, 2026-11-23: high up "we dont see
+## the backgrounds change or the landing area"), all the way up the view:
+## over every landing ground a column of chevrons pointing down at it, with the zone's
+## name beside it, bright and blinking over the destination's; on every border between two
+## zones a dashed line straight up, with the name of the zone on each side.
+const MARK_FONT := 16
+func _draw_sky_marks(view: Rect2, cam: Vector2) -> void:
+	var t := Game.t
+	var font := ThemeDB.fallback_font
+	var top := maxf(view.position.y, -MARKER_REACH)
+	var blink := 0.55 + 0.45 * sin(Game.now() * 4.0)
+	var k := maxf(1.0, 0.75 / get_viewport().canvas_transform.get_scale().x)      # as the camera pulls back with height the marks grow, to be read at the same size
+	var size := roundi(MARK_FONT * k)
+	for z in Zones.COUNT:
+		var x := _ground_x(z, cam.x)
+		if x > view.position.x - 200.0 and x < view.end.x + 200.0:
+			var ink := Color(t.color_astronaut, blink) if z == destination else Color(t.color_line, 0.55)
+			var n := 0
+			var y := -MARKER_FROM
+			while y > top:
+				if y < view.end.y:
+					_back.draw_polyline(PackedVector2Array([Vector2(x - 26.0 * k, y - 22.0 * k), Vector2(x, y), Vector2(x + 26.0 * k, y - 22.0 * k)]), ink, (4.0 if z == destination else 3.0) * k)
+					if n % 4 == 0:
+						_back.draw_string(font, Vector2(x + 36.0 * k, y - 6.0 * k), "%s LANDING" % Zones.title(z), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
+				y -= MARKER_STEP
+				n += 1
+		var border := zone_first + z * Zones.width(def.ring_px)      # where zone z begins: zone z - 1 lies west of it
+		border += roundf((cam.x - border) / def.ring_px) * def.ring_px
+		if border > view.position.x - 300.0 and border < view.end.x + 300.0:
+			var ink := Color(t.color_line, 0.6)
+			var y := 0.0
+			var n := 0
+			while y > top:
+				if y - 40.0 < view.end.y:
+					_back.draw_line(Vector2(border, y), Vector2(border, y - 40.0), ink, 2.0 * k)
+					if n % 8 == 3:
+						var west := "< %s" % Zones.title(posmod(z - 1, Zones.COUNT))
+						_back.draw_string(font, Vector2(border - 14.0 * k - font.get_string_size(west, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, y - 14.0), west, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
+						_back.draw_string(font, Vector2(border + 14.0 * k, y - 14.0), "%s >" % Zones.title(z), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
+				y -= 80.0
+				n += 1
 
 
 ## The planet's tile column under strip x (the launch pad, strip 0, is home's middle).

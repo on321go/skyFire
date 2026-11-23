@@ -98,6 +98,9 @@ var joined := false
 var _lifted := false               # it has left the ground on this flight
 var _ending_s := -1.0              # a soft landing: seconds until the digging world opens; negative: not ending
 var _ended := false
+var _zone_was := -1                # the zone the ship was over last frame
+var _entered_s := 99.0             # seconds since it crossed into another
+const ENTERED_SHOWN_S := 3.0
 const ENDING_S := 1.6              # LANDED IN <ZONE> is read first
 const SURFACE := "res://surface/surface.tscn"
 
@@ -220,6 +223,12 @@ func _process(delta: float) -> void:
 			if _ending_s < 0.0:
 				end_flight(zone_now(), false)
 	_since_moment_s += delta
+	_entered_s += delta
+	if not Game.planet.looks.is_empty():             # a border crossed in the air is said, whatever can be seen of the ground
+		var over := zone_now()
+		if _zone_was >= 0 and over != _zone_was and not _ship.state.landed:
+			_entered_s = 0.0
+		_zone_was = over
 	_worst_ms = maxf(_worst_ms, delta * 1000.0)
 	_window_s += delta
 	if _window_s >= STATS_WINDOW_S:
@@ -539,6 +548,8 @@ func _message_text() -> String:
 		return _refused
 	if _scooped_s < SCOOP_SHOWN_S:
 		return "FUEL CLOUD  +%d%%" % roundi(def.cloud_fuel * 100.0)
+	if _entered_s < ENTERED_SHOWN_S and not s.landed:
+		return "NOW OVER %s" % Zones.title(zone_now())
 	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max and is_finite(def.refuel_s) else ""
 	if Game.fly_built and s.landed and s.fuel <= 0.0:
 		refuelling = "THE TANK IS EMPTY: GO BACK AND FUEL IT WITH ICE"

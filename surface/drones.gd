@@ -445,8 +445,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if job != null:
 		_work(delta)
-	if Game.flight_arriving() and not Game.flight.has("landing") and not moving() and LandingGrounds.has(Game.planet) \
-			and not Game.players.is_empty() and not Game.players[0].frozen:      # once the ground he stands on is drawn: the landing is to be seen
+	if Game.flight_arriving() and not Game.flight.has("landing") and not moving() and LandingGrounds.has(Game.planet):
 		_begin_arrival()
 	if moving():
 		_work_move(delta)
@@ -1263,11 +1262,7 @@ func _work_move(delta: float) -> void:
 		return
 	var s: StandingShip = _move["s"]
 	var to_pad: bool = _move["to_pad"]
-	var kind: StringName = _move.get("kind", &"carry")
 	_move = {}
-	if kind == &"land":
-		_landed(s, to_pad)
-		return
 	if to_pad:
 		_stand_on_pad()
 		Events.drone_news.emit("THE SHIP IS ON THE BUILD PAD")
@@ -1280,14 +1275,11 @@ func _work_move(delta: float) -> void:
 
 
 func _move_s() -> float:
-	var kind: StringName = _move.get("kind", &"carry")
-	return LANDING_S if kind == &"land" else MOVE_S
+	return MOVE_S
 
 
 # ---- the join: leaving for a flight, and touchdown in the digging world (tech spec M5 section 5, step 18) ----
 
-const LANDING_S := 2.4            # the ship comes down the last screen onto its place
-const SKY_TILES := 30.0           # how far up "off the screen" is
 
 
 ## Why a ship cannot be launched now; "" if it can. `s`: a parked ship, or null: the pad's.
@@ -1342,8 +1334,9 @@ func lift_off() -> bool:
 	return true
 
 
-## Back from a flight (Game.flight_arriving): the ship comes down the last screen onto
-## its place, with the fuel it landed with. In the zone it left that is where it stood.
+## Back from a flight (Game.flight_arriving): the ship stands on its place, with the fuel
+## it landed with. Nothing is shown of it coming down: that was the flight's to show, and
+## a flight left before lift-off has no landing at all (Joey, 2026-11-23). In the zone it left that is where it stood.
 ## In another it is a berth of that zone's ground: the pad's ship becomes a parked one
 ## there, and the fabricator's next ship is a new one. Once it stands, the base follows it.
 func _begin_arrival() -> void:
@@ -1351,19 +1344,14 @@ func _begin_arrival() -> void:
 	var s: StandingShip = f.get("ship")
 	var zone := int(f["to"])
 	var at: StringName = f["at"]
-	var tile := float(WorldCoords.TILE_PX)
 	f["landing"] = true
 	if s != null and not Game.parked.has(s):
 		s = null                                     # (it cannot be: a parked ship in flight stays in the list)
 	var ship := s.ship if s != null else Game.ship
 	ship.fuel = clampf(float(f.get("fuel", ship.fuel)), 0.0, ship.hull.fuel)
 	var to_pad := s == null and at == StandingShip.BUILD and zone == Game.fabricator.zone
-	var to: Vector2
-	var tex: Texture2D
 	if to_pad:                                       # the pad's ship, back on its pad
-		to = Vector2(_ship_rect.position) * tile - Vector2(ArtProvider.ship_origin())
-		tex = ArtProvider.ship_texture()
-		ArtProvider.pad_hidden = true
+		pass
 	else:
 		if s == null:                                # the pad's ship lands away: it is a parked ship from here
 			s = StandingShip.new()
@@ -1386,11 +1374,9 @@ func _begin_arrival() -> void:
 			s.art = -1                               # a picture standing in its new place
 		s.arriving = true
 		ArtProvider.add_parked(s)
-		to = Vector2(s.cell) * tile - Vector2(ArtProvider.parked_origin(s))
-		tex = ArtProvider.parked_texture(s)
-	_move = {"s": s, "to_pad": to_pad, "kind": &"land", "from": to - Vector2(0.0, SKY_TILES * tile), "to": to, "tex": tex, "t": 0.0}
-	Events.ship_changed.emit()
-	Events.drone_news.emit("TOWED BACK TO %s" % Zones.title(zone) if bool(f.get("towed", false)) else "LANDING IN %s" % Zones.title(zone))
+	if bool(f.get("towed", false)):
+		Events.drone_news.emit("TOWED BACK TO %s" % Zones.title(zone))
+	_landed(s, to_pad)                               # it simply stands there: the landing was seen in the flight (Joey, 2026-11-23)
 
 
 ## It is down: it stands, and the base comes to it if it is in another zone.
@@ -1419,11 +1405,7 @@ func _landed(s: StandingShip, to_pad: bool) -> void:
 func _move_px() -> Vector2:
 	var from: Vector2 = _move["from"]
 	var to: Vector2 = _move["to"]
-	var kind: StringName = _move.get("kind", &"carry")
-	var share := clampf(float(_move["t"]) / _move_s(), 0.0, 1.0)
-	if kind == &"land":                              # fast, then gently down
-		return from.lerp(to, 1.0 - (1.0 - share) * (1.0 - share))
-	var k := smoothstep(0.0, 1.0, share)
+	var k := smoothstep(0.0, 1.0, clampf(float(_move["t"]) / _move_s(), 0.0, 1.0))
 	return Vector2(from.x + _ring_dx(to.x, from.x) * k, lerpf(from.y, to.y, k) - sin(k * PI) * MOVE_UP_TILES * WorldCoords.TILE_PX)
 
 
@@ -1471,7 +1453,7 @@ func _goal(d: Drone) -> Vector2:
 		var at := _built_px(step.id)
 		var line_y := at.y + core.y * (1.0 - _build_done(step)) if not step.lift else at.y
 		return Vector2(at.x - BUILD_OUT_PX if d.slot == 0 else at.x + core.x + BUILD_OUT_PX, line_y - BUILD_UP_PX)
-	if moving() and _move.get("kind", &"carry") == &"carry":     # over the ship they are carrying
+	if moving():                                     # over the ship they are carrying
 		var tex: Texture2D = _move["tex"]
 		return _move_px() + Vector2(tex.get_width() * 0.5, -OVER_LOAD_PX) + d.home * 0.5
 	if job == null or d.slot < 0:
@@ -1529,13 +1511,7 @@ func _draw() -> void:
 		var tex: Texture2D = _move["tex"]
 		var at := _near(_move_px(), centre, ring)
 		draw_texture(tex, at)
-		var flying: bool = _move.get("kind", &"carry") != &"carry"
-		if flying:                                   # under its own power: a flame under it, flickering
-			var foot := at + Vector2(tex.get_width() * 0.5, tex.get_height() - 2.0)
-			var long := 26.0 + 10.0 * sin(now * 31.0)
-			draw_colored_polygon(PackedVector2Array([foot + Vector2(-7.0, 0.0), foot + Vector2(7.0, 0.0), foot + Vector2(0.0, long)]), Color(t.color_astronaut, 0.9))
-			draw_colored_polygon(PackedVector2Array([foot + Vector2(-12.0, 0.0), foot + Vector2(12.0, 0.0), foot + Vector2(0.0, long * 1.6)]), Color(t.color_line, 0.45))
-		for d in (list if not flying else []):
+		for d in list:
 			var from := _near(d.pos, centre, ring)
 			draw_line(from, Vector2(clampf(from.x, at.x + 4.0, at.x + tex.get_width() - 4.0), at.y + 6.0), Color(t.color_astronaut, 0.6), 1.0)
 	# the load in the beam
