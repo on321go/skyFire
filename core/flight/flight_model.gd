@@ -25,6 +25,14 @@ static func altitude(d: FlightDef, s: FlightState) -> float:
 	return s.pos.length() - d.radius()
 
 
+## How far the ground under `pos` stands above the planet's round (FlightDef.ground): 0
+## where nothing is known of it, and for anything flying above the highest of it.
+static func ground_at(d: FlightDef, pos: Vector2) -> float:
+	if not d.ground.is_valid() or pos.length() > d.radius() + d.ground_top:
+		return 0.0
+	return float(d.ground.call(StripMap.to_strip(d, pos).x))
+
+
 ## Air density at a height above the ground: 1 at the ground, 0 at the top of the air and above.
 static func air_density(d: FlightDef, alt: float) -> float:
 	if alt >= d.atmo_height:
@@ -152,11 +160,12 @@ static func step(d: FlightDef, s: FlightState, inp: FlightInput, dt: float) -> v
 	s.vel += acc * dt
 	s.pos += s.vel * dt
 
-	# 6. ground
-	if s.pos.length() >= d.radius():
+	# 6. ground: the planet's round, or the real hills over it where the flight scene knows them
+	var ground_r := d.radius() + ground_at(d, s.pos)
+	if s.pos.length() >= ground_r:
 		return
 	up = s.pos.normalized()
-	s.pos = up * d.radius()
+	s.pos = up * ground_r
 	if s.vel.dot(up) > 0.0:
 		return                                     # leaving the ground, not arriving
 	var too_fast := s.vel.length() > d.safe_speed

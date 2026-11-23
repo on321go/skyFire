@@ -67,6 +67,13 @@ class_name FlightDef extends Resource
 @export var shake_px: float = 3.0            # screen px of camera shake at full power on the pad; fades with the air
 
 
+## The real ground (tech spec M5 step 23b), set by the flight scene and not saved: how
+## many px the ground under a ship at strip x stands above the strip's ground line (below
+## it: negative). Not set: the ground is the line. `ground_top`: no ground is higher.
+var ground: Callable
+var ground_top: float = 0.0
+
+
 func radius() -> float:
 	return ring_px / TAU
 

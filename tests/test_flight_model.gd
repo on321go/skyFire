@@ -329,3 +329,30 @@ func test_land_assist_turns_upright() -> void:
 	for k in 90:
 		FlightModel.step(_d, s, inp, DT)
 	check(FlightModel.tilt(s) < deg_to_rad(5.0), "landing assist has it upright within 1.5 s")
+
+
+## The real ground (tech spec M5 step 23b): where the flight scene tells the model how high
+## the ground stands, a ship comes to rest on it, not on the planet's round.
+func test_real_ground() -> void:
+	var d := _d.duplicate() as FlightDef
+	d.ground = func(x: float) -> float: return 80.0 if x < 400.0 or x > d.ring_px - 400.0 else -48.0      # a hill over the pad, a hollow beyond
+	d.ground_top = 200.0
+	for case: Array in [[0.0, 80.0, "on the hill"], [1200.0, -48.0, "in the hollow"]]:
+		var s := FlightState.new()
+		s.pos = StripMap.to_circle(d, Vector2(float(case[0]), -150.0))
+		s.heading = s.pos.angle()
+		var t := 0.0
+		while t < 30.0 and not s.landed:
+			FlightModel.step(d, s, _coast(), DT)
+			t += DT
+		check(s.landed, "dropped from 150 px it comes to rest %s" % case[2])
+		near(FlightModel.altitude(d, s), float(case[1]), 0.01, "%s: %d px from the planet's round" % [case[2], int(case[1])])
+	var flat := _d.duplicate() as FlightDef
+	var s2 := FlightState.new()
+	s2.pos = Vector2(0.0, -(flat.radius() + 150.0))
+	s2.heading = s2.pos.angle()
+	for i in 1800:
+		FlightModel.step(flat, s2, _coast(), DT)
+	near(FlightModel.altitude(flat, s2), 0.0, 0.01, "with no ground given, the round is the ground")
+	near(FlightModel.ground_at(d, StripMap.to_circle(d, Vector2(0.0, -5000.0))), 0.0, 0.0001, "high over the highest ground it is not asked for")
+	d.ground = Callable()                            # it held `d` itself

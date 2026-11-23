@@ -88,6 +88,8 @@ const BEACON_TALL := 110.0         # px: a ground's mast
 const MARKER_FROM := 320.0         # px above the ground: a ground's column of chevrons begins here ...
 const MARKER_REACH := 40000.0      # ... and goes as high as anyone flies
 const MARKER_STEP := 150.0
+var ground: Callable                # set by the scene on a planet of zones (step 23b): strip tile -> px its ground stands above the ground line
+var open_ships: Array[float] = []   # strip x of each ship that stands in the open
 var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
 var _clouds: Array[Array] = []     # per band, per slot: [] or [x in the slot, height, shape, front]
@@ -557,7 +559,7 @@ func _draw_ground() -> void:
 	var view := _view()
 	for b in CLOUD_BANDS.size():
 		_draw_clouds(_front, view, b, true)
-	if view.end.y <= 0.0:
+	if view.end.y <= (-def.ground_top if ground.is_valid() else 0.0):      # the real ground stands above the line in places
 		return
 	var t := Game.t
 	var pad_x := roundf(view.get_center().x / def.ring_px) * def.ring_px      # once per lap of the ring
@@ -569,15 +571,18 @@ func _draw_ground() -> void:
 				pad_x = x
 				here = z
 	var pit := Rect2(TRENCH.position + Vector2(pad_x, 0.0), TRENCH.size)
-	# Ground: opaque, so neither stars nor flames show through it. Everything but the pit.
-	for r: Rect2 in [
-			Rect2(view.position.x, 0.0, pit.position.x - view.position.x, view.end.y),
-			Rect2(pit.end.x, 0.0, view.end.x - pit.end.x, view.end.y),
-			Rect2(pit.position.x, pit.end.y, pit.size.x, view.end.y - pit.end.y)]:
-		if r.size.x > 0.0 and r.size.y > 0.0:
-			_front.draw_texture_rect_region(_dither, r, r)
-	_front.draw_rect(Rect2(view.position.x, 0.0, pit.position.x - view.position.x, 2.0), t.color_line)
-	_front.draw_rect(Rect2(pit.end.x, 0.0, view.end.x - pit.end.x, 2.0), t.color_line)
+	if ground.is_valid():
+		_draw_real_ground(view, pit)
+	else:
+		# Ground: opaque, so neither stars nor flames show through it. Everything but the pit.
+		for r: Rect2 in [
+				Rect2(view.position.x, 0.0, pit.position.x - view.position.x, view.end.y),
+				Rect2(pit.end.x, 0.0, view.end.x - pit.end.x, view.end.y),
+				Rect2(pit.position.x, pit.end.y, pit.size.x, view.end.y - pit.end.y)]:
+			if r.size.x > 0.0 and r.size.y > 0.0:
+				_front.draw_texture_rect_region(_dither, r, r)
+		_front.draw_rect(Rect2(view.position.x, 0.0, pit.position.x - view.position.x, 2.0), t.color_line)
+		_front.draw_rect(Rect2(pit.end.x, 0.0, view.end.x - pit.end.x, 2.0), t.color_line)
 	# Launch pad: a slab let into the ground on each side of the pit
 	for slab: Rect2 in [
 			Rect2(pad_x - PAD_HALF, 0.0, PAD_HALF + TRENCH.position.x, PAD_DEEP),
@@ -603,3 +608,45 @@ func _draw_ground() -> void:
 		var font := ThemeDB.fallback_font
 		var words := Zones.title(here)
 		_front.draw_string(font, Vector2(pad_x + PAD_HALF + 30.0, -BEACON_TALL + 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, t.color_astronaut if here == destination else t.color_line)      # beside the east mast's light: clear of the ship and of the buttons at the foot of the screen
+
+
+## The real ground (tech spec M5 step 23b): each column of the digging world as high as it
+## stands there now, hills, landforms and border ridges alike, as one opaque body with a
+## line along its top. The pad's pit is left open, as on the flat ground. Then a mark on
+## every ship that stands in the open.
+func _draw_real_ground(view: Rect2, pit: Rect2) -> void:
+	var t := Game.t
+	var tile := float(WorldCoords.TILE_PX)
+	var first := floori(view.position.x / tile)
+	var last := floori(view.end.x / tile)
+	var run_from := first
+	var run_h := float(ground.call(first))
+	var before := run_h                              # the run to the west's height, for the step between them
+	for i in range(first + 1, last + 2):
+		var h := float(ground.call(i)) if i <= last else INF
+		if h == run_h:
+			continue
+		var x0 := run_from * tile
+		var x1 := i * tile
+		for r: Rect2 in [
+				Rect2(x0, -run_h, minf(x1, pit.position.x) - x0, view.end.y + run_h),
+				Rect2(maxf(x0, pit.end.x), -run_h, x1 - maxf(x0, pit.end.x), view.end.y + run_h),
+				Rect2(maxf(x0, pit.position.x), pit.end.y, minf(x1, pit.end.x) - maxf(x0, pit.position.x), view.end.y - pit.end.y)]:
+			if r.size.x > 0.0 and r.size.y > 0.0:
+				_front.draw_texture_rect_region(_dither, r, r)
+				if r.position.y < pit.end.y:
+					_front.draw_rect(Rect2(r.position, Vector2(r.size.x, 2.0)), t.color_line)
+		if run_from > first and before != run_h:         # the step up or down from the run before
+			_front.draw_rect(Rect2(x0 - 1.0, -maxf(before, run_h), 2.0, absf(before - run_h) + 2.0), t.color_line)
+		before = run_h
+		run_from = i
+		run_h = h
+	for x: float in open_ships:
+		var at := x + roundf((view.get_center().x - x) / def.ring_px) * def.ring_px
+		if at < view.position.x - 40.0 or at > view.end.x + 40.0:
+			continue
+		var foot := Vector2(at, -float(ground.call(floori(at / tile))))
+		var shape := PackedVector2Array([foot + Vector2(-12.0, -2.0), foot + Vector2(0.0, -44.0), foot + Vector2(12.0, -2.0)])
+		_front.draw_colored_polygon(shape, t.color_bg)
+		_front.draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[0]]), t.color_astronaut, 2.0)
+		_front.draw_string(ThemeDB.fallback_font, foot + Vector2(18.0, -30.0), "YOUR SHIP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 12, t.color_astronaut)

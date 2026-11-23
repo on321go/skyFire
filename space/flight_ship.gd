@@ -84,8 +84,10 @@ func to_pad() -> void:
 func to_ground(x: float) -> void:
 	to_pad()
 	state.pos = StripMap.to_circle(def, Vector2(x, 0.0))
+	var h := ground()                            # the real ground there, if the scene knows it
+	state.pos = StripMap.to_circle(def, Vector2(x, -h))
 	state.heading = state.pos.angle()
-	strip = Vector2(x, 0.0)
+	strip = Vector2(x, -h)
 	_place()
 	_from_pos = _to_pos
 	_from_rot = _to_rot
@@ -102,6 +104,11 @@ func power() -> float:
 	if state.landed:
 		return state.ignition * (throttle if throttle > 0.0 else 1.0)
 	return throttle
+
+
+## How high the ground under the ship stands above the strip's ground line (step 23b).
+func ground() -> float:
+	return FlightModel.ground_at(def, state.pos)
 
 
 ## Air density where the ship is: 1 at the ground, 0 above the atmosphere.
@@ -123,9 +130,9 @@ func _physics_process(delta: float) -> void:
 		last_impact = state.impact
 		since_impact_s = 0.0
 		touched.emit(state.impact, speed)
-		_fx.puff(Vector2(strip.x, 0.0), clampf(speed / 120.0, 0.25, 1.0))
+		_fx.puff(Vector2(strip.x, -ground()), clampf(speed / 120.0, 0.25, 1.0))
 	_place()
-	_fx.update(power(), -strip.y, Vector2(strip.x, 0.0), air())
+	_fx.update(power(), -strip.y - ground(), Vector2(strip.x, -ground()), air())
 
 
 func _process(_delta: float) -> void:
@@ -146,4 +153,4 @@ func _place() -> void:
 	# but the hull's angle. Only when that would push a leaning hull's lowest edge into the
 	# ground is the hull held up to rest on that edge instead.
 	var resting := _pivot_up * absf(cos(_to_rot)) + _half_wide * absf(sin(_to_rot))
-	_to_pos = Vector2(strip.x, -maxf(_pivot_up - strip.y, resting))
+	_to_pos = Vector2(strip.x, -maxf(_pivot_up - strip.y, resting + ground()))

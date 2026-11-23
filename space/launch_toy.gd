@@ -138,7 +138,55 @@ func _enter_tree() -> void:
 	(get_node(^"PlanetView") as PlanetView).zone_first = zone_first
 	clouds = FuelClouds.new(def, Game.world_seed)
 	(get_node(^"PlanetView") as PlanetView).fuel_clouds = clouds
+	def.ground = Callable()
+	def.ground_top = 0.0
+	if LandingGrounds.has(Game.planet):          # the real ground under the flight (step 23b)
+		def.ground = _ground_under
+		def.ground_top = GROUND_TOP
+		(get_node(^"PlanetView") as PlanetView).ground = func(tile: int) -> float: return ground_px(Game.planet.zone_middle(0) + tile)
+		for s in Game.parked:
+			if s.place == StandingShip.OPEN and s != Game.flight.get("ship"):
+				(get_node(^"PlanetView") as PlanetView).open_ships.append(_strip_of(s.cell.x + int(s.footprint()["size"].x) / 2))
 	(get_node(^"Ship") as FlightShip).def = def
+
+
+## ---- The real ground (tech spec M5 step 23b; Joey, 2026-11-23: "we are still not seeing
+## the actual dig landing area when flying"). The strip's ground line is the level of the
+## landing grounds: each zone's own, eased from one ground's to the next's between them.
+## A column's ground stands above or below that line by what Game.ground_row finds there
+## now: hills, landforms, a border ridge, a hole that has been dug.
+const GROUND_TOP := 1600.0         # px: nothing on the planet stands higher over the line
+var _ground_px: Dictionary[int, float] = {}
+
+
+## How far column `col`'s ground stands above the strip's ground line, in px.
+func ground_px(col: int) -> float:
+	var ring := Game.planet.ring_tiles()
+	var c := posmod(col, ring)
+	if _ground_px.has(c):
+		return _ground_px[c]
+	if LandingGrounds.on_flat(Game.planet, c):       # a landing ground is the line itself, whatever stands on it (the wreck's base at home, before the drones take it)
+		_ground_px[c] = 0.0
+		return 0.0
+	var sampler := Game.edits.sampler
+	var zone := Game.planet.zone_of(c)
+	var from_mid := posmod(c - Game.planet.zone_middle(zone) + ring / 2, ring) - ring / 2
+	var next := posmod(zone + (1 if from_mid >= 0 else -1), Game.planet.zone_count)
+	var line := lerpf(float(sampler.ground_level(zone)), float(sampler.ground_level(next)), absf(from_mid) * Game.planet.zone_count / float(ring))
+	var h := (line - Game.ground_row(c)) * WorldCoords.TILE_PX
+	_ground_px[c] = h
+	return h
+
+
+## The ground a ship at strip x would stand on: the highest under its width, as in the
+## digging world (Game.open_cell).
+func _ground_under(x: float) -> float:
+	var mid := Game.planet.zone_middle(0) + roundi(x / WorldCoords.TILE_PX)
+	var half := ceili(float(_ship.get("_half_wide")) / WorldCoords.TILE_PX) if _ship != null else 0
+	var top := -INF
+	for c in range(mid - half, mid + half + 1):
+		top = maxf(top, ground_px(c))
+	return top
 
 
 func _exit_tree() -> void:

@@ -279,6 +279,17 @@ func _physics_process(_delta: float) -> bool:
 			toy.set("_lifted", true)
 			_open_col = int(toy.call("land_col"))
 			_check(not bool(toy.call("over_ground")) and planet.zone_of(_open_col) == 2, "150 tiles from zone 2's middle is not over its landing ground")
+			# the real ground from the air (step 23b): it stands as high in the flight as the digging world's ground is there
+			var stands := -float((ship.get("strip") as Vector2).y)
+			var half := ceili(float(ship.get("_half_wide")) / 16.0)
+			var highest := -INF
+			var rows := 1 << 30
+			for c in range(_open_col - half, _open_col + half + 1):
+				highest = maxf(highest, float(toy.call("ground_px", c)))
+				rows = mini(rows, int(_game.call("ground_row", c)))
+			var line := float(toy.call("ground_px", _open_col)) / 16.0 + float(_game.call("ground_row", _open_col))      # the row the strip's ground line is on here
+			print("smoke_join: the real ground from the air: at column %d the ship stands %.0f px over the ground line (row %.2f); the highest ground under it is row %d" % [_open_col, stands, line, rows])
+			_check(is_equal_approx(stands, highest) and absf((line - rows) * 16.0 - stands) < 1.0, "in the flight it stands on the highest ground under it, as high as the digging world has it (%.1f px; %.1f)" % [stands, (line - rows) * 16.0])
 			toy.call("end_flight", int(toy.call("zone_now")), false)
 			_check(_flight().get("at") == StandingShip.OPEN and _flight().get("to") == 2 and _flight().get("x") == _open_col and not bool(_flight().get("towed")), "a soft landing there: the ship stands in the open, in zone 2 (%s)" % _flight())
 			_next()
