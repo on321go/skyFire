@@ -247,7 +247,7 @@ func _refresh() -> void:
 	var from_ship := _ship_part()
 	_equip.visible = ((_sel_pack >= 0 and _selected() != null) or from_ship != null) and Item.TYPES.has(_selected().type)     # a ship module is fitted at the ship, not worn
 	_drop.visible = _sel_pack >= 0 and _selected() != null
-	_ship_card.visible = Game.ship_assembled()
+	_ship_card.visible = not Game.standing().is_empty()
 	_fuse.visible = from_ship != null and Game.ship_parts.can_fuse(from_ship, Game.t.fuse_costs())
 	if _fuse.visible:
 		_fuse.text = "FUSE %d" % PartStore.fuse_cost(from_ship, Game.t.fuse_costs())

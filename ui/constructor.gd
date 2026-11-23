@@ -33,6 +33,7 @@ var _fit := Button.new()
 var _remove := Button.new()
 var _back := Button.new()
 var _launch := Button.new()
+var _to_pad := Button.new()           # MOVE TO BUILD PAD: a ship on a berth is carried back to the pad (docs/tech-spec-m5.md step 16)
 var _fuel := Button.new()             # FUEL: the drones fill the tank from the ice in the ship's store (tech spec M5 section 7)
 var _sel_slot := -1                      # a slot of the ship, or -1
 var _sel_store := Vector2i(-1, -1)       # (index into Item.SHIP_TYPES, rarity), or (-1, -1)
@@ -48,13 +49,15 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_fit, _remove, _back, _launch, _fuel]:
+	for b: Button in [_fit, _remove, _back, _launch, _fuel, _to_pad]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
 	_launch.text = "LAUNCH"
 	_launch.pressed.connect(_on_launch)
 	_fuel.pressed.connect(_on_fuel)
+	_to_pad.text = "MOVE TO\nBUILD PAD"
+	_to_pad.pressed.connect(_on_to_pad)
 	Events.ship_changed.connect(func() -> void:
 		if _panel.visible:
 			_refresh())
@@ -72,7 +75,9 @@ func _ready() -> void:
 			toggle())
 	Events.ship_card_requested.connect(func() -> void:
 		if not is_open:
-			read_only = not _at_ship()
+			if not Game.parked.has(Game.hand):       # the card shows the pad's ship, or, with none there, the first on a berth
+				Game.hand = Game.parked[0] if not Game.ship_assembled() and not Game.parked.is_empty() else null
+			read_only = not _at_ship() or Game.hand != null
 			toggle())
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
@@ -122,9 +127,9 @@ func _store_item() -> Item:
 
 func _on_fit() -> void:
 	var module := _store_item()
-	if read_only or module == null or not Game.ship.can_fit(_sel_slot, module) or not Game.ship_parts.take(module):
+	if read_only or module == null or not Game.ship_now().can_fit(_sel_slot, module) or not Game.ship_parts.take(module):
 		return
-	var old := Game.ship.fit(_sel_slot, module)
+	var old := Game.ship_now().fit(_sel_slot, module)
 	if old != null:
 		Game.ship_parts.add(old)                    # what was in the slot goes back into the store
 	Save.request_save()
@@ -137,7 +142,7 @@ func _on_fit() -> void:
 ## Flies the ship as it is built: the launch toy, with this ship's numbers. The game is
 ## saved first; BACK TO DIGGING there returns here.
 func _on_launch() -> void:
-	if read_only or not ShipStats.from(Game.ship, Game.component_defs, _flight).can_fly() or Game.ship.fuel <= 0.0:
+	if read_only or not ShipStats.from(Game.ship_now(), Game.component_defs, _flight).can_fly() or Game.ship_now().fuel <= 0.0:
 		return
 	toggle()
 	Save.save_now()
@@ -147,6 +152,15 @@ func _on_launch() -> void:
 
 func _drones() -> Drones:
 	return get_node_or_null(^"../Drones") as Drones
+
+
+## MOVE TO BUILD PAD: the drones carry this ship back to the pad; the screen closes so
+## the carry is seen.
+func _on_to_pad() -> void:
+	if read_only or _drones() == null or not _drones().move_to_pad(Game.hand):
+		_refresh()
+		return
+	toggle()
 
 
 ## FUEL: the drones' hose fills the tank while ice lasts in the ship's store.
@@ -160,7 +174,7 @@ func _on_fuel() -> void:
 func _on_remove() -> void:
 	if read_only:
 		return
-	var old := Game.ship.remove(_sel_slot)
+	var old := Game.ship_now().remove(_sel_slot)
 	if old == null:
 		return
 	Game.ship_parts.add(old)
@@ -171,17 +185,20 @@ func _on_remove() -> void:
 
 func _refresh() -> void:
 	var module := _store_item()
-	_fit.visible = not read_only and module != null and Game.ship.can_fit(_sel_slot, module)
-	_remove.visible = not read_only and not _fit.visible and Game.ship.item(_sel_slot) != null
+	_fit.visible = not read_only and module != null and Game.ship_now().can_fit(_sel_slot, module)
+	_remove.visible = not read_only and not _fit.visible and Game.ship_now().item(_sel_slot) != null
 	_launch.visible = not read_only
-	_launch.disabled = Game.ship.fuel <= 0.0         # an empty tank flies nowhere
+	_launch.disabled = Game.ship_now().fuel <= 0.0         # an empty tank flies nowhere
 	var drones := _drones()
-	var need := Fuelling.ice_to_fill(Game.ship, Game.t.fuel_per_ice)
+	var need := Fuelling.ice_to_fill(Game.ship_now(), Game.t.fuel_per_ice)
 	_fuel.visible = not read_only and drones != null and need > 0
 	if _fuel.visible:
 		var have := int(Game.stored.get(&"ice", 0))
 		_fuel.disabled = drones.fuelling or have <= 0
 		_fuel.text = "FUELLING" if drones.fuelling else ("FUEL\nNO ICE" if have <= 0 else "FUEL\n%d ICE" % mini(need, have))
+	_to_pad.visible = not read_only and drones != null and Game.parked.has(Game.hand)
+	if _to_pad.visible:
+		_to_pad.disabled = drones.pad_refusal(Game.hand) != ""
 	_layout()
 	_panel.queue_redraw()
 
@@ -202,9 +219,9 @@ func _top() -> float:
 func _slot_rect(index: int) -> Rect2:
 	var at := Vector2(_left() + 4.0, _top() + 165.0)
 	var step := SLOT + SLOT_GAP
-	if Game.ship.hull.is_engine_slot(index):
+	if Game.ship_now().hull.is_engine_slot(index):
 		return Rect2(at + Vector2((index % 3) * step, floorf(index / 3.0) * step), Vector2(SLOT, SLOT))
-	var i := index - Game.ship.hull.engine_slots
+	var i := index - Game.ship_now().hull.engine_slots
 	return Rect2(at + Vector2(96.0 + (i % 3) * step, floorf(i / 3.0) * step - step * 0.5), Vector2(SLOT, SLOT))
 
 
@@ -219,11 +236,12 @@ func _store_rect(kind: int, rarity: int) -> Rect2:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_fit, _remove, _back, _launch, _fuel]:
+	for b: Button in [_fit, _remove, _back, _launch, _fuel, _to_pad]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 	_launch.position = Vector2(_store_at().x, view.y - MARGIN - _launch.size.y)
 	_fuel.position = Vector2(_launch.position.x + _launch.size.x + 3.0, view.y - MARGIN - _fuel.size.y)
+	_to_pad.position = Vector2((_fuel.position.x + _fuel.size.x if _fuel.visible else _launch.position.x + _launch.size.x) + 3.0, view.y - MARGIN - _to_pad.size.y)
 	_back.position = Vector2(view.x - MARGIN - _back.size.x, _top())
 	_fit.position = Vector2(view.x - MARGIN - _fit.size.x, view.y - MARGIN - _fit.size.y)
 	_remove.position = Vector2(view.x - MARGIN - _remove.size.x, view.y - MARGIN - _remove.size.y)
@@ -240,11 +258,11 @@ func _on_panel_input(event: InputEvent) -> void:
 		at = (event as InputEventScreenTouch).position
 	if not press:
 		return
-	for i in Game.ship.hull.slot_count():
+	for i in Game.ship_now().hull.slot_count():
 		if _slot_rect(i).grow(2.0).has_point(at):
 			_sel_slot = i
 			var module := _store_item()
-			if module != null and not Game.ship.can_fit(i, module):
+			if module != null and not Game.ship_now().can_fit(i, module):
 				_sel_store = Vector2i(-1, -1)        # that module does not go in this slot
 			_refresh()
 			return
@@ -253,7 +271,7 @@ func _on_panel_input(event: InputEvent) -> void:
 			var item := Item.make(Item.SHIP_TYPES[kind], r)
 			if _store_rect(kind, r).has_point(at) and Game.ship_parts.count(item) > 0:
 				_sel_store = Vector2i(kind, r)
-				if not Game.ship.can_fit(_sel_slot, item):
+				if not Game.ship_now().can_fit(_sel_slot, item):
 					_sel_slot = _slot_for(item)      # the first slot it fits: an empty one if there is one
 				_refresh()
 				return
@@ -263,13 +281,13 @@ func _on_panel_input(event: InputEvent) -> void:
 ## kind's slots holding the weakest module, else -1.
 func _slot_for(module: Item) -> int:
 	var weakest := -1
-	for i in Game.ship.hull.slot_count():
-		if not Game.ship.can_fit(i, module):
+	for i in Game.ship_now().hull.slot_count():
+		if not Game.ship_now().can_fit(i, module):
 			continue
-		var there := Game.ship.item(i)
+		var there := Game.ship_now().item(i)
 		if there == null:
 			return i
-		if weakest < 0 or there.rarity < Game.ship.item(weakest).rarity:
+		if weakest < 0 or there.rarity < Game.ship_now().item(weakest).rarity:
 			weakest = i
 	return weakest
 
@@ -280,13 +298,13 @@ func _draw_panel() -> void:
 	var t := Game.t
 	var view := get_viewport().get_visible_rect().size
 	var font := ThemeDB.fallback_font
-	var ship := Game.ship
+	var ship := Game.ship_now()
 	_panel.draw_rect(Rect2(Vector2.ZERO, view), Color(t.color_bg, 0.95))
 	var left := _left()
 	var top := _top()
 	_panel.draw_string(font, Vector2(left, top + 7.0), ("YOUR SHIP: %s   (GO TO THE SHIP TO CHANGE IT)" if read_only else "BUILD: %s") % ship.hull.title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# the hull
-	var hull := ArtProvider.ship_texture()
+	var hull := ArtProvider.ship_texture_now()
 	var hull_size := hull.get_size() * HULL_SCALE
 	_panel.draw_texture_rect(hull, Rect2(Vector2(left + (view.x * 0.5 - left - hull_size.x) * 0.5, top + 12.0), hull_size), false)
 	# its slots

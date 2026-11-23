@@ -54,13 +54,15 @@ static func places(c: int) -> Dictionary[StringName, Vector2i]:
 
 ## The top-left tile of a ship's footprint standing on a place of a zone's ground, its
 ## feet on the floor and its middle on the place's (tech spec M5 section 4, step 16).
-## The build pad at home is where it always was (Structures.ship_cell_for). `hang`: rows
-## of the ship's picture that hang under its footprint (its engines): it stands that much
-## higher, on them, since the floor cannot be dug to make room.
+## `hang`: rows of the ship's picture that hang under its footprint (its engines): on a
+## planet of grounds it stands that much higher, on them, since the floor cannot be dug
+## to make room. The build pad at home is where it always was (Structures.ship_cell_for),
+## raised the same way on a planet of grounds; with none, the engines' row is dug out of
+## the ground at the build, as ever.
 static func ship_cell(planet: PlanetDef, zone: int, place: StringName, fp_size: Vector2i, sampler: WorldGen.Sampler, hang: int = 0) -> Vector2i:
 	var base := sampler.structures.find(&"base")
 	if zone == 0 and place == &"build" and base != null:
-		return Structures.ship_cell_for(base, fp_size)
+		return Structures.ship_cell_for(base, fp_size) - Vector2i(0, hang if has(planet) else 0)
 	var at: Vector2i = places(centre(planet, zone, sampler.structures))[place]
 	var middle := at.x + at.y / 2
 	return Vector2i(middle - fp_size.x / 2, sampler.surface_y(middle) - fp_size.y - hang)

@@ -107,7 +107,7 @@ func _enter_tree() -> void:
 	panel.set(&"defaults", _def_defaults)
 	panel.set(&"override_path", OVERRIDE_PATH)
 	panel.set(&"restart_only", true)
-	def = ShipStats.from(Game.ship, Game.component_defs, DEF).def if Game.fly_built else DEF
+	def = ShipStats.from(Game.ship_now(), Game.component_defs, DEF).def if Game.fly_built else DEF
 	if Game.fly_built:                           # the built ship's fuel is real (tech spec M5 section 7): nothing fills it on the ground here
 		def.refuel_s = INF
 	(get_node(^"PlanetView") as PlanetView).def = def
@@ -120,7 +120,7 @@ func _enter_tree() -> void:
 
 func _exit_tree() -> void:
 	if Game.fly_built and _ship != null and _ship.state != null:     # what is left in the tank goes back with the ship
-		Game.ship.fuel = clampf(_ship.state.fuel, 0.0, Game.ship.hull.fuel)
+		Game.ship_now().fuel = clampf(_ship.state.fuel, 0.0, Game.ship_now().hull.fuel)
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
 
 
@@ -129,7 +129,7 @@ func _ready() -> void:
 	_input_source.input = _ship.input
 	_input_source.def = def
 	if Game.fly_built:                           # it starts with what is in its tank, not a full one
-		_ship.state.fuel = clampf(Game.ship.fuel, 0.0, def.fuel_max)
+		_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
 	_line.ship = _ship
 	_line.def = def

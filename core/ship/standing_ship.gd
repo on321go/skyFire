@@ -20,6 +20,10 @@ var place := BERTHS[0]
 ## set when its art is made (ArtProvider.add_parked); -1: not yet.
 var cell := Vector2i.ZERO
 var art := -1
+## Not saved: the drones are carrying it to its place (Drones.move_to_berth). It is in
+## Game.parked already, so a save made now keeps it, but it is not drawn there and has no
+## tiles until it is set down (Game.arrive; a loaded game sets it down at once).
+var arriving := false
 
 
 ## A ship of this plan, new: nothing fitted, a full tank.

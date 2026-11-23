@@ -54,6 +54,10 @@ var _ship_tex: Texture2D               # the whole ship's picture, for the Const
 var _ship_origin := Vector2i.ZERO      # where its top-left hull cell is in that picture, px
 var _parked: Dictionary[int, WreckArt] = {}     # the ships standing on berths (Game.parked), by TileSet source
 var _parked_made := 0                  # how many have had art made this run: each gets a source of its own, never used again
+var _parked_tex: Dictionary[int, Texture2D] = {}      # and each one's whole picture, for its Constructor and for the drones carrying it
+var _parked_origin: Dictionary[int, Vector2i] = {}
+## The build pad's ship is being carried in by the drones (Drones.move_to_pad): not drawn until it is set down.
+var pad_hidden := false
 
 
 func _ready() -> void:
@@ -163,12 +167,41 @@ func add_parked(s: StandingShip) -> void:
 	var picture := ship_picture(s.plan)
 	var img: Image = picture["image"]
 	var origin: Vector2i = picture["origin"]
-	var tile := WorldCoords.TILE_PX
-	var hang := maxi(0, ceili((img.get_height() - origin.y - int(fp["size"].y) * tile) / float(tile)))
-	s.cell = LandingGrounds.ship_cell(Game.planet, s.zone, s.place, fp["size"], Game.edits.sampler, hang)
+	s.cell = LandingGrounds.ship_cell(Game.planet, s.zone, s.place, fp["size"], Game.edits.sampler, _hang(img, origin, fp["size"]))
 	_parked_made += 1
 	s.art = Game.edits.sampler.structures.placements.size() + 1 + _parked_made
 	_parked[s.art] = _add_art(whole, img, s.art, s.cell, fp["size"], fp["solid"], 0, false, origin)
+	_parked_tex[s.art] = ImageTexture.create_from_image(img)
+	_parked_origin[s.art] = origin
+
+
+## How many rows of a ship's picture hang under its footprint: its engines.
+static func _hang(img: Image, origin: Vector2i, fp_size: Vector2i) -> int:
+	var tile := WorldCoords.TILE_PX
+	return maxi(0, ceili((img.get_height() - origin.y - fp_size.y * tile) / float(tile)))
+
+
+## Where a ship of this plan stands on the build pad: its footprint's top-left tile.
+func pad_cell(plan: ShipPlan) -> Vector2i:
+	var fp := ShipSpecs.footprint(plan.spec())
+	var picture := ship_picture(plan)
+	return LandingGrounds.ship_cell(Game.planet, 0, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(picture["image"], picture["origin"], fp["size"]))
+
+
+## The picture of the ship in hand (Game.ship_now), for its Constructor: a parked ship's
+## own, else the build pad's.
+func ship_texture_now() -> Texture2D:
+	var s := Game.hand
+	return _parked_tex[s.art] if s != null and Game.parked.has(s) and _parked_tex.has(s.art) else _ship_tex
+
+
+## A parked ship's whole picture and where its top-left hull cell is in it, px.
+func parked_texture(s: StandingShip) -> Texture2D:
+	return _parked_tex.get(s.art)
+
+
+func parked_origin(s: StandingShip) -> Vector2i:
+	return _parked_origin.get(s.art, Vector2i.ZERO)
 
 
 ## Draws the ship of Game.plan as one hull and makes it the ship's TileSet source, in
@@ -193,7 +226,7 @@ func rebuild_ship() -> void:
 	var source := placements.size() + 1
 	if _tileset.has_source(source):
 		_tileset.remove_source(source)
-	_ship = _add_art(whole, whole_img, source, Structures.ship_cell_for(placements[0], fp["size"]), fp["size"], fp["solid"], 0, false, _ship_origin)
+	_ship = _add_art(whole, whole_img, source, LandingGrounds.ship_cell(Game.planet, 0, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(whole_img, _ship_origin, fp["size"])), fp["size"], fp["solid"], 0, false, _ship_origin)
 	_ship_only = [_ship]
 	_ship_only.append_array(_wrecks.slice(Structures.SECTIONS))     # the sites are never part of it
 
@@ -388,9 +421,12 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 	var ring := Game.planet.ring_tiles()
 	var all: Array[WreckArt] = []
 	for s in Game.parked:                            # the ships on the berths, wherever the pad's has got to
-		if _parked.has(s.art):
+		if _parked.has(s.art) and not s.arriving:
 			all.append(_parked[s.art])
-	all.append_array(_ship_only if Game.ship_assembled() else _wrecks)     # assembled, the sections are all part of it; the sites still lie where they are
+	if pad_hidden:
+		all.append_array(_wrecks.slice(Structures.SECTIONS))
+	else:
+		all.append_array(_ship_only if Game.ship_assembled() else _wrecks)     # assembled, the sections are all part of it; the sites still lie where they are
 	for w in all:
 		var dy := cell.y - w.origin.y
 		if dy < 0 or dy >= w.size.y:

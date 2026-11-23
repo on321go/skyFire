@@ -67,6 +67,7 @@ var _remove := Button.new()
 var _clear := Button.new()            # CLEAR ALL: every part off the blueprint, for another ship
 var _ships := Button.new()            # SHIPS / PARTS: the right-hand side is the catalogue of whole ships, or the parts
 var _lay := Button.new()              # LAY OUT: the chosen ship of the catalogue, all here, goes on the blueprint
+var _berth := Button.new()            # MOVE SHIP TO BERTH: the drones carry the standing ship off the pad (docs/tech-spec-m5.md step 16)
 var _prev := Button.new()             # < and >: the parts a page at a time (docs/tech-spec-m5.md step 14)
 var _next := Button.new()
 var page := 0                         # which page of the parts is up
@@ -102,7 +103,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -112,6 +113,7 @@ func _ready() -> void:
 	_build.pressed.connect(build)
 	_apart.text = "TAKE APART"
 	_apart.pressed.connect(take_apart)
+	_berth.pressed.connect(move_to_berth)
 	_flip.text = "FLIP\nL-R"
 	_flip.pressed.connect(flip)
 	_flip_v.text = "FLIP\nUP-DN"
@@ -550,6 +552,20 @@ func build() -> bool:
 
 
 ## The standing ship comes back in here as its parts.
+## MOVE SHIP TO BERTH: the standing ship leaves the pad as it is; the screen closes so
+## the carry is seen, and the blueprint is empty for the next ship.
+func move_to_berth() -> bool:
+	var drones := _drones()
+	if drones == null or not drones.move_to_berth():
+		_refresh()
+		return false
+	_sel = &""
+	_said = ""
+	if is_open:
+		toggle()
+	return true
+
+
 func take_apart() -> bool:
 	var drones := _drones()
 	if drones == null or not drones.take_apart():
@@ -680,6 +696,11 @@ func _refresh() -> void:
 	_next.visible = _prev.visible
 	_lay.visible = catalogue and not built and _ship_sel != &"" and ship_state(_ship_sel) == ShipCatalogue.HERE
 	_apart.visible = built
+	_berth.visible = built and drones != null and LandingGrounds.has(Game.planet)
+	if _berth.visible:
+		var why := drones.berth_refusal()
+		_berth.disabled = why != ""
+		_berth.text = "MOVE SHIP\nTO BERTH" if why == "" or why != "BOTH BERTHS ARE TAKEN" else "BERTHS\nFULL"
 	_mode.visible = not built and not catalogue
 	_mode.text = "SNAP\nANVIL" if free else "FREE\nBUILD"     # what a press goes to, not the mode it is in
 	_clear.visible = not built and not catalogue and _hand == &"" and not Game.plan.parts.is_empty()
@@ -771,7 +792,7 @@ func show_part(id: StringName) -> void:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
@@ -790,6 +811,7 @@ func _layout() -> void:
 	_next.position = Vector2(_prev.position.x + _prev.size.x + 3.0, _prev.position.y)
 	if _apart.visible and _lay.visible:
 		_lay.position.x = _apart.position.x - 3.0 - _lay.size.x
+	_berth.position = Vector2((_lay.position.x if _lay.visible else _apart.position.x) - 3.0 - _berth.size.x, view.y - MARGIN - _berth.size.y)
 	var corner := _repair if _repair.visible else (_build if _build.visible else null)     # CLEAR ALL sits left of whichever is up
 	_clear.position = Vector2((corner.position.x - 3.0 if corner != null else view.x - MARGIN) - _clear.size.x, view.y - MARGIN - _clear.size.y)
 

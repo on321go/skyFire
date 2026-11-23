@@ -68,3 +68,7 @@ func test_where_it_stands() -> void:
 					check(not rects[a].intersects(rects[b]), "seed %d zone %d: the pad and the berths do not overlap" % [world_seed, zone])
 		var base := s.structures.find(&"base")
 		eq(LandingGrounds.ship_cell(_p5, 0, &"build", Vector2i(12, 10), s), Structures.ship_cell_for(base, Vector2i(12, 10)), "seed %d: the build pad at home is where it always was" % world_seed)
+		eq(LandingGrounds.ship_cell(_p5, 0, &"build", Vector2i(12, 10), s, 2), Structures.ship_cell_for(base, Vector2i(12, 10)) - Vector2i(0, 2), "seed %d: and a ship stands on its engines there too, two rows higher" % world_seed)
+	var home: PlanetDef = load("res://data/planets/home.tres")
+	var sh := WorldGen.Sampler.new(home, 1)
+	eq(LandingGrounds.ship_cell(home, 0, &"build", Vector2i(12, 10), sh, 2), Structures.ship_cell_for(sh.structures.find(&"base"), Vector2i(12, 10)), "today's planet: the pad's ship is where it always was, its engines in the ground")

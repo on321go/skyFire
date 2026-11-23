@@ -134,6 +134,9 @@ func load_slot(n: int) -> bool:
 		if parked != null:
 			Game.parked.append(parked)
 	ArtProvider.rebuild_parked()
+	for s in Game.parked:                            # one saved while the drones carried it: it stands now (no tile changes if it stood already)
+		Game.arrive(s)
+	Game.hand = null
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:

@@ -6,6 +6,10 @@ var hull: HullDef
 ## What is in its tank, of hull.fuel (tech spec M5 section 7): a flight starts with this
 ## and brings back what is left. A new ship is full; it is filled with ice (Fuelling).
 var fuel: float
+## Never built yet (the fabricator's next ship, once the last has left the pad): whatever
+## hull it is given, its tank is full, as a newly built ship's is. Drones clears it when
+## the ship is built. Saved.
+var fresh := false
 var _slots: Array[Item] = []
 
 
@@ -21,7 +25,7 @@ func set_hull(p_hull: HullDef) -> Array[Item]:
 	var loose: Array[Item] = []
 	var old := _slots.duplicate()
 	hull = p_hull
-	fuel = minf(fuel, hull.fuel)                     # the fuel it had, as far as the new tank holds it
+	fuel = hull.fuel if fresh else minf(fuel, hull.fuel)      # the fuel it had, as far as the new tank holds it
 	_slots.clear()
 	_slots.resize(hull.slot_count())
 	for i in old.size():
@@ -76,7 +80,10 @@ func to_data() -> Dictionary:
 	var slots := []
 	for m in _slots:
 		slots.append(null if m == null else m.to_array())
-	return {"hull": String(hull.id), "fuel": fuel, "slots": slots}
+	var out := {"hull": String(hull.id), "fuel": fuel, "slots": slots}
+	if fresh:
+		out["fresh"] = true
+	return out
 
 
 ## Replaces what is fitted with a saved ship's. Anything that does not fit its slot (an
@@ -85,6 +92,9 @@ func load_data(data: Dictionary) -> void:
 	_slots.fill(null)
 	var saved: Variant = data.get("fuel")            # a save from before fuel was kept: a full tank
 	fuel = clampf(float(saved), 0.0, hull.fuel) if saved is float or saved is int else hull.fuel
+	fresh = bool(data.get("fresh", false))
+	if fresh:
+		fuel = hull.fuel
 	var slots: Variant = data.get("slots", [])
 	if not slots is Array:
 		return

@@ -82,6 +82,21 @@ var ship := Ship.new(preload("res://data/ships/anvil.tres") as HullDef)
 var parked: Array[StandingShip] = []
 
 
+## The parked ship whose Constructor is open, which is fuelled or flown (LAUNCH); null:
+## the build pad's. Set when BUILD is pressed beside a ship (Drones.press).
+var hand: StandingShip
+
+
+## The ship the Constructor, FUEL and LAUNCH are working on: the one in hand, else the pad's.
+func ship_now() -> Ship:
+	return hand.ship if hand != null and parked.has(hand) else ship
+
+
+## And its plan (the pad's: the blueprint's, or the Anvil while that is empty).
+func plan_now() -> ShipPlan:
+	return hand.plan if hand != null and parked.has(hand) else pad_plan()
+
+
 ## Every ship that stands: the build pad's first, if one is built, then the parked ones.
 ## (The pad's is handed out as a StandingShip that shares Game.plan and Game.ship.)
 func standing() -> Array[StandingShip]:
@@ -113,7 +128,9 @@ func free_berth(zone: int) -> StringName:
 ## Stands a ship on its berth: its picture is made, its hull's tiles are set, the chunks
 ## it reaches into are drawn afresh. False (and nothing done) on a planet with no grounds,
 ## for a place that is not a free berth, or if ground or anything else is in the way.
-func park(s: StandingShip) -> bool:
+## `carried`: the drones are bringing it (Drones.move_to_berth): it is in `parked` from
+## now, and stands when arrive() sets it down.
+func park(s: StandingShip, carried: bool = false) -> bool:
 	if not LandingGrounds.has(planet) or not StandingShip.BERTHS.has(s.place) or parked.has(s):
 		return false
 	for other in parked:
@@ -130,13 +147,25 @@ func park(s: StandingShip) -> bool:
 			if solid[y * size.x + x] != 0 and is_solid(s.cell + Vector2i(x, y)):
 				return false
 	parked.append(s)
+	s.arriving = carried
+	if not carried:
+		arrive(s)
+	return true
+
+
+## Sets a parked ship down on its berth: its hull's tiles, and its picture drawn. Also
+## for a loaded game, where a ship saved while it was being carried has no tiles yet.
+func arrive(s: StandingShip) -> void:
+	s.arriving = false
+	var fp := s.footprint()
+	var size: Vector2i = fp["size"]
+	var solid: PackedByteArray = fp["solid"]
 	for y in size.y:
 		for x in size.x:
 			if solid[y * size.x + x] != 0:
 				set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.WRECK, -1)
 	Events.section_lifted.emit(s.art - 1)            # its art is drawn
 	Events.ship_changed.emit()
-	return true
 
 
 ## Takes a parked ship out of the world: its tiles go, and it is no longer in `parked`.
@@ -333,7 +362,12 @@ func hold_open(index: int) -> bool:
 
 ## True once the drones have put the crashed ship back together.
 func ship_assembled() -> bool:
-	return fabricator.ship_built or sections.stage(&"nose") == SectionState.ASSEMBLED     # the second: a save from before ships of any plan
+	if fabricator.ship_built:
+		return true
+	for s in parked:                                 # the Anvil's sections stay ASSEMBLED in a ship that has left the pad
+		if s.plan.find(&"nose") != null:
+			return false
+	return sections.stage(&"nose") == SectionState.ASSEMBLED     # a save from before ships of any plan
 
 
 ## Seconds on the game's clock, for things that run down and come back.

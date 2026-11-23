@@ -40,7 +40,7 @@ var nozzle_count := 0             # how many bells have a flame (the smoke test 
 
 func _ready() -> void:
 	var t := Game.t
-	var spec := Game.pad_plan().spec() if Game.fly_built else ShipSpecs.anvil()      # the ship as built, or the free toy's Anvil
+	var spec := Game.plan_now().spec() if Game.fly_built else ShipSpecs.anvil()      # the ship as built, or the free toy's Anvil
 	var rows := PackedStringArray(spec["rows"])
 	var core := Vector2(rows[0].length(), rows.size()) * HullBuilder.CELL
 	_pivot_up = core.y * 0.5 + BELL_PX
@@ -55,7 +55,7 @@ func _ready() -> void:
 	var hull := Sprite2D.new()
 	var origin := Vector2(HullBuilder.origin_px(spec))
 	if Game.fly_built:                               # the ship as it stands on the pad: its parts' own pictures (ArtProvider.ship_picture)
-		var picture := ArtProvider.ship_picture(Game.pad_plan())
+		var picture := ArtProvider.ship_picture(Game.plan_now())
 		hull.texture = ImageTexture.create_from_image(picture["image"])
 		origin = Vector2(picture["origin"])
 	else:

@@ -203,6 +203,23 @@ func _physics_process(_d: float) -> bool:
 				for x in range(rect.position.x, rect.end.x):
 					if st.index_at(Vector2i(x, y)) < 0 and int(game.call("tile", Vector2i(x, y))) != WorldGen.Tile.AIR:
 						game.call("set_tile", Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	if _fab >= 28 and _fab <= 31 and _tick == 560:
+		if _fab == 28:
+			_surf.get_node("Fabricator").call("toggle")
+		else:
+			_surf.get_node("Fabricator").call("move_to_berth")
+	if (_fab == 30 or _fab == 31) and _tick == 800:
+		var ships: Array = game.get("parked")
+		if ships.is_empty():
+			printerr("shot: no ship on a berth")
+		elif _fab == 30:
+			_surf.get_node("Drones").call("press", &"build", ships[0])
+		else:
+			_surf.get_node("Fabricator").call("lay_out", &"heavy")
+			_surf.get_node("Fabricator").call("build")
+	if _fab == 31 and _tick > 800 and _tick < 1300:
+		for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
+			game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
 	if _fab == 22 and _tick == 70:                   # the SHIPS page at the start of a game: the Anvil found (its base is here), nothing else
 		_surf.get_node("Fabricator").call("toggle")
 		_surf.get_node("Fabricator").call("set_catalogue", true)
@@ -238,6 +255,8 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("tap_cell", step[1])
 		if _fab == 18 or _fab == 19:
 			free_screen.call("lay_out", &"heavy")
+		if _fab >= 28 and _fab <= 31:                # 28 to 31 (a planet of grounds): the Hauler built on the pad; 28 the fabricator's screen at tick 560 (MOVE SHIP TO BERTH); 29 that pressed at 560 (the carry: look at 650; set down by 760); 30 then BUILD beside it at 800 (its own Constructor); 31 then the Heavy built on the pad from 800 (look at 1400: two ships)
+			free_screen.call("lay_out", &"hauler")
 		for arg in OS.get_cmdline_user_args():       # --page=N: the parts' page N (from 0) is up
 			if arg.begins_with("--page="):
 				free_screen.call("turn_page", arg.get_slice("=", 1).to_int())
@@ -253,7 +272,7 @@ func _physics_process(_d: float) -> bool:
 			free_screen.call("tap", &"deltab")
 			free_screen.call("flip")
 			free_screen.set("_hover", Vector2i(9, 10))
-		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24 or _fab == 26 or _fab == 27:
+		elif _fab == 10 or _fab == 12 or _fab == 14 or _fab == 17 or _fab == 19 or _fab == 24 or _fab == 26 or _fab == 27 or (_fab >= 28 and _fab <= 31):
 			free_screen.call("build")
 			for cell: Vector2i in _surf.get_node("Drones").call("_assembly_blocked"):
 				game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
