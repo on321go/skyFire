@@ -27,6 +27,7 @@ var _seed: int
 var _ring: int
 var _max_rarity: int
 var _sampler: WorldGen.Sampler
+var _planet: PlanetDef
 
 
 ## `finds` null: a world with nothing placed. `modules` null: no ship modules in the ground.
@@ -38,6 +39,7 @@ func _init(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, table:
 	_ring = planet.ring_tiles()
 	_max_rarity = planet.max_rarity
 	_sampler = sampler
+	_planet = planet
 	_place_showpieces()
 
 
@@ -51,7 +53,7 @@ func at(cell: Vector2i) -> Item:
 	var tile_id := _sampler.tile(c)
 	var part := roll(_table, _seed, c, tile_id, _max_rarity)
 	if part == null and _modules != null:            # a ship module only where the suit's roll left nothing
-		return ModuleGen.roll(_modules, _seed, c, tile_id, _max_rarity, near_site(c))
+		return ModuleGen.roll(_modules, _seed, c, tile_id, _max_rarity, near_site(c), CreaturePosts.look_at(_planet, c.x))
 	return part
 
 

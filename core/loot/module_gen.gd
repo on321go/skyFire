@@ -21,7 +21,9 @@ static func maybe(table: LootTable, world_seed: int, cell: Vector2i, near_site: 
 ## The module the generated world holds at a cell, or null. Dirt, rock and hard rock only.
 ## `near_site`: the cell is beside a buried site, where the table's one_in_site is the rate
 ## if it is the thicker (LootGen says which cells are).
-static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int, max_rarity: int = Rarity.LEGENDARY, near_site: bool = false) -> Item:
+## `look`: the look of the ground there, whose favoured family is commoner (tech spec M5
+## section 8); null, or a look that favours none: every family alike, as it always was.
+static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int, max_rarity: int = Rarity.LEGENDARY, near_site: bool = false, look: LookDef = null) -> Item:
 	var one_in := 0
 	var mix: PackedInt32Array
 	match tile_id:
@@ -51,4 +53,20 @@ static func roll(table: LootTable, world_seed: int, cell: Vector2i, tile_id: int
 	while pick >= mix[rarity]:
 		pick -= mix[rarity]
 		rarity += 1
-	return Item.make(Item.SHIP_TYPES[LootGen._hash(world_seed, cell, SALT + 3) % Item.SHIP_TYPES.size()], mini(rarity, max_rarity))
+	return Item.make(type_for(LootGen._hash(world_seed, cell, SALT + 3), look), mini(rarity, max_rarity))
+
+
+## Which family a draw gives. In whole numbers: each family counts ten, the look's
+## favoured one ten times its weight.
+static func type_for(draw: int, look: LookDef = null) -> StringName:
+	var types := Item.SHIP_TYPES
+	if look == null or not types.has(look.module) or look.module_weight <= 0.0:
+		return types[draw % types.size()]
+	var favoured := maxi(1, roundi(look.module_weight * 10.0))
+	var pick := draw % (10 * (types.size() - 1) + favoured)
+	for type in types:
+		var share := favoured if type == look.module else 10
+		if pick < share:
+			return type
+		pick -= share
+	return types[0]

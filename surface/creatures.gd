@@ -132,7 +132,7 @@ var _trail: Array[Vector3] = []      # x, y and age of each piece of slime
 
 func _ready() -> void:
 	var t := Game.t
-	var posts := CreaturePosts.find(Game.planet, Game.world_seed, Game.edits.sampler, Game.loot, t.zapper_count)
+	var posts := CreaturePosts.find(Game.planet, Game.world_seed, Game.edits.sampler, Game.loot, CreaturePosts.scaled(t.zapper_count, Game.planet))
 	for i in posts.size():
 		var cell := posts[i]
 		var z := Creature.new()
@@ -141,17 +141,20 @@ func _ready() -> void:
 		# Which kind lives here is the world's, like the post: the first two (the showpieces'
 		# guards) and the rest of the Zappers' share float; the others walk.
 		var roll := (LootGen._hash(Game.world_seed, cell, 21) % 1000) / 1000.0
-		if i >= 2 and roll < t.strider_share:
-			z.kind = Kind.STRIDER
-		elif i >= 2 and roll < t.strider_share + t.roller_share:
-			z.kind = Kind.ROLLER
-		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share:
-			z.kind = Kind.LURE if _lure_spot(z, cell) else Kind.ZAPPER      # no wall near: a Zapper lives here after all
-		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share + t.magpie_share:
-			z.kind = Kind.MAGPIE
-			z.nest_key = "%d,%d" % [cell.x, cell.y]
-		elif i >= 2 and roll < t.strider_share + t.roller_share + t.lure_share + t.magpie_share + t.clinger_share:
-			z.kind = Kind.CLINGER if _roof_spot(z) else Kind.ZAPPER        # no roof over it: a Zapper after all
+		# A look favours two kinds (tech spec M5 section 8): there their shares are bigger.
+		var shares := CreaturePosts.leaned(PackedFloat64Array([t.strider_share, t.roller_share, t.lure_share, t.magpie_share, t.clinger_share]), CreaturePosts.look_at(Game.planet, cell.x))
+		match CreaturePosts.kind_for(shares, roll) if i >= 2 else 0:
+			Kind.STRIDER:
+				z.kind = Kind.STRIDER
+			Kind.ROLLER:
+				z.kind = Kind.ROLLER
+			Kind.LURE:
+				z.kind = Kind.LURE if _lure_spot(z, cell) else Kind.ZAPPER      # no wall near: a Zapper lives here after all
+			Kind.MAGPIE:
+				z.kind = Kind.MAGPIE
+				z.nest_key = "%d,%d" % [cell.x, cell.y]
+			Kind.CLINGER:
+				z.kind = Kind.CLINGER if _roof_spot(z) else Kind.ZAPPER        # no roof over it: a Zapper after all
 		if _walks(z):                                # a walker's post is the floor under the open cave
 			z.post = _floor_under(z.post)
 			z.grounded = true
@@ -198,32 +201,15 @@ func _roof_spot(z: Creature) -> bool:
 ## Burrowers do not live in caves: they are spread through the dirt at the surface, all
 ## round the planet, away from the base. A post is the top of a dirt tile under open sky.
 func _add_burrowers(t: Tunables) -> void:
-	var ring := Game.planet.ring_tiles()
 	var base := Game.edits.sampler.structures.find(&"base")
 	var home := 0 if base == null else base.cell.x + base.size.x / 2
-	var made := 0
-	for i in 400:
-		if made >= t.burrower_count:
-			break
-		var x := home + LootGen._hash(Game.world_seed, Vector2i(i, 77), 41) % ring - ring / 2
-		if absi(x - home) < BURROW_KEEP_FROM_BASE:
-			continue
-		var cell := Vector2i(WorldCoords.wrap_x(x, ring), Game.surface_y(x))
-		if Game.tile(cell) != WorldGen.Tile.DIRT or Game.tile(cell - Vector2i(0, 1)) != WorldGen.Tile.AIR:
-			continue
-		var crowded := false                         # not two in the same stretch of ground
-		for other in list:
-			if other.kind == Kind.BURROWER and absf(other.post.x - WorldCoords.cell_center_px(cell).x) < 20.0 * WorldCoords.TILE_PX:
-				crowded = true
-		if crowded:
-			continue
+	for cell in CreaturePosts.burrowers(Game.planet, Game.world_seed, home, CreaturePosts.scaled(t.burrower_count, Game.planet), BURROW_KEEP_FROM_BASE, Game.surface_y, Game.tile):
 		var z := Creature.new()
 		z.kind = Kind.BURROWER
 		z.post = Vector2(WorldCoords.cell_center_px(cell).x, cell.y * float(WorldCoords.TILE_PX))
 		z.pos = z.post
 		z.phase = cell.x * 0.7
 		list.append(z)
-		made += 1
 
 
 func _walks(z: Creature) -> bool:

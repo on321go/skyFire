@@ -19,6 +19,16 @@ enum Pattern { MOUNTAINS, MESAS, ICE_SPIRES, MUSHROOM_FOREST, SEAM }
 ## skyline's). **Part of world generation.**
 @export var landforms: int = 0
 
+## What this look leans to (tech spec M5 section 8). Neither moves the ground or
+## anything buried by Sites: no save is reset by a change here.
+@export_group("Leans")
+## Two of the seven cave creatures (CreaturePosts.KINDS) that are commoner here.
+@export var creatures: Array[StringName] = []
+@export var creature_weight: float = 2.5      # a favoured kind's share is multiplied by this, then all are brought back to one whole
+## The family of ship module (Item.SHIP_TYPES) that is commoner here; none: all alike.
+@export var module: StringName = &""
+@export var module_weight: float = 2.0        # the favoured family is this many times as likely as each other one
+
 @export_group("Generation dials")
 @export var surface_amp: float = 26.0         # tiles: how high and deep the ground rolls
 @export var cave_threshold: float = 0.32      # lower = more cave

@@ -5,6 +5,8 @@
 [resource]
 script = ExtResource("1_look")
 id = &"mushroom_forest"
+creatures = Array[StringName]([&"magpie", &"lure"])
+module = &"engine"
 pattern = 3
 landforms = 6
 skyline = 3

@@ -5,5 +5,7 @@
 [resource]
 script = ExtResource("1_look")
 id = &"mountains"
+creatures = Array[StringName]([&"zapper", &"strider"])
+module = &"engine"
 pattern = 0
 landforms = 4

@@ -5,6 +5,8 @@
 [resource]
 script = ExtResource("1_look")
 id = &"ice_spires"
+creatures = Array[StringName]([&"clinger", &"zapper"])
+module = &"tank"
 pattern = 2
 landforms = 6
 skyline = 2

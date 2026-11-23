@@ -75,3 +75,89 @@ static func _open(cell: Vector2i, sampler: WorldGen.Sampler) -> bool:
 			if sampler.tile(cell + Vector2i(dx, dy)) != WorldGen.Tile.AIR:
 				return false
 	return true
+
+
+# ---- which kind lives at a post, and the leans by look (tech spec M5 section 8, step 15) ----
+
+## The seven kinds, in the order of Creatures.Kind.
+const KINDS: Array[StringName] = [&"zapper", &"strider", &"roller", &"lure", &"magpie", &"clinger", &"burrower"]
+const HOME_RING_CHUNKS := 38      # the ring the creatures' counts were set for (Tunables.zapper_count, burrower_count)
+
+
+## A count set for today's planet, for this one: as many to the tile on a planet of zones.
+static func scaled(count: int, planet: PlanetDef) -> int:
+	return count if planet.zone_count <= 0 else count * planet.ring_chunks / HOME_RING_CHUNKS
+
+
+## The look of the ground at column x; null on a planet with none.
+static func look_at(planet: PlanetDef, x: int) -> LookDef:
+	return planet.look_of(planet.zone_of(x)) if planet.zone_count > 0 else null
+
+
+## The cave kinds' shares in a look. `shares`: Tunables' five, in KINDS' order from the
+## Strider to the Clinger; what is left of one whole is the Zappers'. A favoured kind's
+## share is multiplied by the look's weight and all six brought back to one whole. No
+## look, or one that favours none: the shares as they are.
+static func leaned(shares: PackedFloat64Array, look: LookDef) -> PackedFloat64Array:
+	if look == null or look.creatures.is_empty():
+		return shares
+	var rest := 1.0
+	for s in shares:
+		rest -= s
+	var all := PackedFloat64Array([maxf(rest, 0.0)])
+	all.append_array(shares)
+	var total := 0.0
+	for k in all.size():
+		if look.creatures.has(KINDS[k]):
+			all[k] *= look.creature_weight
+		total += all[k]
+	var out := PackedFloat64Array()
+	for k in range(1, all.size()):
+		out.append(all[k] / total if total > 0.0 else 0.0)
+	return out
+
+
+## The kind a post's roll (0 to 1) asks for, as an index into KINDS: the Strider's share
+## first, then the Roller's, the Lure's, the Magpie's, the Clinger's; the rest are Zappers.
+static func kind_for(shares: PackedFloat64Array, roll: float) -> int:
+	var upto := 0.0
+	for k in shares.size():
+		upto += shares[k]
+		if roll < upto:
+			return k + 1
+	return 0
+
+
+## True if try `i` for a Burrower at column x is passed over: in a zone whose look does
+## not favour them, all but one in creature_weight, when some look of the planet does.
+static func burrower_skipped(planet: PlanetDef, world_seed: int, i: int, x: int) -> bool:
+	var look := look_at(planet, x)
+	if look == null or look.creatures.has(&"burrower") or look.creature_weight <= 1.0:
+		return false
+	var any := false
+	for other: LookDef in planet.looks:
+		any = any or other.creatures.has(&"burrower")
+	return any and (LootGen._hash(world_seed, Vector2i(i, 78), 41) % 1000) / 1000.0 >= 1.0 / look.creature_weight
+
+
+## Where the Burrowers live: the top of a dirt tile under open sky, spread round the
+## planet, away from the base and from each other. `surface_y` (column -> row) and `tile`
+## (cell -> WorldGen.Tile) are the world as it is now for the game, as made for a tool.
+static func burrowers(planet: PlanetDef, world_seed: int, home: int, count: int, keep_from_base: int, surface_y: Callable, tile: Callable) -> Array[Vector2i]:
+	var ring := planet.ring_tiles()
+	var out: Array[Vector2i] = []
+	for i in scaled(400, planet):
+		if out.size() >= count:
+			break
+		var x := home + LootGen._hash(world_seed, Vector2i(i, 77), 41) % ring - ring / 2
+		if absi(x - home) < keep_from_base or burrower_skipped(planet, world_seed, i, x):
+			continue
+		var cell := Vector2i(WorldCoords.wrap_x(x, ring), int(surface_y.call(x)))
+		if int(tile.call(cell)) != WorldGen.Tile.DIRT or int(tile.call(cell - Vector2i(0, 1))) != WorldGen.Tile.AIR:
+			continue
+		var crowded := false                         # not two in the same stretch of ground
+		for other in out:
+			crowded = crowded or absi(other.x - cell.x) < 20
+		if not crowded:
+			out.append(cell)
+	return out
