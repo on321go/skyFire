@@ -46,6 +46,12 @@ func _ready() -> void:
 			_astronaut.look = int(saved["look"])
 		_astronaut.refresh_stats()                 # before the energy: a battery raises what it can hold
 		_astronaut.set_energy(saved.get("energy", Game.t.energy_max))
+	if Game.flight_arriving() and LandingGrounds.has(Game.planet):      # back from a flight: beside the place his ship comes down on
+		var flown: StandingShip = Game.flight.get("ship")
+		var wide: Vector2i = ShipSpecs.footprint((flown.plan if flown != null else Game.pad_plan()).spec())["size"]
+		var col := LandingGrounds.ship_cell(Game.planet, int(Game.flight["to"]), Game.flight["at"], wide, Game.edits.sampler).x + wide.x + LandingGrounds.STAND_CLEAR
+		_astronaut.position = WorldCoords.cell_to_px(Vector2i(WorldCoords.wrap_x(col, Game.planet.ring_tiles()), Game.surface_y(col))) \
+				+ Vector2(WorldCoords.TILE_PX * 0.5, -(Astronaut.HALF_H + 1.0))
 	if saved.is_empty() and Save.new_look >= 0:        # a new game from the slot picker: that slot's astronaut
 		_astronaut.look = Save.new_look
 	_astronaut.frozen = true

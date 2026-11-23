@@ -89,6 +89,17 @@ var clouds: FuelClouds             # the fuel clouds of this world (tech spec M5
 var _scooped_s := 99.0             # seconds since a cloud was scooped
 var _message := Label.new()        # the one line in the middle of the screen: landings, warnings, refuelling
 var _tow := Button.new()
+## The flight is a built ship's own, begun here (Game.fly_built when the scene opened; the
+## BACK TO DIGGING button clears that before the scene closes).
+var _built := false
+## And it is joined to the digging world (a planet of zones: Game.flight): it began on the
+## ground of the zone the ship left, and a soft landing ends it there (tech spec M5 section 5).
+var joined := false
+var _lifted := false               # it has left the ground on this flight
+var _ending_s := -1.0              # a soft landing: seconds until the digging world opens; negative: not ending
+var _ended := false
+const ENDING_S := 1.6              # LANDED IN <ZONE> is read first
+const SURFACE := "res://surface/surface.tscn"
 
 
 func _enter_tree() -> void:
@@ -107,6 +118,8 @@ func _enter_tree() -> void:
 	panel.set(&"defaults", _def_defaults)
 	panel.set(&"override_path", OVERRIDE_PATH)
 	panel.set(&"restart_only", true)
+	_built = Game.fly_built
+	joined = _built and Game.flight.has("from") and not Game.flight.has("to")
 	def = ShipStats.from(Game.ship_now(), Game.component_defs, DEF).def if Game.fly_built else DEF
 	if Game.fly_built:                           # the built ship's fuel is real (tech spec M5 section 7): nothing fills it on the ground here
 		def.refuel_s = INF
@@ -119,8 +132,10 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	if Game.fly_built and _ship != null and _ship.state != null:     # what is left in the tank goes back with the ship
+	if _built and _ship != null and _ship.state != null:     # what is left in the tank goes back with the ship
 		Game.ship_now().fuel = clampf(_ship.state.fuel, 0.0, Game.ship_now().hull.fuel)
+	if joined and not _ended:                        # left by BACK TO DIGGING: in the air that is a tow; on the ground it never left, it simply stands there
+		_set_arrival(int(Game.flight["from"]), _lifted and not _ship.state.landed)
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
 
 
@@ -128,6 +143,8 @@ func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
 	_input_source.def = def
+	if joined:                                   # on the ground of the zone it left
+		_ship.to_ground(Zones.middle(def.ring_px, zone_first, int(Game.flight["from"])))
 	if Game.fly_built:                           # it starts with what is in its tank, not a full one
 		_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
@@ -158,7 +175,7 @@ func _ready() -> void:
 	_auto.resized.connect(_place_info)
 	$DebugLayer.add_child(_auto)
 	_input_source.taken_back.connect(func() -> void: stop_autopilot())
-	_tow.text = "TOW HOME  (H)"
+	_tow.text = "TOW BACK  (H)" if joined else "TOW HOME  (H)"
 	_tow.focus_mode = Control.FOCUS_NONE
 	SceneSwitch.dress(_tow)
 	_tow.pressed.connect(_tow_home)
@@ -193,6 +210,13 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	if _ending_s >= 0.0 and not _ended:              # a soft landing on a joined flight: the digging world opens on that zone
+		if not _ship.state.landed:
+			_ending_s = -1.0                         # off again before it settled
+		else:
+			_ending_s -= delta
+			if _ending_s < 0.0:
+				end_flight(zone_now(), false)
 	_since_moment_s += delta
 	_worst_ms = maxf(_worst_ms, delta * 1000.0)
 	_window_s += delta
@@ -244,7 +268,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if not OS.is_debug_build():
 		return
-	if key.physical_keycode == KEY_R:
+	if key.physical_keycode == KEY_R and not joined:
 		_ship.to_pad()
 		_ship.input.throttle = 0.0
 	elif key.physical_keycode == KEY_L:
@@ -345,6 +369,7 @@ func _engine_sound(delta: float) -> void:
 
 ## Released: the shake peaks for a beat, and a phone gives one long buzz.
 func _on_lifted_off() -> void:
+	_lifted = true
 	_camera.kick = RELEASE_KICK_PX
 	if Game.t.haptics:
 		Input.vibrate_handheld(450)
@@ -353,6 +378,8 @@ func _on_lifted_off() -> void:
 ## A landing: the sound of it, a jolt if it was hard. The ship throws its own dust.
 func _on_touched(impact: int, speed: float) -> void:
 	var hard := impact != FlightState.Impact.SOFT
+	if joined and _lifted and not hard and not _ended:
+		_ending_s = ENDING_S
 	var sound := _sound_thud if hard else _sound_down
 	sound.volume_db = Game.t.sfx_volume_db
 	sound.pitch_scale = 1.0 if hard else 0.6
@@ -365,6 +392,10 @@ func _on_touched(impact: int, speed: float) -> void:
 
 ## Chooses the zone to fly to; the same zone again, or -1, chooses none.
 func set_destination(zone: int) -> void:
+	if joined and zone >= 0 and zone < Zones.COUNT and zone != destination and zone != int(Game.flight["from"]) and Game.free_berth(zone) == &"":
+		_refused = "%s IS FULL: BOTH BERTHS ARE TAKEN" % Zones.title(zone)      # a zone with no berth cannot be chosen (tech spec M5 section 4)
+		_refused_s = 0.0
+		return
 	destination = -1 if zone == destination or zone < 0 or zone >= Zones.COUNT else zone
 	stop_autopilot()
 
@@ -454,6 +485,33 @@ func _way() -> String:
 	return "%d %s" % [absi(n), "EAST >" if n > 0 else "< WEST"]
 
 
+## Where the ship comes down in the digging world, written into Game.flight: in the zone it
+## left, where it stood; in another, on a free berth. A zone with no berth free: it is
+## towed back to the ground it left, with its fuel. A tow for an empty tank arrives empty.
+func _set_arrival(zone: int, towed: bool) -> void:
+	var f := Game.flight
+	var from := int(f["from"])
+	var fuel := 0.0 if towed else _ship.state.fuel
+	if zone != from and Game.free_berth(zone) == &"":
+		zone = from
+		towed = true
+	f["to"] = zone
+	f["at"] = f["place"] if zone == from else Game.free_berth(zone)
+	f["fuel"] = fuel
+	f["towed"] = towed
+
+
+## A joined flight is over: the digging world opens on the zone the ship is in.
+func end_flight(zone: int, towed: bool) -> void:
+	if not joined or _ended:
+		return
+	_set_arrival(zone, towed)
+	_ended = true
+	Game.ship_now().fuel = clampf(float(Game.flight["fuel"]), 0.0, Game.ship_now().hull.fuel)
+	_built = false                               # _exit_tree leaves the tank as it now is
+	get_tree().change_scene_to_file.call_deferred(SURFACE)
+
+
 ## Out of fuel and not on the ground: nothing the player can do but be fetched.
 func _needs_tow() -> bool:
 	return _ship.state.fuel <= 0.0 and not _ship.state.landed
@@ -461,6 +519,9 @@ func _needs_tow() -> bool:
 
 ## Back to the launch pad with a full tank (spec section 6; a scrap fee comes with the real game).
 func _tow_home() -> void:
+	if joined:                                   # to the ground it left, empty; the digging world opens there
+		end_flight(int(Game.flight["from"]), true)
+		return
 	_ship.to_pad()
 	_ship.input.throttle = 0.0
 	if Game.fly_built:                           # the built ship is towed home as it is: empty
@@ -479,6 +540,11 @@ func _message_text() -> String:
 	var refuelling := "REFUELLING %d%%" % roundi(s.fuel / def.fuel_max * 100.0) if s.landed and s.ignition <= 0.0 and s.fuel < def.fuel_max and is_finite(def.refuel_s) else ""
 	if Game.fly_built and s.landed and s.fuel <= 0.0:
 		refuelling = "THE TANK IS EMPTY: GO BACK AND FUEL IT WITH ICE"
+	if _ending_s >= 0.0:
+		var here := zone_now()
+		if here != int(Game.flight["from"]) and Game.free_berth(here) == &"":
+			return "%s IS FULL: TOWED BACK TO %s" % [Zones.title(here), Zones.title(int(Game.flight["from"]))]
+		return "LANDED IN %s" % Zones.title(here)
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
 		return landing if refuelling == "" else landing + "  -  " + refuelling

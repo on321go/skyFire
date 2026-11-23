@@ -51,6 +51,8 @@ func _place() -> void:
 
 
 func _on_pressed() -> void:
+	if target_scene.ends_with("launch_toy.tscn") and not Game.flight.is_empty():
+		return                                       # a built ship is lifting off or coming down here: the test ship waits
 	Save.save_now()                              # does nothing unless a dig scene with players is running
 	Game.fly_built = false                       # this button's flight is the toy's own test ship
 	get_tree().change_scene_to_file.call_deferred(target_scene)

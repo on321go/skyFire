@@ -88,4 +88,8 @@ grep "^smoke_ships:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_base:" "$LOG"
+# The join: lift-off in the digging world, an autopilot hop to the next zone, the ship on that ground's berth with the fuel it landed with, the base after it; a full zone; a tow.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_join:" "$LOG"
 echo "check.sh: OK"

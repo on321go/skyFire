@@ -190,6 +190,24 @@ func unpark(s: StandingShip) -> bool:
 ## (the free LAUNCH TOY button, which Joey kept, 2026-11-19).
 var fly_built: bool = false
 
+## A built ship's flight on a planet of zones, handed between the digging world and the
+## flight scene (tech spec M5 section 5); empty: none. Not saved: a game closed in flight
+## comes back with the ship on the ground it left.
+##   "ship"   the parked ship that flies (StandingShip), or null: the build pad's
+##   "from"   the zone it left, and "place" where it stood there (&"build" or a berth)
+## and once the flight has ended (the flight scene sets these, then the digging world opens):
+##   "to"     the zone it is in now: where it landed, or `from` again (a tow; a zone with no berth)
+##   "at"     the place it comes down on: a free berth, or in the zone it left, where it stood
+##   "fuel"   what is in its tank
+##   "towed"  it was brought back
+var flight: Dictionary = {}
+
+
+## True if the flight has ended and the ship is still to come down in the digging world.
+func flight_arriving() -> bool:
+	return flight.has("to")
+
+
 ## Where each of the crashed ship's buried sections has got to, and the drones' beacons. Saved.
 var sections := SectionState.new()
 

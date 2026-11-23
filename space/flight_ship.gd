@@ -79,6 +79,20 @@ func to_pad() -> void:
 	rotation = _to_rot
 
 
+## Standing on the ground `x` px along the strip from the launch pad (a zone's landing
+## ground: tech spec M5 section 5), with a full tank.
+func to_ground(x: float) -> void:
+	to_pad()
+	state.pos = StripMap.to_circle(def, Vector2(x, 0.0))
+	state.heading = state.pos.angle()
+	strip = Vector2(x, 0.0)
+	_place()
+	_from_pos = _to_pos
+	_from_rot = _to_rot
+	position = _to_pos
+	rotation = _to_rot
+
+
 ## 0 to 1: how hard the engines are burning, for flame, smoke and shake. On the pad it
 ## follows the ignition build-up; in flight it is the throttle.
 func power() -> float:

@@ -148,6 +148,9 @@ func _on_launch() -> void:
 		return
 	toggle()
 	Save.save_now()
+	if LandingGrounds.has(Game.planet) and _drones() != null:      # the join: it rises off the top of the screen, then the flight opens over that ground
+		_drones().lift_off()
+		return
 	Game.fly_built = true
 	get_tree().change_scene_to_file.call_deferred("res://space/launch_toy.tscn")
 

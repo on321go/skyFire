@@ -1,0 +1,224 @@
+extends SceneTree
+## Headless smoke test of the join (docs/tech-spec-m5.md step 18), run by tools/check.sh on
+## the planet of zones, saves on, in a folder of its own:
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5
+## The Hauler is built at home and LAUNCH pressed: it lifts off in the digging world and the
+## flight opens over home's ground. The autopilot hops it to the next zone; the soft landing
+## ends the flight and the digging world opens there: the ship comes down onto a berth with
+## the fuel it landed with, the astronaut beside it, and the base follows. Then from there:
+## a zone whose berths are taken cannot be chosen, and landing in it tows the ship back
+## with its fuel; a tow for an empty tank brings it back empty.
+## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
+
+const ROOT := "user://smoke_join"
+const MOST_TICKS := 14000         # the longest step is the hop: about 150 s of flight
+
+var _game: Node
+var _save: Node
+var _tick := 0
+var _step := 0
+var _since := 0
+var _fails: Array[String] = []
+var _fuel_landed := -1.0
+var _ship: StandingShip
+
+
+func _initialize() -> void:
+	_game = root.get_node("Game")
+	_save = root.get_node("Save")
+	_save.set("root", ROOT)
+
+
+func _check(ok: bool, what: String) -> void:
+	if not ok:
+		_fails.append(what)
+
+
+func _next() -> void:
+	_step += 1
+	_since = 0
+
+
+## The scene that is up, if it is the digging world (it has the drones) or the flight (it has `joined`).
+func _dig() -> Node:
+	return current_scene if current_scene != null and current_scene.has_node("Drones") else null
+
+
+func _toy() -> Node:
+	return current_scene if current_scene != null and current_scene.get("joined") != null else null
+
+
+func _flight() -> Dictionary:
+	return _game.get("flight")
+
+
+## The digging world is up and the ship is down: nothing in flight, nothing being carried, the fabricator unfolded.
+func _settled() -> bool:
+	var dig := _dig()
+	if dig == null or not _flight().is_empty():
+		return false
+	var drones := dig.get_node("Drones")
+	return bool(drones.get("awake")) and not bool(drones.call("moving")) and float(drones.get("_unfold_s")) >= 0.9
+
+
+func _tiles_of(s: StandingShip) -> Array:
+	var fp := s.footprint()
+	var size: Vector2i = fp["size"]
+	var solid := 0
+	var right := 0
+	for y in size.y:
+		for x in size.x:
+			if (fp["solid"] as PackedByteArray)[y * size.x + x] != 0:
+				solid += 1
+				if int(_game.call("tile", s.cell + Vector2i(x, y))) == WorldGen.Tile.WRECK:
+					right += 1
+	return [solid, right]
+
+
+func _physics_process(_delta: float) -> bool:
+	_tick += 1
+	var planet := _game.get("planet") as PlanetDef
+	if _tick == 1:
+		if not bool(_game.get("saves_enabled")) or planet.zone_count <= 0:
+			printerr("smoke_join: run with -- --save --planet=home5")
+			quit(1)
+			return true
+		_save.call("delete_slot", 0)
+		_save.call("open_slot", 0, 1)
+		change_scene_to_file("res://surface/surface.tscn")
+	if _tick < 60:
+		return false
+	_since += 1
+	if _since > MOST_TICKS:
+		printerr("smoke_join: step %d did not finish in %d ticks (flight %s)" % [_step, MOST_TICKS, _flight()])
+		quit(1)
+		return true
+	var fab := _game.get("fabricator") as FabricatorState
+	match _step:
+		0:      # the Hauler is built at home
+			var dig := _dig()
+			if dig == null:
+				return false
+			var drones := dig.get_node("Drones")
+			var sections := _game.get("sections") as SectionState
+			for id: StringName in [&"nose", &"cargo", &"engines"]:
+				sections.advance(id, SectionState.DUG_OUT)
+			drones.call("_wake", false)
+			drones.call("debug_give_parts")
+			var screen := dig.get_node("Fabricator")
+			screen.call("set_free", true)
+			(dig.get_node("Astronaut") as Node2D).position += Vector2(800.0, -200.0)       # clear of the pad
+			if not bool(screen.call("lay_out", &"hauler")) or not bool(screen.call("build")):
+				printerr("smoke_join: the Hauler could not be built")
+				quit(1)
+			_next()
+		1:      # LAUNCH: it lifts off here
+			var drones := _dig().get_node("Drones")
+			if not bool(_game.call("ship_assembled")):
+				for cell: Vector2i in drones.call("_assembly_blocked"):
+					_game.call("set_tile", cell, WorldGen.Tile.AIR, -1)
+				return false
+			_game.set("hand", null)
+			_check(String(drones.call("launch_refusal", null)) == "" and bool(drones.call("lift_off")), "LAUNCH: the Hauler lifts off from the pad")
+			var rect: Rect2i = drones.get("_ship_rect")
+			var left := 0
+			for y in rect.size.y:
+				for x in rect.size.x:
+					if int(_game.call("tile", rect.position + Vector2i(x, y))) == WorldGen.Tile.WRECK:
+						left += 1
+			_check(left == 0 and bool(drones.call("moving")) and _flight().get("from") == 0 and _flight().get("place") == &"build" and not bool(_game.call("flight_arriving")), "its tiles are gone and it is rising; the flight is from home's build pad (%s)" % _flight())
+			_check(bool(_game.call("ship_assembled")), "it is still the pad's ship (a game closed now comes back with it standing there)")
+			_next()
+		2:      # the flight opens over home's ground; the autopilot hops to the next zone
+			var toy := _toy()
+			if toy == null:
+				return false
+			var first := float(toy.get("zone_first"))
+			var def: FlightDef = toy.get("def")
+			var ship := toy.get_node("Ship")
+			_check(bool(toy.get("joined")) and int(toy.call("zone_now")) == 0 and absf(float((ship.get("strip") as Vector2).x) - Zones.middle(def.ring_px, first, 0)) < 1.0, "the flight is joined and begins on home's ground")
+			_check(is_equal_approx((ship.get("state") as FlightState).fuel, (_game.call("ship_now") as Ship).fuel), "with what is in its tank")
+			toy.call("set_destination", 1)
+			_check(bool(toy.call("start_autopilot")), "the autopilot takes it to the next zone")
+			print("smoke_join: lift-off from home's pad; the flight opened over zone %d after %d ticks; AUTOPILOT TO %s" % [toy.call("zone_now"), _since, Zones.title(1)])
+			_next()
+		3:      # the soft landing ends the flight
+			if bool(_game.call("flight_arriving")) and _fuel_landed < 0.0:
+				_fuel_landed = float(_flight()["fuel"])
+				_check(_flight()["to"] == 1 and _flight()["at"] == &"berth_0" and not bool(_flight()["towed"]), "the flight ended in zone 1, bound for its first berth (%s)" % _flight())
+				print("smoke_join: landed in zone %d after %d ticks of flight with %.2f fuel" % [_flight()["to"], _since, _fuel_landed])
+			if not _settled():
+				return false
+			var dig := _dig()
+			var parked: Array = _game.get("parked")
+			_check(parked.size() == 1, "one ship on a berth (%d)" % parked.size())
+			if parked.size() != 1:
+				quit(1)
+				return true
+			_ship = parked[0]
+			var got := _tiles_of(_ship)
+			var man := dig.get_node("Astronaut") as Node2D
+			var man_zone := planet.zone_of(floori(man.position.x / 16.0))
+			print("smoke_join: in the digging world: the ship on %s of zone %d at %s, %s of %s hull tiles, %.2f fuel; the astronaut in zone %d; the fabricator in zone %d at %s" % [
+					_ship.place, _ship.zone, _ship.cell, got[1], got[0], _ship.ship.fuel, man_zone, fab.zone, fab.cell])
+			_check(_ship.zone == 1 and _ship.place == &"berth_0" and not _ship.arriving and int(got[0]) > 0 and got[0] == got[1] and planet.zone_of(_ship.cell.x) == 1, "the Hauler stands on zone 1's first berth")
+			_check(is_equal_approx(_ship.ship.fuel, _fuel_landed) and _fuel_landed > 0.0 and _fuel_landed < _ship.ship.hull.fuel, "with the fuel it landed with (%.2f, landed with %.2f of %.2f)" % [_ship.ship.fuel, _fuel_landed, _ship.ship.hull.fuel])
+			_check(man_zone == 1 and absf(man.position.x - (_ship.cell.x + _ship.footprint()["size"].x * 0.5) * 16.0) < 30.0 * 16.0, "the astronaut is beside it")
+			_check(fab.zone == 1 and planet.zone_of(fab.cell.x) == 1 and not bool(_game.call("ship_assembled")), "the base followed: the fabricator is in zone 1, its pad bare")
+			_check((_game.get("plan") as ShipPlan).parts.is_empty(), "and the blueprint is empty for the next ship")
+			# zone 2 is full: two ships stand on its berths
+			for berth: StringName in [&"berth_0", &"berth_1"]:
+				var e := ShipCatalogue.entry(&"interceptor")
+				var have: Array[StringName] = []
+				have.assign(e["parts"])
+				_check(bool(_game.call("park", StandingShip.make(ShipCatalogue.plan(e, have, ShipSpecs.library()), 2, berth))), "a ship stood on %s of zone 2" % berth)
+			# LAUNCH from the berth
+			_game.set("hand", _ship)
+			_check(bool(dig.get_node("Drones").call("lift_off")) and _flight().get("from") == 1 and _flight().get("place") == &"berth_0" and int(_tiles_of(_ship)[1]) == 0, "LAUNCH from the berth: it lifts off, its tiles gone (%s)" % _flight())
+			_next()
+		4:      # a full zone cannot be chosen; landing in it tows the ship back with its fuel
+			var toy := _toy()
+			if toy == null:
+				return false
+			_check(int(toy.call("zone_now")) == 1, "the flight begins on zone 1's ground")
+			toy.call("set_destination", 2)
+			_check(int(toy.get("destination")) == -1 and String(toy.call("_message_text")).contains("IS FULL"), "zone 2 is full: it cannot be chosen (\"%s\")" % toy.call("_message_text"))
+			toy.call("set_destination", 3)
+			_check(int(toy.get("destination")) == 3, "zone 3 can")
+			var fuel := ((toy.get_node("Ship")).get("state") as FlightState).fuel
+			toy.set("_lifted", true)
+			toy.call("end_flight", 2, false)             # as if it had come down softly in zone 2
+			_check(_flight().get("to") == 1 and _flight().get("at") == &"berth_0" and bool(_flight().get("towed")) and is_equal_approx(float(_flight()["fuel"]), fuel), "landing in the full zone: towed back to the berth it left, with its fuel (%s)" % _flight())
+			print("smoke_join: zone 2 full: \"%s\"; a landing there is towed back: %s" % [toy.call("_message_text"), _flight()])
+			_next()
+		5:
+			if not _settled():
+				return false
+			var got := _tiles_of(_ship)
+			_check(_ship.zone == 1 and _ship.place == &"berth_0" and got[0] == got[1] and (_game.get("parked") as Array).size() == 3, "it stands on its berth again (%s of %s tiles)" % [got[1], got[0]])
+			_check(fab.zone == 1, "the base has not moved")
+			# once more, and the tank runs dry: TOW BACK
+			_game.set("hand", _ship)
+			_check(bool(_dig().get_node("Drones").call("lift_off")), "LAUNCH again")
+			_next()
+		6:
+			var toy := _toy()
+			if toy == null:
+				return false
+			toy.set("_lifted", true)
+			toy.call("_tow_home")
+			_check(_flight().get("to") == 1 and bool(_flight().get("towed")) and is_zero_approx(float(_flight()["fuel"])), "TOW BACK: to the ground it left, empty (%s)" % _flight())
+			_next()
+		7:
+			if not _settled():
+				return false
+			var got := _tiles_of(_ship)
+			_check(_ship.zone == 1 and got[0] == got[1] and is_zero_approx(_ship.ship.fuel), "towed back, it stands on its berth with an empty tank (%.2f)" % _ship.ship.fuel)
+			print("smoke_join: towed back to zone %d: %s of %s hull tiles, %.2f fuel" % [_ship.zone, got[1], got[0], _ship.ship.fuel])
+			_save.call("delete_slot", 0)
+			for f in _fails:
+				printerr("smoke_join: FAILED: " + f)
+			print("smoke_join: %d failures" % _fails.size())
+			quit(mini(_fails.size(), 125))
+			return true
+	return false

@@ -83,3 +83,8 @@ static func drones_reach(planet: PlanetDef, dock_x: int, x: int, range_tiles: in
 static func fabricator_cell(planet: PlanetDef, zone: int, sampler: WorldGen.Sampler) -> Vector2i:
 	var at: Vector2i = places(centre(planet, zone, sampler.structures))[&"fabricator"]
 	return Vector2i(posmod(at.x, planet.ring_tiles()), sampler.surface_y(at.x + 1) - FabricatorSite.SIZE.y)
+
+
+## The astronaut is put this many tiles east of his ship's hull when it comes down from
+## a flight (step 18): near enough that the landing is in his view, clear of where it stands.
+const STAND_CLEAR := 3
