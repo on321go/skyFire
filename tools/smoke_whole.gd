@@ -4,9 +4,10 @@ extends SceneTree
 ## catalogue, then puts one whole ship alone on the fabricator's blueprint (LAY OUT), presses BUILD, digs what the drones light, and
 ## checks that it stands on the pad as its picture says: solid where its tiles are, open
 ## inside its cells where they are not, drawn from the ship's own picture down to its
-## engines. Then takes it apart and does the same with the biggest. Last, a whole ship is
+## engines. Then takes it apart and does the same with the biggest. Last, on a planet that
+## has one in the ground (-- --planet=home5: the DELTA INTERCEPTOR at home), a whole ship is
 ## crated where it lies and its crate brought home up a narrow shaft (step 5).
-##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd [-- --planet=home5]
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const SHIPS: Array[StringName] = [&"interceptor", &"hauler", &"heavy"]      # the Heavy is found in four pieces (docs/tech-spec-m5.md step 3)
@@ -74,7 +75,11 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		_fuel_check()
 		_i = SHIPS.size()                            # and last, a whole ship crated where it lies
-		_start_crate()
+		if not _start_crate():
+			print("smoke_whole: no whole ship lies in this planet's ground: nothing to crate")
+			print("smoke_whole: %d failures" % _bad)
+			quit(1 if _bad > 0 else 0)
+			return true
 		return false
 	if _since > MOST_TICKS:
 		printerr("smoke_whole: %s was not built in %d ticks" % [SHIPS[_i], MOST_TICKS])
@@ -102,20 +107,21 @@ func _fuel_check() -> void:
 		_bad += 1
 
 
-## Crated where it lies (step 5). No whole ship is in the ground until step 6 buries them,
-## so the pod stands in for one (Drones.crate_test_id): it is dug round as a player would
-## leave it and the drones are called to it.
-func _start_crate() -> void:
+## Crated where it lies (step 5): the DELTA INTERCEPTOR buried at home on a planet of zones
+## (docs/tech-spec-m5.md step 14). It is dug round as a player would leave it and the
+## drones are called to it. False: this planet has none.
+func _start_crate() -> bool:
 	var drones := _surf.get_node("Drones")
 	var st := (_game.get("edits") as WorldEdits).sampler.structures
 	for i in st.placements.size():
-		if st.placements[i].part == &"pod":
+		if st.placements[i].part == &"interceptor":
 			_crate_i = i
+	if _crate_i < 0:
+		return false
 	var p := st.placements[_crate_i]
 	for d in p.around:
 		_game.call("set_tile", p.cell + d, WorldGen.Tile.AIR, -1)
 	(_game.get("sections") as SectionState).advance(p.id, SectionState.DUG_OUT)
-	drones.set("crate_test_id", p.id)
 	_since = 0
 	_crate_cost = drones.call("lift_cost", _crate_i)
 	_ore_before = int((_game.get("stored") as Dictionary).get(&"ore", 0))
@@ -123,6 +129,7 @@ func _start_crate() -> void:
 	if not bool(drones.call("crated_where_it_lies", _crate_i)) or not bool(drones.call("call_to", _crate_i)):
 		printerr("smoke_whole: the drones could not be called to the ship to be crated (%s)" % state)
 		quit(1)
+	return true
 
 
 ## The drones at it: the ground they light is dug, as the player would; what they do is noted.
@@ -152,8 +159,8 @@ func _watch_crate() -> bool:
 			for x in p.size.x:
 				gone = gone and st.index_at(p.cell + Vector2i(x, y)) != _crate_i or int(_game.call("tile", p.cell + Vector2i(x, y))) == WorldGen.Tile.AIR
 		var paid := _ore_before - int((_game.get("stored") as Dictionary).get(&"ore", 0))
-		print("smoke_whole: a whole ship crated where it lies (the pod standing in): packed in place over %d ticks, its crate up a shaft %d tiles wide (%d tiles dug for it; its own shaft would be %d wide); in the fabricator after %d ticks; %d ore paid" % [
-				_saw_packing, _widest, _dug, LiftPath.carry(p.size)["size"].x, _since, paid])
+		print("smoke_whole: the %s crated where it lies: packed in place over %d ticks, its crate up a shaft %d tiles wide (%d tiles dug for it; its own shaft would be %d wide); in the fabricator after %d ticks; %d ore paid" % [
+				p.title, _saw_packing, _widest, _dug, LiftPath.carry(p.size)["size"].x, _since, paid])
 		if _saw_packing < 30 or not _packed_inside or _widest > LiftPath.CRATE_TILES.x or _dug == 0 or not gone or paid != int(_crate_cost.get(&"ore", 0)) or job != null:
 			printerr("smoke_whole: the whole ship was not packed where it lay and brought home up a narrow shaft")
 			_bad += 1
@@ -195,7 +202,7 @@ func _check(id: StringName) -> void:
 	var drones := _surf.get_node("Drones")
 	var art_of := root.get_node("ArtProvider")
 	var rect: Rect2i = drones.get("_ship_rect")
-	var spec: Dictionary = ShipSpecs.library()[id]
+	var spec := ShipSpecs.whole_ship(id)
 	var plan: ShipPlan = _game.get("plan")
 	var want := ShipSpecs.footprint(plan.spec())
 	var solid: PackedByteArray = want["solid"]

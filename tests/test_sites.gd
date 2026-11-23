@@ -7,6 +7,8 @@ const WRECK := WorldGen.Tile.WRECK
 
 var _planet: PlanetDef = load("res://data/planets/home.tres")
 var _t: Tunables = load("res://data/tunables.tres")
+var _p5: PlanetDef = load("res://data/planets/home5.tres")
+const SEEDS5: PackedInt32Array = [1, 2, 3, 77, 48213]
 
 
 func test_the_list() -> void:
@@ -181,3 +183,108 @@ func test_site_specs() -> void:
 		check(f["type"] != "thruster", "nor has the pod")
 	check(bool(ShipSpecs.pod().get("cabin", false)), "the pod can be flown from")
 	eq(ShipSpecs.site_spec(&"nothing"), {}, "a kind there is not")
+
+
+## A planet of zones (tech spec M5 section 8, step 14): the list.
+func test_the_list_by_zone() -> void:
+	eq(_layout(4), _layout_of(Sites.list(4, _planet)), "a planet with no zones: today's list, whether or not it is named")
+	for world_seed in SEEDS5:
+		var list := Sites.list(world_seed, _p5)
+		eq(list.size(), 59, "seed %d: 59 sites" % world_seed)
+		var by_zone := {}
+		var kinds := {}
+		var bag: Array[StringName] = []
+		for i in list.size():
+			var s := list[i]
+			eq(s.id, StringName("%s.%d" % [s.kind, i]), "seed %d: an id is the kind and the site's number" % world_seed)
+			check(ShipSpecs.library().has(s.id) or s.kind == &"wreck", "seed %d: %s is a part in the library" % [world_seed, s.id])
+			by_zone[s.zone] = int(by_zone.get(s.zone, 0)) + 1
+			kinds[s.kind] = int(kinds.get(s.kind, 0)) + 1
+			if s.zone == 0:
+				continue
+			var away := mini(s.zone, _p5.zone_count - s.zone)
+			var depths := Sites.WRECK_DEPTH if s.kind == &"wreck" else Sites.ZONE_DEPTHS[away]
+			check(s.depth >= depths.x and s.depth <= depths.y, "seed %d: %s in zone %d is %d down (%s)" % [world_seed, s.id, s.zone, s.depth, depths])
+			check(absi(s.dist) >= 85 and absi(s.dist) <= 265, "seed %d: %s is wanted 85 to 265 from its zone's middle (%d)" % [world_seed, s.id, s.dist])
+			if s.kind == &"wreck":
+				check(s.zone == 1 or s.zone == 5, "seed %d: the loot wreck is in a zone next to home (%d)" % [world_seed, s.zone])
+				check(s.turns % 2 == 1, "seed %d: and lies on its side" % world_seed)
+			elif ShipSpecs.whole_ship(s.kind).is_empty() and ShipSpecs.site_spec(s.kind).get("of", &"") == &"":
+				bag.append(s.kind)
+		eq(by_zone, {0: 9, 1: 10, 2: 10, 3: 10, 4: 10, 5: 10}, "seed %d: nine at home, ten in every other zone" % world_seed)
+		# his ships: one of each, where the spec's table has them
+		var where := {}
+		for s in list:
+			var ship: StringName = ShipSpecs.site_spec(s.kind).get("of", s.kind if not ShipSpecs.whole_ship(s.kind).is_empty() else &"")
+			if ship != &"":
+				check(not where.has(ship) or where[ship] == s.zone, "seed %d: every piece of the %s is in one zone" % [world_seed, ship])
+				where[ship] = s.zone
+		eq(where, {&"interceptor": 0, &"hauler": 1, &"rocket": 2, &"heavy": 3, &"needle": 4, &"prong": 5}, "seed %d: his six, a zone each" % world_seed)
+		for ship: StringName in [&"interceptor", &"hauler", &"prong"]:
+			eq(int(kinds.get(ship, 0)), 1, "seed %d: one %s, whole" % [world_seed, ship])
+		for piece in ShipSpecs.ship_pieces():
+			eq(int(kinds.get(piece["id"], 0)), 1, "seed %d: one %s" % [world_seed, piece["id"]])
+		for ship: StringName in [&"rocket", &"needle", &"heavy"]:
+			check(not kinds.has(ship), "seed %d: the %s is nowhere whole" % [world_seed, ship])
+		eq(int(kinds.get(&"wreck", 0)), 1, "seed %d: one loot wreck" % world_seed)
+		eq(int(kinds.get(&"pod", 0)), 1, "seed %d: one pod" % world_seed)
+		# the bag: 35 parts; the first bag is every kind but the picked ones, then every kind
+		eq(bag.size(), 35, "seed %d: 35 parts from the bag" % world_seed)
+		var first := {}
+		for kind: StringName in bag.slice(0, 15):
+			check(not first.has(kind) and not [&"delta", &"booster", &"hull3", &"spire3", &"engine3"].has(kind), "seed %d: %s has not appeared before" % [world_seed, kind])
+			first[kind] = true
+		var second := {}
+		for kind: StringName in bag.slice(15):
+			second[kind] = true
+		eq(second.size(), 20, "seed %d: then every kind once" % world_seed)
+	check(_layout_of(Sites.list(1, _p5)) != _layout_of(Sites.list(2, _p5)), "another seed, another list")
+	eq(_layout_of(Sites.list(7, _p5)), _layout_of(Sites.list(7, _p5)), "the same seed, the same list")
+
+
+func _layout_of(list: Array[Sites.Site]) -> Array:
+	var out := []
+	for s in list:
+		out.append([s.id, s.dist, s.depth, s.turns, s.flip])
+	return out
+
+
+## And where Structures puts each: in its zone, on its side of the landing ground, clear
+## of the flat, of the border ridges and of every other site's columns.
+func test_placed_by_zone() -> void:
+	var ring := _p5.ring_tiles()
+	for world_seed in SEEDS5:
+		var s := WorldGen.Sampler.new(_p5, world_seed)
+		var st := s.structures
+		var list := Sites.list(world_seed, _p5)
+		eq(st.placements.size(), Structures.SECTIONS + list.size(), "seed %d: the sections, then every site" % world_seed)
+		var forms := Landforms.for_world(_p5, world_seed, st)
+		var base_mid := st.placements[0].cell.x + st.placements[0].size.x / 2
+		for n in list.size():
+			var i := Structures.SECTIONS + n
+			var p := st.placements[i]
+			var site := list[n]
+			eq([p.id, p.part], [site.id, site.kind], "seed %d: %s is its site" % [world_seed, site.id])
+			var middle := _p5.zone_middle(site.zone)
+			var left := posmod(p.cell.x - middle + ring / 2, ring) - ring / 2          # its first column, from its zone's middle
+			var right := left + p.size.x - 1
+			eq([_p5.zone_of(p.cell.x), _p5.zone_of(p.cell.x + p.size.x - 1)], [site.zone, site.zone], "seed %d: %s lies in zone %d" % [world_seed, site.id, site.zone])
+			check(left > _p5.landing_half_tiles + 3 or right < -_p5.landing_half_tiles - 3, "seed %d: %s is clear of the landing ground (%d to %d from the middle)" % [world_seed, site.id, left, right])
+			check(maxi(absi(left), absi(right)) < _p5.zone_tiles() / 2 - Landforms.RIDGE_WIDE / 2 - 3, "seed %d: %s is clear of the border ridges (%d to %d)" % [world_seed, site.id, left, right])
+			for x in p.size.x:
+				check(not LandingGrounds.on_flat(_p5, p.cell.x + x) and not forms.covers(p.cell.x + x), "seed %d: nothing flat and no landform over %s" % [world_seed, site.id])
+			check(p.cell.y > s.surface_y(p.cell.x + p.size.x / 2) or site.depth < 0, "seed %d: %s is under the ground" % [world_seed, site.id])
+			check(p.cell.y + p.size.y < _p5.depth_tiles() - 20, "seed %d: %s is well above the bottom of the world (row %d)" % [world_seed, site.id, p.cell.y + p.size.y])
+			if site.zone == 0:
+				var d := posmod(p.cell.x + p.size.x / 2 - base_mid + ring / 2, ring) - ring / 2
+				if site.kind == &"interceptor":
+					check(absi(d) >= 90 and absi(d) <= 150 and p.cell.y - s.surface_y(p.cell.x + p.size.x / 2) >= Sites.ANVIL_DEEP, "seed %d: the Interceptor is about 120 from the base and far below (%d out, row %d)" % [world_seed, d, p.cell.y])
+				check(absi(d) + p.size.x + 20 <= _t.drone_range_tiles, "seed %d: %s at home can be fetched (%d from the base)" % [world_seed, site.id, d])
+				continue
+			var want := site.dist - p.size.x / 2
+			check(signi(left) == signi(site.dist) and absi(left - want) <= Structures.X_SCAN + Sites.ZONE_JITTER, "seed %d: %s is near where it was wanted, on its side (%d, wanted %d)" % [world_seed, site.id, left, want])
+			for j in range(Structures.SECTIONS, st.placements.size()):      # its columns are its own: the shaft above it is clear of every other site
+				if j != i:
+					var q := st.placements[j]
+					var dx := posmod(p.cell.x - q.cell.x + ring / 2, ring) - ring / 2
+					check(dx >= q.size.x + Structures.SITE_APART or -dx >= p.size.x + Structures.SITE_APART, "seed %d: %s and %s share no column, with %d between" % [world_seed, site.id, q.id, Structures.SITE_APART])

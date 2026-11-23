@@ -88,7 +88,7 @@ func _build(planet: PlanetDef, world_seed: int, structures: Structures) -> void:
 	for p in structures.placements:
 		for x in range(p.cell.x - CLEAR, p.cell.x + p.size.x + CLEAR):
 			blocked[posmod(x, _ring)] = 1
-			taken[posmod(x, _ring)] = 1
+			taken[posmod(x, _ring)] = 2            # as a landing ground: a landform may be near it, not on it (with ten sites a zone, GAP round each left no room)
 	var wide := planet.zone_tiles()
 	for z in planet.zone_count:
 		var rng := RandomNumberGenerator.new()

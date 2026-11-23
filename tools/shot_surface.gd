@@ -177,8 +177,6 @@ func _physics_process(_d: float) -> bool:
 			(game.get("stored") as Dictionary)[&"ore"] = 100
 			(game.get("stored") as Dictionary)[&"ice"] = 100
 			_surf.get_node("Drones").call("_wake", false)
-			if "--crate-test" in OS.get_cmdline_user_args():     # with --lift=pod.6: the pod stands in for a whole ship, crated where it lies (docs/tech-spec-ships.md step 5)
-				_surf.get_node("Drones").set("crate_test_id", _lift)
 			_surf.get_node("Drones").call("call_to", index)
 		var carried: Variant = _surf.get_node("Drones").get("job")
 		if _follow and carried != null and int(carried.get("phase")) >= 2:       # PACKING or RISING on: he goes with the load, and the shrinking photographs itself
@@ -215,7 +213,8 @@ func _physics_process(_d: float) -> bool:
 		if _fab >= 15:                               # 15: nothing put down, to see the list with Joey's whole ships in it
 			steps.clear()
 			if _fab >= 16 and _fab <= 19:            # 16 to 19: one of his whole ships alone on the blueprint
-				steps.append([&"interceptor", Vector2i(7, 8), false] if _fab < 18 else [&"heavy", Vector2i(7, 8), false])       # a tap puts its middle on the square
+				if _fab < 18:                        # (18 and 19, the Heavy: laid out from its four pieces below; whole, it is no part since M5 step 14)
+					steps.append([&"interceptor", Vector2i(7, 8), false])       # a tap puts its middle on the square
 		elif _fab >= 11:                             # parts overlapping: shoulders half on the hull, a wing half on each shoulder, an engine under each
 			steps.clear()
 			for put: Array in [[&"spire3", Vector2i(5, 2), false], [&"hull3", Vector2i(5, 7), false], [&"cargo3", Vector2i(5, 9), false], [&"engine3", Vector2i(5, 11), false],
@@ -231,6 +230,11 @@ func _physics_process(_d: float) -> bool:
 			if step[2]:
 				free_screen.call("flip")
 			free_screen.call("tap_cell", step[1])
+		if _fab == 18 or _fab == 19:
+			free_screen.call("lay_out", &"heavy")
+		for arg in OS.get_cmdline_user_args():       # --page=N: the parts' page N (from 0) is up
+			if arg.begins_with("--page="):
+				free_screen.call("turn_page", arg.get_slice("=", 1).to_int())
 		if _fab == 25 or _fab == 26:                 # 25, 26: the Needle with the Rocket's nose cone on it, moved half a cell over to its middle (HALF >); 26 built
 			free_screen.call("lay_out", &"needle")
 			free_screen.call("lift", &"needle_nose")

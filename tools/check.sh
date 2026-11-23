@@ -56,8 +56,8 @@ grep "^smoke_flight:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd -- --pod >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_flight:" "$LOG"
-# Each of Joey's whole ships, flown alone as built: a flame at each nozzle, and it climbs.
-for id in interceptor hauler prong heavy rocket needle; do
+# Each of Joey's ships that is one part, flown alone as built: a flame at each nozzle, and it climbs.
+for id in interceptor hauler prong; do
     "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd -- --ship=$id >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
     if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
     grep "^smoke_flight:" "$LOG"
@@ -70,6 +70,10 @@ for id in rocket needle heavy; do
 done
 # One of Joey's whole ships put on the blueprint, built and standing as its picture says; then the biggest.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_whole:" "$LOG"
+# The same on the planet of zones, and there the Interceptor buried at home is crated where it lies and brought up.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd -- --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_whole:" "$LOG"
 # The save slots and the slot picker, with saves on, in a folder of its own (never the player's slots).

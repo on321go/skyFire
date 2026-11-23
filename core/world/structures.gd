@@ -200,17 +200,41 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 	# The sites, in the list's order: each takes the first hidden spot near where it is
 	# wanted that is clear of everything placed before it.
 	var mid := base.cell.x + base.size.x / 2
-	for site in Sites.list(world_seed):
+	for site in Sites.list(world_seed, planet):
 		var p := _section(ShipSpecs.site_spec(site.kind), site.turns, site.flip)
 		p.id = site.id
 		var scan := clampi(absi(site.dist) - SITE_PAD_CLEAR, 4, X_SCAN)
 		if site.picked and absi(site.dist) > Sites.ANVIL_ZONE:   # at an end: not back into the Anvil's area, not out of the drones' reach
 			scan = clampi(mini(absi(site.dist) - Sites.ANVIL_ZONE, Sites.END_FAR - absi(site.dist)), 4, X_SCAN)
+		var want_x := (mid if site.zone == 0 else planet.zone_middle(site.zone)) + site.dist - p.size.x / 2
+		_band = _band_for(planet, site.zone, want_x + p.size.x / 2, p.size.x)
+		_own_columns = site.zone != 0                # away from home no site lies over another: every shaft is clear to the sky
+		want_x = clampi(want_x, _band.x, _band.y)
 		if site.depth < 0:
-			_place_site_tip(p, mid + site.dist - p.size.x / 2, site.depth, scan, sampler)
+			_place_site_tip(p, want_x, site.depth, scan, sampler)
 		else:
-			_place_site(p, mid + site.dist - p.size.x / 2, site.depth, scan, sampler)
+			_place_site(p, want_x, site.depth, scan, sampler)
 		_add(p)
+	_band = NO_BAND
+	_own_columns = false
+
+
+## On a planet of zones, the first columns a site `wide` tiles across may take: its side
+## of its zone's landing ground, GROUND_CLEAR tiles clear of the flat and of the border
+## ridge (tech spec M5 sections 3 and 8). (lowest, highest). Anywhere with no zones.
+const GROUND_CLEAR := 4
+const NO_BAND := Vector2i(-(1 << 30), 1 << 30)
+var _band := NO_BAND
+var _own_columns := false         # while placing: a site keeps SITE_APART columns from everything placed, however deep either lies
+static func _band_for(planet: PlanetDef, zone: int, centre: int, wide: int) -> Vector2i:
+	if planet.zone_count <= 0:
+		return NO_BAND
+	var middle := planet.zone_middle(zone)
+	var flat := (planet.landing_half_tiles if LandingGrounds.has(planet) else 0) + GROUND_CLEAR
+	var edge := planet.zone_tiles() / 2 - Landforms.RIDGE_WIDE / 2 - GROUND_CLEAR
+	if centre >= middle:
+		return Vector2i(middle + flat + 1, middle + edge - wide)
+	return Vector2i(middle - edge, middle - flat - wide)
 
 
 ## True if section or site `i` is a site: not one of the crashed ship's own sections.
@@ -314,6 +338,8 @@ func _place_site_tip(p: Placement, want_x: int, depth: int, x_scan: int, sampler
 	var best := 1000000
 	for step in x_scan * 2 + 1:
 		var x := want_x + _outward(step)
+		if x < _band.x or x > _band.y:
+			continue
 		var cell := Vector2i(x, sampler.surface_y(x + p.size.x / 2) + depth)
 		var height_range := _height_range(x, p.size.x, sampler)
 		if height_range < best and _clear_of_placed(cell, p.size, SITE_APART):
@@ -330,6 +356,8 @@ func _place_site(p: Placement, want_x: int, depth: int, x_scan: int, sampler: Wo
 	var spots: Array[Vector3i] = []                  # (cost, x, y), nearest first
 	for step_x in x_scan * 2 + 1:
 		var dx := _outward(step_x)
+		if want_x + dx < _band.x or want_x + dx > _band.y:
+			continue
 		var surface := sampler.surface_y(want_x + dx + p.size.x / 2)
 		for step_y in DEPTH_SCAN * 2 + 1:
 			var dy := _outward(step_y)
@@ -354,7 +382,7 @@ func _clear_of_placed(cell: Vector2i, size: Vector2i, apart: int) -> bool:
 	if apart < 0:
 		return true
 	for q in placements:
-		if cell.y >= q.cell.y + q.size.y + apart or q.cell.y >= cell.y + size.y + apart:
+		if not _own_columns and (cell.y >= q.cell.y + q.size.y + apart or q.cell.y >= cell.y + size.y + apart):
 			continue
 		var dx := posmod(cell.x - q.cell.x + _ring / 2, _ring) - _ring / 2       # how far right of q it starts, the short way round
 		if dx < q.size.x + apart and -dx < size.x + apart:

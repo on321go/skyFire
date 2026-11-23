@@ -57,10 +57,14 @@ class Site extends RefCounted:
 	var turns: int                # quarter turns clockwise, as Structures.Placement
 	var flip: bool
 	var picked: bool              # one of the eight inside the drones' reach
+	var zone: int                 # a planet of zones: the zone it lies in; `dist` is then from that zone's middle, but at home (zone 0) still from the base's
 
 
-## Every site of a world, the picked ones first.
-static func list(world_seed: int) -> Array[Site]:
+## Every site of a world, the picked ones first. With no planet, or one with no zones:
+## today's list exactly. A planet of zones: by_zone().
+static func list(world_seed: int, planet: PlanetDef = null) -> Array[Site]:
+	if planet != null and planet.zone_count > 0:
+		return by_zone(planet, world_seed)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([world_seed, "sites"])
 	var side_a := 1 if rng.randi() % 2 == 0 else -1
@@ -87,6 +91,83 @@ static func list(world_seed: int) -> Array[Site]:
 				bag = _bag(held, rng)
 				held = []
 			out.append(_site(out.size(), bag.pop_back(), dist, rng.randi_range(FAR_DEPTH.x, FAR_DEPTH.y), rng))
+	return out
+
+
+## A planet of zones (tech spec M5 section 8; 59 sites on a planet of six):
+##   - home (zone 0): the eight picked sites, the two far below moved out from under the
+##     landing ground (HOME_DEEP_DIST), and Joey's DELTA INTERCEPTOR whole as a ninth,
+##     deep, on the seed's side;
+##   - every other zone: ten places, five each side of its landing ground (ZONE_PLACES
+##     from the zone's middle, ZONE_JITTER either way), deeper the further the zone is
+##     from home (ZONE_DEPTHS). The zone's ship (ZONE_SHIPS) takes one place if it is
+##     whole, or one a piece; the loot wreck takes one in the zone next to home east or
+##     west (the seed's choice); the rest are dealt from the bag as before.
+## His ships and their pieces are not in the bag: there is one of each.
+## Structures keeps every one clear of the landing ground and of the border ridges.
+const HOME_DEEP_DIST := 95        # the two picked sites far below: out from under the ground (they were 60 and 70 out)
+const INTERCEPTOR: Array = [&"interceptor", 120, 85]      # at home: tiles from the base, tiles down
+const ZONE_PLACES: PackedInt32Array = [95, 135, 175, 215, 255]
+const ZONE_JITTER := 10
+const ZONE_DEPTHS: Array[Vector2i] = [Vector2i(25, 90), Vector2i(25, 90), Vector2i(40, 110), Vector2i(60, 140)]     # by how many zones from home, the short way
+const ZONE_SHIPS: Array[StringName] = [&"interceptor", &"hauler", &"rocket", &"heavy", &"needle", &"prong"]        # eastward from home
+
+
+static func by_zone(planet: PlanetDef, world_seed: int) -> Array[Site]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, "sites by zone"])
+	var side_a := 1 if rng.randi() % 2 == 0 else -1
+	var out: Array[Site] = []
+	var held: Array[StringName] = []
+	for entry in PICKED:
+		var deep := int(entry[3]) >= ANVIL_DEEP
+		var s := _site(out.size(), entry[0], side_a * int(entry[1]) * ((HOME_DEEP_DIST if deep else int(entry[2])) + rng.randi_range(-PICKED_JITTER, PICKED_JITTER)), entry[3], rng)
+		s.picked = true
+		out.append(s)
+		held.append(entry[0])
+	var own_side := 1 if rng.randi() % 2 == 0 else -1
+	out.append(_site(out.size(), INTERCEPTOR[0], own_side * (int(INTERCEPTOR[1]) + rng.randi_range(-PICKED_JITTER, PICKED_JITTER)), INTERCEPTOR[2], rng))
+	var wreck_zone := 1 if rng.randi() % 2 == 0 else planet.zone_count - 1
+	var bag: Array[StringName] = []
+	for zone in range(1, planet.zone_count):
+		var depths := ZONE_DEPTHS[mini(mini(zone, planet.zone_count - zone), ZONE_DEPTHS.size() - 1)]
+		# what this zone holds beside the bag's parts, each to a place of its own
+		var special: Array[StringName] = []
+		var ship := ZONE_SHIPS[zone % ZONE_SHIPS.size()]
+		var pieces := ShipSpecs.pieces_of(ship)
+		if pieces.is_empty():
+			special.append(ship)
+		for piece in pieces:
+			special.append(piece["id"])
+		if zone == wreck_zone:
+			special.append(&"wreck")
+		var order: Array[int] = []                   # the places, shuffled: the first go to the specials
+		for i in ZONE_PLACES.size() * 2:
+			order.append(i)
+		for i in range(order.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var t := order[i]
+			order[i] = order[j]
+			order[j] = t
+		var what := {}
+		for i in special.size():
+			what[order[i]] = special[i]
+		for place in ZONE_PLACES.size() * 2:         # west to east
+			var n := place - ZONE_PLACES.size()
+			var dist := (-ZONE_PLACES[-n - 1] if n < 0 else ZONE_PLACES[n]) + rng.randi_range(-ZONE_JITTER, ZONE_JITTER)
+			var s: Site
+			if what.get(place, &"") == &"wreck":
+				s = _site(out.size(), &"wreck", dist, rng.randi_range(WRECK_DEPTH.x, WRECK_DEPTH.y), rng)
+				s.turns = (s.turns % 2) * 2 + 1
+			elif what.has(place):
+				s = _site(out.size(), what[place], dist, rng.randi_range(depths.x, depths.y), rng)
+			else:
+				if bag.is_empty():
+					bag = _bag(held, rng)
+					held = []
+				s = _site(out.size(), bag.pop_back(), dist, rng.randi_range(depths.x, depths.y), rng)
+			s.zone = zone
+			out.append(s)
 	return out
 
 

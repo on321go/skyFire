@@ -11,9 +11,16 @@ func _ships() -> Array:
 	var lib := ShipSpecs.library()
 	var out: Array = [["the Anvil", ShipPlan.anvil()]]
 	for id: StringName in [&"pod.6", &"interceptor", &"hauler", &"prong", &"rocket", &"needle", &"heavy"]:
+		var spec: Dictionary = lib[id] if lib.has(id) else ShipSpecs.whole_ship(id)
 		var plan := ShipPlan.new()
-		plan.add(lib[id], Vector2i(4, 2))
-		out.append(["the " + String(lib[id]["name"]), plan])
+		if lib.has(id):
+			plan.add(spec, Vector2i(4, 2))
+		else:                                        # found in pieces: laid out from them, as the catalogue does
+			var have: Array[StringName] = []
+			for piece in ShipSpecs.pieces_of(id):
+				have.append(piece["id"])
+			plan = ShipCatalogue.plan(ShipCatalogue.entry(id), have, lib)
+		out.append(["the " + String(spec["name"]), plan])
 	for entry: Array in out:
 		entry.append(ShipStats.from(Ship.new((entry[1] as ShipPlan).hull_def()), {} as Dictionary[StringName, ComponentDef], DEF).def)
 	return out

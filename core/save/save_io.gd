@@ -137,8 +137,49 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 			if parts is Dictionary and bool((parts as Dictionary).get("ship_built", false)):
 				standing = 1
 			m["summary"] = {"ships": standing, "zone": 0}
+	_swap_retired(m)
 	m["version"] = VERSION
 	return m
+
+
+## A whole Rocket, Needle or Heavy in a save (handed out by Give parts before their whole
+## specs were retired: ShipSpecs.retired, tech spec M5 step 14) becomes its four pieces:
+## on the blueprint or in the standing ship each piece where it was in the whole ship
+## (mirrored with it if it was flipped), in the fabricator's list four crates in the
+## whole one's state. Any version: a save without one is left as it is.
+static func _swap_retired(m: Dictionary) -> void:
+	var plan: Variant = m.get("plan")
+	if plan is Array:
+		var out := []
+		for entry: Variant in plan:
+			var at: Variant = (entry as Dictionary).get("at") if entry is Dictionary else null
+			if not entry is Dictionary or not ShipSpecs.retired(StringName(str(entry.get("id", "")))) or not at is Array or (at as Array).size() != 2:
+				out.append(entry)
+				continue
+			var ship := StringName(str(entry["id"]))
+			var wide := 0
+			for spec in ShipSpecs.whole_ships():
+				if spec["id"] == ship:
+					wide = String(spec["rows"][0]).length()
+			var flip := bool(entry.get("flip", false))
+			for piece in ShipSpecs.pieces_of(ship):
+				var off: Vector2i = piece["at"]
+				var x := wide - off.x - String(piece["rows"][0]).length() if flip else off.x
+				var e := {"id": String(piece["id"]), "at": [int(at[0]) + x, int(at[1]) + off.y], "flip": flip}
+				if bool(entry.get("half", false)):
+					e["half"] = true
+				out.append(e)
+		m["plan"] = out
+	var fab: Variant = m.get("fabricator")
+	if fab is Dictionary and (fab as Dictionary).get("parts") is Array:
+		var out := []
+		for entry: Variant in fab["parts"]:
+			if entry is Array and (entry as Array).size() == 2 and ShipSpecs.retired(StringName(str(entry[0]))):
+				for piece in ShipSpecs.pieces_of(StringName(str(entry[0]))):
+					out.append([String(piece["id"]), entry[1]])
+			else:
+				out.append(entry)
+		fab["parts"] = out
 
 
 ## Sets a save aside (meta.stale.json, edits.stale.bin) so a new one can start without

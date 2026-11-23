@@ -311,3 +311,44 @@ func test_three_slots_keep_apart() -> void:
 	check(SaveIO.read_meta(dirs[0]).is_empty(), "deleting the first empties it")
 	eq(int(SaveIO.read_meta(dirs[2])["seed"]), 33, "and leaves the third alone")
 	SaveIO.wipe(dirs[2])
+
+
+## A whole Rocket, Needle or Heavy in a save becomes its four pieces (tech spec M5 step 14):
+## on the blueprint where the whole ship stood, in the fabricator's list in its state.
+func test_a_retired_whole_ship_becomes_its_pieces() -> void:
+	var lib := ShipSpecs.library()
+	var meta := _meta()
+	meta["version"] = SaveIO.VERSION
+	meta["plan"] = [{"id": "heavy", "at": [3, 2], "flip": false}, {"id": "delta", "at": [1, 9], "flip": true}]
+	meta["fabricator"] = {"parts": [["heavy", FabricatorState.REPAIRED], ["delta", FabricatorState.PLACED], ["rocket", FabricatorState.HELD], ["hauler", FabricatorState.HELD]]}
+	var m := SaveIO.migrate(meta, SaveIO.VERSION)
+	var plan := ShipPlan.new()
+	plan.load_data(m["plan"], lib)
+	eq(plan.parts.size(), 5, "the Heavy's four pieces and the fin")
+	eq(plan.find(&"delta").at, Vector2i(1, 9), "the fin is where it was")
+	var have: Array[StringName] = []
+	for piece in ShipSpecs.pieces_of(&"heavy"):
+		have.append(piece["id"])
+		eq(plan.find(piece["id"]).at, Vector2i(3, 2) + Vector2i(piece["at"]), "%s is where it was in the whole ship" % piece["id"])
+	var laid := ShipCatalogue.plan(ShipCatalogue.entry(&"heavy"), have, lib)
+	plan.remove(&"delta")
+	eq(plan.bounds().size, laid.bounds().size, "together they are the ship the catalogue lays out")
+	eq(plan.problems(), PackedStringArray(), "and it may be built")
+	var whole := ShipSpecs.whole_ship(&"heavy")
+	check(is_equal_approx(plan.hull_def().thrust, float(whole["stats"]["thrust"])), "with the whole ship's thrust")
+	var fab := FabricatorState.new()
+	fab.load_data(m["fabricator"])
+	eq(fab.ids().size(), 4 + 1 + 4 + 1, "the list: four pieces for the Heavy, the fin, four for the Rocket, the Hauler as it was")
+	for piece in ShipSpecs.pieces_of(&"heavy"):
+		eq(fab.state(piece["id"]), FabricatorState.REPAIRED, "%s is paid for, as the whole ship was" % piece["id"])
+	for piece in ShipSpecs.pieces_of(&"rocket"):
+		eq(fab.state(piece["id"]), FabricatorState.HELD, "%s is a crate in the list" % piece["id"])
+	eq([fab.state(&"heavy"), fab.state(&"rocket"), fab.state(&"hauler")], [FabricatorState.NONE, FabricatorState.NONE, FabricatorState.HELD], "nothing whole is left of the two; the Hauler is untouched")
+	eq(SaveIO.migrate(m, SaveIO.VERSION)["plan"], m["plan"], "done twice, it changes nothing more")
+	# flipped left for right: mirrored with it
+	meta["plan"] = [{"id": "rocket", "at": [4, 1], "flip": true}]
+	var flipped := ShipPlan.new()
+	flipped.load_data(SaveIO.migrate(meta, 4)["plan"], lib)
+	eq(flipped.parts.size(), 4, "a flipped Rocket: four pieces")
+	eq(flipped.problems(), PackedStringArray(), "which may be built")
+	eq(flipped.bounds().position, Vector2i(4, 1), "where it stood")

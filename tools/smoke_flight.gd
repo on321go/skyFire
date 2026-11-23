@@ -141,7 +141,7 @@ func _fly_whole() -> bool:
 	_inp.throttle = 1.0
 	if _tick < 360:
 		return false
-	var spec: Dictionary = ShipSpecs.library()[_whole]
+	var spec: Dictionary = ShipSpecs.whole_ship(_whole)
 	var hull: HullDef = (root.get_node("Game").get("ship") as Ship).hull
 	var height := FlightModel.altitude(def, s)
 	var flames := int(_ship.get("nozzle_count"))

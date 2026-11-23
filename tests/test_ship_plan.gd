@@ -261,7 +261,7 @@ func test_a_ship_changes_hull() -> void:
 	eq(ship.item(0).rarity, 1, "the engine in slot 0 stays")
 	eq(loose.size(), 1, "the other engine has no engine slot: handed back for the store")
 	eq(ship.modules().size(), 2, "the first engine and the tank still fitted")
-	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + ShipSpecs.whole_ships().size() + ShipSpecs.ship_pieces().size() + (ShipSpecs.part_kinds().size() + 1) * ShipSpecs.SITE_NUMBERS, "the parts library is the Anvil's four sections, the test set, Joey's whole ships and the pieces of those that are cut, and every part a site can hold, the pod among them")
+	eq(ShipSpecs.library().size(), 4 + ShipSpecs.test_parts().size() + 3 + ShipSpecs.ship_pieces().size() + (ShipSpecs.part_kinds().size() + 1 + 3 + ShipSpecs.ship_pieces().size()) * ShipSpecs.SITE_NUMBERS, "(his three ships that are one part and his pieces are found in sites too; the three whole ships that are cut are no parts) the parts library is the Anvil's four sections, the test set, Joey's whole ships and the pieces of those that are cut, and every part a site can hold, the pod among them")
 
 
 func test_the_anvil_anywhere() -> void:
@@ -289,8 +289,12 @@ func test_whole_ships() -> void:
 	for spec in ships:
 		var id := String(spec["id"])
 		check(not kinds.has(spec["id"]), "%s is not a kind the sites are dealt from: the world is as it was" % id)
-		check(bool(ShipSpecs.site_spec(spec["id"]).get("whole", false)) and ShipSpecs.is_part_kind(spec["id"]), "%s can lie in a site of its own, as a whole ship the drones can fetch" % id)
-		check(ShipSpecs.library().has(spec["id"]), "%s is in the library" % id)
+		if ShipSpecs.retired(spec["id"]):            # found in pieces: no part any more (docs/tech-spec-m5.md step 14)
+			check(ShipSpecs.site_spec(spec["id"]).is_empty() and not ShipSpecs.is_part_kind(spec["id"]) and not ShipSpecs.library().has(spec["id"]), "%s is found in pieces: whole, it is no part and lies in no site" % id)
+			eq(ShipSpecs.whole_ship(spec["id"])["name"], spec["name"], "%s whole is still known by name, for the catalogue" % id)
+		else:
+			check(bool(ShipSpecs.site_spec(spec["id"]).get("whole", false)) and ShipSpecs.is_part_kind(spec["id"]), "%s can lie in a site of its own, as a whole ship the drones can fetch" % id)
+			check(ShipSpecs.library().has(spec["id"]) and ShipSpecs.library().has(StringName("%s.8" % id)), "%s is in the library, and by a site's id" % id)
 		var rows := PackedStringArray(spec["rows"])
 		var tiles := PackedStringArray(spec["tiles"])
 		var cells := Vector2i(rows[0].length(), rows.size())
@@ -484,7 +488,8 @@ func test_ship_pieces() -> void:
 	for ship in cut:
 		var pieces := ShipSpecs.pieces_of(ship)
 		eq(pieces.size(), 4, "%s is in four pieces" % ship)
-		var whole: Dictionary = lib[ship]
+		var whole := ShipSpecs.whole_ship(ship)
+		check(ShipSpecs.retired(ship) and not lib.has(ship), "%s whole is retired: not in the library" % ship)
 		var have: Array[StringName] = []
 		for i in pieces.size():
 			var spec := pieces[i]
@@ -634,7 +639,7 @@ func test_the_test_parts() -> void:
 func test_parts_from_the_sites() -> void:
 	var lib := ShipSpecs.library()
 	check(lib.has(&"delta.0") and lib.has(&"booster.3") and lib.has(&"spire3.19"), "a site's part is in the library by the site's id")
-	check(lib.has(&"pod.6") and not lib.has(&"wreck.10") and not lib.has(&"delta.20"), "the pod is a part too, the wreck is not; there are twenty sites")
+	check(lib.has(&"pod.6") and not lib.has(&"wreck.10") and not lib.has(StringName("delta.%d" % ShipSpecs.SITE_NUMBERS)) and lib.has(&"rocket_nose.30") and lib[&"rocket_nose.30"]["kind"] == &"rocket_nose", "the pod is a part too, the wreck is not; a piece of his ships is; there are no more sites than SITE_NUMBERS")
 	eq([lib[&"delta.1"]["id"], lib[&"delta.1"]["kind"], lib[&"delta.1"]["rows"]], [&"delta.1", &"delta", lib[&"delta"]["rows"]], "it is that kind of part, with an id of its own")
 	check(ShipSpecs.is_part_kind(&"hull3") and ShipSpecs.is_part_kind(&"pod") and not ShipSpecs.is_part_kind(&"wreck") and not ShipSpecs.is_part_kind(&"nothing"), "which kinds the drones can lift")
 	var plan := ShipPlan.anvil(ShipPlan.SNAP_AT)

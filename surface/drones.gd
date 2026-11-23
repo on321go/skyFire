@@ -115,9 +115,6 @@ class Job extends RefCounted:
 var list: Array[Drone] = []
 var awake: bool = false
 var job: Job
-## A placement treated as a whole ship whatever it holds: for the smoke test, which has no
-## whole ship in the ground to lift until they are buried (docs/tech-spec-ships.md step 6).
-var crate_test_id := &""
 var assembling: bool = false      # ASSEMBLE has been pressed: waiting for the ship's footprint to be clear
 var _lit: Array[Vector2i] = []    # the ground in the way of the assembly
 var _build: Array[BuildStep] = []     # the build under way; empty: none
@@ -762,7 +759,7 @@ func liftable(index: int) -> bool:
 ## saves, and its shaft is only 4 wide.
 func crated_where_it_lies(index: int) -> bool:
 	var p := Game.edits.sampler.structures.placements[index]
-	return p.id == crate_test_id or ShipSpecs.crated(ShipSpecs.site_spec(p.part))
+	return ShipSpecs.crated(ShipSpecs.site_spec(p.part))
 
 
 ## A part's name in the player's words: a section's or a site's title, or its id.

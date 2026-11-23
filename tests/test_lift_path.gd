@@ -42,7 +42,7 @@ func test_a_whole_ships_crate() -> void:
 	var t := Tunables.new()
 	eq(t.whole_repair_cost(&"interceptor"), {&"ore": 30, &"ice": 10} as Dictionary[StringName, int], "the Interceptor is mended for the pod's price")
 	eq(t.whole_repair_cost(&"pod"), {&"ore": t.repair_pod_ore, &"ice": t.repair_pod_ice} as Dictionary[StringName, int], "the pod's is what it was")
-	eq(t.whole_repair_cost(&"rocket"), {&"ore": 110, &"ice": 30} as Dictionary[StringName, int], "the Rocket costs more")
+	eq(t.whole_repair_cost(&"hauler"), {&"ore": 70, &"ice": 20} as Dictionary[StringName, int], "the Hauler costs more")
 	check(t.whole_repair_cost(&"delta").is_empty(), "a part that is not a whole ship is not mended where it lies")
 
 

@@ -67,6 +67,9 @@ var _remove := Button.new()
 var _clear := Button.new()            # CLEAR ALL: every part off the blueprint, for another ship
 var _ships := Button.new()            # SHIPS / PARTS: the right-hand side is the catalogue of whole ships, or the parts
 var _lay := Button.new()              # LAY OUT: the chosen ship of the catalogue, all here, goes on the blueprint
+var _prev := Button.new()             # < and >: the parts a page at a time (docs/tech-spec-m5.md step 14)
+var _next := Button.new()
+var page := 0                         # which page of the parts is up
 var catalogue := false                # the SHIPS page is up (docs/tech-spec-ships.md section 5)
 var _ship_sel := &""                   # the ship chosen on it, or none
 var _shapes: Dictionary[StringName, Texture2D] = {}     # a catalogue ship's shape in flat white
@@ -99,7 +102,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -118,6 +121,10 @@ func _ready() -> void:
 	_nudge_r.text = "HALF >"
 	_nudge_r.pressed.connect(func() -> void: nudge(1))
 	_ships.pressed.connect(func() -> void: set_catalogue(not catalogue))
+	_prev.text = "<"
+	_prev.pressed.connect(func() -> void: turn_page(-1))
+	_next.text = ">"
+	_next.pressed.connect(func() -> void: turn_page(1))
 	_lay.text = "LAY OUT"
 	_lay.pressed.connect(func() -> void: lay_out(_ship_sel))
 	_clear.text = "CLEAR\nALL"
@@ -668,6 +675,9 @@ func _refresh() -> void:
 		_repair.text = "%s NEEDS\n%s" % [_title(_sel), words[1]] if words[1] != "" else "REPAIR %s\n%s" % [_title(_sel), words[0]]
 	_build.visible = not built and not catalogue and not _repair.visible and _hand == &"" and drones != null and drones.plan_ready()
 	_ships.text = "PARTS" if catalogue else "SHIPS"      # what a press goes to
+	page = clampi(page, 0, pages() - 1)                  # the list may have grown shorter
+	_prev.visible = not catalogue and pages() > 1
+	_next.visible = _prev.visible
 	_lay.visible = catalogue and not built and _ship_sel != &"" and ship_state(_ship_sel) == ShipCatalogue.HERE
 	_apart.visible = built
 	_mode.visible = not built and not catalogue
@@ -713,29 +723,55 @@ func _cells_rect(at: Vector2i, size: Vector2i) -> Rect2:
 	return Rect2(_grid_at() + Vector2(at) * _cell_px(), Vector2(size) * _cell_px())
 
 
-## A part's tile on the right: rows of TILES_ACROSS.
-func _row_rect(index: int) -> Rect2:
+## A part's tile on the right: rows of TILES_ACROSS. `slot`: its place on the page that
+## is up (_slot).
+func _row_rect(slot: int) -> Rect2:
 	var from := Vector2(_grid_rect().end.x + 10.0, _top() + 30.0)
-	var tile := _tile()
-	return Rect2(from + Vector2((index % TILES_ACROSS) * (tile.x + TILE_GAP), floorf(index / float(TILES_ACROSS)) * (tile.y + TILE_GAP)), tile)
+	return Rect2(from + Vector2((slot % TILES_ACROSS) * (TILE.x + TILE_GAP), floorf(slot / float(TILES_ACROSS)) * (TILE.y + TILE_GAP)), TILE)
 
 
-## A part's tile: TILE, or lower when there are more parts than TILE_ROWS rows of them,
-## so that every row is still above the buttons at the foot of the screen (Give parts
-## hands out more than that since the three big ships came in pieces: M5 step 3). A list
-## that pages or scrolls is wanted before the sites bring this many in play.
+## The parts are shown a page at a time: TILE_ROWS rows, which is what stands above the
+## buttons at the foot of the screen (docs/tech-spec-m5.md step 14; Joey chose pages
+## with < and > over a list that scrolls, 2026-11-22). One page: no buttons. More: a
+## page is a row shorter, and < and > stand where the last row was.
 const TILE_ROWS := 6
 func _tile() -> Vector2:
-	var rows := ceili(_listed().size() / float(TILES_ACROSS))
-	if rows <= TILE_ROWS:
-		return TILE
-	return Vector2(TILE.x, floorf(TILE_ROWS * (TILE.y + TILE_GAP) / rows - TILE_GAP))
+	return TILE
+
+
+## How many parts a page holds.
+func _page() -> int:
+	return TILES_ACROSS * (TILE_ROWS if _listed().size() <= TILES_ACROSS * TILE_ROWS else TILE_ROWS - 1)
+
+
+func pages() -> int:
+	return maxi(1, ceili(_listed().size() / float(_page())))
+
+
+## The place on the page that is up of the part `index` in _listed(); -1: on another page.
+func _slot(index: int) -> int:
+	var held := _page()
+	return index - page * held if index >= page * held and index < (page + 1) * held else -1
+
+
+## < and >: the page before or after, round from the last to the first.
+func turn_page(by: int) -> void:
+	page = posmod(page + by, pages())
+	_refresh()
+	_panel.queue_redraw()
+
+
+## The page a part is on comes up (LAY OUT, a part taken off the blueprint by a tap there).
+func show_part(id: StringName) -> void:
+	var at := _listed().find(id)
+	if at >= 0:
+		page = at / _page()
 
 
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
@@ -750,6 +786,8 @@ func _layout() -> void:
 	_nudge_r.position = Vector2(_nudge_l.position.x + _nudge_l.size.x + 3.0, _nudge_l.position.y)
 	for b: Button in [_repair, _build, _apart, _lay]:
 		b.position = Vector2(view.x - MARGIN - b.size.x, view.y - MARGIN - b.size.y)
+	_prev.position = _row_rect(TILES_ACROSS * (TILE_ROWS - 1)).position      # where the last row was
+	_next.position = Vector2(_prev.position.x + _prev.size.x + 3.0, _prev.position.y)
 	if _apart.visible and _lay.visible:
 		_lay.position.x = _apart.position.x - 3.0 - _lay.size.x
 	var corner := _repair if _repair.visible else (_build if _build.visible else null)     # CLEAR ALL sits left of whichever is up
@@ -781,7 +819,7 @@ func _on_panel_input(event: InputEvent) -> void:
 		return
 	var listed := _listed()
 	for i in listed.size():
-		if _row_rect(i).has_point(at):
+		if _slot(i) >= 0 and _row_rect(_slot(i)).has_point(at):
 			tap(listed[i])
 			return
 	if _grid_rect().has_point(at):
@@ -843,9 +881,13 @@ func _draw_panel() -> void:
 		var head := _row_rect(0).position
 		_panel.draw_string(font, head + Vector2(0.0, -6.0), "THE SHIP STANDS ON THE PAD" if built else "PARTS", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 		var listed := _listed()
+		if pages() > 1:
+			_panel.draw_string(font, Vector2(_next.position.x + _next.size.x + 6.0, _next.position.y + _next.size.y * 0.5 + 3.0), "PAGE %d OF %d" % [page + 1, pages()], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
 		for i in listed.size():
+			if _slot(i) < 0:
+				continue
 			var id := listed[i]
-			var r := _row_rect(i)
+			var r := _row_rect(_slot(i))
 			var on_plan := Game.plan.find(id) != null
 			var there := on_plan or _have(id)
 			_panel.draw_rect(r, Color(t.color_dim, 0.25 if there else 0.1))

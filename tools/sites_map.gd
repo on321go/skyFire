@@ -7,7 +7,9 @@ extends SceneTree
 ##   debug_out/sites_ring_<seed>.png   the whole ring, 2 px a tile
 ## Yellow: the crashed ship's own sections. Green: the eight picked sites. Orange: the
 ## sites beyond reach. Pink: the loot wreck. The number after a name is its tiles from the
-## base. The two whole ships are labelled with their hulls.
+## base. The two whole ships are labelled with their hulls. White: Joey's ships and their pieces.
+## A planet of zones (--planet=home5): a picture a zone in place of the reach
+## (sites_zone<n>_<seed>_<planet>.png), its borders and the ends of its flat ground dotted.
 ## --list prints only, for several seeds: --seed=1,2,3.
 
 const LETTERS: Dictionary = preload("res://tools/ship_concepts.gd").FONT
@@ -44,8 +46,14 @@ func _init() -> void:
 		var sampler := WorldGen.Sampler.new(planet, world_seed)
 		_print(planet, world_seed, sampler)
 		if not only_list:
-			_picture(planet, world_seed, sampler, 280, 2, "reach")
-			_picture(planet, world_seed, sampler, planet.ring_tiles() / 2, 1, "ring")
+			var base := sampler.structures.placements[0]
+			var mid := base.cell.x + base.size.x / 2
+			if planet.zone_count > 0:                # a planet of zones: a picture a zone, its landing ground in the middle (sites_zone<n>_<seed>_<planet>.png)
+				for zone in planet.zone_count:
+					_picture(planet, world_seed, sampler, planet.zone_tiles() / 2 + 16, 2, "zone%d" % zone, planet.zone_middle(zone))
+			else:
+				_picture(planet, world_seed, sampler, 280, 2, "reach", mid)
+			_picture(planet, world_seed, sampler, planet.ring_tiles() / 2, 1, "ring", mid)
 	quit()
 
 
@@ -78,32 +86,42 @@ func _print(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 			"" if open == 0 or i == 0 else "  (%d open tiles near it)" % open], "  modules beside it: %d" % modules)
 
 
-func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, half: int, px: int, name: String) -> void:
+func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, half: int, px: int, name: String, mid: int) -> void:
 	var st := sampler.structures
 	var ring := planet.ring_tiles()
-	var base := st.placements[0]
-	var mid := base.cell.x + base.size.x / 2
 	var img := Image.create_empty(half * 2 * px, (SKY + DEEP) * px, false, Image.FORMAT_RGB8)
 	for y in SKY + DEEP:
 		for x in half * 2:
 			img.fill_rect(Rect2i(x * px, y * px, px, px), GROUND[sampler.terrain(Vector2i(mid - half + x, y - SKY))])
 	# the drones' reach
-	for side: int in [-1, 1]:
+	if planet.zone_count > 0:                        # the zone's borders, and the ends of the flat ground
+		for x in half * 2:
+			var col := mid - half + x
+			var border := posmod(col - planet.zone_first(), planet.zone_tiles()) == 0
+			var flat_end := LandingGrounds.from_middle(planet, col) == planet.landing_half_tiles
+			if border or flat_end:
+				for y in range(0, img.get_height(), 4 if border else 8):
+					img.fill_rect(Rect2i(x * px, y, 1, 2), LINE)
+				if border:
+					_text(img, Vector2i(x * px + 3, 3), "ZONE %d" % planet.zone_of(col), LINE)
+	for side: int in ([-1, 1] if planet.zone_count == 0 else []):
 		var rx := (half + side * Sites.SPAN) * px
 		if rx >= 0 and rx < img.get_width():
 			for y in range(0, img.get_height(), 4):
 				img.fill_rect(Rect2i(rx, y, 1, 2), LINE)
 			_text(img, Vector2i(rx + (3 if side > 0 else -67), 3), "DRONES REACH %d" % Sites.SPAN, LINE)
-	_text(img, Vector2i(3, img.get_height() - 8), "SEED %d   YELLOW THE ANVILS SECTIONS   GREEN PICKED SITES   ORANGE SITES BEYOND REACH   PINK THE LOOT WRECK   NUMBERS ARE TILES FROM THE BASE" % world_seed, LINE)
+	_text(img, Vector2i(3, img.get_height() - 8), "SEED %d   YELLOW THE ANVILS SECTIONS   GREEN PICKED SITES   ORANGE SITES BEYOND REACH   PINK THE LOOT WRECK   WHITE HIS SHIPS AND PIECES   NUMBERS ARE TILES FROM THE %s" % [world_seed, "BASE" if planet.zone_count == 0 or name == "ring" else "ZONES MIDDLE"], LINE)
 	var label_row := 0
 	for i in st.placements.size():
 		var p := st.placements[i]
-		var d := _from_base(st, p, ring)
+		var d := posmod(p.cell.x + p.size.x / 2 - mid + ring / 2, ring) - ring / 2
 		if absi(d) + p.size.x > half:
 			continue
 		var c := SECTION if i < Structures.SECTIONS else (PICKED if i < Structures.SECTIONS + Sites.PICKED.size() else FAR)
 		if p.part == &"wreck":
 			c = WRECK
+		if not ShipSpecs.whole_ship(p.part).is_empty() or not ShipSpecs.site_spec(p.part).get("of", &"") == &"":
+			c = Color.WHITE                              # one of his ships, or a piece of one
 		var left := half + posmod(p.cell.x - mid + ring / 2, ring) - ring / 2
 		for y in p.size.y:
 			for x in p.size.x:
@@ -125,7 +143,7 @@ func _picture(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler, hal
 	if true:
 		img.resize(img.get_width() * 2, img.get_height() * 2, Image.INTERPOLATE_NEAREST)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://debug_out"))
-	var path := "res://debug_out/sites_%s_%d.png" % [name, world_seed]
+	var path := "res://debug_out/sites_%s_%d%s.png" % [name, world_seed, "" if planet.zone_count == 0 else "_" + String(planet.id)]
 	img.save_png(path)
 	print(path, "  ", img.get_size())
 

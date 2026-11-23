@@ -125,9 +125,21 @@ static func site_spec(kind: StringName) -> Dictionary:
 			out.erase("count")
 			return out
 	for spec in whole_ships() + ship_pieces():       # one of Joey's whole ships, or a piece of one: a site of its own, never dealt from the bag
-		if spec["id"] == kind:
+		if spec["id"] == kind and not retired(kind):
 			return spec
 	return {}
+
+
+## True for a ship of Joey's that is found in pieces (the Rocket, the Needle, the Heavy):
+## its whole spec is no part any more (docs/tech-spec-m5.md section 8, step 14). It is
+## not in the library and nothing buries it; whole_ships() still has it, for its name
+## and picture in the catalogue and in the skylines' old wrecks.
+static var _retired: Dictionary[StringName, bool] = {}
+static func retired(id: StringName) -> bool:
+	if _retired.is_empty():
+		for piece: Dictionary in ShipPieceSpecs.DATA:
+			_retired[piece["of"]] = true
+	return _retired.has(id)
 
 
 ## A hull drawn lying down, nose to the right, stood on its tail: nose up, sitting on the
@@ -281,6 +293,15 @@ static func whole_ships() -> Array[Dictionary]:
 	return out
 
 
+## One of Joey's ships whole, by id, retired or not (its name, its picture, the numbers
+## its pieces add up to); empty if there is none.
+static func whole_ship(id: StringName) -> Dictionary:
+	for spec: Dictionary in WholeShips.DATA:
+		if spec["id"] == id:
+			return spec.duplicate(true)
+	return {}
+
+
 ## The pieces of Joey's ships that are found in pieces (docs/tech-spec-m5.md section 8:
 ## the Rocket, the Needle, the Heavy), top to bottom, ship by ship. Each is a part with a
 ## picture of its own, as a whole ship is ("image", "tiles", rows made from them), and a
@@ -376,17 +397,27 @@ static func drawn(spec: Dictionary) -> Dictionary:
 ## The Anvil's sections, the test kit, Joey's whole ships, and every part a buried site can hold: a site's id
 ## is "<kind>.<n>" (Sites: "delta.0"), n its number among the world's SITE_NUMBERS sites,
 ## and it is that kind's spec under its own id. The pod is in it too; the loot wreck is not a part.
-const SITE_NUMBERS := 20
+const SITE_NUMBERS := 64         # 20 on a planet with no zones, 59 on one of six (Sites)
 static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
 	if _library.is_empty():
 		for spec in anvil_sections() + test_parts() + whole_ships() + ship_pieces():
-			_library[spec["id"]] = spec
+			if not retired(spec["id"]):
+				_library[spec["id"]] = spec
 		for kind in part_kinds():
+			var of_kind := site_spec(kind["id"])
 			for n in SITE_NUMBERS:
-				var part := site_spec(kind["id"])
+				var part := of_kind.duplicate(true)
 				part["id"] = StringName("%s.%d" % [kind["id"], n])
 				part["kind"] = kind["id"]
+				_library[part["id"]] = part
+		for spec in whole_ships() + ship_pieces():   # Joey's ships and their pieces, found in the ground (Sites.by_zone)
+			if retired(spec["id"]):
+				continue
+			for n in SITE_NUMBERS:
+				var part: Dictionary = spec.duplicate(true)
+				part["id"] = StringName("%s.%d" % [spec["id"], n])
+				part["kind"] = spec["id"]
 				_library[part["id"]] = part
 		for n in SITE_NUMBERS:                       # and the pod, a whole ship that is a part too
 			var whole := pod()
