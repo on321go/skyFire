@@ -275,3 +275,39 @@ func test_plan_round_trip() -> void:
 	check(back.find(&"cargo").flip, "with its flipped part")
 	check(not SaveIO.migrate({"version": 3, "seed": 1}, 3).has("plan"), "a save from before plans has none: the game takes that as the Anvil")
 	_clean()
+
+
+## A version 4 save (milestone 4): its one ship is the first of the list (tech spec M5 section 9).
+func test_version_4_migrates() -> void:
+	var m := SaveIO.migrate({"version": 4, "seed": 7, "ship": {"hull": "anvil", "fuel": 9.5, "slots": [["engine", 1], null]},
+		"fabricator": {"parts": [], "ship_built": true, "base_taken": true}, "players": [{"x": 1.0, "y": 2.0, "energy": 3.0}]}, 4)
+	eq(int(m["version"]), SaveIO.VERSION, "migrated to the current version")
+	check(not m.has("ship") and (m["ships"] as Array).size() == 1, "its ship is the first of the ships")
+	eq(float(m["ships"][0]["fuel"]), 9.5, "with its fuel")
+	eq(m["ships"][0]["slots"], [["engine", 1], null], "and what was fitted")
+	eq(int(m["summary"]["ships"]), 1, "the picker's card: one ship stands")
+	eq(int(m["summary"]["zone"]), 0, "at home")
+	check(not (m["players"][0] as Dictionary).has("look"), "no look was saved: the game's own is worn")
+	var bare := SaveIO.migrate({"version": 4, "seed": 7}, 4)
+	eq(bare["ships"], [], "a save with no ship has none")
+	eq(int(bare["summary"]["ships"]), 0, "and its card says so")
+	var now := SaveIO.migrate({"version": 5, "seed": 7, "ships": [{"hull": "pod"}], "summary": {"ships": 2, "zone": 3}}, 5)
+	eq(int(now["summary"]["zone"]), 3, "a version 5 save is left as it is")
+
+
+func test_three_slots_keep_apart() -> void:
+	var dirs: Array[String] = []
+	for n in 3:
+		dirs.append("user://test_slots/slot_%d" % n)
+		SaveIO.wipe(dirs[n])
+	check(SaveIO.read_meta(dirs[1]).is_empty(), "an empty slot reads as nothing")
+	eq(SaveIO.write(dirs[0], {"seed": 11, "played_s": 60.0}, PackedByteArray([1])), OK, "the first slot is written")
+	eq(SaveIO.write(dirs[2], {"seed": 33, "played_s": 7200.0}, PackedByteArray([3, 3])), OK, "and the third")
+	eq(int(SaveIO.read_meta(dirs[0])["seed"]), 11, "the first slot is its own world")
+	check(SaveIO.read_meta(dirs[1]).is_empty(), "the second is still empty")
+	eq(int(SaveIO.read_meta(dirs[2])["seed"]), 33, "the third is another world")
+	eq(SaveIO.read(dirs[2])["edits"], PackedByteArray([3, 3]), "with its own edits")
+	SaveIO.wipe(dirs[0])
+	check(SaveIO.read_meta(dirs[0]).is_empty(), "deleting the first empties it")
+	eq(int(SaveIO.read_meta(dirs[2])["seed"]), 33, "and leaves the third alone")
+	SaveIO.wipe(dirs[2])

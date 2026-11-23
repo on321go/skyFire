@@ -229,3 +229,11 @@ func test_on_tail() -> void:
 			eq([f["x"], f["y"]], [1.0, 1.0], "a porthole moves with the hull")
 	eq(bells, 3, "two thrusters and the third asked for, as bells; the belly's own is gone")
 	eq(ShipSpecs.footprint(up)["size"], Vector2i(4, 8), "two cells wide, four tall, in tiles")
+
+
+## A new game draws its seed at random (Save.open_slot: 2 to 999,999): a world is made for any of them.
+func test_any_seed_a_new_game_may_draw() -> void:
+	for world_seed: int in [2, 7, 48213, 500000, 999999]:
+		var st := WorldGen.Sampler.new(_planet, world_seed).structures
+		eq(st.placements.size(), Structures.SECTIONS + Sites.list(world_seed).size(), "seed %d: every section and site has a place" % world_seed)
+		check(st.find(&"base") != null, "seed %d: the base stands" % world_seed)

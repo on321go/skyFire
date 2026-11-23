@@ -1,9 +1,11 @@
 class_name SaveIO
 ## Reads and writes one save slot: a folder holding
-##   meta.json   { "version": 4, "seed": 1, "planet": "home", "gen": "<fingerprint>",
+##   meta.json   { "version": 5, "seed": 1, "planet": "home", "gen": "<fingerprint>",
 ##                 "played_s": 812.0,
-##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0,
+##                 "players": [ { "x": 9120.0, "y": -48.0, "energy": 74.0, "look": 1,   the astronaut worn (version 5)
 ##                                "pack": Pack.to_data(), "suit": Suit.to_data() } ],
+##                 "ships": [ Ship.to_data() ],       every ship there is, the first the one on the pad (version 5: one ship until there are more; before it, "ship")
+##                 "summary": { "ships": 1, "zone": 0 },    for the slot picker's card: ships standing, the zone the player is in (version 5)
 ##                 "stored": { "ore": 57 },           what the ship holds
 ##                 "ship_parts": { "laser:2": 4 },    and its components (PartStore.to_data(); absent in early version 2 saves)
 ##                 "nests": { "53,61": { "ore": 15 } },    what Magpies have taken, by nest (absent in early version 2 saves)
@@ -19,7 +21,7 @@ class_name SaveIO
 ## the previous save intact (tech spec section 9). No scene or autoload access: the caller
 ## passes the folder.
 
-const VERSION := 4
+const VERSION := 5
 const META := "meta.json"
 const EDITS := "edits.bin"
 
@@ -122,6 +124,19 @@ static func migrate(meta: Dictionary, from_version: int) -> Dictionary:
 			m["fabricator"] = {"parts": parts}
 			if built:
 				m["fabricator"]["base_taken"] = true
+	if from_version < 5:
+		# Version 4 (milestone 4): one ship, as "ship". Now a list of them (tech spec M5
+		# section 9): the one there was is the first. The astronaut's look was not saved:
+		# the game's own is worn. The slot picker's summary is made from what there is.
+		if not m.has("ships"):
+			m["ships"] = [m["ship"]] if m.get("ship") is Dictionary else []
+		m.erase("ship")
+		if not m.has("summary"):
+			var standing := 0
+			var parts: Variant = m.get("fabricator", {})
+			if parts is Dictionary and bool((parts as Dictionary).get("ship_built", false)):
+				standing = 1
+			m["summary"] = {"ships": standing, "zone": 0}
 	m["version"] = VERSION
 	return m
 

@@ -41,8 +41,12 @@ func _ready() -> void:
 			_astronaut.pack.load_data(saved["pack"])
 		if saved.get("suit") is Array:
 			_astronaut.suit.load_data(saved["suit"])
+		if saved.has("look"):
+			_astronaut.look = int(saved["look"])
 		_astronaut.refresh_stats()                 # before the energy: a battery raises what it can hold
 		_astronaut.set_energy(saved.get("energy", Game.t.energy_max))
+	if saved.is_empty() and Save.new_look >= 0:        # a new game from the slot picker: that slot's astronaut
+		_astronaut.look = Save.new_look
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
 	if not DisplayServer.is_touchscreen_available() and not Game.t.debug_touch_on_desktop:

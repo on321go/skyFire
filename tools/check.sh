@@ -72,4 +72,8 @@ done
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_whole:" "$LOG"
+# The save slots and the slot picker, with saves on, in a folder of its own (never the player's slots).
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_slots.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_slots:" "$LOG"
 echo "check.sh: OK"

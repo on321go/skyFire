@@ -96,12 +96,29 @@ func _ready() -> void:
 	for kind in Pack.RESOURCES:
 		_textures[_resource_id(kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_image(kind, t.color_line, t.color_astronaut))
 		_textures[StringName("pickup_%s" % kind)] = ImageTexture.create_from_image(ItemIconBuilder.resource_pickup_image(kind, t.color_line, t.color_astronaut, t.color_bg))
+	# The world's own art now, unless the slot picker is about to choose the world: that is
+	# the game run in the ordinary way with saves on. A tool or a test (run with -s) or a
+	# headless boot has no picker: its world is seed 1, here and now, as it always was.
+	var by_script := "-s" in OS.get_cmdline_args() or "--script" in OS.get_cmdline_args()
+	if by_script or not Game.saves_enabled:
+		ensure_world()
+
+
+## The art that belongs to one world (its buried sections and sites, the ship on its pad):
+## built once, for Game.world_seed as it is then. In the game that is when the slot picker
+## has chosen a slot (Save.open_slot; tech spec M5 section 9), after this node is ready;
+## otherwise at the end of _ready. Nothing happens before this node is ready.
+var _world_built := false
+func ensure_world() -> void:
+	if _world_built or _tileset == null:
+		return
+	_world_built = true
 	_build_wrecks()
 
 
 ## Draws each placed hull section (Structures) turned the way it lies, and adds it to the
 ## TileSet as its own source: one tile per 16 px of the picture, with collision on the tiles
-## the section's footprint fills. Built for Game.world_seed at start-up. The last source is
+## the section's footprint fills. Built for Game.world_seed, once (ensure_world). The last source is
 ## the whole ship, standing where the drones assemble it (Structures.ship_cell): its tiles
 ## are only asked for once it is assembled.
 func _build_wrecks() -> void:
@@ -130,7 +147,10 @@ func _build_wrecks() -> void:
 ## using the source that is replaced) and never every frame.
 func rebuild_ship() -> void:
 	if _tileset == null:
-		return                                       # not ready yet: _ready builds it from the plan as it is then
+		return                                       # not ready yet
+	if not _world_built:
+		ensure_world()                               # which ends by drawing the ship
+		return
 	var t := Game.t
 	var placements := Game.edits.sampler.structures.placements
 	var whole := Game.pad_plan().spec()

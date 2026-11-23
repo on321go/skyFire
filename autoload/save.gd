@@ -1,18 +1,27 @@
 extends Node
-## Save: slot I/O and autosave timing (tech spec section 9). One slot for now; the slot
-## picker is milestone 5.
+## Save: slot I/O and autosave timing (tech spec section 9). SLOTS slots (tech spec M5
+## section 9); the slot picker (ui/slot_picker.gd) is the game's first scene and chooses
+## one: open_slot().
 ##
-## Start-up: Game reads the slot's seed first (everything is generated from it). Save._ready
-## then loads the edits into Game.edits and keeps the players' saved state for Surface to
-## place them. A save made with a different world generator (WorldGen.fingerprint) is set
+## open_slot takes the slot's seed first (everything is generated from it: a new game draws
+## a random one), then loads the edits into Game.edits and keeps the players' saved state
+## for Surface to place them. Once in a run of the game: the world's art is built for one
+## seed. A scene opened without the picker (tools, tests) plays an unsaved game on seed 1
+## in slot 0. A save made with a different world generator (WorldGen.fingerprint) is set
 ## aside, not loaded: its edits would no longer line up with the ground.
 ##
 ## Saves happen every AUTOSAVE_S if anything changed, and at once when the app is paused,
 ## loses focus or is closed. Off in headless runs (tools/check.sh, the smoke test) unless
 ## the command line has `-- --save`.
 
-const SLOT := 0
+const SLOTS := 3
 const AUTOSAVE_S := 30.0
+## The astronaut a new game in each slot wears (AstronautSpriteBuilder.Look), so the slots
+## are told apart at a glance: the first is the white one the game has always started in.
+const NEW_LOOKS: PackedInt32Array = [1, 0, 2]
+
+var slot: int = 0               # the slot in play
+var new_look: int = -1          # a new game was started in this run: the look its astronaut begins in (Surface asks); -1: not
 const MOVED_PX := 16.0          # a player further than this from where they were saved counts as a change
 
 var played_s: float = 0.0
@@ -24,8 +33,13 @@ var _since_save: float = 0.0
 var _saved_at: Dictionary[int, Vector2] = {}
 
 
-static func slot_dir(n: int) -> String:
-	return "user://slots/slot_%d" % n
+## Where the slots are kept. A check that writes saves (tools/smoke_slots.gd) points this
+## somewhere of its own first, so that it never touches a player's.
+var root := "user://slots"
+
+
+func slot_dir(n: int) -> String:
+	return "%s/slot_%d" % [root, n]
 
 
 func _ready() -> void:
@@ -35,8 +49,48 @@ func _ready() -> void:
 	Events.item_collected.connect(func(_p: int, _i: Item) -> void: _dirty = true)
 	Events.resources_stored.connect(func(_p: int) -> void: _dirty = true)
 	Events.section_moved.connect(func(_id: StringName) -> void: _dirty = true)
-	if Game.saves_enabled:
-		load_slot(SLOT)
+
+
+## What the slot picker shows of slot `n`: {"empty": no save; "stale": a save of another
+## world, which is set aside when the slot is opened; "seed", "played_s", "ships" (standing),
+## "zone", "look"}.
+func slot_summary(n: int) -> Dictionary:
+	var meta := SaveIO.read_meta(slot_dir(n))
+	if meta.is_empty():
+		return {"empty": true}
+	var summary: Dictionary = meta.get("summary", {}) if meta.get("summary") is Dictionary else {}
+	var players: Array = meta.get("players", []) if meta.get("players") is Array else []
+	var look := Game.t.astronaut_look
+	if not players.is_empty() and players[0] is Dictionary:
+		look = int((players[0] as Dictionary).get("look", look))
+	var seed_n := int(meta.get("seed", 1))
+	return {"empty": false, "stale": String(meta.get("gen", "")) != WorldGen.fingerprint(Game.planet, seed_n), "seed": seed_n,
+		"played_s": float(meta.get("played_s", 0.0)), "ships": int(summary.get("ships", 0)), "zone": int(summary.get("zone", 0)), "look": look}
+
+
+## Makes slot `n` the one in play and loads it: the game continues from its save, or, with
+## none (or one of another world, which is set aside), a new game begins on a random seed
+## (`new_seed` if given: tests). Call once, before any scene of the world is opened.
+func open_slot(n: int, new_seed: int = -1) -> void:
+	slot = clampi(n, 0, SLOTS - 1)
+	var summary := slot_summary(slot)
+	var fresh := bool(summary["empty"]) or bool(summary.get("stale", false))
+	if fresh:
+		Game.world_seed = new_seed if new_seed > 0 else 2 + randi() % 999_998
+		new_look = NEW_LOOKS[slot % NEW_LOOKS.size()]
+		if not bool(summary["empty"]):
+			SaveIO.set_aside(slot_dir(slot))
+		print("[save] slot %d: a new game on seed %d" % [slot, Game.world_seed])
+	else:
+		Game.world_seed = int(summary["seed"])
+	ArtProvider.ensure_world()
+	if not fresh:
+		load_slot(slot)
+
+
+## Forgets slot `n` for good (the picker's DELETE): its save and any set aside.
+func delete_slot(n: int) -> void:
+	SaveIO.wipe(slot_dir(n))
 
 
 ## Loads slot `n` into the running game. False if there was nothing usable to load.
@@ -67,7 +121,8 @@ func load_slot(n: int) -> bool:
 	Game.reconcile_plan()                            # the plan holds what is on the blueprint, no more
 	Game.refresh_ship_hull()                         # its slots, before what is fitted in them
 	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
-	Game.ship.load_data(meta.get("ship", {}))
+	var ships: Array = meta.get("ships", []) if meta.get("ships") is Array else []
+	Game.ship.load_data(ships[0] if not ships.is_empty() and ships[0] is Dictionary else {})
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:
@@ -107,7 +162,7 @@ func save_now() -> void:
 	var players := []
 	_saved_at.clear()
 	for p in Game.players:
-		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy, "pack": p.pack.to_data(), "suit": p.suit.to_data()})
+		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy, "look": p.look, "pack": p.pack.to_data(), "suit": p.suit.to_data()})
 		_saved_at[p.player_id] = p.position
 	var stored := {}
 	for kind: StringName in Game.stored:
@@ -122,7 +177,8 @@ func save_now() -> void:
 		"nests": _nests_to_save(),
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
-		"ship": Game.ship.to_data(),
+		"ships": [Game.ship.to_data()],
+		"summary": {"ships": 1 if Game.ship_assembled() else 0, "zone": 0},      # the zone is home until the world has zones (tech spec M5 step 9)
 		"plan": Game.plan.to_data(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
@@ -132,9 +188,9 @@ func save_now() -> void:
 		"played_s": snappedf(played_s, 0.1),
 		"players": players,
 	}
-	var err := SaveIO.write(slot_dir(SLOT), meta, Game.edits.to_bytes())
+	var err := SaveIO.write(slot_dir(slot), meta, Game.edits.to_bytes())
 	if err != OK:
-		push_error("[save] could not write slot %d: %s" % [SLOT, error_string(err)])
+		push_error("[save] could not write slot %d: %s" % [slot, error_string(err)])
 		return
 	_players = players
 	_ground = ground
@@ -170,7 +226,7 @@ func wipe() -> void:
 	ArtProvider.rebuild_ship()
 	Game.ship.load_data({})
 	Game.glow.clear()
-	SaveIO.wipe(slot_dir(SLOT))
+	SaveIO.wipe(slot_dir(slot))
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []
 	_ground = []

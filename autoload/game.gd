@@ -160,9 +160,8 @@ func _ready() -> void:
 		TunableOverrides.apply(t, TunableOverrides.read("user://tunables_override.json"))
 		TunableOverrides.apply(loot_table, TunableOverrides.read(LOOT_OVERRIDE_PATH))
 		TunableOverrides.apply(module_table, TunableOverrides.read(MODULE_OVERRIDE_PATH))
-		var meta := SaveIO.read_meta(Save.slot_dir(Save.SLOT))
-		if meta.has("seed"):
-			world_seed = int(meta["seed"])
+		# The world's seed is the chosen slot's (Save.open_slot, from the slot picker): nothing
+		# may ask for Game.edits or the world's art before then.
 	for i in tile_defs.size():
 		assert(tile_defs[i].id == i, "tile_defs must be in WorldGen.Tile order")
 	get_tree().root.size_changed.connect(apply_scale)
