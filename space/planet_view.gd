@@ -88,7 +88,7 @@ const BEACON_TALL := 110.0         # px: a ground's mast
 const MARKER_FROM := 320.0         # px above the ground: a ground's column of chevrons begins here ...
 const MARKER_REACH := 40000.0      # ... and goes as high as anyone flies
 const MARKER_STEP := 150.0
-var ground: Callable                # set by the scene on a planet of zones (step 23b): strip tile -> px its ground stands above the ground line
+var ground: Callable                # set by the scene on a planet of zones (step 23b): (strip tile, rough) -> px its ground stands above the ground line
 var open_ships: Array[float] = []   # strip x of each ship that stands in the open
 var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
@@ -614,16 +614,22 @@ func _draw_ground() -> void:
 ## stands there now, hills, landforms and border ridges alike, as one opaque body with a
 ## line along its top. The pad's pit is left open, as on the flat ground. Then a mark on
 ## every ship that stands in the open.
+const MAX_COLUMNS := 200
 func _draw_real_ground(view: Rect2, pit: Rect2) -> void:
 	var t := Game.t
 	var tile := float(WorldCoords.TILE_PX)
 	var first := floori(view.position.x / tile)
 	var last := floori(view.end.x / tile)
+	# Zoomed out for the planet view, thousands of columns are on screen at a pixel or less
+	# each: one column in `stride` is asked for and drawn, MAX_COLUMNS at most (Joey,
+	# 2026-11-23: "When I hit m to see the large map when flying there was a lot of stutter").
+	var stride := maxi(1, ceili((last - first) / float(MAX_COLUMNS)))
+	first = floori(float(first) / stride) * stride       # the same columns every frame, so the outline does not swim
 	var run_from := first
-	var run_h := float(ground.call(first))
+	var run_h := float(ground.call(first, stride > 1))
 	var before := run_h                              # the run to the west's height, for the step between them
-	for i in range(first + 1, last + 2):
-		var h := float(ground.call(i)) if i <= last else INF
+	for i in range(first + stride, last + stride + 1, stride):
+		var h := float(ground.call(i, stride > 1)) if i <= last else INF
 		if h == run_h:
 			continue
 		var x0 := run_from * tile
@@ -645,7 +651,7 @@ func _draw_real_ground(view: Rect2, pit: Rect2) -> void:
 		var at := x + roundf((view.get_center().x - x) / def.ring_px) * def.ring_px
 		if at < view.position.x - 40.0 or at > view.end.x + 40.0:
 			continue
-		var foot := Vector2(at, -float(ground.call(floori(at / tile))))
+		var foot := Vector2(at, -float(ground.call(floori(at / tile), false)))
 		var shape := PackedVector2Array([foot + Vector2(-12.0, -2.0), foot + Vector2(0.0, -44.0), foot + Vector2(12.0, -2.0)])
 		_front.draw_colored_polygon(shape, t.color_bg)
 		_front.draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[0]]), t.color_astronaut, 2.0)

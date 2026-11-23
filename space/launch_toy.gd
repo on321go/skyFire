@@ -143,7 +143,7 @@ func _enter_tree() -> void:
 	if LandingGrounds.has(Game.planet):          # the real ground under the flight (step 23b)
 		def.ground = _ground_under
 		def.ground_top = GROUND_TOP
-		(get_node(^"PlanetView") as PlanetView).ground = func(tile: int) -> float: return ground_px(Game.planet.zone_middle(0) + tile)
+		(get_node(^"PlanetView") as PlanetView).ground = func(tile: int, rough: bool) -> float: return ground_px(Game.planet.zone_middle(0) + tile, rough)
 		for s in Game.parked:
 			if s.place == StandingShip.OPEN and s != Game.flight.get("ship"):
 				(get_node(^"PlanetView") as PlanetView).open_ships.append(_strip_of(s.cell.x + int(s.footprint()["size"].x) / 2))
@@ -160,11 +160,16 @@ var _ground_px: Dictionary[int, float] = {}
 
 
 ## How far column `col`'s ground stands above the strip's ground line, in px.
-func ground_px(col: int) -> float:
+## `rough` (the planet view, zoomed far out, asks for thousands at once): the ground as
+## it was made, not as it has been dug, which costs a fiftieth of looking.
+var _rough_px: Dictionary[int, float] = {}
+func ground_px(col: int, rough: bool = false) -> float:
 	var ring := Game.planet.ring_tiles()
 	var c := posmod(col, ring)
 	if _ground_px.has(c):
 		return _ground_px[c]
+	if rough and _rough_px.has(c):
+		return _rough_px[c]
 	if LandingGrounds.on_flat(Game.planet, c):       # a landing ground is the line itself, whatever stands on it (the wreck's base at home, before the drones take it)
 		_ground_px[c] = 0.0
 		return 0.0
@@ -173,6 +178,11 @@ func ground_px(col: int) -> float:
 	var from_mid := posmod(c - Game.planet.zone_middle(zone) + ring / 2, ring) - ring / 2
 	var next := posmod(zone + (1 if from_mid >= 0 else -1), Game.planet.zone_count)
 	var line := lerpf(float(sampler.ground_level(zone)), float(sampler.ground_level(next)), absf(from_mid) * Game.planet.zone_count / float(ring))
+	if rough:
+		var forms := sampler.form_rows(c)
+		var top := mini(sampler.surface_y(c), forms.x) if forms.y > forms.x else sampler.surface_y(c)
+		_rough_px[c] = (line - top) * WorldCoords.TILE_PX
+		return _rough_px[c]
 	var h := (line - Game.ground_row(c)) * WorldCoords.TILE_PX
 	_ground_px[c] = h
 	return h
