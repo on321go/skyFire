@@ -2,7 +2,7 @@ extends SceneTree
 ## Debug: a picture of what the chunks actually draw around a cell, without a window.
 ## Boots the surface scene, moves the astronaut there, optionally clears rectangles of
 ## tiles through Game.set_tile, then copies every drawn tile out of the TileSet.
-##   godot --headless --path . -s res://tools/dump_view.gd -- --at=28,-17 [--size=48,30] [--dig=x,y,w,h ...] [--out=name]
+##   godot --headless --path . -s res://tools/dump_view.gd -- --at=28,-17 [--size=48,30] [--dig=x,y,w,h ...] [--out=name] [--park=hauler,heavy]
 ## Writes debug_out/<name>.png (default view.png) at 3x. No background, sprites or effects.
 ## Scripts run with -s compile before autoloads exist: nodes are reached through Node and get().
 
@@ -16,6 +16,7 @@ var _at := Vector2i.ZERO
 var _size := Vector2i(48, 30)
 var _digs: Array[Rect2i] = []
 var _out := "view"
+var _park: Array[StringName] = []
 var _tick := 0
 var _dug_at := -1
 var _t0 := 0
@@ -32,6 +33,9 @@ func _initialize() -> void:
 			_digs.append(Rect2i(v[0].to_int(), v[1].to_int(), v[2].to_int(), v[3].to_int()))
 		elif arg.begins_with("--out="):
 			_out = arg.get_slice("=", 1)
+		elif arg.begins_with("--park="):             # --park=hauler,heavy: those ships stand on home's berths (Drones.debug_park; a planet of grounds)
+			for id in v:
+				_park.append(StringName(id))
 	_surf = (load("res://surface/surface.tscn") as PackedScene).instantiate()
 	root.add_child(_surf)
 	_a = _surf.get_node("Astronaut")
@@ -55,6 +59,9 @@ func _physics_process(_delta: float) -> bool:
 	if not settled:
 		return false
 	if _dug_at < 0:
+		for id in _park:
+			if not bool(_surf.get_node("Drones").call("debug_park", id)):
+				printerr("dump_view: %s could not be parked" % id)
 		for r in _digs:
 			for y in range(r.position.y, r.end.y):
 				for x in range(r.position.x, r.end.x):

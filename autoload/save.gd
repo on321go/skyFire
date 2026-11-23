@@ -128,6 +128,12 @@ func load_slot(n: int) -> bool:
 	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
 	var ships: Array = meta.get("ships", []) if meta.get("ships") is Array else []
 	Game.ship.load_data(ships[0] if not ships.is_empty() and ships[0] is Dictionary else {})
+	Game.parked.clear()                              # the ships on the berths: their tiles are in the edits already
+	for i in range(1, ships.size()):
+		var parked := StandingShip.from_data(ships[i], ShipSpecs.library()) if ships[i] is Dictionary and LandingGrounds.has(Game.planet) else null
+		if parked != null:
+			Game.parked.append(parked)
+	ArtProvider.rebuild_parked()
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:
@@ -182,8 +188,8 @@ func save_now() -> void:
 		"nests": _nests_to_save(),
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
-		"ships": [Game.ship.to_data()],
-		"summary": {"ships": 1 if Game.ship_assembled() else 0, "zone": _zone_now()},
+		"ships": _ships_to_save(),
+		"summary": {"ships": Game.standing().size(), "zone": _zone_now()},
 		"plan": Game.plan.to_data(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
@@ -265,3 +271,12 @@ func _notification(what: int) -> void:
 
 func _on_tile_changed(_cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
 	_dirty = true
+
+
+## The save's "ships": the build pad's first, standing or not (as it always was), then
+## each ship on a berth with its plan and its place (StandingShip.to_data).
+func _ships_to_save() -> Array:
+	var out := [Game.ship.to_data()]
+	for s in Game.parked:
+		out.append(s.to_data())
+	return out

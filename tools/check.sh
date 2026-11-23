@@ -80,4 +80,8 @@ grep "^smoke_whole:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_slots.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_slots:" "$LOG"
+# Several ships: two stood on home's berths on the planet of landing grounds, saved, loaded, one taken away. Saves in a folder of its own.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_ships:" "$LOG"
 echo "check.sh: OK"

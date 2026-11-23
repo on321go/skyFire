@@ -76,6 +76,87 @@ var nests: Dictionary[String, Dictionary] = {}
 ## The rebuilt ship: its hull and what is fitted in its slots (the Constructor). Saved.
 var ship := Ship.new(preload("res://data/ships/anvil.tres") as HullDef)
 
+## The ships that stand off the build pad, on the berths of a landing ground (tech spec
+## M5 section 4, step 16): each with its plan, its modules and its fuel. Only on a planet
+## of landing grounds. The ship on the build pad is still `ship` and `plan`. Saved.
+var parked: Array[StandingShip] = []
+
+
+## Every ship that stands: the build pad's first, if one is built, then the parked ones.
+## (The pad's is handed out as a StandingShip that shares Game.plan and Game.ship.)
+func standing() -> Array[StandingShip]:
+	var out: Array[StandingShip] = []
+	if ship_assembled():
+		var on_pad := StandingShip.new()
+		on_pad.plan = pad_plan()
+		on_pad.ship = ship
+		on_pad.place = StandingShip.BUILD
+		out.append(on_pad)
+	out.append_array(parked)
+	return out
+
+
+## The first berth of a zone's ground that no ship stands on; &"" if both are taken (or
+## the planet has no grounds).
+func free_berth(zone: int) -> StringName:
+	if not LandingGrounds.has(planet):
+		return &""
+	for berth in StandingShip.BERTHS:
+		var taken := false
+		for s in parked:
+			taken = taken or (s.zone == zone and s.place == berth)
+		if not taken:
+			return berth
+	return &""
+
+
+## Stands a ship on its berth: its picture is made, its hull's tiles are set, the chunks
+## it reaches into are drawn afresh. False (and nothing done) on a planet with no grounds,
+## for a place that is not a free berth, or if ground or anything else is in the way.
+func park(s: StandingShip) -> bool:
+	if not LandingGrounds.has(planet) or not StandingShip.BERTHS.has(s.place) or parked.has(s):
+		return false
+	for other in parked:
+		if other.zone == s.zone and other.place == s.place:
+			return false
+	ArtProvider.add_parked(s)
+	if s.art < 0:
+		return false
+	var fp := s.footprint()
+	var size: Vector2i = fp["size"]
+	var solid: PackedByteArray = fp["solid"]
+	for y in size.y:
+		for x in size.x:
+			if solid[y * size.x + x] != 0 and is_solid(s.cell + Vector2i(x, y)):
+				return false
+	parked.append(s)
+	for y in size.y:
+		for x in size.x:
+			if solid[y * size.x + x] != 0:
+				set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.WRECK, -1)
+	Events.section_lifted.emit(s.art - 1)            # its art is drawn
+	Events.ship_changed.emit()
+	return true
+
+
+## Takes a parked ship out of the world: its tiles go, and it is no longer in `parked`.
+## What is fitted in it stays in it (the caller's to keep or hand to the store).
+func unpark(s: StandingShip) -> bool:
+	if not parked.has(s):
+		return false
+	var fp := s.footprint()
+	var size: Vector2i = fp["size"]
+	var solid: PackedByteArray = fp["solid"]
+	for y in size.y:
+		for x in size.x:
+			if solid[y * size.x + x] != 0:
+				set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	parked.erase(s)
+	Events.section_lifted.emit(s.art - 1)            # and what hung off its hull
+	Events.ship_changed.emit()
+	return true
+
+
 ## The launch toy flies the built ship (LAUNCH in the Constructor), not its own test ship
 ## (the free LAUNCH TOY button, which Joey kept, 2026-11-19).
 var fly_built: bool = false

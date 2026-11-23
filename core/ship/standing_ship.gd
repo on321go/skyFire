@@ -1,0 +1,70 @@
+class_name StandingShip extends RefCounted
+## A ship that stands in the world somewhere other than under the fabricator's hands (tech
+## spec M5 section 4, step 16): its own plan, what is fitted in its slots, its fuel, the
+## zone it is in and the place on that zone's landing ground it stands on. It is tiles in
+## the world, as the ship on the build pad is (Game.park sets them; they are in the save's
+## edits like any tile). The ship on the build pad is still Game.plan and Game.ship; it
+## becomes one of these when it leaves the pad.
+## Saved in the save's "ships" after the pad's own: Ship.to_data() with "plan", "zone" and
+## "place" added.
+
+const BUILD := &"build"
+## Where a ship may stand on a ground besides the build pad (LandingGrounds.places).
+const BERTHS: Array[StringName] = [&"berth_0", &"berth_1"]
+
+var plan: ShipPlan
+var ship: Ship
+var zone := 0
+var place := BERTHS[0]
+## Not saved: where it stands (its footprint's top-left tile) and its TileSet source, both
+## set when its art is made (ArtProvider.add_parked); -1: not yet.
+var cell := Vector2i.ZERO
+var art := -1
+
+
+## A ship of this plan, new: nothing fitted, a full tank.
+static func make(p_plan: ShipPlan, p_zone: int, p_place: StringName) -> StandingShip:
+	var s := StandingShip.new()
+	s.plan = p_plan
+	s.ship = Ship.new(hull_for(p_plan))
+	s.zone = p_zone
+	s.place = p_place
+	return s
+
+
+## The hull a plan flies as, named as Game.refresh_ship_hull names the pad's.
+static func hull_for(p_plan: ShipPlan) -> HullDef:
+	if p_plan.is_anvil():
+		return p_plan.hull_def(&"anvil", "ANVIL")
+	if p_plan.parts.size() == 1 and StringName(p_plan.parts[0].spec.get("kind", &"")) == &"pod":
+		return p_plan.hull_def(&"pod", "POD")
+	return p_plan.hull_def(&"custom", "YOUR OWN SHIP")
+
+
+## Its footprint in tiles: {"size", "solid"} (ShipSpecs.footprint of the whole plan).
+func footprint() -> Dictionary:
+	return ShipSpecs.footprint(plan.spec())
+
+
+func to_data() -> Dictionary:
+	var out := ship.to_data()
+	out["plan"] = plan.to_data()
+	out["zone"] = zone
+	out["place"] = String(place)
+	return out
+
+
+## Null for anything that is not a ship standing on a berth: no plan, a plan whose parts
+## are not all known, a place there is not.
+static func from_data(data: Dictionary, library: Dictionary[StringName, Dictionary]) -> StandingShip:
+	var saved: Variant = data.get("plan")
+	var where := StringName(str(data.get("place", "")))
+	if not saved is Array or (saved as Array).is_empty() or not BERTHS.has(where):
+		return null
+	var p := ShipPlan.new()
+	p.load_data(saved, library)
+	if p.parts.size() != (saved as Array).size():
+		return null
+	var s := make(p, int(data.get("zone", 0)), where)
+	s.ship.load_data(data)
+	return s

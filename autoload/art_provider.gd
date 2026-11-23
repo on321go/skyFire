@@ -52,6 +52,8 @@ var _ship: WreckArt                    # the whole ship where it is assembled; d
 var _ship_only: Array[WreckArt] = []
 var _ship_tex: Texture2D               # the whole ship's picture, for the Constructor
 var _ship_origin := Vector2i.ZERO      # where its top-left hull cell is in that picture, px
+var _parked: Dictionary[int, WreckArt] = {}     # the ships standing on berths (Game.parked), by TileSet source
+var _parked_made := 0                  # how many have had art made this run: each gets a source of its own, never used again
 
 
 func _ready() -> void:
@@ -138,6 +140,35 @@ func _build_wrecks() -> void:
 		_section_core[p.id] = Rect2(ShipSpecs.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
 	rebuild_ship()
+	rebuild_parked()
+
+
+## Art for every ship standing on a berth that has none yet (a loaded game's).
+func rebuild_parked() -> void:
+	if _tileset == null or not _world_built:
+		return                                       # ensure_world ends by calling this
+	for s in Game.parked:
+		add_parked(s)
+
+
+## A parked ship's picture, cut into tiles as a TileSet source of its own, standing on its
+## berth (LandingGrounds.ship_cell, raised by the rows of engine that hang under its hull).
+## Sets its `cell` and `art`. Its tiles are the caller's to set (Game.park) or already in
+## the save's edits.
+func add_parked(s: StandingShip) -> void:
+	if _tileset == null or not _world_built or s.art >= 0:
+		return
+	var whole := s.plan.spec()
+	var fp := ShipSpecs.footprint(whole)
+	var picture := ship_picture(s.plan)
+	var img: Image = picture["image"]
+	var origin: Vector2i = picture["origin"]
+	var tile := WorldCoords.TILE_PX
+	var hang := maxi(0, ceili((img.get_height() - origin.y - int(fp["size"].y) * tile) / float(tile)))
+	s.cell = LandingGrounds.ship_cell(Game.planet, s.zone, s.place, fp["size"], Game.edits.sampler, hang)
+	_parked_made += 1
+	s.art = Game.edits.sampler.structures.placements.size() + 1 + _parked_made
+	_parked[s.art] = _add_art(whole, img, s.art, s.cell, fp["size"], fp["solid"], 0, false, origin)
 
 
 ## Draws the ship of Game.plan as one hull and makes it the ship's TileSet source, in
@@ -340,20 +371,26 @@ func section_core(id: StringName) -> Rect2:
 ## The cells a placed section's art covers (its footprint and what hangs off it).
 ## `index` one past the last placement is the assembled ship.
 func wreck_rect(index: int) -> Rect2i:
+	if _parked.has(index + 1):                       # a ship on a berth: its source is its index and one, as every art's is
+		return Rect2i(_parked[index + 1].origin, _parked[index + 1].size)
 	var w := _ship if index >= _wrecks.size() else _wrecks[index]
 	return Rect2i(w.origin, w.size)
 
 
 ## True for the TileSet source that is the assembled ship (always shown, never hidden as ground).
 func is_ship_art(source: int) -> bool:
-	return source == _ship.source
+	return source == _ship.source or _parked.has(source)
 
 
 ## The hull-section art tile that belongs at a world cell (x wraps): (TileSet source,
 ## atlas x, atlas y), or WRECK_NONE. Covers footprint tiles and the parts that hang off them.
 func wreck_art(cell: Vector2i) -> Vector3i:
 	var ring := Game.planet.ring_tiles()
-	var all := _ship_only if Game.ship_assembled() else _wrecks     # assembled, the sections are all part of it; the sites still lie where they are
+	var all: Array[WreckArt] = []
+	for s in Game.parked:                            # the ships on the berths, wherever the pad's has got to
+		if _parked.has(s.art):
+			all.append(_parked[s.art])
+	all.append_array(_ship_only if Game.ship_assembled() else _wrecks)     # assembled, the sections are all part of it; the sites still lie where they are
 	for w in all:
 		var dy := cell.y - w.origin.y
 		if dy < 0 or dy >= w.size.y:
@@ -367,7 +404,7 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 ## True when any section's art reaches into the square of `side` tiles whose top-left is `origin`.
 func wreck_near(origin: Vector2i, side: int) -> bool:
 	var ring := Game.planet.ring_tiles()
-	for w: WreckArt in _wrecks + [_ship]:        # the ship's place too, whether or not it stands there yet
+	for w: WreckArt in _wrecks + [_ship] + _parked.values():        # the ship's place too, whether or not it stands there yet
 		if w.origin.y >= origin.y + side or w.origin.y + w.size.y <= origin.y:
 			continue
 		if posmod(w.origin.x - origin.x, ring) < side or posmod(origin.x - w.origin.x, ring) < w.size.x:

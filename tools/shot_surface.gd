@@ -149,6 +149,12 @@ func _physics_process(_d: float) -> bool:
 	if _fire != Vector2.ZERO and _tick >= 60:
 		inp.aim = _fire
 	inp.interact_pressed = _tick == _scan
+	if _tick == 60:
+		for arg in OS.get_cmdline_user_args():       # --park=hauler,heavy: those ships stand on home's berths (Drones.debug_park; a planet of grounds)
+			if arg.begins_with("--park="):
+				for id in arg.get_slice("=", 1).split(","):
+					if not bool(_surf.get_node("Drones").call("debug_park", StringName(id))):
+						printerr("shot: %s could not be parked" % id)
 	if _energy >= 0.0 and _tick == 60:
 		a.call("set_energy", _energy)
 	if _panel >= 0 and _tick == 60:

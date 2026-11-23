@@ -239,6 +239,20 @@ func debug_give_parts() -> int:
 
 
 ## The fabricator's top-left corner, world px.
+## A tool's short cut until ships can be moved or flown to a berth (steps 16b and 18): one
+## of the catalogue's ships (ShipCatalogue: "hauler", "heavy", "anvil" ...), new, stands on
+## the first free berth of home's ground. False if there is none, or no such ship.
+func debug_park(ship_id: StringName) -> bool:
+	var e := ShipCatalogue.entry(ship_id)
+	var berth := Game.free_berth(0)
+	if e.is_empty() or berth == &"":
+		return false
+	var have: Array[StringName] = []
+	have.assign(e["parts"])
+	var plan := ShipCatalogue.plan(e, have, ShipSpecs.library())
+	return plan != null and Game.park(StandingShip.make(plan, 0, berth))
+
+
 func _fab_px() -> Vector2:
 	return WorldCoords.cell_to_px(Game.fabricator.cell)
 
