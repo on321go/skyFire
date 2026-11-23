@@ -141,7 +141,7 @@ func _ready() -> void:
 	for i in range(1, Structures.SECTIONS):
 		_ids.append(st.placements[i].id)
 	var base := st.find(&"base")
-	_base_mid = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
+	_refresh_base()
 	_refresh_pad()
 	_fanfare.stream = SfxBuilder.fanfare()
 	add_child(_fanfare)
@@ -154,7 +154,7 @@ func _ready() -> void:
 	if LandingGrounds.has(Game.planet) and Game.fabricator.ship_built:
 		# A game saved before the pad's ship stood on its engines (step 16b) has its hull where it was built, lower: those tiles go.
 		var old := Structures.ship_cell_for(base, _ship_rect.size)
-		if old != _ship_rect.position:
+		if old != _ship_rect.position and Game.fabricator.zone == 0:
 			for y in _ship_rect.size.y:
 				for x in _ship_rect.size.x:
 					var cell := old + Vector2i(x, y)
@@ -163,6 +163,91 @@ func _ready() -> void:
 		_stand_on_pad()                              # and a game saved while the drones carried a ship to the pad: it stands (nothing changes if it stood already)
 	Events.ship_changed.connect(_refresh_ship_points)
 	_refresh_ship_points()
+
+
+## "At the ship" is measured from the middle of the foot of the build pad: at home the
+## middle of the base section, as ever; on another zone's ground the pad's middle, just
+## over the floor.
+func _refresh_base() -> void:
+	var base := Game.edits.sampler.structures.find(&"base")
+	_base_mid = WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
+	if Game.fabricator.zone != 0 and LandingGrounds.has(Game.planet):
+		var pad: Vector2i = LandingGrounds.places(LandingGrounds.centre(Game.planet, Game.fabricator.zone, Game.edits.sampler.structures))[&"build"]
+		var mid := pad.x + pad.y / 2
+		_base_mid = Vector2(mid, Game.surface_y(mid) - 2) * float(WorldCoords.TILE_PX)
+
+
+## True if this player stands at the build pad (where its ship's BUILD is offered).
+func at_pad(player: Astronaut) -> bool:
+	return Game.ring_distance(player.position, _base_mid) <= Game.t.recharge_radius_px
+
+
+## True if the drones fetch what lies at world x (px): LandingGrounds.drones_reach.
+func in_reach(x_px: float) -> bool:
+	var tile := float(WorldCoords.TILE_PX)
+	return LandingGrounds.drones_reach(Game.planet, floori(_dock.x / tile), floori(x_px / tile), Game.t.drone_range_tiles)
+
+
+## True while the drones are carrying a part: a ship is not launched from under them.
+func lifting() -> bool:
+	return job != null and job.phase > Phase.STANDING
+
+
+# ---- the base moves (tech spec M5 section 4, step 17) ----
+
+## Why the fabricator cannot be moved to a zone's ground now; "" if it can.
+func base_refusal(zone: int) -> String:
+	if not LandingGrounds.has(Game.planet) or zone < 0 or zone >= Game.planet.zone_count:
+		return "NO GROUND THERE"
+	if not awake or not Game.fabricator.is_set:
+		return "THE DRONES ARE ASLEEP"
+	if zone == Game.fabricator.zone:
+		return "THE FABRICATOR IS HERE"
+	if assembling or moving() or fuelling or lifting():
+		return "THE DRONES ARE BUSY"
+	if Game.fabricator.ship_built and Game.free_berth(Game.fabricator.zone) == &"":
+		return "NO BERTH FOR THE SHIP ON THE PAD"
+	return ""
+
+
+## The drones bring the fabricator, with its parts and the blueprint on its grid, to
+## another zone's landing ground and set it down beside the build pad there: when a ship
+## touches down in a zone it is not in (step 18 calls this). A ship still standing on the
+## build pad it leaves is put on a berth of that ground first, so the pad the fabricator
+## comes back to is always bare. `with_scene`: they are seen coming down, one after
+## another, and the machine unfolds (five seconds at most); without, it is simply there.
+func move_base(zone: int, with_scene: bool = true) -> bool:
+	if base_refusal(zone) != "":
+		return false
+	if Game.fabricator.ship_built and not move_to_berth(false):
+		return false
+	job = null                                       # called to a part and not yet at it: they are needed elsewhere
+	for d in list:
+		d.slot = -1
+	Game.fabricator.zone = zone
+	ArtProvider.rebuild_ship()                       # the pad is that ground's now (no ship stands on it)
+	_refresh_pad()
+	_refresh_base()
+	if zone == 0:
+		Game.fabricator.set_down(FabricatorSite.find(_ship_rect, Game.planet.ring_tiles(), _ground_y))
+	else:
+		Game.fabricator.set_down(LandingGrounds.fabricator_cell(Game.planet, zone, Game.edits.sampler))
+	_set_dock()
+	var ring := float(Game.planet.ring_px())
+	for i in list.size():                            # out of the sky over it, in a row
+		var d := list[i]
+		d.pos = Vector2(fposmod(_dock.x + (i - (list.size() - 1) * 0.5) * 36.0, ring), _dock.y - 420.0)
+		d.out_s = -STAGGER_S * i if with_scene else 0.0
+		if not with_scene:
+			d.pos = Vector2(fposmod(_dock.x + d.home.x, ring), _dock.y + d.home.y)
+	_chimed = 0 if with_scene else list.size()
+	_unfold_s = -STAGGER_S * list.size() if with_scene else UNFOLD_S
+	_add_fab_point()
+	Events.fabricator_set_down.emit()
+	Events.section_moved.emit(&"base")               # worth a save
+	Events.ship_changed.emit()
+	Events.drone_news.emit("THE BASE IS IN %s" % Zones.title(zone))
+	return true
 
 
 ## The dock is the top of the fabricator's hopper; until it is set down, the top middle of
@@ -256,13 +341,18 @@ func debug_give_parts() -> int:
 ## the first free berth of home's ground. False if there is none, or no such ship.
 func debug_park(ship_id: StringName) -> bool:
 	var e := ShipCatalogue.entry(ship_id)
-	var berth := Game.free_berth(0)
+	var berth := Game.free_berth(Game.fabricator.zone)
 	if e.is_empty() or berth == &"":
 		return false
 	var have: Array[StringName] = []
 	have.assign(e["parts"])
 	var plan := ShipCatalogue.plan(e, have, ShipSpecs.library())
-	return plan != null and Game.park(StandingShip.make(plan, 0, berth))
+	return plan != null and Game.park(StandingShip.make(plan, Game.fabricator.zone, berth))
+
+
+## A tool's short cut until a ship can land in another zone (step 18): the base moves there.
+func debug_move_base(zone: int, with_scene: bool = true) -> bool:
+	return move_base(zone, with_scene)
 
 
 func _fab_px() -> Vector2:
@@ -315,6 +405,9 @@ func begin_fuel() -> bool:
 	if not awake or fuelling or moving() or not (Game.ship_assembled() or Game.parked.has(Game.hand)):
 		return false
 	_fuel_ship = Game.hand if Game.parked.has(Game.hand) else null
+	if _fuel_ship != null and _fuel_ship.zone != Game.fabricator.zone:      # the hose runs from the fabricator
+		Events.drone_news.emit("THE FABRICATOR IS IN %s: NO FUEL HERE" % Zones.title(Game.fabricator.zone))
+		return false
 	var ship := Game.ship_now()
 	if ship.fuel >= ship.hull.fuel:
 		Events.drone_news.emit("THE TANK IS FULL")
@@ -448,7 +541,9 @@ func call_state(player: Astronaut) -> Dictionary:
 		return {"index": best, "text": "DRONES BUSY\n%d:%02d" % [int(left) / 60, int(left) % 60] if left >= 0.0 else "DRONES BUSY\nAT THEIR SHAFT", "ok": false}
 	var p := st.placements[best]
 	var mid := WorldCoords.cell_to_px(p.cell) + Vector2(p.size * WorldCoords.TILE_PX) * 0.5
-	if absf(_ring_dx(mid.x, _dock.x)) > t.drone_range_tiles * WorldCoords.TILE_PX:
+	if not in_reach(mid.x):
+		if Game.planet.zone_count > 0:               # their reach is the zone their dock stands in
+			return {"index": best, "text": "THE DRONES ARE IN\n%s:\nBRING A SHIP" % Zones.title(Game.fabricator.zone), "ok": false}
 		return {"index": best, "text": "OUT OF RANGE", "ok": false}
 	var cost := lift_cost(best)
 	var short := PackedStringArray()
@@ -819,6 +914,8 @@ func call_to(index: int) -> bool:
 	if not awake or (job != null and (job.phase > Phase.STANDING or job.index == index)) or not liftable(index) \
 			or Game.sections.stage(st.placements[index].id) != SectionState.DUG_OUT:
 		return false
+	if Game.planet.zone_count > 0 and not in_reach((st.placements[index].cell.x + st.placements[index].size.x * 0.5) * WorldCoords.TILE_PX):
+		return false                                 # in another zone than their dock (on a planet with none, the button alone says OUT OF RANGE, as it was)
 	_begin(index, Phase.GOING, 0.0)
 	_play(1.5)
 	Events.drone_news.emit("DRONES COMING")
@@ -1038,7 +1135,7 @@ func berth_refusal() -> String:
 		return "THE DRONES ARE BUSY"
 	if fuelling:
 		return "FUELLING"
-	if Game.free_berth(0) == &"":
+	if Game.free_berth(Game.fabricator.zone) == &"":
 		return "BOTH BERTHS ARE TAKEN"
 	return ""
 
@@ -1046,7 +1143,8 @@ func berth_refusal() -> String:
 ## MOVE SHIP TO BERTH (the fabricator's screen): the drones carry the ship that stands
 ## on the build pad to the first free berth, as it is: its modules and its fuel stay in
 ## it. The pad is bare and the blueprint empty, for the next ship. False if it cannot be.
-func move_to_berth() -> bool:
+## `carried` false: it is simply there (the base is leaving this ground: move_base).
+func move_to_berth(carried: bool = true) -> bool:
 	var why := berth_refusal()
 	if why != "":
 		Events.drone_news.emit(why)
@@ -1055,10 +1153,10 @@ func move_to_berth() -> bool:
 	var s := StandingShip.new()
 	s.plan = Game.plan
 	s.ship = Game.ship
-	s.zone = 0
-	s.place = Game.free_berth(0)
+	s.zone = Game.fabricator.zone
+	s.place = Game.free_berth(s.zone)
 	ArtProvider.add_parked(s)                        # its own picture and where it will stand
-	if _someone_in(Rect2i(s.cell, s.footprint()["size"])):
+	if carried and _someone_in(Rect2i(s.cell, s.footprint()["size"])):
 		Events.drone_news.emit("STAND CLEAR OF THE BERTH")
 		return false
 	var from := Vector2(_ship_rect.position) * tile - Vector2(ArtProvider.ship_origin())
@@ -1076,8 +1174,10 @@ func move_to_berth() -> bool:
 	Game.refresh_ship_hull()
 	if Game.hand == null:
 		Game.hand = s                                # a Constructor that is open goes on showing this ship
-	if not Game.park(s, true):
+	if not Game.park(s, carried):
 		push_error("the ship could not be given its berth")
+	if not carried:
+		return true
 	_move = {"s": s, "to_pad": false, "from": from, "to": Vector2(s.cell) * tile - Vector2(ArtProvider.parked_origin(s)), "tex": ArtProvider.parked_texture(s), "t": 0.0}
 	for id in _ids:
 		Events.section_moved.emit(id)                # worth a save
@@ -1094,6 +1194,8 @@ func _berth_name(place: StringName) -> String:
 func pad_refusal(s: StandingShip) -> String:
 	if not Game.parked.has(s) or s.arriving or moving():
 		return "NO SUCH SHIP"
+	if s.zone != Game.fabricator.zone:
+		return "THE FABRICATOR IS IN %s" % Zones.title(Game.fabricator.zone)
 	if Game.ship_assembled() or assembling:
 		return "A SHIP IS ON THE PAD"
 	if not Game.plan.parts.is_empty():

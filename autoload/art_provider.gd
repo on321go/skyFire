@@ -185,7 +185,7 @@ static func _hang(img: Image, origin: Vector2i, fp_size: Vector2i) -> int:
 func pad_cell(plan: ShipPlan) -> Vector2i:
 	var fp := ShipSpecs.footprint(plan.spec())
 	var picture := ship_picture(plan)
-	return LandingGrounds.ship_cell(Game.planet, 0, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(picture["image"], picture["origin"], fp["size"]))
+	return LandingGrounds.ship_cell(Game.planet, Game.fabricator.zone, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(picture["image"], picture["origin"], fp["size"]))
 
 
 ## The picture of the ship in hand (Game.ship_now), for its Constructor: a parked ship's
@@ -226,7 +226,7 @@ func rebuild_ship() -> void:
 	var source := placements.size() + 1
 	if _tileset.has_source(source):
 		_tileset.remove_source(source)
-	_ship = _add_art(whole, whole_img, source, LandingGrounds.ship_cell(Game.planet, 0, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(whole_img, _ship_origin, fp["size"])), fp["size"], fp["solid"], 0, false, _ship_origin)
+	_ship = _add_art(whole, whole_img, source, LandingGrounds.ship_cell(Game.planet, Game.fabricator.zone, StandingShip.BUILD, fp["size"], Game.edits.sampler, _hang(whole_img, _ship_origin, fp["size"])), fp["size"], fp["solid"], 0, false, _ship_origin)
 	_ship_only = [_ship]
 	_ship_only.append_array(_wrecks.slice(Structures.SECTIONS))     # the sites are never part of it
 

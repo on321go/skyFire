@@ -84,4 +84,8 @@ grep "^smoke_slots:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_ships:" "$LOG"
+# The drones' reach is their zone, and the base moves: to the next zone's ground, a ship built there, saved, loaded, home again.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_base:" "$LOG"
 echo "check.sh: OK"

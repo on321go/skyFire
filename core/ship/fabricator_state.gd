@@ -18,6 +18,7 @@ const NONE := -1
 
 var cell := Vector2i.ZERO             # its top-left tile; meaningless until is_set
 var is_set := false
+var zone := 0                         # the zone whose landing ground it stands on (tech spec M5 section 4): 0 home, where the drones first set it down
 var base_taken := false               # a ship has been built: the base is part of it, or a crate in here
 var ship_built := false               # a ship stands on the pad now
 var _ids: Array[StringName] = []      # in the order they came
@@ -106,6 +107,7 @@ func clear() -> void:
 	empty()
 	cell = Vector2i.ZERO
 	is_set = false
+	zone = 0
 	base_taken = false
 	ship_built = false
 
@@ -117,6 +119,8 @@ func to_data() -> Dictionary:
 	var out := {"parts": parts}
 	if is_set:
 		out["cell"] = [cell.x, cell.y]
+	if zone != 0:
+		out["zone"] = zone
 	if base_taken:
 		out["base_taken"] = true
 	if ship_built:
@@ -128,6 +132,7 @@ func to_data() -> Dictionary:
 func load_data(data: Dictionary) -> void:
 	clear()
 	base_taken = bool(data.get("base_taken", false))
+	zone = int(data.get("zone", 0))
 	ship_built = bool(data.get("ship_built", false))
 	var at: Variant = data.get("cell")
 	if at is Array and (at as Array).size() == 2:

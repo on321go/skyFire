@@ -108,11 +108,10 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## True when this player stands at the rebuilt ship (where BUILD is offered).
 func _at_ship() -> bool:
-	var base := Game.edits.sampler.structures.find(&"base")
-	var mid := WorldCoords.cell_to_px(base.cell) + Vector2(base.size * WorldCoords.TILE_PX) * 0.5
+	var drones := _drones()
 	for p in Game.players:
 		if p.player_id == player_id:
-			return Game.ring_distance(p.position, mid) <= Game.t.recharge_radius_px
+			return drones != null and drones.at_pad(p)
 	return false
 
 
@@ -143,6 +142,9 @@ func _on_fit() -> void:
 ## saved first; BACK TO DIGGING there returns here.
 func _on_launch() -> void:
 	if read_only or not ShipStats.from(Game.ship_now(), Game.component_defs, _flight).can_fly() or Game.ship_now().fuel <= 0.0:
+		return
+	if _drones() != null and _drones().lifting():    # not from under the drones while they carry a part (tech spec M5 section 4)
+		Events.drone_news.emit("THE DRONES ARE BUSY WITH A LIFT")
 		return
 	toggle()
 	Save.save_now()

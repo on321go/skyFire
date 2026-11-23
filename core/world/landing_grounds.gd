@@ -66,3 +66,20 @@ static func ship_cell(planet: PlanetDef, zone: int, place: StringName, fp_size: 
 	var at: Vector2i = places(centre(planet, zone, sampler.structures))[place]
 	var middle := at.x + at.y / 2
 	return Vector2i(middle - fp_size.x / 2, sampler.surface_y(middle) - fp_size.y - hang)
+
+
+## True if the drones, docked at column `dock_x`, fetch something at column `x` (tech
+## spec M5 section 4): on a planet of zones, anything in the dock's own zone, edge to
+## edge; with no zones, anything within `range_tiles` of the dock, as it was.
+static func drones_reach(planet: PlanetDef, dock_x: int, x: int, range_tiles: int) -> bool:
+	if planet.zone_count > 0:
+		return planet.zone_of(x) == planet.zone_of(dock_x)
+	var ring := planet.ring_tiles()
+	return absi(posmod(x - dock_x + ring / 2, ring) - ring / 2) <= range_tiles
+
+
+## Where the fabricator stands on a zone's ground away from home: the west three columns
+## of its strip beside the build pad, its feet on the floor (its top-left tile).
+static func fabricator_cell(planet: PlanetDef, zone: int, sampler: WorldGen.Sampler) -> Vector2i:
+	var at: Vector2i = places(centre(planet, zone, sampler.structures))[&"fabricator"]
+	return Vector2i(posmod(at.x, planet.ring_tiles()), sampler.surface_y(at.x + 1) - FabricatorSite.SIZE.y)

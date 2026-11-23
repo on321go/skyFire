@@ -72,3 +72,37 @@ func test_where_it_stands() -> void:
 	var home: PlanetDef = load("res://data/planets/home.tres")
 	var sh := WorldGen.Sampler.new(home, 1)
 	eq(LandingGrounds.ship_cell(home, 0, &"build", Vector2i(12, 10), sh, 2), Structures.ship_cell_for(sh.structures.find(&"base"), Vector2i(12, 10)), "today's planet: the pad's ship is where it always was, its engines in the ground")
+
+
+## Step 17: the drones' reach is the zone their dock stands in; with no zones, 250 tiles.
+func test_the_drones_reach() -> void:
+	var home: PlanetDef = load("res://data/planets/home.tres")
+	check(LandingGrounds.drones_reach(home, 10, 260, 250) and LandingGrounds.drones_reach(home, 10, 1216 - 230, 250), "today's planet: within 250 tiles, either way round")
+	check(not LandingGrounds.drones_reach(home, 10, 261, 250) and not LandingGrounds.drones_reach(home, 10, 600, 250), "and no further")
+	var first := _p5.zone_first()
+	var wide := _p5.zone_tiles()
+	check(LandingGrounds.drones_reach(_p5, 13, first, 250) and LandingGrounds.drones_reach(_p5, 13, first + wide - 1, 250), "a planet of zones: the dock's whole zone, edge to edge (more than 250 tiles)")
+	check(not LandingGrounds.drones_reach(_p5, 13, first - 1, 250) and not LandingGrounds.drones_reach(_p5, 13, first + wide, 250), "and not a tile into the next, however near")
+	check(LandingGrounds.drones_reach(_p5, _p5.zone_middle(3), _p5.zone_middle(3) + 200, 250) and not LandingGrounds.drones_reach(_p5, _p5.zone_middle(3), 13, 250), "docked on the far side: that zone, and not home")
+	check(LandingGrounds.drones_reach(_p5, first + 5 - _p5.ring_tiles(), first + 20, 250), "columns a lap apart are the same place")
+	# where the fabricator stands on another ground: on the flat, on the floor, clear of the build pad and the berth
+	for world_seed: int in [1, 77]:
+		var s := WorldGen.Sampler.new(_p5, world_seed)
+		for zone in range(1, _p5.zone_count):
+			var cell := LandingGrounds.fabricator_cell(_p5, zone, s)
+			var places := LandingGrounds.places(LandingGrounds.centre(_p5, zone, s.structures))
+			var x := cell.x if cell.x < _p5.ring_tiles() / 2 or zone > 2 else cell.x
+			eq(_p5.zone_of(cell.x), zone, "seed %d: zone %d's fabricator is in its zone" % [world_seed, zone])
+			for i in FabricatorSite.SIZE.x:
+				check(LandingGrounds.on_flat(_p5, cell.x + i), "seed %d zone %d: on the flat" % [world_seed, zone])
+				eq(s.surface_y(cell.x + i), cell.y + FabricatorSite.SIZE.y, "seed %d zone %d: its feet on the floor" % [world_seed, zone])
+			var left := posmod(cell.x - places[&"fabricator"].x + _p5.ring_tiles() / 2, _p5.ring_tiles()) - _p5.ring_tiles() / 2
+			check(left >= 0 and left + FabricatorSite.SIZE.x <= places[&"fabricator"].y - FabricatorSite.MARGIN, "seed %d zone %d: in its strip, two tiles clear of the build pad (%d, x %d)" % [world_seed, zone, left, x])
+	var fab := FabricatorState.new()
+	fab.set_down(Vector2i(600, 4))
+	fab.zone = 1
+	var back := FabricatorState.new()
+	back.load_data(JSON.parse_string(JSON.stringify(fab.to_data())))
+	eq([back.zone, back.cell, back.is_set], [1, Vector2i(600, 4), true], "the fabricator's zone is saved with it")
+	back.load_data({"cell": [3, 4], "parts": []})
+	eq(back.zone, 0, "a save from before: at home")

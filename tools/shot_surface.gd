@@ -149,6 +149,21 @@ func _physics_process(_d: float) -> bool:
 	if _fire != Vector2.ZERO and _tick >= 60:
 		inp.aim = _fire
 	inp.interact_pressed = _tick == _scan
+	if _tick == 75:
+		for arg in OS.get_cmdline_user_args():       # --base=Z: the drones are awake and bring the fabricator to zone Z's ground (Drones.debug_move_base; look from tick 80: they come down and it unfolds; --build=ID then builds that ship there at tick 400)
+			if arg.begins_with("--base="):
+				for id: StringName in [&"nose", &"cargo", &"engines"]:
+					(game.get("sections") as SectionState).advance(id, SectionState.DUG_OUT)
+				_surf.get_node("Drones").call("_wake", false)
+				if not bool(_surf.get_node("Drones").call("debug_move_base", arg.get_slice("=", 1).to_int())):
+					printerr("shot: the base could not be moved")
+	if _tick == 400:
+		for arg in OS.get_cmdline_user_args():
+			if arg.begins_with("--build="):
+				_surf.get_node("Drones").call("debug_give_parts")
+				_surf.get_node("Fabricator").call("set_free", true)
+				if not bool(_surf.get_node("Fabricator").call("lay_out", StringName(arg.get_slice("=", 1)))) or not bool(_surf.get_node("Fabricator").call("build")):
+					printerr("shot: it could not be built")
 	if _tick == 60:
 		for arg in OS.get_cmdline_user_args():       # --park=hauler,heavy: those ships stand on home's berths (Drones.debug_park; a planet of grounds)
 			if arg.begins_with("--park="):
