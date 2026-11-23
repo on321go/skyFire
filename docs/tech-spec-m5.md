@@ -193,7 +193,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 ## 12. Not known until built
 
-- **How long a world takes to build with 63 placements.** 24 take 0.15 to 0.7 s on the assistant's shell; never timed on a phone. If it is too long, placements are built a zone at a time. **Step 14: 63 take about 1.5 s on that shell; still never timed on a phone.**
+- **How long a world takes to build with 63 placements.** 24 take 0.15 to 0.7 s on the assistant's shell; never timed on a phone. If it is too long, placements are built a zone at a time. **Step 14: 63 take about 1.5 s on that shell; still never timed on a phone.** **2026-11-23: about 0.25 s, after the slot picker stalled on it (`Structures._is_air`, `_near_placed`; the same placements to the tile).**
 - **Whether home's hills are the same hills on the bigger ring.** The rules for where things lie at home are kept; the ground itself may differ.
 - **Frame rate** with landforms and a second skyline fading in; never measured on the oldest iPhone.
 - **Whether the jetpack can clear a border ridge** on one charge. Tunnelling under always works.

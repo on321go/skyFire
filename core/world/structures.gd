@@ -217,6 +217,9 @@ func _build(planet: PlanetDef, world_seed: int, sampler: WorldGen.Sampler) -> vo
 		_add(p)
 	_band = NO_BAND
 	_own_columns = false
+	_air.clear()                                     # only for the placing
+	_nearby.clear()
+	_nearby_set = false
 
 
 ## On a planet of zones, the first columns a site `wide` tiles across may take: its side
@@ -335,6 +338,7 @@ func _place_buried(p: Placement, want_x: int, depth: int, near_cave: bool, sampl
 ## `x_scan` that is SITE_APART clear of everything placed before it; ties go to the nearest.
 func _place_site_tip(p: Placement, want_x: int, depth: int, x_scan: int, sampler: WorldGen.Sampler) -> void:
 	p.cell = Vector2i(want_x, sampler.surface_y(want_x + p.size.x / 2) + depth)
+	_near_placed(want_x, p.size.x, x_scan)
 	var best := 1000000
 	for step in x_scan * 2 + 1:
 		var x := want_x + _outward(step)
@@ -353,6 +357,7 @@ func _place_site_tip(p: Placement, want_x: int, depth: int, x_scan: int, sampler
 ## If none is fully hidden, the nearest clear spot with the least open air round it.
 func _place_site(p: Placement, want_x: int, depth: int, x_scan: int, sampler: WorldGen.Sampler) -> void:
 	p.cell = Vector2i(want_x, sampler.surface_y(want_x + p.size.x / 2) + depth)      # if nothing at all is clear
+	_near_placed(want_x, p.size.x, x_scan)
 	var spots: Array[Vector3i] = []                  # (cost, x, y), nearest first
 	for step_x in x_scan * 2 + 1:
 		var dx := _outward(step_x)
@@ -381,7 +386,7 @@ func _place_site(p: Placement, want_x: int, depth: int, x_scan: int, sampler: Wo
 func _clear_of_placed(cell: Vector2i, size: Vector2i, apart: int) -> bool:
 	if apart < 0:
 		return true
-	for q in placements:
+	for q in (_nearby if _nearby_set else placements):
 		if not _own_columns and (cell.y >= q.cell.y + q.size.y + apart or q.cell.y >= cell.y + size.y + apart):
 			continue
 		var dx := posmod(cell.x - q.cell.x + _ring / 2, _ring) - _ring / 2       # how far right of q it starts, the short way round
@@ -390,15 +395,44 @@ func _clear_of_placed(cell: Vector2i, size: Vector2i, apart: int) -> bool:
 	return true
 
 
+## While one site is placed: the placements near enough sideways to matter to any spot
+## within `scan` of `want_x`. The rest are never in its way, and there are a thousand
+## spots to try for each of 59 sites.
+var _nearby: Array[Placement] = []
+var _nearby_set := false
+func _near_placed(want_x: int, wide: int, scan: int) -> void:
+	_nearby.clear()
+	_nearby_set = true
+	for q in placements:
+		var dx := posmod(want_x - q.cell.x + _ring / 2, _ring) - _ring / 2
+		if dx < q.size.x + SITE_APART + scan and -dx < wide + SITE_APART + scan:
+			_nearby.append(q)
+
+
 ## 0, 1, -1, 2, -2, ...
 static func _outward(step: int) -> int:
 	return (step + 1) / 2 * (1 if step % 2 == 1 else -1)
 
 
+## True if the generated ground at a cell is open air. Remembered while a world's
+## structures are placed: the spots tried for one site overlap almost wholly, and a planet
+## of zones places 63 things (asked afresh every time, a world took two seconds to make
+## and the slot picker froze for as long a save; Joey, 2026-11-23). The answer is the
+## sampler's own, so nothing is placed anywhere else for it.
+var _air: Dictionary[Vector2i, bool] = {}
+func _is_air(cell: Vector2i, sampler: WorldGen.Sampler) -> bool:
+	var known: Variant = _air.get(cell)
+	if known != null:
+		return known
+	var open := sampler.terrain(cell) == WorldGen.Tile.AIR
+	_air[cell] = open
+	return open
+
+
 func _all_ground(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.Sampler) -> bool:
 	for y in range(cell.y - margin, cell.y + size.y + margin):
 		for x in range(cell.x - margin, cell.x + size.x + margin):
-			if sampler.terrain(Vector2i(x, y)) == WorldGen.Tile.AIR:
+			if _is_air(Vector2i(x, y), sampler):
 				return false
 	return true
 
@@ -408,7 +442,7 @@ func _count_air(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.S
 	var n := 0
 	for y in range(cell.y - margin, cell.y + size.y + margin):
 		for x in range(cell.x - margin, cell.x + size.x + margin):
-			if sampler.terrain(Vector2i(x, y)) == WorldGen.Tile.AIR:
+			if _is_air(Vector2i(x, y), sampler):
 				n += 1
 				if n >= stop_at:
 					return n
@@ -418,6 +452,6 @@ func _count_air(cell: Vector2i, size: Vector2i, margin: int, sampler: WorldGen.S
 func _has_air(cell: Vector2i, size: Vector2i, reach: int, sampler: WorldGen.Sampler) -> bool:
 	for y in range(cell.y - reach, cell.y + size.y + reach, 2):
 		for x in range(cell.x - reach, cell.x + size.x + reach, 2):
-			if sampler.terrain(Vector2i(x, y)) == WorldGen.Tile.AIR:
+			if _is_air(Vector2i(x, y), sampler):
 				return true
 	return false

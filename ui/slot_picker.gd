@@ -40,7 +40,7 @@ func _ready() -> void:
 		var card := Button.new()
 		card.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(card)
-		card.pressed.connect(open.bind(n))
+		card.pressed.connect(_pressed_card.bind(n))
 		add_child(card)
 		_cards.append(card)
 		var picture := TextureRect.new()
@@ -69,15 +69,43 @@ func _ready() -> void:
 	_try = Button.new()
 	_try.focus_mode = Control.FOCUS_NONE
 	SceneSwitch.dress(_try)
-	_try.pressed.connect(toggle_new_planet)
+	_try.pressed.connect(_pressed_try)
 	add_child(_try)
 	_old_root = Save.root
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
 	refresh()
+	if "--new-planet" in OS.get_cmdline_user_args():     # `-- --new-planet --slot=2`: as TRY THE NEW PLANET pressed first
+		toggle_new_planet()
 	for arg in OS.get_cmdline_user_args():           # `-- --slot=2`: straight into that slot, without the picker (for running the game from a shell)
 		if arg.begins_with("--slot="):
 			open(clampi(arg.get_slice("=", 1).to_int() - 1, 0, Save.SLOTS - 1))
+
+
+## A press is answered on the screen before the work begins: making a planet's world, to
+## know whether a save is of it, takes a moment in which nothing can be drawn (Joey,
+## 2026-11-23: "When I press the try new planet button the game froze").
+var _busy := false
+func _pressed_try() -> void:
+	if _opening or _busy:
+		return
+	_busy = true
+	_try.text = "ONE MOMENT..."
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_busy = false
+	toggle_new_planet()
+
+
+func _pressed_card(n: int) -> void:
+	if _opening or _busy:
+		return
+	_busy = true
+	_texts[n].text = "OPENING..."
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_busy = false
+	open(n)
 
 
 ## Plays slot `n`.
