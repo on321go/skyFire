@@ -185,7 +185,8 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 21. **The map when digging:** zones, ships, pads; the zone's arc and the whole ring; the banner on crossing. Check: stills.
 22. **The hop tutorial.** Check: smoke sees each prompt once; stills.
 
-**Asked for on 2026-11-23, not yet scheduled (Joey: "landing anywhere should be something that can be done. Even if its not on a flat surface"; out of scope in section 1 as agreed on the 22nd):** a ship may come down anywhere in a zone and stand there; the fabricator and the rest stay at the landing grounds; a RECALL button at the berths brings a ship back. About one step; no reset. HANDOFF has his words and the estimate. He offered to put it after milestone 6 if it were a lot of work; the assistant recommended a step here, before 23.
+22b. **Landing anywhere (added 2026-11-23 on Joey's word, after flying between zones: "landing anywhere should be something that can be done. Even if its not on a flat surface"; it was out of scope in section 1 as agreed on the 22nd).** A ship may come down anywhere in a zone and stands where it landed, on the highest ground under it, flat or not, on a landform or a border ridge too ("stand anywhere it lands, no sliding"). A landing on a ground's flat is a berth, as now. The fabricator, FUEL and the drones' reach stay with the landing grounds: the base follows only a landing on a ground. **RECALL** on the fabricator's screen brings a ship in the open to a free berth of that ground, carried by the drones, free. The dig map shows ships in the open. No reset. Check: tests of where it stands; a smoke that lands in the open, finds the ship there with its fuel and the base unmoved, and recalls it; stills. **Not built.**
+
 
 **The reset**
 
