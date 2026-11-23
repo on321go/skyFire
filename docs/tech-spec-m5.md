@@ -192,6 +192,7 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 **The reset**
 
 23. **The switch.** Told to Joey first. Check: `tools/check.sh` on the Linux build and on the Mac; the fingerprint on the iPhone against the Mac's.
+23b. **The real ground from the air (added 2026-11-23 on Joey's word, after landing in the open beyond the ice spires: "we are still not seeing the actual dig landing area when flying so the game just picked a place above a ridge"; asked whether flying and digging ground would ever be one, he chose the small answer: "I like the small one after 23 as well").** Two scenes still. The flight scene draws the planet's true surface line under the ship, landforms and border ridges included, at its own scale as a silhouette, in place of the look's nearest ridge where they would disagree; ships standing in the open show as marks. Where the ship touches down in flight is where it stands in the digging world. No reset. Check: a test that the drawn line matches `Game.ground_row` at sampled columns; stills over two zones and over a ship in the open. One world with no cut (the ship flying over the real tiles) was laid out to him the same day as a milestone of its own and is not on the roadmap. **Not built.**
 24. **Tuning after he plays:** fuel and cloud numbers, depths, repair costs for the pieces.
 25. **Playtest:** Joey and the kids: the Interceptor found, lifted and built; a hop; a part fetched in another zone; a second ship. Then the gate.
 
