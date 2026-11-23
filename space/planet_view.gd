@@ -240,12 +240,16 @@ func _draw_back() -> void:
 ## name beside it, bright and blinking over the destination's; on every border between two
 ## zones a dashed line straight up, with the name of the zone on each side.
 const MARK_FONT := 16
+const MARK_GROW := 4.0             # the most the marks grow
+const MARKS_UNTIL := 0.3           # of round_view
 func _draw_sky_marks(view: Rect2, cam: Vector2) -> void:
 	var t := Game.t
 	var font := ThemeDB.fallback_font
 	var top := maxf(view.position.y, -MARKER_REACH)
 	var blink := 0.55 + 0.45 * sin(Game.now() * 4.0)
-	var k := maxf(1.0, 0.75 / get_viewport().canvas_transform.get_scale().x)      # as the camera pulls back with height the marks grow, to be read at the same size
+	if round_view > MARKS_UNTIL:                     # the round planet names its own zones: the strip's marks are gone before it is half in
+		return
+	var k := minf(maxf(1.0, 0.75 / get_viewport().canvas_transform.get_scale().x), MARK_GROW)      # as the camera pulls back with height the marks grow, to be read at the same size
 	var size := roundi(MARK_FONT * k)
 	for z in Zones.COUNT:
 		var x := _ground_x(z, cam.x)
@@ -258,7 +262,7 @@ func _draw_sky_marks(view: Rect2, cam: Vector2) -> void:
 					_back.draw_polyline(PackedVector2Array([Vector2(x - 26.0 * k, y - 22.0 * k), Vector2(x, y), Vector2(x + 26.0 * k, y - 22.0 * k)]), ink, (4.0 if z == destination else 3.0) * k)
 					if n % 4 == 0:
 						_back.draw_string(font, Vector2(x + 36.0 * k, y - 6.0 * k), "%s LANDING" % Zones.title(z), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
-				y -= MARKER_STEP
+				y -= MARKER_STEP * k                     # and stand as far apart on the screen as they did (at a fixed 150 px, hundreds of them, each with a name in giant letters, were drawn over one another as the planet view came in: Joey, 2026-11-23, "a lot of stutter")
 				n += 1
 		var border := zone_first + z * Zones.width(def.ring_px)      # where zone z begins: zone z - 1 lies west of it
 		border += roundf((cam.x - border) / def.ring_px) * def.ring_px
@@ -267,13 +271,13 @@ func _draw_sky_marks(view: Rect2, cam: Vector2) -> void:
 			var y := 0.0
 			var n := 0
 			while y > top:
-				if y - 40.0 < view.end.y:
-					_back.draw_line(Vector2(border, y), Vector2(border, y - 40.0), ink, 2.0 * k)
+				if y - 40.0 * k < view.end.y:
+					_back.draw_line(Vector2(border, y), Vector2(border, y - 40.0 * k), ink, 2.0 * k)
 					if n % 8 == 3:
 						var west := "< %s" % Zones.title(posmod(z - 1, Zones.COUNT))
 						_back.draw_string(font, Vector2(border - 14.0 * k - font.get_string_size(west, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size).x, y - 14.0), west, HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
 						_back.draw_string(font, Vector2(border + 14.0 * k, y - 14.0), "%s >" % Zones.title(z), HORIZONTAL_ALIGNMENT_LEFT, -1.0, size, ink)
-				y -= 80.0
+				y -= 80.0 * k
 				n += 1
 
 
