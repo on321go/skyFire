@@ -167,7 +167,12 @@ func add_parked(s: StandingShip) -> void:
 	var picture := ship_picture(s.plan)
 	var img: Image = picture["image"]
 	var origin: Vector2i = picture["origin"]
-	s.cell = LandingGrounds.ship_cell(Game.planet, s.zone, s.place, fp["size"], Game.edits.sampler, _hang(img, origin, fp["size"]))
+	if s.place == StandingShip.OPEN:                 # in the open: where it came down, and from then on where it stands
+		if not s.placed:
+			s.cell = Game.open_cell(s.col, fp["size"], _hang(img, origin, fp["size"]))
+			s.placed = true
+	else:
+		s.cell = LandingGrounds.ship_cell(Game.planet, s.zone, s.place, fp["size"], Game.edits.sampler, _hang(img, origin, fp["size"]))
 	_parked_made += 1
 	s.art = Game.edits.sampler.structures.placements.size() + 1 + _parked_made
 	_parked[s.art] = _add_art(whole, img, s.art, s.cell, fp["size"], fp["solid"], 0, false, origin)

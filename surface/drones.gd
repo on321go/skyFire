@@ -405,6 +405,9 @@ func begin_fuel() -> bool:
 	if not awake or fuelling or moving() or not (Game.ship_assembled() or Game.parked.has(Game.hand)):
 		return false
 	_fuel_ship = Game.hand if Game.parked.has(Game.hand) else null
+	if _fuel_ship != null and _fuel_ship.place == StandingShip.OPEN:
+		Events.drone_news.emit("NO HOSE REACHES IT HERE: RECALL IT TO A BERTH TO FUEL IT")
+		return false
 	if _fuel_ship != null and _fuel_ship.zone != Game.fabricator.zone:      # the hose runs from the fabricator
 		Events.drone_news.emit("THE FABRICATOR IS IN %s: NO FUEL HERE" % Zones.title(Game.fabricator.zone))
 		return false
@@ -1356,7 +1359,7 @@ func lift_off() -> bool:
 				if (fp["solid"] as PackedByteArray)[y * int(fp["size"].x) + x] != 0:
 					Game.set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
 		Events.section_lifted.emit(s.art - 1)
-		Game.flight = {"ship": s, "from": s.zone, "place": s.place}
+		Game.flight = {"ship": s, "from": s.zone, "place": s.place, "col": s.cell.x + int(fp["size"].x) / 2}
 	else:
 		ArtProvider.pad_hidden = true
 		for y in _ship_rect.size.y:
@@ -1408,15 +1411,91 @@ func _begin_arrival() -> void:
 			Game.parked.append(s)
 			Game.hand = s
 			f["ship"] = s
-		if s.zone != zone or s.place != at or s.art < 0:
+		if at == StandingShip.OPEN and f.has("x"):   # it came down in the open: it stands there
+			s.zone = zone
+			s.place = at
+			s.col = int(f["x"])
+			s.placed = false
+			s.art = -1
+		elif s.zone != zone or s.place != at or s.art < 0:
 			s.zone = zone
 			s.place = at
 			s.art = -1                               # a picture standing in its new place
 		s.arriving = true
 		ArtProvider.add_parked(s)
+		_stand_clear(Rect2i(s.cell, s.footprint()["size"]))
 	if bool(f.get("towed", false)):
 		Events.drone_news.emit("TOWED BACK TO %s" % Zones.title(zone))
 	_landed(s, to_pad)                               # it simply stands there: the landing was seen in the flight (Joey, 2026-11-23)
+
+
+## A player standing where a ship is about to stand is put beside it, on the ground east of it.
+func _stand_clear(cells: Rect2i) -> void:
+	var tile := float(WorldCoords.TILE_PX)
+	for p in Game.players:
+		var at := Vector2i(floori(p.position.x / tile), floori(p.position.y / tile))
+		var dx := posmod(at.x - cells.position.x + 2, Game.planet.ring_tiles())
+		if dx < cells.size.x + 4 and at.y >= cells.position.y - 2 and at.y <= cells.end.y + 4:
+			var col := cells.end.x + LandingGrounds.STAND_CLEAR
+			p.position = WorldCoords.cell_to_px(Vector2i(WorldCoords.wrap_x(col, Game.planet.ring_tiles()), Game.ground_row(col))) + Vector2(tile * 0.5, -(Astronaut.HALF_H + 1.0))
+			p.velocity = Vector2.ZERO
+
+
+# ---- RECALL: a ship in the open is brought to a berth (step 22b; Joey, 2026-11-23: "a recall button to the berthing area that lets a user get the ship back") ----
+
+## The ships that stand in the open, the nearest to the fabricator first.
+func open_ships() -> Array[StandingShip]:
+	var out: Array[StandingShip] = []
+	for s in Game.parked:
+		if s.place == StandingShip.OPEN and not s.arriving:
+			out.append(s)
+	var tile := float(WorldCoords.TILE_PX)
+	out.sort_custom(func(a: StandingShip, b: StandingShip) -> bool:
+		return absf(_ring_dx(a.cell.x * tile, _dock.x)) < absf(_ring_dx(b.cell.x * tile, _dock.x)))
+	return out
+
+
+## Why no ship can be recalled now; "" if one can.
+func recall_refusal() -> String:
+	if open_ships().is_empty():
+		return "NO SHIP IN THE OPEN"
+	if not awake or assembling or moving() or fuelling or lifting():
+		return "THE DRONES ARE BUSY"
+	if Game.free_berth(Game.fabricator.zone) == &"":
+		return "BOTH BERTHS ARE TAKEN"
+	return ""
+
+
+## RECALL (the fabricator's screen): the drones bring the nearest ship that stands in the
+## open, from wherever on the planet it is, to a free berth of the fabricator's ground,
+## as it is: its modules and its fuel. Free.
+func recall() -> bool:
+	var why := recall_refusal()
+	if why != "":
+		Events.drone_news.emit(why)
+		return false
+	var s := open_ships()[0]
+	var tile := float(WorldCoords.TILE_PX)
+	var fp := s.footprint()
+	for y in int(fp["size"].y):
+		for x in int(fp["size"].x):
+			if (fp["solid"] as PackedByteArray)[y * int(fp["size"].x) + x] != 0:
+				Game.set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+	Events.section_lifted.emit(s.art - 1)
+	s.arriving = true
+	s.zone = Game.fabricator.zone
+	s.place = Game.free_berth(s.zone)
+	s.art = -1
+	ArtProvider.add_parked(s)                        # a picture standing on its berth
+	_stand_clear(Rect2i(s.cell, fp["size"]))
+	var to := Vector2(s.cell) * tile - Vector2(ArtProvider.parked_origin(s))
+	_move = {"s": s, "to_pad": false, "from": to + Vector2(-34.0 * tile, -26.0 * tile), "to": to, "tex": ArtProvider.parked_texture(s), "t": 0.0}     # in from the sky to the west, carried
+	Events.ship_changed.emit()
+	for id in _ids:
+		Events.section_moved.emit(id)                # worth a save
+	Events.drone_news.emit("RECALLING THE SHIP TO %s" % _berth_name(s.place))
+	_play(0.9)
+	return true
 
 
 ## It is down: it stands, and the base comes to it if it is in another zone.
@@ -1429,9 +1508,10 @@ func _landed(s: StandingShip, to_pad: bool) -> void:
 	else:
 		Game.arrive(s)
 	_play(1.2)
-	if Game.light_pad(zone):                         # the first ship to land on this ground lights its teleport pad
+	var open := s != null and s.place == StandingShip.OPEN
+	if not open and Game.light_pad(zone):            # the first ship to land on this ground lights its teleport pad
 		Events.drone_news.emit("TELEPORT PAD LIT IN %s" % Zones.title(zone))
-	if zone != Game.fabricator.zone:
+	if zone != Game.fabricator.zone and not open:    # the base follows a ship to a ground, not into the open
 		var why := base_refusal(zone)
 		if why == "":
 			move_base(zone)

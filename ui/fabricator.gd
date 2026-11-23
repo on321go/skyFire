@@ -68,6 +68,7 @@ var _clear := Button.new()            # CLEAR ALL: every part off the blueprint,
 var _ships := Button.new()            # SHIPS / PARTS: the right-hand side is the catalogue of whole ships, or the parts
 var _lay := Button.new()              # LAY OUT: the chosen ship of the catalogue, all here, goes on the blueprint
 var _berth := Button.new()            # MOVE SHIP TO BERTH: the drones carry the standing ship off the pad (docs/tech-spec-m5.md step 16)
+var _recall := Button.new()           # RECALL: the drones bring a ship that stands in the open to a berth (docs/tech-spec-m5.md step 22b)
 var _prev := Button.new()             # < and >: the parts a page at a time (docs/tech-spec-m5.md step 14)
 var _next := Button.new()
 var page := 0                         # which page of the parts is up
@@ -103,7 +104,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth, _recall]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 		_panel.add_child(b)
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_apart.text = "TAKE APART"
 	_apart.pressed.connect(take_apart)
 	_berth.pressed.connect(move_to_berth)
+	_recall.pressed.connect(recall)
 	_flip.text = "FLIP\nL-R"
 	_flip.pressed.connect(flip)
 	_flip_v.text = "FLIP\nUP-DN"
@@ -566,6 +568,18 @@ func move_to_berth() -> bool:
 	return true
 
 
+## RECALL: the nearest ship in the open is carried to a berth here; the screen closes so
+## it is seen coming in.
+func recall() -> bool:
+	var drones := _drones()
+	if drones == null or not drones.recall():
+		_refresh()
+		return false
+	if is_open:
+		toggle()
+	return true
+
+
 func take_apart() -> bool:
 	var drones := _drones()
 	if drones == null or not drones.take_apart():
@@ -696,6 +710,11 @@ func _refresh() -> void:
 	_next.visible = _prev.visible
 	_lay.visible = catalogue and not built and _ship_sel != &"" and ship_state(_ship_sel) == ShipCatalogue.HERE
 	_apart.visible = built
+	_recall.visible = not catalogue and drones != null and LandingGrounds.has(Game.planet) and not drones.open_ships().is_empty()
+	if _recall.visible:
+		var no := drones.recall_refusal()
+		_recall.disabled = no != ""
+		_recall.text = "RECALL\nSHIP" if no != "BOTH BERTHS ARE TAKEN" else "RECALL:\nBERTHS FULL"
 	_berth.visible = built and drones != null and LandingGrounds.has(Game.planet)
 	if _berth.visible:
 		var why := drones.berth_refusal()
@@ -792,7 +811,7 @@ func show_part(id: StringName) -> void:
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var min_size := Hub.BUTTON_MM * Game.px_per_mm
-	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth]:
+	for b: Button in [_repair, _build, _apart, _back, _mode, _flip, _flip_v, _nudge_l, _nudge_r, _remove, _clear, _ships, _lay, _prev, _next, _berth, _recall]:
 		b.custom_minimum_size = min_size
 		b.size = Vector2.ZERO
 		b.size = b.get_combined_minimum_size()
@@ -803,6 +822,8 @@ func _layout() -> void:
 	_flip_v.position = Vector2(_flip.position.x - 3.0 - _flip_v.size.x, _top())
 	var beside := _flip_v if _flip_v.visible else (_flip if _flip.visible else _mode)     # in SNAP there is no FLIP: it sits beside the mode button
 	_remove.position = Vector2(beside.position.x - 3.0 - _remove.size.x, _top())
+	var leftmost := _remove if _remove.visible else beside
+	_recall.position = Vector2(leftmost.position.x - 3.0 - _recall.size.x, _top())      # the top row's left end
 	_nudge_l.position = Vector2(_grid_rect().position.x, _grid_rect().end.y + 3.0)      # under the grid's left corner
 	_nudge_r.position = Vector2(_nudge_l.position.x + _nudge_l.size.x + 3.0, _nudge_l.position.y)
 	for b: Button in [_repair, _build, _apart, _lay]:

@@ -49,8 +49,12 @@ func _ready() -> void:
 	if Game.flight_arriving() and LandingGrounds.has(Game.planet):      # back from a flight: beside the place his ship comes down on
 		var flown: StandingShip = Game.flight.get("ship")
 		var wide: Vector2i = ShipSpecs.footprint((flown.plan if flown != null else Game.pad_plan()).spec())["size"]
-		var col := LandingGrounds.ship_cell(Game.planet, int(Game.flight["to"]), Game.flight["at"], wide, Game.edits.sampler).x + wide.x + LandingGrounds.STAND_CLEAR
-		_astronaut.position = WorldCoords.cell_to_px(Vector2i(WorldCoords.wrap_x(col, Game.planet.ring_tiles()), Game.surface_y(col))) \
+		var col: int
+		if Game.flight["at"] == StandingShip.OPEN:   # in the open: by where it came down, or (back where it stood) by where it stands
+			col = (int(Game.flight["x"]) + wide.x / 2 if Game.flight.has("x") else flown.cell.x + wide.x) + LandingGrounds.STAND_CLEAR
+		else:
+			col = LandingGrounds.ship_cell(Game.planet, int(Game.flight["to"]), Game.flight["at"], wide, Game.edits.sampler).x + wide.x + LandingGrounds.STAND_CLEAR
+		_astronaut.position = WorldCoords.cell_to_px(Vector2i(WorldCoords.wrap_x(col, Game.planet.ring_tiles()), Game.ground_row(col))) \
 				+ Vector2(WorldCoords.TILE_PX * 0.5, -(Astronaut.HALF_H + 1.0))
 	if saved.is_empty() and Save.new_look >= 0:        # a new game from the slot picker: that slot's astronaut
 		_astronaut.look = Save.new_look

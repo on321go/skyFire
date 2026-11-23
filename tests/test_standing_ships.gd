@@ -29,6 +29,17 @@ func test_saved_and_loaded() -> void:
 	eq([back.ship.item(0).type, back.ship.item(0).rarity], [&"engine", 2], "and what was fitted")
 	eq(back.ship.hull.engine_slots, 3, "its hull is its plan's")
 	eq(StandingShip.make(ShipPlan.anvil(ShipPlan.SNAP_AT), 0, &"berth_0").ship.hull.id, &"anvil", "the Anvil is still called the Anvil")
+	# in the open (step 22b): saved with the cell it stands on
+	var field := StandingShip.make(_plan_of(&"interceptor"), 2, StandingShip.OPEN)
+	field.cell = Vector2i(1403, -7)
+	field.placed = true
+	var out := field.to_data()
+	eq([out["place"], out["cell"]], ["open", [1403, -7]], "a ship in the open is saved with where it stands")
+	var again := StandingShip.from_data(JSON.parse_string(JSON.stringify(out)), lib)
+	check(again != null and again.place == StandingShip.OPEN and again.cell == Vector2i(1403, -7) and again.placed and again.zone == 2, "and read back standing there")
+	out.erase("cell")
+	check(StandingShip.from_data(out, lib) == null, "one in the open with no cell is not a ship that stands anywhere")
+	check(not out.has("cell") and not s.to_data().has("cell"), "a ship on a berth saves no cell: its berth says where it is")
 	# what is not a ship on a berth
 	check(StandingShip.from_data({"hull": "anvil", "fuel": 3.0, "slots": []}, lib) == null, "the build pad's entry (no plan, no place) is not one")
 	var bad := data.duplicate(true)

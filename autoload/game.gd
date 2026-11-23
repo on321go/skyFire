@@ -153,6 +153,56 @@ func park(s: StandingShip, carried: bool = false) -> bool:
 	return true
 
 
+## True if the tile at a cell is a standing ship's hull: WRECK that is no buried section or site.
+func is_ship_hull(cell: Vector2i) -> bool:
+	return edits.tile(cell) == WorldGen.Tile.WRECK and edits.sampler.structures.index_at(cell) < 0
+
+
+## The row of the highest solid tile in column x that is not a ship's hull, as the world
+## is now: hills, landforms, a ridge, the floor of a hole that has been dug. From well
+## above the generated surface down.
+const GROUND_SCAN := 60
+func ground_row(x: int) -> int:
+	var line := surface_y(x)
+	for y in range(line - GROUND_SCAN, line + GROUND_SCAN):
+		var cell := Vector2i(x, y)
+		if is_solid(cell) and not is_ship_hull(cell):
+			return y
+	return line + GROUND_SCAN
+
+
+## Where a ship of this footprint stands in the open with its middle on column `col`
+## (step 22b): on the highest ground under it, flat or not, a landform or a ridge too
+## ("stand anywhere it lands, no sliding"), raised by the rows of engine that hang under
+## its hull. The one thing it gives way to is another ship or a landing ground's flat:
+## then it stands as near as there is room, east or west.
+const OPEN_CLEAR := 2             # columns kept between two ships
+const OPEN_NUDGE := 80            # how far it looks for room
+func open_cell(col: int, size: Vector2i, hang: int) -> Vector2i:
+	var left := col - size.x / 2
+	for step in OPEN_NUDGE * 2 + 1:
+		var at := col - size.x / 2 + (step + 1) / 2 * (1 if step % 2 == 1 else -1)
+		var free := true
+		for x in range(at - OPEN_CLEAR, at + size.x + OPEN_CLEAR):
+			if LandingGrounds.on_flat(planet, x):
+				free = false
+				break
+			var line := surface_y(x)
+			for y in range(line - GROUND_SCAN, line + 4):
+				if is_ship_hull(Vector2i(x, y)):
+					free = false
+					break
+			if not free:
+				break
+		if free:
+			left = at
+			break
+	var top := 1 << 30
+	for x in size.x:
+		top = mini(top, ground_row(left + x))
+	return Vector2i(left, top - size.y - hang)
+
+
 ## Sets a parked ship down on its berth: its hull's tiles, and its picture drawn. Also
 ## for a loaded game, where a ship saved while it was being carried has no tiles yet.
 func arrive(s: StandingShip) -> void:

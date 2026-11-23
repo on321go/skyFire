@@ -153,8 +153,8 @@ func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
 	_input_source.input = _ship.input
 	_input_source.def = def
-	if joined:                                   # on the ground of the zone it left
-		_ship.to_ground(Zones.middle(def.ring_px, zone_first, int(Game.flight["from"])))
+	if joined:                                   # on the ground of the zone it left; a ship that stood in the open, where it stood
+		_ship.to_ground(_strip_of(int(Game.flight["col"])) if Game.flight.get("place") == StandingShip.OPEN else Zones.middle(def.ring_px, zone_first, int(Game.flight["from"])))
 	if Game.fly_built:                           # it starts with what is in its tank, not a full one
 		_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
@@ -567,17 +567,47 @@ func tutorial_text() -> String:
 ## Where the ship comes down in the digging world, written into Game.flight: in the zone it
 ## left, where it stood; in another, on a free berth. A zone with no berth free: it is
 ## towed back to the ground it left, with its fuel. A tow for an empty tank arrives empty.
+## (Step 22b) A landing that is not on a landing ground's flat stands the ship in the
+## open, where it came down, whatever the zone and however full its berths.
 func _set_arrival(zone: int, towed: bool) -> void:
 	var f := Game.flight
 	var from := int(f["from"])
 	var fuel := 0.0 if towed else _ship.state.fuel
-	if zone != from and Game.free_berth(zone) == &"":
-		zone = from
+	var back := towed or not _lifted                 # to where it stood: a tow, or it never left the ground
+	var col := land_col()
+	f.erase("x")
+	if not back and not LandingGrounds.on_flat(Game.planet, col):
+		f["to"] = Game.planet.zone_of(col)
+		f["at"] = StandingShip.OPEN
+		f["x"] = col
+		f["fuel"] = fuel
+		f["towed"] = false
+		return
+	var stood_on_ground: bool = f["place"] != StandingShip.OPEN
+	if not back and (zone != from or not stood_on_ground) and Game.free_berth(zone) == &"":
+		zone = from                                  # no berth there: towed back to where it stood, with its fuel
+		back = true
 		towed = true
 	f["to"] = zone
-	f["at"] = f["place"] if zone == from else Game.free_berth(zone)
+	f["at"] = f["place"] if back or (zone == from and stood_on_ground) else Game.free_berth(zone)
 	f["fuel"] = fuel
 	f["towed"] = towed
+
+
+## The planet's tile column under the ship (the launch pad, strip 0, is home's middle).
+func land_col() -> int:
+	return posmod(Game.planet.zone_middle(0) + roundi(_ship.strip.x / WorldCoords.TILE_PX), Game.planet.ring_tiles())
+
+
+## And the strip x of a column.
+func _strip_of(col: int) -> float:
+	var ring := Game.planet.ring_tiles()
+	return float(posmod(col - Game.planet.zone_middle(0) + ring / 2, ring) - ring / 2) * WorldCoords.TILE_PX
+
+
+## True if the ship, where it is now, is over a landing ground's flat.
+func over_ground() -> bool:
+	return LandingGrounds.on_flat(Game.planet, land_col())
 
 
 ## A joined flight is over: the digging world opens on the zone the ship is in.
@@ -623,8 +653,10 @@ func _message_text() -> String:
 		refuelling = "THE TANK IS EMPTY: GO BACK AND FUEL IT WITH ICE"
 	if _ending_s >= 0.0:
 		var here := zone_now()
-		if here != int(Game.flight["from"]) and Game.free_berth(here) == &"":
-			return "%s IS FULL: TOWED BACK TO %s" % [Zones.title(here), Zones.title(int(Game.flight["from"]))]
+		if not over_ground():
+			return "LANDED IN %s, AWAY FROM ITS GROUND" % Zones.title(here)
+		if (here != int(Game.flight["from"]) or Game.flight.get("place") == StandingShip.OPEN) and Game.free_berth(here) == &"":
+			return "%s'S GROUND IS FULL: TOWED BACK" % Zones.title(here)
 		return "LANDED IN %s" % Zones.title(here)
 	if _ship.last_impact != FlightState.Impact.NONE and _ship.since_impact_s < IMPACT_SHOWN_S:
 		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]

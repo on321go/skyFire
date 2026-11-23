@@ -11,6 +11,11 @@ class_name StandingShip extends RefCounted
 const BUILD := &"build"
 ## Where a ship may stand on a ground besides the build pad (LandingGrounds.places).
 const BERTHS: Array[StringName] = [&"berth_0", &"berth_1"]
+## Not on a landing ground at all: it stands in the open, where it came down (step 22b;
+## Joey, 2026-11-23: "landing anywhere should be something that can be done. Even if its
+## not on a flat surface"). Its `cell` is then saved with it: the ground under it may be
+## dug afterwards, and it stays where it stood.
+const OPEN := &"open"
 
 var plan: ShipPlan
 var ship: Ship
@@ -24,6 +29,10 @@ var art := -1
 ## Game.parked already, so a save made now keeps it, but it is not drawn there and has no
 ## tiles until it is set down (Game.arrive; a loaded game sets it down at once).
 var arriving := false
+## In the open: the column its middle came down on, until its art is made and `cell` set
+## from the ground there (ArtProvider.add_parked); then `placed`, and `cell` is where it is.
+var col := 0
+var placed := false
 
 
 ## A ship of this plan, new: nothing fitted, a full tank.
@@ -55,15 +64,19 @@ func to_data() -> Dictionary:
 	out["plan"] = plan.to_data()
 	out["zone"] = zone
 	out["place"] = String(place)
+	if place == OPEN:
+		out["cell"] = [cell.x, cell.y]
 	return out
 
 
-## Null for anything that is not a ship standing on a berth: no plan, a plan whose parts
-## are not all known, a place there is not.
+## Null for anything that is not a ship standing on a berth or in the open: no plan, a
+## plan whose parts are not all known, a place there is not.
 static func from_data(data: Dictionary, library: Dictionary[StringName, Dictionary]) -> StandingShip:
 	var saved: Variant = data.get("plan")
 	var where := StringName(str(data.get("place", "")))
-	if not saved is Array or (saved as Array).is_empty() or not BERTHS.has(where):
+	var at: Variant = data.get("cell")
+	var open := where == OPEN and at is Array and (at as Array).size() == 2
+	if not saved is Array or (saved as Array).is_empty() or not (BERTHS.has(where) or open):
 		return null
 	var p := ShipPlan.new()
 	p.load_data(saved, library)
@@ -71,4 +84,7 @@ static func from_data(data: Dictionary, library: Dictionary[StringName, Dictiona
 		return null
 	var s := make(p, int(data.get("zone", 0)), where)
 	s.ship.load_data(data)
+	if open:
+		s.cell = Vector2i(int(at[0]), int(at[1]))
+		s.placed = true
 	return s

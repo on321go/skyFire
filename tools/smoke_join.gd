@@ -7,7 +7,8 @@ extends SceneTree
 ## ends the flight and the digging world opens there: the ship stands on a berth with
 ## the fuel it landed with, the astronaut beside it, and the base follows. Then from there:
 ## a zone whose berths are taken cannot be chosen, and landing in it tows the ship back
-## with its fuel; a tow for an empty tank brings it back empty.
+## with its fuel; a tow for an empty tank brings it back empty. Last (step 22b): it comes
+## down in the open in a zone whose berths are full and stands there; RECALL brings it back.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_join"
@@ -21,6 +22,9 @@ var _since := 0
 var _fails: Array[String] = []
 var _fuel_landed := -1.0
 var _ship: StandingShip
+var _open_col := 0
+var _pads_before: Array = []
+var _old_cell := Vector2i.ZERO
 var _lines := {}                  # the hop tutorial's lines seen while the autopilot flew
 
 
@@ -258,6 +262,98 @@ func _physics_process(_delta: float) -> bool:
 			var got := _tiles_of(_ship)
 			_check(_ship.zone == 1 and got[0] == got[1] and is_zero_approx(_ship.ship.fuel), "towed back, it stands on its berth with an empty tank (%.2f)" % _ship.ship.fuel)
 			print("smoke_join: towed back to zone %d: %s of %s hull tiles, %.2f fuel" % [_ship.zone, got[1], got[0], _ship.ship.fuel])
+			# landing anywhere (step 22b): once more, and down in the open in zone 2, whose berths are full
+			_ship.ship.fuel = 9.0
+			_pads_before = (_game.get("lit_pads") as Array).duplicate()      # (zone 2's is lit too by now: the two ships stood on its berths count as having landed there)
+			_game.set("hand", _ship)
+			_check(bool(_dig().get_node("Drones").call("lift_off")), "LAUNCH once more")
+			_next()
+		8:
+			var toy := _toy()
+			if toy == null:
+				return false
+			var def: FlightDef = toy.get("def")
+			var ship := toy.get_node("Ship")
+			ship.call("to_ground", Zones.middle(def.ring_px, float(toy.get("zone_first")), 2) + 150.0 * 16.0)      # 150 tiles east of zone 2's ground
+			(ship.get("state") as FlightState).fuel = 6.5
+			toy.set("_lifted", true)
+			_open_col = int(toy.call("land_col"))
+			_check(not bool(toy.call("over_ground")) and planet.zone_of(_open_col) == 2, "150 tiles from zone 2's middle is not over its landing ground")
+			toy.call("end_flight", int(toy.call("zone_now")), false)
+			_check(_flight().get("at") == StandingShip.OPEN and _flight().get("to") == 2 and _flight().get("x") == _open_col and not bool(_flight().get("towed")), "a soft landing there: the ship stands in the open, in zone 2 (%s)" % _flight())
+			_next()
+		9:
+			if not _settled():
+				return false
+			var dig := _dig()
+			var fp := _ship.footprint()
+			var size: Vector2i = fp["size"]
+			var got := _tiles_of(_ship)
+			var top := 1 << 30
+			for x in size.x:
+				top = mini(top, int(_game.call("ground_row", _ship.cell.x + x)))
+			var man := dig.get_node("Astronaut") as Node2D
+			print("smoke_join: landed in the open: the ship at %s (wanted its middle on column %d), %s of %s hull tiles, its hull %d rows over the highest ground under it, %.1f fuel; the fabricator still in zone %d; pads lit %s" % [
+					_ship.cell, _open_col, got[1], got[0], top - (_ship.cell.y + size.y), _ship.ship.fuel, fab.zone, _game.get("lit_pads")])
+			_check(_ship.place == StandingShip.OPEN and _ship.zone == 2 and got[0] == got[1] and int(got[0]) > 0, "it stands in the open in zone 2 (%s of %s tiles)" % [got[1], got[0]])
+			_check(absi(_ship.cell.x + size.x / 2 - _open_col) <= 1, "where it came down (column %d, wanted %d)" % [_ship.cell.x + size.x / 2, _open_col])
+			_check(top - (_ship.cell.y + size.y) >= 0 and top - (_ship.cell.y + size.y) <= 3, "on the highest ground under it, on its engines (%d rows over it)" % (top - (_ship.cell.y + size.y)))
+			_check(is_equal_approx(_ship.ship.fuel, 6.5), "with the fuel it landed with")
+			_check(fab.zone == 1 and _game.get("lit_pads") == _pads_before, "the base did not follow it and no pad was lit by it: those are for landing grounds (%s)" % [_game.get("lit_pads")])
+			_check(absf(man.position.x - (_ship.cell.x + size.x) * 16.0) < 12.0 * 16.0 and planet.zone_of(floori(man.position.x / 16.0)) == 2, "the astronaut is beside it")
+			_save.call("save_now")
+			var saved: Array = SaveIO.read_meta(String(_save.call("slot_dir", 0))).get("ships", [])
+			var found := false
+			for entry: Variant in saved:
+				if entry is Dictionary and entry.get("place") == "open":
+					found = entry.get("cell") == [float(_ship.cell.x), float(_ship.cell.y)]
+			_check(found, "it is saved in the open, with the cell it stands on")
+			var drones := dig.get_node("Drones")
+			_game.set("hand", _ship)
+			_check(not bool(drones.call("begin_fuel")), "no hose reaches a ship in the open")
+			_check((drones.call("open_ships") as Array).size() == 1 and String(drones.call("recall_refusal")) == "", "RECALL is offered: one ship in the open")
+			_old_cell = _ship.cell
+			_check(bool(drones.call("lift_off")), "LAUNCH from the open")
+			_next()
+		10:
+			var toy := _toy()
+			if toy == null:
+				return false
+			var ship := toy.get_node("Ship")
+			_check(absi(int(toy.call("land_col")) - _open_col) <= 1 and not bool(toy.call("over_ground")), "the flight starts where the ship stood, not on a pad (column %d, it stood on %d)" % [int(toy.call("land_col")), _open_col])
+			ship.call("to_ground", float((ship.get("strip") as Vector2).x) + 60.0 * 16.0)      # a hop of 60 tiles east
+			(ship.get("state") as FlightState).fuel = 6.5
+			toy.set("_lifted", true)
+			_open_col = int(toy.call("land_col"))
+			toy.call("end_flight", int(toy.call("zone_now")), false)
+			_next()
+		11:
+			if not _settled():
+				return false
+			var size: Vector2i = _ship.footprint()["size"]
+			var got := _tiles_of(_ship)
+			var left := 0
+			for y in size.y:
+				for x in size.x:
+					if bool(_game.call("is_ship_hull", _old_cell + Vector2i(x, y))):
+						left += 1
+			_check(_ship.place == StandingShip.OPEN and absi(_ship.cell.x + size.x / 2 - _open_col) <= 1 and got[0] == got[1] and left == 0, "open to open: it stands 60 tiles on (column %d, wanted %d; %s of %s tiles), nothing left where it was (%d)" % [_ship.cell.x + size.x / 2, _open_col, got[1], got[0], left])
+			_old_cell = _ship.cell
+			_check(bool(_dig().get_node("Fabricator").call("recall")) and bool(_dig().get_node("Drones").call("moving")), "RECALL: the drones bring it")
+			_next()
+		12:
+			if not _settled():
+				return false
+			var got := _tiles_of(_ship)
+			var size: Vector2i = _ship.footprint()["size"]
+			var left := 0
+			for y in size.y:
+				for x in size.x:
+					if bool(_game.call("is_ship_hull", _old_cell + Vector2i(x, y))):
+						left += 1
+			_check(_ship.zone == 1 and StandingShip.BERTHS.has(_ship.place) and got[0] == got[1] and left == 0, "recalled: it stands on a berth of the fabricator's ground (%s, zone %d), nothing left where it was (%d)" % [_ship.place, _ship.zone, left])
+			_check(is_equal_approx(_ship.ship.fuel, 6.5) and (_dig().get_node("Drones").call("open_ships") as Array).is_empty(), "with its fuel; no ship is in the open now")
+			print("smoke_join: RECALL brought it to %s of zone %d in %d ticks" % [_ship.place, _ship.zone, _since])
 			_save.call("delete_slot", 0)
 			for f in _fails:
 				printerr("smoke_join: FAILED: " + f)
