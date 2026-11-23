@@ -13,6 +13,9 @@ class_name PlanetDef extends Resource
 ## Each zone's look, eastward from zone 0 (LookDef; tech spec M5 section 3). Empty: the
 ## whole planet is the dials below. **Part of world generation.**
 @export var looks: Array[Resource] = []
+## A landing ground is kept clear this far either side of a zone's middle: no landform
+## stands on it (Landforms rule 5). Part of world generation.
+@export var landing_half_tiles: int = 48
 ## Old wrecks stand half buried in the skylines (BackgroundBuilder.add_wrecks). Scenery: resets no save.
 @export var sky_wrecks: bool = false
 ## Two looks' dials are mixed over this many tiles either side of a border. Part of world generation.
@@ -164,12 +167,13 @@ func skyline_shares(x: int, fade: int = 64) -> Dictionary:
 	return out
 
 
-## The most the ground can rise above row 0, in tiles: the tallest look's.
+## The most anything of the world can rise above row 0, in tiles: the tallest look's
+## ground, and a landform standing on it.
 func highest_ground() -> int:
 	var amp := surface_amp
 	for l in looks:
 		amp = maxf(amp, (l as LookDef).surface_amp)
-	return ceili(amp)
+	return ceili(amp) + (Landforms.MAX_TALL if not looks.is_empty() else 0)      # a landform or a ridge on the highest ground
 
 
 ## The column at a zone's middle: where its landing ground is.

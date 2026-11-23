@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"ice_spires"
 pattern = 2
+landforms = 6
 skyline = 2
 surface_amp = 34.0
 cave_threshold = 0.3

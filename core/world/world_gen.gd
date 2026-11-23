@@ -3,7 +3,7 @@ class_name WorldGen
 ## Terrain comes from noise; placed structures (Structures: wreck hull sections) lie over it.
 ## x is wrapped onto a circle before any noise lookup, so the ring is seamless.
 
-enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK }
+enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK, LANDFORM }
 
 const APRON_TILES := WorldCoords.CHUNK_TILES + 2   # 34: the chunk plus a one-cell apron
 const ICE_SQUASH := 2.5                            # y stretch on ice noise: flat lenses
@@ -60,6 +60,10 @@ static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 		for z in planet.zone_count:
 			ctx.update(planet.look_of(z).dials().to_byte_array())
 		ctx.update(var_to_bytes([planet.blend_tiles, planet.zone_first()]))
+		var forms := []
+		for f in Sampler.new(planet, world_seed).landforms.forms:
+			forms.append([f.x, f.wide, f.tall, f.root, f.shape, f.salt])
+		ctx.update(var_to_bytes(forms))
 	return ctx.finish().hex_encode().left(12)
 
 
@@ -86,6 +90,9 @@ class Sampler extends RefCounted:
 	var _glow: FastNoiseLite
 	var structures: Structures       # shared and read-only; see Structures.for_world
 	var _flat: PackedFloat64Array    # the dials of a planet with no looks: the same at every column
+	var landforms: Landforms         # shared and read-only; see Landforms.for_world
+	var _form_rows := {}             # wrapped column -> the rows that are LANDFORM there (from, to), or ZERO
+	var _form_base := {}             # form -> the lowest ground under it (its row)
 	var _dials := {}                 # wrapped column -> its dials, on a planet of looks (filled as columns are asked for)
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
@@ -106,11 +113,40 @@ class Sampler extends RefCounted:
 		_ice = _noise(world_seed, "ice", planet.freq_ice, 1)
 		_ore = _noise(world_seed, "ore", planet.freq_ore, 1)
 		structures = Structures.for_world(planet, world_seed, self)
+		landforms = Landforms.for_world(planet, world_seed, structures)
 
 	## Terrain height in tiles at column x (negative is above nominal surface).
 	func surface_h(x: int) -> float:
 		var p := _ring_point(x)
 		return dials(x)[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
+
+	## The rows at column x that are a landform's: from x up to but not y; ZERO for none.
+	## A form stands on the lowest ground under it, so it never floats; where the ground
+	## is higher than its outline it does not show, and where it does it goes `root` tiles in.
+	func form_rows(x: int) -> Vector2i:
+		var c := posmod(x, _ring)
+		if _form_rows.has(c):
+			return _form_rows[c]
+		var rows := Vector2i.ZERO
+		var fi := landforms.index_at(c)
+		if fi >= 0:
+			var f := landforms.forms[fi]
+			if not _form_base.has(fi):
+				var low := -1000000
+				for i in f.wide:
+					low = maxi(low, surface_y(f.x + i))
+				_form_base[fi] = low
+			var base: int = _form_base[fi]
+			var pr := Landforms.profile(f, posmod(c - f.x, _ring))
+			var ground := surface_y(c)
+			if f.shape == Landforms.Shape.RIDGE:
+				base = ground                  # a ridge rides the ground: a wall of its own height wherever the border runs
+			var from := base - pr.y
+			var to := ground + f.root if pr.z == 1 else mini(base - pr.x, ground + f.root)
+			if pr.y > 0 and from < to and not (pr.z == 1 and from >= ground):
+				rows = Vector2i(from, to)
+		_form_rows[c] = rows
+		return rows
 
 	## The generation dials at column x (LookDef.Dial): PlanetDef.dials_at, remembered.
 	func dials(x: int) -> PackedFloat64Array:
@@ -147,6 +183,10 @@ class Sampler extends RefCounted:
 		var p := _ring_point(cell.x)
 		var y := cell.y
 		# 1. sky
+		if landforms != null and landforms.any():      # null only while Structures is being placed: it reads the ground alone
+			var rows := form_rows(cell.x)
+			if y >= rows.x and y < rows.y:
+				return Tile.LANDFORM
 		var k := dials(cell.x)
 		var h := k[LookDef.Dial.SURFACE_AMP] * _surface.get_noise_2dv(p)
 		if y < h:

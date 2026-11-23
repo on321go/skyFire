@@ -57,7 +57,7 @@ var _ship_origin := Vector2i.ZERO      # where its top-left hull cell is in that
 func _ready() -> void:
 	RenderingServer.set_default_clear_color(Game.t.color_bg)
 	var atlas := ImageTexture.create_from_image(
-		TileAtlasBuilder.build_image(Game.tile_defs, Game.t.color_line, Game.t.color_dim, Game.t.color_astronaut))
+		TileAtlasBuilder.build_image(Game.tile_defs, Game.t.color_line, Game.t.color_dim, Game.t.color_astronaut, Game.t.color_bg))
 	_textures[TILE_ATLAS] = atlas
 	_tileset = TileAtlasBuilder.build_tileset(atlas, Game.tile_defs)
 	for look in AstronautSpriteBuilder.LOOK_COUNT:

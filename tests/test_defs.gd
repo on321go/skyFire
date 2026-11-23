@@ -1,7 +1,7 @@
 extends "res://tests/suite.gd"
 ## The .tres instances load, have the right script, and tile ids are 0..7 with no gaps.
 
-const TILE_NAMES: PackedStringArray = ["air", "dirt", "rock", "hard_rock", "ice", "ore", "crystal", "bedrock", "glow", "wreck"]
+const TILE_NAMES: PackedStringArray = ["air", "dirt", "rock", "hard_rock", "ice", "ore", "crystal", "bedrock", "glow", "wreck", "landform"]
 
 
 func test_tiles() -> void:

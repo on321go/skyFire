@@ -19,7 +19,7 @@ func test_a_look_a_zone() -> void:
 	eq(_home.dials_at(700), LookDef.of_planet(_home), "a planet with no looks is its own dials everywhere")
 	eq(_home.pattern_at(700), 0, "in today's pattern")
 	eq(_home.highest_ground(), 26, "today's ground rises 26 tiles at most")
-	eq(_p.highest_ground(), 34, "the new planet's 34: the ice spires'")
+	eq(_p.highest_ground(), 34 + Landforms.MAX_TALL, "the new planet's 34, the ice spires', and a landform on top")
 
 
 func test_the_blend() -> void:

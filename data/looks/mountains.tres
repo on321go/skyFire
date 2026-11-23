@@ -6,3 +6,4 @@
 script = ExtResource("1_look")
 id = &"mountains"
 pattern = 0
+landforms = 4

@@ -15,6 +15,10 @@ enum Pattern { MOUNTAINS, MESAS, ICE_SPIRES, MUSHROOM_FOREST, SEAM }
 ## Its skyline's shape (BackgroundBuilder.Shape). Not part of world generation.
 @export_enum("PEAKS", "MESAS", "SPIRES", "CAPS") var skyline: int = 0
 
+## How many landforms stand in a zone of this look (Landforms; their shape is the
+## skyline's). **Part of world generation.**
+@export var landforms: int = 0
+
 @export_group("Generation dials")
 @export var surface_amp: float = 26.0         # tiles: how high and deep the ground rolls
 @export var cave_threshold: float = 0.32      # lower = more cave

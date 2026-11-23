@@ -16,7 +16,7 @@ const TILE := WorldCoords.TILE_PX
 const MASKS := 16
 const VARIANTS := 6
 const PATTERNS := 5              # LookDef.Pattern
-const BLOCK := 10                # rows a pattern: one per tile type (ids 1 to 9), then the decorations' row
+const BLOCK := 11                # rows a pattern: one per tile type (ids 1 to 10), then the decorations' row
 const LIGHT := VARIANTS          # column-group offset of the light tone (dirt only)
 const STONE_SMALL := 4           # dirt looks with an embedded stone
 const STONE_LARGE := 5
@@ -28,7 +28,7 @@ const DOWN := 4
 const LEFT := 8
 
 ## TileDef.fill values.
-enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT, GEMS }
+enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT, GEMS, BODY }
 ## Decoration kinds: drawn in the air cell above a surface tile; no collision.
 enum Decor { TUFT, TUFT_TALL, PEBBLE, SPROUT, STALACTITE, STALACTITE_LONG, STALAGMITE, MUSHROOM }
 const DECOR_COUNT := 8
@@ -76,7 +76,8 @@ static func tile_rows(defs: Array[TileDef]) -> int:
 	return rows
 
 
-static func build_image(defs: Array[TileDef], line: Color, dim: Color, bright: Color = Color.WHITE) -> Image:
+## `bg`: what a landform's body is filled with (Fill.BODY): it stands in the sky, so it must hide it.
+static func build_image(defs: Array[TileDef], line: Color, dim: Color, bright: Color = Color.WHITE, bg: Color = Color.BLACK) -> Image:
 	var rows := tile_rows(defs)
 	assert(rows + 1 == BLOCK, "a pattern's block is every tile type and the decorations")
 	var img := Image.create_empty(MASKS * VARIANTS * 2 * TILE, PATTERNS * BLOCK * TILE, false, Image.FORMAT_RGBA8)   # transparent
@@ -88,7 +89,7 @@ static func build_image(defs: Array[TileDef], line: Color, dim: Color, bright: C
 			for tone in (2 if d.id == WorldGen.Tile.DIRT else 1):
 				for variant in VARIANTS:
 					for mask in MASKS:
-						_draw_tile(img, atlas_coords(d.id, mask, variant + tone * LIGHT, pattern) * TILE, d, mask, variant, line, light if tone == 1 else dim, bright, pattern)
+						_draw_tile(img, atlas_coords(d.id, mask, variant + tone * LIGHT, pattern) * TILE, d, mask, variant, line, light if tone == 1 else dim, bright, pattern, bg)
 	for kind in DECOR_COUNT:
 		_draw_decor(img, decor_coords(kind, rows) * TILE, kind, line.darkened(0.15))
 	return img
@@ -121,9 +122,11 @@ static func build_tileset(atlas: Texture2D, defs: Array[TileDef]) -> TileSet:
 	return ts
 
 
-static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color, bright: Color, pattern: int = 0) -> void:
+static func _draw_tile(img: Image, at: Vector2i, d: TileDef, mask: int, variant: int, line: Color, dim: Color, bright: Color, pattern: int = 0, bg: Color = Color.BLACK) -> void:
 	var last := TILE - 1
 	var clear := Color(0, 0, 0, 0)
+	if d.fill == Fill.BODY:                           # a landform: opaque, like a ridge of the skyline
+		img.fill_rect(Rect2i(at, Vector2i(TILE, TILE)), bg)
 	# 1. transparent already. 2. dither, broken up per variant.
 	var fill_color := line if d.fill == Fill.GLINT else dim   # ice has no dots; its strokes must read
 	for y in TILE:
@@ -267,6 +270,8 @@ static func _fill_at(fill: int, x: int, y: int, variant: int, id: int, pattern: 
 			return (x + y) % 4 == 0 and block > 1
 		Fill.CROSSHATCH:  # both diagonals
 			return (x + y) % 4 == 0 or posmod(x - y, 4) == 0
+		Fill.BODY:        # a landform's body: a few dots, a ridge's shading
+			return x % 4 == 1 and y % 4 == 1 and block > 5
 		Fill.GLINT:       # short strokes, like light on glass; each variant places them differently
 			var o := variant * 3
 			return (x + y == 11 + o % 5 and x >= 4 and x <= 7) or (x + y == 20 - o % 4 and x >= 9 and x <= 12)

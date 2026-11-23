@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"mushroom_forest"
 pattern = 3
+landforms = 6
 skyline = 3
 surface_amp = 16.0
 cave_threshold = 0.28

@@ -27,6 +27,7 @@ var tile_defs: Array[TileDef] = [
 	preload("res://data/tiles/bedrock.tres"),
 	preload("res://data/tiles/glow.tres"),
 	preload("res://data/tiles/wreck.tres"),
+	preload("res://data/tiles/landform.tres"),
 ]
 
 ## Fired after apply_scale() changes the pixel scale or the view size.

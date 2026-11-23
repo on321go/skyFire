@@ -163,6 +163,8 @@ func _spot(find: PlacedFind, home: int) -> Vector2i:
 		var h := _hash(_seed, Vector2i(i, find.salt), 7)
 		var side := 1 if h & 1 == 0 else -1
 		var x := home + side * (find.near + (h >> 1) % (find.far - find.near + 1))
+		if _sampler.landforms.covers(x):
+			continue                     # nothing is buried under a landform (Landforms rule 4)
 		var y := _sampler.surface_y(x) + find.shallow + (h >> 12) % (find.deep - find.shallow + 1)
 		var cell := WorldCoords.wrap_cell(Vector2i(x, y), _ring)
 		var id := _sampler.tile(cell)

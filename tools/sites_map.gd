@@ -15,14 +15,14 @@ const DIGITS: Dictionary[String, Array] = {"0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 
 	"5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 1, 1, 1], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7]}
 const GROUND: PackedColorArray = [
 	Color("0f1424"), Color("1d3049"), Color("2a4666"), Color("3a618a"), Color("31506f"),
-	Color("2a4666"), Color("3a618a"), Color("f2f6fa"), Color("2a4666"), Color("ff3c6e")]
+	Color("2a4666"), Color("3a618a"), Color("f2f6fa"), Color("2a4666"), Color("ff3c6e"), Color("ffe14a")]
 const SECTION := Color("ffd23c")
 const PICKED := Color("5cff8a")
 const FAR := Color("ff8a5c")
 const WRECK := Color("ff5cf0")
 const LINE := Color("9fd8ff")
 const HULLS: Dictionary[StringName, String] = {&"pod": "POD THE DART", &"wreck": "LOOT WRECK THE LONGHAUL"}   # which hull a whole ship is, on its label
-const SKY := 46                   # rows drawn above row 0
+const SKY := 62                   # rows drawn above row 0
 const DEEP := 150                 # rows drawn below it
 
 
