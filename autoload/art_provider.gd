@@ -424,16 +424,34 @@ func tileset() -> TileSet:
 
 ## A look's skyline (BackgroundBuilder.Shape), far or near: today's two ridges for PEAKS;
 ## the others drawn the first time they are asked for.
-func skyline(shape: int, near: bool) -> Texture2D:
-	if shape == BackgroundBuilder.Shape.PEAKS:
+## `wrecks`: with old ships half buried in it (PlanetDef.sky_wrecks).
+func skyline(shape: int, near: bool, wrecks: bool = false) -> Texture2D:
+	if shape == BackgroundBuilder.Shape.PEAKS and not wrecks:
 		return _textures[BG_NEAR if near else BG_FAR]
-	var id := StringName("bg_%s_%d" % ["near" if near else "far", shape])
+	var id := StringName("bg_%s_%d%s" % ["near" if near else "far", shape, "_w" if wrecks else ""])
 	if not _textures.has(id):
 		var t := Game.t
-		_textures[id] = ImageTexture.create_from_image(
-			BackgroundBuilder.skyline(shape, BG_WIDTH, 80, 40 + shape, 30, 72, 12, t.color_line.darkened(0.25), t.color_dim, t.color_bg) if near
-			else BackgroundBuilder.skyline(shape, BG_WIDTH, 128, 30 + shape, 62, 122, 26, t.color_dim.lerp(t.color_line, 0.35), t.color_dim.darkened(0.35), t.color_bg))
+		var line := t.color_line.darkened(0.25) if near else t.color_dim.lerp(t.color_line, 0.35)
+		var dim := t.color_dim if near else t.color_dim.darkened(0.35)
+		var img: Image
+		if shape == BackgroundBuilder.Shape.PEAKS:
+			img = (_textures[BG_NEAR if near else BG_FAR] as Texture2D).get_image()
+		elif near:
+			img = BackgroundBuilder.skyline(shape, BG_WIDTH, 80, 40 + shape, 30, 72, 12, line, dim, t.color_bg)
+		else:
+			img = BackgroundBuilder.skyline(shape, BG_WIDTH, 128, 30 + shape, 62, 122, 26, line, dim, t.color_bg)
+		if wrecks:
+			if _wreck_pictures.is_empty():
+				for spec: Dictionary in ShipSpecs.whole_ships() + ShipSpecs.ship_pieces():
+					if spec.has("image"):
+						_wreck_pictures.append((load(spec["image"]) as Texture2D).get_image())
+			BackgroundBuilder.add_wrecks(img, _wreck_pictures, ShipSpecs.whole_ships().size(), 2 if near else 3, 3.5 if near else 4.5,
+					shape == BackgroundBuilder.Shape.SPIRES or shape == BackgroundBuilder.Shape.CAPS, 50 + shape * 2 + int(near), line, dim, t.color_bg)
+		_textures[id] = ImageTexture.create_from_image(img)
 	return _textures[id]
+
+
+var _wreck_pictures: Array[Image] = []
 
 
 func texture(id: StringName) -> Texture2D:

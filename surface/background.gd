@@ -25,8 +25,8 @@ func _ready() -> void:
 				shapes.append((l as LookDef).skyline)
 	for shape in shapes:
 		_shapes[shape] = [
-			_add_layer(ArtProvider.skyline(shape, false), Vector2(0.25, 0.3), -3.0, false, -20),
-			_add_layer(ArtProvider.skyline(shape, true), Vector2(0.5, 0.4), 41.0, false, -10)]
+			_add_layer(ArtProvider.skyline(shape, false, Game.planet.sky_wrecks), Vector2(0.25, 0.3), -3.0, false, -20),
+			_add_layer(ArtProvider.skyline(shape, true, Game.planet.sky_wrecks), Vector2(0.5, 0.4), 41.0, false, -10)]
 	set_process(shapes.size() > 1)
 	if shapes.size() > 1:
 		_process(0.0)

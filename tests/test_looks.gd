@@ -182,3 +182,34 @@ func test_the_skylines() -> void:
 			solid = solid and img.get_pixel(x, 127).a == 1.0
 		check(solid, "and has no hole along its foot")
 	eq(pics.size(), 3, "three pictures")
+
+
+## Old wrecks in a skyline (step 11b): drawn on sky only, the same every time, and the
+## picture still joins and has its whole foot.
+func test_wrecks_in_the_skyline() -> void:
+	var ships: Array[Image] = []
+	for spec: Dictionary in ShipSpecs.whole_ships() + ShipSpecs.ship_pieces():
+		ships.append((load(spec["image"]) as Texture2D).get_image())
+	check(ships.size() > ShipSpecs.whole_ships().size(), "his whole ships and their pieces: %d pictures" % ships.size())
+	var bare := BackgroundBuilder.skyline(BackgroundBuilder.Shape.MESAS, 1216, 128, 31, 62, 122, 26, Color.WHITE, Color.GRAY, Color.BLACK)
+	var with := bare.duplicate() as Image
+	BackgroundBuilder.add_wrecks(with, ships, ShipSpecs.whole_ships().size(), 3, 4.5, false, 7, Color.WHITE, Color.GRAY, Color.BLACK)
+	var again := bare.duplicate() as Image
+	BackgroundBuilder.add_wrecks(again, ships, ShipSpecs.whole_ships().size(), 3, 4.5, false, 7, Color.WHITE, Color.GRAY, Color.BLACK)
+	eq(with.get_data(), again.get_data(), "the same wrecks every time")
+	var added := 0
+	var ground_changed := 0
+	var marks := 0
+	for y in 128:
+		for x in 1216:
+			var was := bare.get_pixel(x, y)
+			var now := with.get_pixel(x, y)
+			if was.a == 0.0 and now.a > 0.0:
+				added += 1
+			elif was != now:
+				ground_changed += 1
+			if now == Color(1.0, 0.0, 1.0, 1.0):
+				marks += 1
+	check(added > 300, "wrecks stand in the sky (%d px)" % added)
+	eq(ground_changed, 0, "and no pixel of the ridge itself is touched: the ground hides what is buried")
+	eq(marks, 0, "nothing is left in the working colour")

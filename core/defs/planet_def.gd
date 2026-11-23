@@ -13,6 +13,8 @@ class_name PlanetDef extends Resource
 ## Each zone's look, eastward from zone 0 (LookDef; tech spec M5 section 3). Empty: the
 ## whole planet is the dials below. **Part of world generation.**
 @export var looks: Array[Resource] = []
+## Old wrecks stand half buried in the skylines (BackgroundBuilder.add_wrecks). Scenery: resets no save.
+@export var sky_wrecks: bool = false
 ## Two looks' dials are mixed over this many tiles either side of a border. Part of world generation.
 @export var blend_tiles: int = 48
 ## The seam: the band of marked ground on each border, this many tiles wide, half in each

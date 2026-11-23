@@ -11,6 +11,7 @@ script = ExtResource("1_ohefe")
 id = &"home5"
 ring_chunks = 114
 zone_count = 6
+sky_wrecks = true
 looks = Array[Resource]([ExtResource("2_mount"), ExtResource("3_mesas"), ExtResource("4_ice"), ExtResource("5_mush"), ExtResource("3_mesas"), ExtResource("4_ice")])
 gravity = 700.0
 max_rarity = 3

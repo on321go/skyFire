@@ -126,6 +126,65 @@ static func skyline(shape: int, width: int, height: int, rng_seed: int, tall_min
 	return m.image(line, dim, bg)
 
 
+## Old wrecks in a skyline (Joey, 2026-11-22: "as if the ships have many crashed ships
+## over the years half buried"): `count` of `ships` (his own ships' and parts' pictures),
+## each drawn `shrink` times smaller, tipped over, and sunk into the ridge. A wreck is
+## drawn only on sky, so the ground in front hides what is buried. Scenery only: nothing
+## of the world is here. Changes `img`. The first `whole` of `ships` are whole ships and
+## are chosen more often than the parts after them. `on_low`: each lies on the lowest
+## ground near its place (among spires and stems), not just anywhere along the ridge.
+static func add_wrecks(img: Image, ships: Array[Image], whole: int, count: int, shrink: float, on_low: bool, rng_seed: int, line: Color, dim: Color, bg: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = rng_seed
+	var w := img.get_width()
+	var h := img.get_height()
+	for n in count:
+		var src := ships[rng.randi_range(0, whole - 1) if rng.randf() < 0.7 or whole == ships.size() else rng.randi_range(whole, ships.size() - 1)]
+		var size := Vector2(src.get_size()) / shrink
+		var turn := deg_to_rad(rng.randf_range(25.0, 75.0) * (1.0 if rng.randf() < 0.5 else -1.0) + (180.0 if rng.randf() < 0.35 else 0.0))
+		var x := 0
+		var top := -1
+		for candidate in 8:                           # somewhere in its stretch of the ridge with room over it
+			var cx := roundi((n + rng.randf_range(0.1, 0.9)) * w / count)
+			var cy := 0
+			while cy < h - 1 and img.get_pixel(posmod(cx, w), cy).a == 0.0:
+				cy += 1
+			var room := cy >= maxf(size.x, size.y) * 0.55
+			if top < 0 or (on_low and cy > top) or (not on_low and room and top < maxf(size.x, size.y) * 0.55):
+				x = cx
+				top = cy
+		var mid := Vector2(x, top + rng.randf_range(-0.12, 0.2) * maxf(size.x, size.y))
+		var r := ceili(size.length() * 0.5) + 2
+		var side := r * 2 + 1
+		var solid := PackedByteArray()
+		solid.resize(side * side)
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				var at := (Vector2(dx, dy).rotated(-turn) + size * 0.5) * shrink
+				if at.x < 0.0 or at.y < 0.0 or at.x >= src.get_width() or at.y >= src.get_height():
+					continue
+				var c := src.get_pixel(int(at.x), int(at.y))
+				if c.a > 0.5:
+					solid[(dy + r) * side + dx + r] = 2 if c.get_luminance() > 0.45 else 1     # 2: one of the picture's own lines
+		for dy in range(-r + 1, r):
+			for dx in range(-r + 1, r):
+				var i := (dy + r) * side + dx + r
+				var py := roundi(mid.y) + dy
+				if solid[i] == 0 or py < 0 or py >= h:
+					continue
+				var px := posmod(roundi(mid.x) + dx, w)
+				if img.get_pixel(px, py).a > 0.0 and img.get_pixel(px, py) != _WRECK_MARK:
+					continue                                  # ground in front of it
+				var edge := solid[i - 1] == 0 or solid[i + 1] == 0 or solid[i - side] == 0 or solid[i + side] == 0
+				img.set_pixel(px, py, line if edge else (dim if solid[i] == 2 and posmod(dx + dy, 2) == 0 else _WRECK_MARK))
+	for y in h:                                               # the wrecks' bodies, marked until now so that one could be drawn over another
+		for x in w:
+			if img.get_pixel(x, y) == _WRECK_MARK:
+				img.set_pixel(x, y, bg)
+
+const _WRECK_MARK := Color(1.0, 0.0, 1.0, 1.0)
+
+
 ## A picture built as a mask and outlined: solid cells, some marked for shading.
 class _Mask extends RefCounted:
 	var w: int
