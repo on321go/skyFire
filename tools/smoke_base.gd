@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless smoke test of the drones' reach and the base that moves (docs/tech-spec-m5.md
 ## step 17), run by tools/check.sh on the planet of zones, saves on, in a folder of its own:
-##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save --planet=home5
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save
 ## A part dug out in the next zone cannot be called for from home; one at home can. The
 ## base is moved there (Drones.debug_move_base; a landing does it from step 18): the
 ## fabricator stands on that ground's floor, the part can be called for and the one at
@@ -57,7 +57,7 @@ func _physics_process(_delta: float) -> bool:
 	var planet := _game.get("planet") as PlanetDef
 	if _tick == 1:
 		if not bool(_game.get("saves_enabled")) or planet.zone_count <= 0:
-			printerr("smoke_base: run with -- --save --planet=home5")
+			printerr("smoke_base: run with -- --save")
 			quit(1)
 			return true
 		_save.call("delete_slot", 0)

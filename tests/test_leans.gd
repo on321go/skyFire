@@ -3,8 +3,8 @@ extends "res://tests/suite.gd"
 ## creatures and one family of ship module, and ICE SPIRES holds the most ice. On a planet
 ## with no looks everything is as it was.
 
-var _home: PlanetDef = load("res://data/planets/home.tres")
-var _p5: PlanetDef = load("res://data/planets/home5.tres")
+var _home: PlanetDef = load("res://data/planets/home_m4.tres")
+var _p5: PlanetDef = load("res://data/planets/home.tres")
 var _t: Tunables = load("res://data/tunables.tres")
 var _table := load("res://data/loot/loot_table.tres") as LootTable
 var _modules := load("res://data/loot/module_table.tres") as LootTable

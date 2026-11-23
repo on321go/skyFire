@@ -5,9 +5,9 @@ extends SceneTree
 ## checks that it stands on the pad as its picture says: solid where its tiles are, open
 ## inside its cells where they are not, drawn from the ship's own picture down to its
 ## engines. Then takes it apart and does the same with the biggest. Last, on a planet that
-## has one in the ground (-- --planet=home5: the DELTA INTERCEPTOR at home), a whole ship is
+## has one in the ground (--: the DELTA INTERCEPTOR at home), a whole ship is
 ## crated where it lies and its crate brought home up a narrow shaft (step 5).
-##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd [-- --planet=home5]
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd [--]
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const SHIPS: Array[StringName] = [&"interceptor", &"hauler", &"heavy"]      # the Heavy is found in four pieces (docs/tech-spec-m5.md step 3)

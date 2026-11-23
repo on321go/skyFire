@@ -4,7 +4,7 @@ extends SceneTree
 ## testers are (tech spec M4, step 1). Counts the world as generated: nothing dug.
 ##   godot --headless --path . -s res://tools/loot_census.gd
 ##   godot --headless --path . -s res://tools/loot_census.gd -- --seeds=1,2,3 --lasers
-##   godot --headless --path . -s res://tools/loot_census.gd -- --planet=home5 --seeds=1
+##   godot --headless --path . -s res://tools/loot_census.gd -- --seeds=1
 ## On a planet of zones it also prints, zone by zone (tech spec M5 step 15): the ice, ore
 ## and glow crystal tiles in the top ZONE_DEEP rows, the ship modules there by family, the
 ## suit's parts, and the creatures by the kind each post's roll asks for (a Lure with no
@@ -25,7 +25,7 @@ func _init() -> void:
 		elif arg == "--lasers":
 			lasers = true
 	var planet := load("res://data/planets/home.tres") as PlanetDef
-	for arg in OS.get_cmdline_user_args():           # --planet=home5: the planet of zones; a table by zone is printed after each seed's line
+	for arg in OS.get_cmdline_user_args():           #: the planet of zones; a table by zone is printed after each seed's line
 		if arg.begins_with("--planet="):
 			planet = load("res://data/planets/%s.tres" % arg.get_slice("=", 1)) as PlanetDef
 	var table := load("res://data/loot/loot_table.tres") as LootTable

@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="PlanetDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/planet_def.gd" id="1_ohefe"]
+
+[resource]
+script = ExtResource("1_ohefe")
+id = &"home_m4"
+gravity = 700.0
+max_rarity = 3

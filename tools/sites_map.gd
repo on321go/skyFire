@@ -8,7 +8,7 @@ extends SceneTree
 ## Yellow: the crashed ship's own sections. Green: the eight picked sites. Orange: the
 ## sites beyond reach. Pink: the loot wreck. The number after a name is its tiles from the
 ## base. The two whole ships are labelled with their hulls. White: Joey's ships and their pieces.
-## A planet of zones (--planet=home5): a picture a zone in place of the reach
+## A planet of zones (--planet=home_m4 (the old planet)): a picture a zone in place of the reach
 ## (sites_zone<n>_<seed>_<planet>.png), its borders and the ends of its flat ground dotted.
 ## --list prints only, for several seeds: --seed=1,2,3.
 
@@ -39,7 +39,7 @@ func _init() -> void:
 		if arg == "--list":
 			only_list = true
 	var planet := load("res://data/planets/home.tres") as PlanetDef
-	for arg in OS.get_cmdline_user_args():           # --planet=home5: the planet of milestone 5 (its pictures' names end _home5)
+	for arg in OS.get_cmdline_user_args():           #: the planet of milestone 5 (its pictures' names end _home)
 		if arg.begins_with("--planet="):
 			planet = load("res://data/planets/%s.tres" % arg.get_slice("=", 1)) as PlanetDef
 	for world_seed in seeds:

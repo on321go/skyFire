@@ -4,8 +4,8 @@ extends "res://tests/suite.gd"
 # changed on purpose (run the test; the failure message prints the new value).
 # If these differ between the Mac and an iOS debug build, noise is not bit-portable:
 # see tech spec section 10, risk 2.
-const GOLDEN_SURFACE := "c7271bd5932741f63969e08e76ad9249"   # chunk (0, 0): surface, dirt, ice
-const GOLDEN_CAVES := "d10bfaf150cf6585b224b36150eb98a0"     # chunk (5, 3): rock, caves, tunnels, ore, glow
+const GOLDEN_SURFACE := "208d48db8a1711b3a4b8ec853b1aa7b6"   # chunk (0, 0): surface, dirt, ice
+const GOLDEN_CAVES := "24d59d226b4ef9a113c261854f71b26c"     # chunk (5, 3): rock, caves, tunnels, ore, glow
 
 var _planet: PlanetDef = load("res://data/planets/home.tres")
 
@@ -57,7 +57,8 @@ func test_sky_and_bedrock() -> void:
 	for x in range(0, _planet.ring_tiles(), 61):
 		eq(sampler.tile(Vector2i(x, _planet.depth_tiles())), WorldGen.Tile.BEDROCK, "bedrock at depth, x=%d" % x)
 		# terrain(), not tile(): a wreck section may stand above the surface line
-		eq(sampler.terrain(Vector2i(x, sampler.surface_y(x) - 1)), WorldGen.Tile.AIR, "air above surface, x=%d" % x)
+		var over := sampler.terrain(Vector2i(x, sampler.surface_y(x) - 1))      # a landform may stand there
+		check(over == WorldGen.Tile.AIR or over == WorldGen.Tile.LANDFORM, "air or a landform above surface, x=%d (%d)" % [x, over])
 		check(sampler.terrain(Vector2i(x, sampler.surface_y(x))) != WorldGen.Tile.AIR, "solid at surface, x=%d" % x)
 
 
@@ -69,8 +70,5 @@ func test_every_tile_type_exists() -> void:
 		for x in range(0, _planet.ring_tiles(), 5):
 			seen[sampler.tile(Vector2i(x, y))] = true
 	for id: int in WorldGen.Tile.values():
-		if id == WorldGen.Tile.LANDFORM or id == WorldGen.Tile.PAD:
-			check(not seen.has(id), "today's planet has no landform")      # only a planet of looks has (tests/test_landforms.gd)
-		else:
-			check(seen.has(id), "generator produces %s" % WorldGen.Tile.keys()[id])
+		check(seen.has(id), "generator produces %s" % WorldGen.Tile.keys()[id])      # landforms and landing pads too, since the switch (step 23)
 

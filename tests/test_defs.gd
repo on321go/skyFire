@@ -31,8 +31,8 @@ func test_planet() -> void:
 	if p == null:
 		return
 	eq(p.id, &"home", "id")
-	eq(p.ring_tiles(), 1216, "ring_tiles")
-	eq(p.ring_px(), 19456, "ring_px")
+	eq(p.ring_tiles(), 3648, "ring_tiles")
+	eq(p.ring_px(), 58368, "ring_px")
 	eq(p.depth_tiles(), 320, "depth_tiles")
 	eq(p.layer_depths, PackedInt32Array([28, 130, 250]), "layer_depths")
 

@@ -1,7 +1,7 @@
 extends SceneTree
 ## Debug: pictures of the join (docs/tech-spec-m5.md step 18), as tools/shot_surface.gd
 ## makes them (a GL context: xvfb-run ... --rendering-driver opengl3 --resolution 1920x1080):
-##   ... --fixed-fps 60 -s res://tools/shot_join.gd -- --planet=home5
+##   ... --fixed-fps 60 -s res://tools/shot_join.gd --
 ## The Hauler is built at home and launched; join_2_flight.png in the flight scene on home's ground; the flight is ended in zone 1
 ## (not flown: a hop takes minutes to draw here); join_3_arrived.png the moment the digging world is up (the ship simply stands),
 ## join_4_base.png as the base arrives, join_5_there.png when all is still.

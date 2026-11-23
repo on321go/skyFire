@@ -25,7 +25,9 @@ LOG=$(mktemp)
 "$GODOT" --headless --path . --quit-after 30 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then cat "$LOG"; exit 1; fi
 # Play smoke: scripted dig, fly and chunk reload, then every drawn cell checked against world state.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+# On home_m4, the planet of milestones 1 to 4: this smoke knows that world's places by heart and has not been
+# moved to the planet of zones (step 23), where smoke_whole, smoke_ships, smoke_base and smoke_join run instead.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd -- --planet=home_m4 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke:" "$LOG"
 # Launch toy smoke: ignition hold, lift-off, tip over, fall back.
@@ -68,12 +70,8 @@ for id in rocket needle heavy; do
     if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
     grep "^smoke_flight:" "$LOG"
 done
-# One of Joey's whole ships put on the blueprint, built and standing as its picture says; then the biggest.
+# One of Joey's whole ships put on the blueprint, built and standing as its picture says; then the biggest; and the Interceptor buried at home is crated where it lies and brought up.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
-if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
-grep "^smoke_whole:" "$LOG"
-# The same on the planet of zones, and there the Interceptor buried at home is crated where it lies and brought up.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd -- --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_whole:" "$LOG"
 # The save slots and the slot picker, with saves on, in a folder of its own (never the player's slots).
@@ -81,15 +79,15 @@ grep "^smoke_whole:" "$LOG"
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_slots:" "$LOG"
 # Several ships: two stood on home's berths on the planet of landing grounds, saved, loaded, one taken away. Saves in a folder of its own.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_ships:" "$LOG"
 # The drones' reach is their zone, and the base moves: to the next zone's ground, a ship built there, saved, loaded, home again.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_base.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_base:" "$LOG"
 # The join: lift-off in the digging world, an autopilot hop to the next zone, the ship on that ground's berth with the fuel it landed with, the base after it; a full zone; a tow.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_join:" "$LOG"
 echo "check.sh: OK"

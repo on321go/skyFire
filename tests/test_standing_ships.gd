@@ -2,7 +2,7 @@ extends "res://tests/suite.gd"
 ## Several ships (tech spec M5 section 4, step 16): a ship standing on a berth as data,
 ## and where on a landing ground it stands.
 
-var _p5: PlanetDef = load("res://data/planets/home5.tres")
+var _p5: PlanetDef = load("res://data/planets/home.tres")
 
 
 func _plan_of(ship: StringName) -> ShipPlan:
@@ -80,14 +80,14 @@ func test_where_it_stands() -> void:
 		var base := s.structures.find(&"base")
 		eq(LandingGrounds.ship_cell(_p5, 0, &"build", Vector2i(12, 10), s), Structures.ship_cell_for(base, Vector2i(12, 10)), "seed %d: the build pad at home is where it always was" % world_seed)
 		eq(LandingGrounds.ship_cell(_p5, 0, &"build", Vector2i(12, 10), s, 2), Structures.ship_cell_for(base, Vector2i(12, 10)) - Vector2i(0, 2), "seed %d: and a ship stands on its engines there too, two rows higher" % world_seed)
-	var home: PlanetDef = load("res://data/planets/home.tres")
+	var home: PlanetDef = load("res://data/planets/home_m4.tres")
 	var sh := WorldGen.Sampler.new(home, 1)
 	eq(LandingGrounds.ship_cell(home, 0, &"build", Vector2i(12, 10), sh, 2), Structures.ship_cell_for(sh.structures.find(&"base"), Vector2i(12, 10)), "today's planet: the pad's ship is where it always was, its engines in the ground")
 
 
 ## Step 17: the drones' reach is the zone their dock stands in; with no zones, 250 tiles.
 func test_the_drones_reach() -> void:
-	var home: PlanetDef = load("res://data/planets/home.tres")
+	var home: PlanetDef = load("res://data/planets/home_m4.tres")
 	check(LandingGrounds.drones_reach(home, 10, 260, 250) and LandingGrounds.drones_reach(home, 10, 1216 - 230, 250), "today's planet: within 250 tiles, either way round")
 	check(not LandingGrounds.drones_reach(home, 10, 261, 250) and not LandingGrounds.drones_reach(home, 10, 600, 250), "and no further")
 	var first := _p5.zone_first()

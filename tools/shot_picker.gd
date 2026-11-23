@@ -25,8 +25,6 @@ func _physics_process(_d: float) -> bool:
 		SaveIO.write(String(save.call("slot_dir", 2)), {"seed": 9, "gen": "an-older-world", "played_s": 600.0}, PackedByteArray())
 		_picker = (load("res://ui/slot_picker.tscn") as PackedScene).instantiate()
 		root.add_child(_picker)
-	if _tick == 10 and "--new" in OS.get_cmdline_user_args():      # the cards of the new planet's own slots (read, never written)
-		_picker.call("toggle_new_planet")
 	if _tick == 20:
 		RenderingServer.frame_post_draw.connect(_snap, CONNECT_ONE_SHOT)
 	return false

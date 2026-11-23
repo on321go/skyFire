@@ -2,7 +2,7 @@ extends SceneTree
 ## Headless smoke test of several ships (docs/tech-spec-m5.md step 16), run by
 ## tools/check.sh on the planet of landing grounds with saves on, in a folder of its own
 ## (user://smoke_ships, never the player's slots):
-##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save --planet=home5
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_ships.gd -- --save
 ## As a player would: the Hauler is built on the pad and MOVE SHIP TO BERTH pressed; the
 ## drones carry it over with its fuel and its engine; the pad is bare and the blueprint
 ## empty; the Heavy is built with the Hauler still standing. BUILD beside the Hauler opens
@@ -89,7 +89,7 @@ func _physics_process(_delta: float) -> bool:
 	_tick += 1
 	if _tick == 1:
 		if not bool(_game.get("saves_enabled")) or not LandingGrounds.has(_game.get("planet") as PlanetDef):
-			printerr("smoke_ships: run with -- --save --planet=home5")
+			printerr("smoke_ships: run with -- --save")
 			quit(1)
 			return true
 		_save.call("delete_slot", 0)

@@ -5,9 +5,9 @@ extends "res://tests/suite.gd"
 const SEEDS: PackedInt32Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 99, 123456]
 const WRECK := WorldGen.Tile.WRECK
 
-var _planet: PlanetDef = load("res://data/planets/home.tres")
+var _planet: PlanetDef = load("res://data/planets/home_m4.tres")
 var _t: Tunables = load("res://data/tunables.tres")
-var _p5: PlanetDef = load("res://data/planets/home5.tres")
+var _p5: PlanetDef = load("res://data/planets/home.tres")
 const SEEDS5: PackedInt32Array = [1, 2, 3, 77, 48213]
 
 

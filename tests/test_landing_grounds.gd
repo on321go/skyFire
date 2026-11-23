@@ -5,8 +5,8 @@ extends "res://tests/suite.gd"
 
 const SEEDS: Array[int] = [1, 2, 3, 77, 561366]
 
-var _home: PlanetDef = load("res://data/planets/home.tres")
-var _p: PlanetDef = load("res://data/planets/home5.tres")
+var _home: PlanetDef = load("res://data/planets/home_m4.tres")
+var _p: PlanetDef = load("res://data/planets/home.tres")
 
 
 func test_todays_planet_has_none() -> void:

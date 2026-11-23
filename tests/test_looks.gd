@@ -2,8 +2,8 @@ extends "res://tests/suite.gd"
 ## The looks underground (tech spec M5 section 3 and step 10): a look a zone, their dials
 ## mixed at the borders so that no wall shows, a pattern a look, the seam on each border.
 
-var _home: PlanetDef = load("res://data/planets/home.tres")
-var _p: PlanetDef = load("res://data/planets/home5.tres")
+var _home: PlanetDef = load("res://data/planets/home_m4.tres")
+var _p: PlanetDef = load("res://data/planets/home.tres")
 
 
 func test_a_look_a_zone() -> void:

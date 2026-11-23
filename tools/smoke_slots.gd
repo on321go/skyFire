@@ -91,15 +91,6 @@ func _physics_process(_delta: float) -> bool:
 		_picker.call("refresh")
 		print("smoke_slots: with an older world's save in slot 3 it read \"%s\"; after DELETE on both: \"%s\", \"%s\"" % ["SLOT 3 / A SAVE FROM AN OLDER WORLD / NEW GAME", _card(1), _card(2)])
 		_check(_card(1) == "SLOT 2 /  / NEW GAME" and _card(2) == "SLOT 3 /  / NEW GAME", "deleted, they offer a new game again")
-		# TRY THE NEW PLANET: the other planet and slots of its own, and back (nothing is written there)
-		_picker.call("toggle_new_planet")
-		var there := "%s in %s" % [(_game.get("planet") as PlanetDef).id, _save.get("root")]
-		_check(there == "home5 in user://slots_home5", "TRY THE NEW PLANET is home5 in its own slots (%s)" % there)
-		_check(String(_picker.get("_try").text) == "BACK TO TODAY'S PLANET", "and the button offers the way back")
-		_picker.call("toggle_new_planet")
-		var back := "%s in %s" % [(_game.get("planet") as PlanetDef).id, _save.get("root")]
-		_check(back == "home in " + ROOT, "and back again (%s)" % back)
-		print("smoke_slots: TRY THE NEW PLANET: %s; back: %s" % [there, back])
 		_check(not DirAccess.dir_exists_absolute("user://slots/slot_1") or SaveIO.read_meta("user://slots/slot_1").get("seed", 0) != SEED, "the player's own slots were not touched")
 		for f in _fails:
 			printerr("smoke_slots: FAILED: " + f)

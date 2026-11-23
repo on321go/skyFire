@@ -79,10 +79,10 @@ func _physics_process(_d: float) -> bool:
 	(_toy.get("_input_source") as Node).set("enabled", false)
 	var inp: FlightInput = _toy.get_node("Ship").get("input")
 	if _tick == 1:
-		for a in OS.get_cmdline_user_args():         # --zone=Z: the ship stands on zone Z's landing ground (with --planet=home5: its skyline and its ground); --hold: the engines stay off
+		for a in OS.get_cmdline_user_args():         # --zone=Z: the ship stands on zone Z's landing ground (with: its skyline and its ground); --hold: the engines stay off
 			if a.begins_with("--zone="):
 				var def: FlightDef = _toy.get("def")
-				var shift := 0.0                         # --shift=PX: that far east of the ground's middle (half a zone, 4,864 px on home5, is the border)
+				var shift := 0.0                         # --shift=PX: that far east of the ground's middle (half a zone, 4,864 px on home, is the border)
 				for b in OS.get_cmdline_user_args():
 					if b.begins_with("--shift="):
 						shift = b.get_slice("=", 1).to_float()

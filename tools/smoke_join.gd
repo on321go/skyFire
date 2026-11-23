@@ -1,7 +1,7 @@
 extends SceneTree
 ## Headless smoke test of the join (docs/tech-spec-m5.md step 18), run by tools/check.sh on
 ## the planet of zones, saves on, in a folder of its own:
-##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save --planet=home5
+##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save
 ## The Hauler is built at home and LAUNCH pressed: the flight opens at once with it standing
 ## on home's ground. The autopilot hops it to the next zone; the soft landing
 ## ends the flight and the digging world opens there: the ship stands on a berth with
@@ -85,7 +85,7 @@ func _physics_process(_delta: float) -> bool:
 	var planet := _game.get("planet") as PlanetDef
 	if _tick == 1:
 		if not bool(_game.get("saves_enabled")) or planet.zone_count <= 0:
-			printerr("smoke_join: run with -- --save --planet=home5")
+			printerr("smoke_join: run with -- --save")
 			quit(1)
 			return true
 		_save.call("delete_slot", 0)

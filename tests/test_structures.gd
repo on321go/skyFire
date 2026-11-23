@@ -235,5 +235,5 @@ func test_on_tail() -> void:
 func test_any_seed_a_new_game_may_draw() -> void:
 	for world_seed: int in [2, 7, 48213, 500000, 999999]:
 		var st := WorldGen.Sampler.new(_planet, world_seed).structures
-		eq(st.placements.size(), Structures.SECTIONS + Sites.list(world_seed).size(), "seed %d: every section and site has a place" % world_seed)
+		eq(st.placements.size(), Structures.SECTIONS + Sites.list(world_seed, _planet).size(), "seed %d: every section and site has a place" % world_seed)
 		check(st.find(&"base") != null, "seed %d: the base stands" % world_seed)

@@ -20,6 +20,7 @@ const BASE_LEVEL_WEIGHT := 4  # level ground under the base matters this much mo
 const TIP_SCAN := 6           # how far sideways the nose may move to find flat ground
 const X_SCAN := 24            # how far sideways from the wanted spot a buried section may move
 const DEPTH_SCAN := 10        # how far up or down from the wanted depth
+const DEEP_SCAN := 30         # and how far a buried section may go when nothing nearer is hidden
 const SECTIONS := 4           # placements[0] is the base, [1] to [3] the buried sections; the sites follow
 const SITE_APART := 6         # tiles of ground kept between a site and anything else that is placed
 const SITE_DEPTH_WEIGHT := 3   # a site moved a tile up or down is as far from where it was wanted as one moved this many sideways
@@ -309,11 +310,13 @@ func _height_range(left: int, width: int, sampler: WorldGen.Sampler) -> int:
 ## Fully buried, with HIDE_MARGIN tiles of unbroken ground all round so nothing shows in a
 ## cave. Scans outward from the wanted spot; `near_cave` first asks for a cave within reach.
 func _place_buried(p: Placement, want_x: int, depth: int, near_cave: bool, sampler: WorldGen.Sampler) -> void:
-	for pass_i in (2 if near_cave else 1):
+	for pass_i in (3 if near_cave else 2):               # the last pass looks DEEP_SCAN up and down: under a cavern the usual reach finds no unbroken ground (found at the switch, step 23: 3 seeds in 22 left the engines showing)
+		var deep := pass_i == (2 if near_cave else 1)
+		var reach := mini(DEEP_SCAN, depth - HIDE_MARGIN - 1) if deep else DEPTH_SCAN
 		for step_x in X_SCAN * 2 + 1:
 			var x := want_x + _outward(step_x)
 			var surface := sampler.surface_y(x + p.size.x / 2)
-			for step_y in DEPTH_SCAN * 2 + 1:
+			for step_y in reach * 2 + 1:
 				var cell := Vector2i(x, surface + depth + _outward(step_y))
 				if not _all_ground(cell, p.size, HIDE_MARGIN, sampler):
 					continue

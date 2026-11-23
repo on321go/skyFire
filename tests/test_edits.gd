@@ -40,9 +40,10 @@ func test_overwrite_and_restore() -> void:
 func test_pairs_format() -> void:
 	var e := WorldEdits.new(_planet, 1)
 	var cell := Vector2i(70, 50)          # chunk (2, 1), local (6, 18)
-	e.set_tile(cell, ORE)
+	var to := AIR if e.tile(cell) == ORE else ORE     # whatever the ground there is, an edit changes it
+	e.set_tile(cell, to)
 	var pairs := e.chunk_edits(Vector2i(2, 1))
-	eq(pairs, PackedInt32Array([18 * 32 + 6, ORE]), "(local_index, tile_id)")
+	eq(pairs, PackedInt32Array([18 * 32 + 6, to]), "(local_index, tile_id)")
 
 
 func test_wraps_x() -> void:

@@ -1,20 +1,23 @@
 extends "res://tests/suite.gd"
-## The two planets while milestone 5 is built (tech spec M5 section 10): today's, which
-## must not change until the switch, and `home5`, three times round with six zones.
+## The planets since the switch (tech spec M5 step 23, 2026-11-23): `home`, three times
+## round with six zones, which every save now rests on; and `home_m4`, the planet of
+## milestones 1 to 4, kept only so the tests still cover a planet with no zones.
 
-const HOME_GEN := "e1c6acac7aa5"          # seed 1: every save of today's world rests on this
+const HOME_GEN := "557ae4569c31"          # home, seed 1: every save rests on this. Changing it is a reset: Joey is told first
+const M4_GEN := "e1c6acac7aa5"            # home_m4, seed 1: as it always was
 
 
 func test_todays_world_is_untouched() -> void:
-	var home := load("res://data/planets/home.tres") as PlanetDef
-	eq(WorldGen.fingerprint(home, 1), HOME_GEN, "home's fingerprint for seed 1 is what it was: no save is reset")
+	var home := load("res://data/planets/home_m4.tres") as PlanetDef
+	eq(WorldGen.fingerprint(home, 1), M4_GEN, "the old planet's fingerprint for seed 1 is what it was")
 	eq(home.zone_count, 0, "it has no zones")
 	eq(home.ring_tiles(), 1216, "and is 1,216 tiles round")
 	eq(home.zone_of(500), 0, "with no zones everything is zone 0")
 
 
 func test_the_new_planet() -> void:
-	var p := load("res://data/planets/home5.tres") as PlanetDef
+	var p := load("res://data/planets/home.tres") as PlanetDef
+	eq(WorldGen.fingerprint(p, 1), HOME_GEN, "home's fingerprint for seed 1 is what it was: no save is reset")
 	eq(p.ring_tiles(), 3648, "three times round: 3,648 tiles")
 	eq(p.ring_px(), 58368, "the launch toy's ring, to the pixel")
 	eq(p.zone_count, Zones.COUNT, "six zones")
@@ -38,13 +41,13 @@ func test_the_new_planet() -> void:
 	eq(p.zone_of(base.cell.x), 0, "the base stands in zone 0 (column %d)" % base.cell.x)
 	for i in range(1, Structures.SECTIONS):
 		eq(p.zone_of(s.structures.placements[i].cell.x), 0, "and each of the Anvil's sections lies in it")
-	check(WorldGen.fingerprint(p, 1) != HOME_GEN, "it is another world: its saves are its own")
+	check(WorldGen.fingerprint(p, 1) != M4_GEN, "it is another world than the old one: every save of that is set aside")
 	eq(WorldGen.fingerprint(p, 1), WorldGen.fingerprint(p, 1), "and the same every time it is made")
 
 
 ## The ring joins up at its seam, on the bigger ring as on today's.
 func test_the_new_planets_seam() -> void:
-	var p := load("res://data/planets/home5.tres") as PlanetDef
+	var p := load("res://data/planets/home.tres") as PlanetDef
 	var last := p.ring_chunks - 1
 	eq(WorldGen.gen_chunk(p, 1, Vector2i(-1, 2)), WorldGen.gen_chunk(p, 1, Vector2i(last, 2)), "chunk -1 is chunk 113")
 	eq(WorldGen.gen_chunk(p, 1, Vector2i(last + 1, 2)), WorldGen.gen_chunk(p, 1, Vector2i(0, 2)), "chunk 114 is chunk 0")
