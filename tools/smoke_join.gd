@@ -21,6 +21,7 @@ var _since := 0
 var _fails: Array[String] = []
 var _fuel_landed := -1.0
 var _ship: StandingShip
+var _lines := {}                  # the hop tutorial's lines seen while the autopilot flew
 
 
 func _initialize() -> void:
@@ -139,10 +140,16 @@ func _physics_process(_delta: float) -> bool:
 			_check(bool(toy.get("joined")) and int(toy.call("zone_now")) == 0 and absf(float((ship.get("strip") as Vector2).x) - Zones.middle(def.ring_px, first, 0)) < 1.0, "the flight is joined and begins on home's ground")
 			_check(is_equal_approx((ship.get("state") as FlightState).fuel, (_game.call("ship_now") as Ship).fuel), "with what is in its tank")
 			toy.call("set_destination", 1)
+			toy.call("_process", 0.016)
+			_check(String(toy.call("tutorial_text")) == "PRESS AUTOPILOT TO WATCH A HOP" and String((toy.get("_auto") as Button).text) == "AUTOPILOT\nWATCH A HOP", "the first destination: AUTOPILOT is pointed at (\"%s\")" % toy.call("tutorial_text"))
 			_check(bool(toy.call("start_autopilot")), "the autopilot takes it to the next zone")
 			print("smoke_join: LAUNCH at home's pad; the flight opened over zone %d after %d ticks; AUTOPILOT TO %s" % [toy.call("zone_now"), _since, Zones.title(1)])
 			_next()
 		3:      # the soft landing ends the flight
+			if _toy() != null:                           # the hop tutorial: each of the autopilot's moves is named as it makes it
+				var line := String(_toy().call("tutorial_text"))
+				if line != "" and not _lines.has(line):
+					_lines[line] = _lines.size()
 			if bool(_game.call("flight_arriving")) and _fuel_landed < 0.0:
 				_fuel_landed = float(_flight()["fuel"])
 				_check(_flight()["to"] == 1 and _flight()["at"] == &"berth_0" and not bool(_flight()["towed"]), "the flight ended in zone 1, bound for its first berth (%s)" % _flight())
@@ -166,6 +173,11 @@ func _physics_process(_delta: float) -> bool:
 			_check(man_zone == 1 and absf(man.position.x - (_ship.cell.x + _ship.footprint()["size"].x * 0.5) * 16.0) < 30.0 * 16.0, "the astronaut is beside it")
 			_check(fab.zone == 1 and planet.zone_of(fab.cell.x) == 1 and not bool(_game.call("ship_assembled")), "the base followed: the fabricator is in zone 1, its pad bare")
 			_check((_game.get("plan") as ShipPlan).parts.is_empty(), "and the blueprint is empty for the next ship")
+			# the hop tutorial (step 22): the four lines, in order, each once; then never again
+			var told: Dictionary = _game.get("tutorial")
+			print("smoke_join: the hop tutorial named the autopilot's moves: %s" % [_lines.keys()])
+			_check(_lines.keys() == ["CLIMB TO THE BRIGHT CLOUDS", "LEAN TOWARDS MESAS", "ENGINES OFF: COAST", "TURN ROUND AND BURN TO LAND"], "the autopilot's four moves were named in order (%s)" % [_lines.keys()])
+			_check(told.has("watch") and told.has("auto") and not told.has("hand"), "AUTOPILOT was pointed at and its hop named: both are done, the hop by hand is not (%s)" % told)
 			# the teleport pads (step 20): home's lit when the drones woke, zone 1's by this landing
 			var lit: Array = _game.get("lit_pads")
 			var drones := dig.get_node("Drones")
@@ -210,6 +222,12 @@ func _physics_process(_delta: float) -> bool:
 			_check(int(toy.get("destination")) == -1 and String(toy.call("_message_text")).contains("IS FULL"), "zone 2 is full: it cannot be chosen (\"%s\")" % toy.call("_message_text"))
 			toy.call("set_destination", 3)
 			_check(int(toy.get("destination")) == 3, "zone 3 can")
+			toy.call("_process", 0.016)
+			_check(String(toy.call("tutorial_text")) == "" and String((toy.get("_auto") as Button).text) == "AUTOPILOT\nTO MUSHROOM FOREST", "the second time AUTOPILOT is not pointed at")
+			var state := (toy.get_node("Ship")).get("state") as FlightState
+			state.landed = false                         # in the air by hand: the first of the four lines prompts him
+			_check(String(toy.call("tutorial_text")) == "CLIMB TO THE BRIGHT CLOUDS", "a hop by hand is prompted (\"%s\")" % toy.call("tutorial_text"))
+			state.landed = true
 			var fuel := ((toy.get_node("Ship")).get("state") as FlightState).fuel
 			toy.set("_lifted", true)
 			toy.call("end_flight", 2, false)             # as if it had come down softly in zone 2

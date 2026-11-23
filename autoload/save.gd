@@ -134,6 +134,12 @@ func load_slot(n: int) -> bool:
 		for z: Variant in pads:
 			if (z is int or z is float) and not Game.lit_pads.has(int(z)):
 				Game.lit_pads.append(int(z))
+	Game.tutorial = {}
+	var told: Variant = meta.get("tutorial", {})
+	if told is Dictionary:
+		for key: Variant in told:
+			if bool(told[key]):
+				Game.tutorial[str(key)] = true
 	Game.parked.clear()                              # the ships on the berths: their tiles are in the edits already
 	for i in range(1, ships.size()):
 		var parked := StandingShip.from_data(ships[i], ShipSpecs.library()) if ships[i] is Dictionary and LandingGrounds.has(Game.planet) else null
@@ -201,6 +207,7 @@ func save_now() -> void:
 		"summary": {"ships": Game.standing().size(), "zone": _zone_now()},
 		"plan": Game.plan.to_data(),
 		"pads": Game.lit_pads.duplicate(),
+		"tutorial": Game.tutorial.duplicate(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
 		"seed": Game.world_seed,

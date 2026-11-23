@@ -98,6 +98,13 @@ var joined := false
 var _lifted := false               # it has left the ground on this flight
 var _ending_s := -1.0              # a soft landing: seconds until the digging world opens; negative: not ending
 var _ended := false
+## The hop tutorial (tech spec M5 section 6, step 22; a planet of zones): the first time a
+## destination is set AUTOPILOT is pointed at; the first time the autopilot flies, each of
+## its moves is named as it makes it; the same four lines prompt the first hop flown by
+## hand. Game.tutorial holds which have been done.
+const HOP_LINES: Array[String] = ["CLIMB TO THE BRIGHT CLOUDS", "LEAN TOWARDS %s", "ENGINES OFF: COAST", "TURN ROUND AND BURN TO LAND"]
+var _hand_stage := 0               # which of the four lines a hop by hand has reached
+var _auto_flew := false            # the autopilot has flown on this flight
 var _zone_was := -1                # the zone the ship was over last frame
 var _entered_s := 99.0             # seconds since it crossed into another
 const ENTERED_SHOWN_S := 3.0
@@ -257,6 +264,11 @@ func _process(delta: float) -> void:
 	_refused_s += delta
 	_auto.visible = destination >= 0 and not _needs_tow() and (autopilot or not (_ship.state.landed and zone_now() == destination))
 	_auto.text = "AUTOPILOT ON\nTOUCH A STICK TO FLY" if autopilot else "AUTOPILOT\nTO %s" % (Zones.title(destination) if destination >= 0 else "")
+	if _teaching() and not autopilot and destination >= 0 and not Game.tutorial.has("watch"):      # pointed at, the first time: it says what it is for, and blinks
+		_auto.text = "AUTOPILOT\nWATCH A HOP"
+		_auto.modulate.a = 0.55 + 0.45 * absf(sin(Game.now() * 4.0))
+	else:
+		_auto.modulate.a = 1.0
 	_view.destination = destination
 	_view.lands_x = _line.lands_x() if destination >= 0 else INF
 	var course := course_text()
@@ -381,6 +393,9 @@ func _engine_sound(delta: float) -> void:
 ## Released: the shake peaks for a beat, and a phone gives one long buzz.
 func _on_lifted_off() -> void:
 	_lifted = true
+	_hand_stage = 0
+	if destination >= 0 and not autopilot:
+		Game.tutorial["watch"] = true                # he flies it himself: AUTOPILOT is not pointed at again
 	_camera.kick = RELEASE_KICK_PX
 	if Game.t.haptics:
 		Input.vibrate_handheld(450)
@@ -389,6 +404,11 @@ func _on_lifted_off() -> void:
 ## A landing: the sound of it, a jolt if it was hard. The ship throws its own dust.
 func _on_touched(impact: int, speed: float) -> void:
 	var hard := impact != FlightState.Impact.SOFT
+	if not hard and _lifted and destination >= 0 and zone_now() == destination:      # the hop is done: its lines have been shown
+		if _auto_flew:
+			Game.tutorial["auto"] = true
+		else:
+			Game.tutorial["hand"] = true
 	if joined and _lifted and not hard and not _ended:
 		_ending_s = ENDING_S
 	var sound := _sound_thud if hard else _sound_down
@@ -430,6 +450,8 @@ func start_autopilot() -> bool:
 		_refused_s = 0.0
 		return false
 	autopilot = true
+	_auto_flew = true
+	Game.tutorial["watch"] = true                # it has been found
 	_camera.planet_view = false                  # out of the map, to watch the ship go (Joey, 2026-11-22)
 	_input_source.autopilot = _fly_auto
 	return true
@@ -494,6 +516,52 @@ func _way() -> String:
 	if n == 0:
 		return "BELOW YOU"
 	return "%d %s" % [absi(n), "EAST >" if n > 0 else "< WEST"]
+
+
+## True where the hop tutorial runs: a planet of zones.
+func _teaching() -> bool:
+	return Game.planet.zone_count > 0
+
+
+## The hop tutorial's line for this moment; "" when it has nothing to say.
+func tutorial_text() -> String:
+	if not _teaching() or destination < 0:
+		return ""
+	var s := _ship.state
+	var to := Zones.title(destination)
+	if s.landed:
+		return "PRESS AUTOPILOT TO WATCH A HOP" if not Game.tutorial.has("watch") and not autopilot and zone_now() != destination else ""
+	if autopilot:
+		if Game.tutorial.has("auto"):
+			return ""
+		match auto_phase:
+			HopPilot.Phase.CLIMB:
+				return HOP_LINES[0]
+			HopPilot.Phase.LEAN:
+				return HOP_LINES[1] % to
+			HopPilot.Phase.COAST:
+				return HOP_LINES[2]
+			HopPilot.Phase.BRAKE, HopPilot.Phase.DOWN:
+				return HOP_LINES[3]
+		return ""
+	if Game.tutorial.has("hand") or _auto_flew:
+		return ""
+	# by hand: up to the bright clouds; lean until the line comes down in the destination; coast; then, coming down low, turn and burn
+	var height := FlightModel.altitude(def, s)
+	var falling := s.vel.dot(s.pos) < 0.0
+	match _hand_stage:
+		0:
+			if height >= def.cloud_low:
+				_hand_stage = 1
+		1:
+			if lands_in() == destination:
+				_hand_stage = 2
+		2:
+			if falling and height < def.cloud_low:
+				_hand_stage = 3
+			elif lands_in() != destination and not falling:
+				_hand_stage = 1                      # off course again: lean some more
+	return HOP_LINES[_hand_stage] % to if _hand_stage == 1 else HOP_LINES[_hand_stage]
 
 
 ## Where the ship comes down in the digging world, written into Game.flight: in the zone it
@@ -562,12 +630,12 @@ func _message_text() -> String:
 		var landing: String = ["", "LANDED", "TOO FAST!", "TIPPED OVER!"][_ship.last_impact]
 		return landing if refuelling == "" else landing + "  -  " + refuelling
 	if s.landed:
-		return refuelling
+		return refuelling if refuelling != "" else tutorial_text()
 	# The landing assist's warning: low, coming down, and faster than a soft landing allows.
 	if def.assist_landing and not autopilot and FlightModel.altitude(def, s) < def.assist_height and s.vel.dot(s.pos) < 0.0 \
 			and s.vel.length() > def.safe_speed and Time.get_ticks_msec() % 600 < 400:
 		return "TOO FAST"
-	return ""
+	return tutorial_text()
 
 
 func _place_info() -> void:

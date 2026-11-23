@@ -205,6 +205,12 @@ func light_pad(zone: int) -> bool:
 	return true
 
 
+## The hop tutorial's flags (tech spec M5 section 6, step 22), each set once a slot:
+## "watch": AUTOPILOT has been pointed at; "auto": the autopilot's four moves have been
+## named as it flew them; "hand": the same four lines have prompted a hop flown by hand. Saved.
+var tutorial: Dictionary = {}
+
+
 ## A built ship's flight on a planet of zones, handed between the digging world and the
 ## flight scene (tech spec M5 section 5); empty: none. Not saved: a game closed in flight
 ## comes back with the ship on the ground it left.
