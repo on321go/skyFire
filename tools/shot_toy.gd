@@ -78,6 +78,11 @@ func _physics_process(_d: float) -> bool:
 		return false
 	(_toy.get("_input_source") as Node).set("enabled", false)
 	var inp: FlightInput = _toy.get_node("Ship").get("input")
+	if _tick == 1:
+		for a in OS.get_cmdline_user_args():         # --zone=Z: the ship stands on zone Z's landing ground (with --planet=home5: its skyline and its ground); --hold: the engines stay off
+			if a.begins_with("--zone="):
+				var def: FlightDef = _toy.get("def")
+				_toy.get_node("Ship").call("to_ground", Zones.middle(def.ring_px, float(_toy.get("zone_first")), a.get_slice("=", 1).to_int()))
 	if _start > 0.0 and _tick == 2:
 		var s: FlightState = _toy.get_node("Ship").get("state")
 		s.pos = Vector2(0.0, -(s.pos.length() + _start))
@@ -93,7 +98,7 @@ func _physics_process(_d: float) -> bool:
 		s.vel = StripMap.vel_to_circle(def, strip, Vector2(80.0, 0.0))
 		s.landed = false
 		_toy.get_node("Ship").set("strip", strip)
-	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall and not _coast else 0.0
+	inp.throttle = 1.0 if (_tick >= 30 or _start > 0.0) and not _fall and not _coast and not "--hold" in OS.get_cmdline_user_args() else 0.0
 	if _dest >= 0 and _tick == 3:
 		_toy.call("set_destination", _dest)
 	if _map:

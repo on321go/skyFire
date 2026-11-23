@@ -190,6 +190,8 @@ func _ready() -> void:
 	_marker.draw.connect(_draw_marker)
 	add_child(_marker)
 	_camera.make_current()
+	for z in Zones.COUNT:                            # the round planet names a zone FULL when a joined flight could not land there
+		_view.full.append(joined and z != int(Game.flight["from"]) and Game.free_berth(z) == &"")
 	Game.scale_changed.connect(_place_info)
 	_place_info()
 

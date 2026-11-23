@@ -69,6 +69,20 @@ var _dither: ImageTexture
 var zone_first: float = 0.0
 var destination: int = -1
 var lands_x: float = INF
+## A planet of zones (tech spec M5 section 5, step 19): each zone's skyline shape
+## (BackgroundBuilder.Shape), eastward from home; empty on a planet with none, where the
+## flight scene is as it always was (mountains, one launch pad). With them: the ridgelines
+## under the ship are its zone's, faded at the borders as in the digging world; every
+## zone's middle has a landing ground with a beacon; the round planet's rim is each zone's
+## own shapes. Set from Game.planet when the scene starts.
+var looks: Array[int] = []
+## Zones whose berths are both taken (set by the scene on a joined flight): named FULL.
+var full: Array[bool] = []
+const FADE_TILES := 64             # as surface/background.gd
+const BEACON_TALL := 110.0         # px: a ground's mast
+const MARKER_FROM := 320.0         # px above the ground: the destination's column of chevrons begins here ...
+const MARKER_TO := 2300.0          # ... and ends at the bright clouds
+const MARKER_STEP := 150.0
 var fuel_clouds: FuelClouds         # set by the scene: the bright clouds to scoop (tech spec M5 section 7)
 var _cloud_tex: Array[Array] = []  # per kind, its pictures
 var _clouds: Array[Array] = []     # per band, per slot: [] or [x in the slot, height, shape, front]
@@ -83,6 +97,8 @@ var _specks: Array[Vector3] = []   # x: angle, y: height above the ground, z: le
 
 func _ready() -> void:
 	texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	for look in Game.planet.looks:
+		looks.append((look as LookDef).skyline)
 	var t := Game.t
 	var img := Image.create_empty(8, 8, false, Image.FORMAT_RGBA8)
 	img.fill(t.color_bg)
@@ -177,17 +193,43 @@ func _draw_back() -> void:
 	_draw_clouds(_back, view, 0, false)                   # the far layer, behind the mountains
 	# Ridgelines on the horizon, the far one first. Each stands on a solid body down to the ground.
 	var climbed := maxf(VIEW_Y_ON_PAD - cam.y, 0.0)
-	for ridge in RIDGES:
-		var tex := ArtProvider.texture(ridge[0])
+	var shown := {BackgroundBuilder.Shape.PEAKS: 1.0} if looks.is_empty() else Game.planet.skyline_shares(_column(ship_x), FADE_TILES)
+	for i in RIDGES.size():
+		var ridge := RIDGES[i]
 		var s: float = ridge[1]
 		var lift := climbed * (1.0 - float(ridge[3]))
-		var dst := Rect2(view.position.x, -lift - tex.get_height() * s, view.size.x, tex.get_height() * s)
-		if dst.position.y < view.end.y:
-			_back.draw_texture_rect_region(tex, dst, Rect2((view.position.x - cam.x * (1.0 - float(ridge[2]))) / s, 0.0, view.size.x / s, tex.get_height()))
+		for shape: int in shown:                         # the zone's own skyline; two, one fading into the other, across a border
+			var share: float = shown[shape]
+			if share <= 0.0:
+				continue
+			var tex := ArtProvider.texture(ridge[0]) if looks.is_empty() else ArtProvider.skyline(shape, i == 1, Game.planet.sky_wrecks)
+			var dst := Rect2(view.position.x, -lift - tex.get_height() * s, view.size.x, tex.get_height() * s)
+			if dst.position.y < view.end.y:
+				_back.draw_texture_rect_region(tex, dst, Rect2((view.position.x - cam.x * (1.0 - float(ridge[2]))) / s, 0.0, view.size.x / s, tex.get_height()), Color(1.0, 1.0, 1.0, share))
+		if -lift < view.end.y:
 			_back.draw_rect(Rect2(view.position.x, -lift, view.size.x, lift), t.color_bg)
 	for b in range(1, CLOUD_BANDS.size()):
 		_draw_clouds(_back, view, b, false)
 	_draw_fuel_clouds(_back, view)
+	if not looks.is_empty() and destination >= 0:    # over the destination's ground: a column of bright chevrons pointing down at it
+		var x := _ground_x(destination, cam.x)
+		var blink := 0.55 + 0.45 * sin(Game.now() * 4.0)
+		var y := -MARKER_FROM
+		while y > -MARKER_TO:
+			if y < view.end.y and y > view.position.y - 40.0 and x > view.position.x - 40.0 and x < view.end.x + 40.0:
+				_back.draw_polyline(PackedVector2Array([Vector2(x - 26.0, y - 22.0), Vector2(x, y), Vector2(x + 26.0, y - 22.0)]), Color(t.color_astronaut, blink), 4.0)
+			y -= MARKER_STEP
+
+
+## The planet's tile column under strip x (the launch pad, strip 0, is home's middle).
+func _column(x: float) -> int:
+	return Game.planet.zone_middle(0) + floori(x / WorldCoords.TILE_PX)
+
+
+## Where zone `zone`'s landing ground is along the strip, on the lap nearest `near`.
+func _ground_x(zone: int, near: float) -> float:
+	var x := Zones.middle(def.ring_px, zone_first, zone)
+	return x + roundf((near - x) / def.ring_px) * def.ring_px
 
 
 ## A strip of sky right across the view from height y0 to y1, shading from one colour to the other.
@@ -284,6 +326,8 @@ func _draw_planet() -> void:
 		if not reach.grow(p.y).has_point(tip):
 			continue
 		var tri := PackedVector2Array([_on_planet(p.x - p.y / radius, -20.0), tip, _on_planet(p.x + p.y / radius, -20.0)])
+		if not looks.is_empty():                         # each zone's own shapes on the rim
+			tri = _rim_shape(p, looks[Zones.of(def.ring_px, zone_first, p.x * radius) % looks.size()], radius)
 		_planet.draw_colored_polygon(tri, ground)
 		_planet.draw_polyline(tri, t.color_line, maxf(2.0 * px, 2.0))
 	_planet.draw_set_transform(centre)
@@ -291,11 +335,28 @@ func _draw_planet() -> void:
 	_planet.draw_set_transform(Vector2.ZERO)
 	_planet.draw_arc(centre, radius, 0.0, TAU, RIM_POINTS, t.color_line, maxf(3.0 * px, 2.0))
 	_draw_zones(centre, radius, px)
-	# The launch pad: a beacon that stays the same size on screen
-	var pad := _on_planet(0.0, 0.0)
-	var up := (pad - centre).normalized()
-	_planet.draw_line(pad, pad + up * 30.0 * px, t.color_astronaut, 4.0 * px)
-	_planet.draw_arc(pad + up * 40.0 * px, 10.0 * px, 0.0, TAU, 16, t.color_astronaut, 4.0 * px)
+	# The launch pad: a beacon that stays the same size on screen. On a planet of zones, one at every landing ground.
+	for z in (1 if looks.is_empty() else Zones.COUNT):
+		var pad := _on_planet(Zones.middle(def.ring_px, zone_first, z) / radius if not looks.is_empty() else 0.0, 0.0)
+		var up := (pad - centre).normalized()
+		var big := 1.0 if looks.is_empty() or z == destination else 0.65
+		_planet.draw_line(pad, pad + up * 30.0 * big * px, t.color_astronaut, 4.0 * big * px)
+		_planet.draw_arc(pad + up * 40.0 * big * px, 10.0 * big * px, 0.0, TAU, 16, t.color_astronaut, 4.0 * big * px)
+
+
+## A shape on the round planet's rim for a look's skyline: `p` as _peaks has it.
+func _rim_shape(p: Vector3, shape: int, radius: float) -> PackedVector2Array:
+	var half := p.y / radius                             # its half width, as an angle
+	match shape:
+		BackgroundBuilder.Shape.MESAS:                   # flat-topped
+			return PackedVector2Array([_on_planet(p.x - half, -20.0), _on_planet(p.x - half * 0.7, p.z * 0.6), _on_planet(p.x + half * 0.7, p.z * 0.6), _on_planet(p.x + half, -20.0)])
+		BackgroundBuilder.Shape.SPIRES:                  # thin and tall
+			return PackedVector2Array([_on_planet(p.x - half * 0.3, -20.0), _on_planet(p.x, p.z * 1.35), _on_planet(p.x + half * 0.3, -20.0)])
+		BackgroundBuilder.Shape.CAPS:                    # a cap on a stem
+			return PackedVector2Array([_on_planet(p.x - half * 0.14, -20.0), _on_planet(p.x - half * 0.14, p.z * 0.5), _on_planet(p.x - half * 0.75, p.z * 0.55),
+					_on_planet(p.x - half * 0.4, p.z * 0.95), _on_planet(p.x + half * 0.4, p.z * 0.95), _on_planet(p.x + half * 0.75, p.z * 0.55),
+					_on_planet(p.x + half * 0.14, p.z * 0.5), _on_planet(p.x + half * 0.14, -20.0)])
+	return PackedVector2Array([_on_planet(p.x - half, -20.0), _on_planet(p.x, p.z), _on_planet(p.x + half, -20.0)])
 
 
 ## The six zones on the round planet: a tick out from the rim at each border, each zone's
@@ -317,7 +378,7 @@ func _draw_zones(centre: Vector2, radius: float, px: float) -> void:
 			var a0 := (_on_planet(from, 0.0) - centre).angle()
 			_planet.draw_arc(centre, radius, a0, a0 + w / radius, 48, t.color_astronaut, 8.0 * px)
 		var mid := _on_planet(from + w * 0.5 / radius, out)
-		var words := Zones.title(z)
+		var words := Zones.title(z) + (" (FULL)" if z < full.size() and full[z] else "")
 		var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, ZONE_FONT)
 		_planet.draw_set_transform(mid, 0.0, Vector2(unit, unit))
 		_planet.draw_string(font, Vector2(-size.x * 0.5, size.y * 0.3), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, ZONE_FONT, t.color_astronaut if chosen else t.color_line)
@@ -446,6 +507,13 @@ func _draw_ground() -> void:
 		return
 	var t := Game.t
 	var pad_x := roundf(view.get_center().x / def.ring_px) * def.ring_px      # once per lap of the ring
+	var here := 0
+	if not looks.is_empty():                         # a planet of zones: a landing ground at every zone's middle; the one nearest the view is drawn (no two are ever in view together)
+		for z in Zones.COUNT:
+			var x := _ground_x(z, view.get_center().x)
+			if z == 0 or absf(x - view.get_center().x) < absf(pad_x - view.get_center().x):
+				pad_x = x
+				here = z
 	var pit := Rect2(TRENCH.position + Vector2(pad_x, 0.0), TRENCH.size)
 	# Ground: opaque, so neither stars nor flames show through it. Everything but the pit.
 	for r: Rect2 in [
@@ -469,3 +537,15 @@ func _draw_ground() -> void:
 	_front.draw_rect(Rect2(pit.position.x - 2.0, 0.0, 2.0, pit.size.y + 2.0), t.color_line)
 	_front.draw_rect(Rect2(pit.end.x, 0.0, 2.0, pit.size.y + 2.0), t.color_line)
 	_front.draw_rect(Rect2(pit.position.x, pit.end.y, pit.size.x, 2.0), t.color_line)
+	if not looks.is_empty():                         # the ground's beacon: a mast at each end of the pad, a light on top, the zone's name beside the east one
+		var lit := 0.5 + 0.5 * sin(Game.now() * 5.0)
+		for side: float in [-1.0, 1.0]:
+			var foot := Vector2(pad_x + side * (PAD_HALF + 14.0), 0.0)
+			_front.draw_line(foot, foot + Vector2(0.0, -BEACON_TALL), t.color_line, 2.0)
+			_front.draw_line(foot + Vector2(-8.0, 0.0), foot + Vector2(0.0, -24.0), t.color_line, 1.0)
+			_front.draw_line(foot + Vector2(8.0, 0.0), foot + Vector2(0.0, -24.0), t.color_line, 1.0)
+			_front.draw_circle(foot + Vector2(0.0, -BEACON_TALL - 5.0), 5.0, Color(t.color_astronaut, lit if here != destination else 1.0))
+			_front.draw_arc(foot + Vector2(0.0, -BEACON_TALL - 5.0), 9.0, 0.0, TAU, 16, Color(t.color_astronaut, 0.5 * lit), 1.5)
+		var font := ThemeDB.fallback_font
+		var words := Zones.title(here)
+		_front.draw_string(font, Vector2(pad_x + PAD_HALF + 30.0, -BEACON_TALL + 2.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 16, t.color_astronaut if here == destination else t.color_line)      # beside the east mast's light: clear of the ship and of the buttons at the foot of the screen
