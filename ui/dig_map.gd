@@ -22,6 +22,9 @@ const BUTTON_GAP := 3.0
 
 var player_id: int = 0
 var is_open: bool = false
+## Opened from a lit teleport pad (tech spec M5 section 4, step 20): a tap on another lit
+## ground, or its number key, moves the astronaut there. Any other press closes the map.
+var choosing: bool = false
 
 var _button := Button.new()
 var _panel := Control.new()
@@ -57,11 +60,16 @@ func _ready() -> void:
 	add_child(_button)
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
+	Events.teleport_requested.connect(func() -> void:
+		if not is_open and not _screen_open():
+			toggle()
+			choosing = true)
 	_layout()
 
 
 func toggle() -> void:
 	is_open = not is_open
+	choosing = false
 	_panel.visible = is_open
 	Game.pointer_over_ui = is_open
 	toggled.emit(is_open)
@@ -79,7 +87,11 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if is_open:
 		if (event is InputEventKey or event is InputEventJoypadButton) and event.is_pressed() and not event.is_echo():
-			toggle()
+			var key := event as InputEventKey
+			if choosing and key != null and key.physical_keycode >= KEY_1 and key.physical_keycode < KEY_1 + Game.planet.zone_count:
+				teleport_to(key.physical_keycode - KEY_1)      # 1 to 6: that zone's pad, if it is lit
+			if is_open:
+				toggle()
 			get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"dig_map") and not _screen_open():
 		toggle()
@@ -88,7 +100,33 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_panel_input(event: InputEvent) -> void:
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
-		toggle()
+		if choosing:
+			var at: Vector2 = event.position
+			teleport_to(_zone_at(at))
+		if is_open:
+			toggle()
+
+
+## The zone under a point of the map; -1 on a planet with none, or at its very middle.
+func _zone_at(at: Vector2) -> int:
+	var rel := at - _middle()
+	if Game.planet.zone_count <= 0 or rel.length() < CORE_R * 0.5:
+		return -1
+	return Game.planet.zone_of(roundi(_base_x + atan2(rel.x, -rel.y) / TAU * Game.planet.ring_tiles()))
+
+
+## Teleports this map's player to a zone's pad and closes the map. False (and the map
+## stays) if that pad is dark, or it is the one he stands on.
+func teleport_to(zone: int) -> bool:
+	var drones := get_node_or_null(^"../Drones") as Drones
+	for p in Game.players:
+		if p.player_id != player_id or drones == null or zone < 0 or zone == Game.planet.zone_of(floori(p.position.x / WorldCoords.TILE_PX)):
+			continue
+		if drones.teleport(p, zone):
+			if is_open:
+				toggle()
+			return true
+	return false
 
 
 ## True while the hub, the Constructor, the fabricator's screen or the tuning panel is open.
@@ -172,6 +210,14 @@ func _draw_panel() -> void:
 			var words := Zones.title(z)
 			var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
 			_panel.draw_string(font, at + Vector2(size.x * 0.5 * (out.x - 1.0), 3.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if z == here else dim_label)
+	# the teleport pads (step 20): a ring at each ground's pad, bright where it is lit
+	if LandingGrounds.has(Game.planet):
+		for z in Game.planet.zone_count:
+			var col := LandingGrounds.teleport_column(Game.planet, z, st)
+			_mark(&"pad" if Game.lit_pads.has(z) else &"pad_dark", _on_map(Vector2(col, Game.surface_y(col) - 3.0)) , now if choosing else 0.0)
+	if choosing:
+		var words := "TELEPORT: TAP A LIT GROUND, OR PRESS ITS NUMBER"
+		_panel.draw_string(font, Vector2((view.x - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x) * 0.5, Game.safe_inset().y + MARGIN + 7.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 	# what has been found: parts still in the ground, generators, the fabricator, the base or ship
 	var shown := {"part": false, "generator": false, "fabricator": false}
 	for i in range(1, st.placements.size()):
@@ -201,6 +247,8 @@ func _draw_panel() -> void:
 		legend.append([&"generator", "GENERATOR"])
 	if shown["part"]:
 		legend.append([&"part", "SHIP PART"])
+	if not Game.lit_pads.is_empty():
+		legend.append([&"pad", "TELEPORT PAD"])
 	var at := Vector2(Game.safe_inset().x + MARGIN + 5.0, view.y - MARGIN - legend.size() * 11.0 + 4.0)
 	for entry: Array in legend:
 		_mark(entry[0], at, 0.0)
@@ -232,6 +280,15 @@ func _mark(kind: StringName, at: Vector2, now: float) -> void:
 			_panel.draw_rect(Rect2(at - Vector2(2.5, 1.5), Vector2(5.0, 4.0)), t.color_bg)
 			_panel.draw_rect(Rect2(at - Vector2(2.5, 1.5), Vector2(5.0, 4.0)), t.color_line, false, 1.0)
 			_panel.draw_rect(Rect2(at - Vector2(1.0, 4.0), Vector2(2.0, 2.0)), Color(t.color_astronaut, 1.0 if now <= 0.0 or fmod(now * 0.7 + at.x * 0.1, 1.0) < 0.6 else 0.3))
+		&"pad", &"pad_dark":                         # a ring: a teleport pad, bright if it is lit (beating while one is being chosen)
+			var lit := kind == &"pad"
+			_panel.draw_circle(at, 3.5, t.color_bg)
+			_panel.draw_arc(at, 3.5, 0.0, TAU, 12, t.color_astronaut if lit else t.color_dim.lightened(0.2), 1.0)
+			if lit:
+				_panel.draw_circle(at, 1.0, t.color_astronaut)
+				if now > 0.0:
+					var beat := fmod(now * 1.5, 1.0)
+					_panel.draw_arc(at, 4.0 + 6.0 * beat, 0.0, TAU, 16, Color(t.color_astronaut, 1.0 - beat), 1.0)
 		&"part":                                     # a hollow diamond: something to come back for
 			var d := PackedVector2Array([at + Vector2(0.0, -4.0), at + Vector2(4.0, 0.0), at + Vector2(0.0, 4.0), at + Vector2(-4.0, 0.0), at + Vector2(0.0, -4.0)])
 			_panel.draw_colored_polygon(d.slice(0, 4), t.color_bg)

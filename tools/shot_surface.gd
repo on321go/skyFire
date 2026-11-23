@@ -164,6 +164,12 @@ func _physics_process(_d: float) -> bool:
 				_surf.get_node("Fabricator").call("set_free", true)
 				if not bool(_surf.get_node("Fabricator").call("lay_out", StringName(arg.get_slice("=", 1)))) or not bool(_surf.get_node("Fabricator").call("build")):
 					printerr("shot: it could not be built")
+	for arg in OS.get_cmdline_user_args():           # --lit=0,1,3: those zones' teleport pads are lit (tick 60); --teleport=T: the TELEPORT button's press at tick T (the map opens to choose)
+		if arg.begins_with("--lit=") and _tick == 60:
+			for z in arg.get_slice("=", 1).split(","):
+				game.call("light_pad", z.to_int())
+		if arg.begins_with("--teleport=") and _tick == arg.get_slice("=", 1).to_int():
+			root.get_node("Events").emit_signal("teleport_requested")
 	if _tick == 60:
 		for arg in OS.get_cmdline_user_args():       # --park=hauler,heavy: those ships stand on home's berths (Drones.debug_park; a planet of grounds)
 			if arg.begins_with("--park="):

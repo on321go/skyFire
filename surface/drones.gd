@@ -486,6 +486,11 @@ func _physics_process(delta: float) -> void:
 ## was in the beam when the game was closed is picked up where it had got to.
 func _wake(with_scene: bool) -> void:
 	awake = true
+	Game.light_pad(0)                                # home's teleport pad lights when the drones wake
+	Game.light_pad(Game.fabricator.zone)             # (and, for a save from before the pads, wherever a ship has plainly landed: the base followed it there)
+	for s in Game.parked:
+		if StandingShip.BERTHS.has(s.place):
+			Game.light_pad(s.zone)
 	var n := maxi(Game.t.drone_count, 1)
 	for i in n:
 		var d := Drone.new()
@@ -616,6 +621,10 @@ func lift_cost(index: int) -> Dictionary[StringName, int]:
 ## elsewhere, a call.
 func button_state(player: Astronaut) -> Dictionary:
 	var none := {"show": false, "text": "", "ok": false, "do": &"", "arg": null}
+	var on_pad := teleport_zone(player)
+	if on_pad >= 0:                                  # on a lit teleport pad: the map, to choose another lit ground
+		var others := Game.lit_pads.size() > 1
+		return {"show": true, "text": "TELEPORT" if others else "TELEPORT\nNO OTHER PAD LIT", "ok": others, "do": &"teleport", "arg": on_pad}
 	var reach := Game.t.recharge_radius_px
 	var to_ship := Game.ring_distance(player.position, _base_mid) if Game.ship_assembled() and not moving() else INF
 	var beside: StandingShip = null                  # a ship on a berth he stands nearer to than to the pad's
@@ -637,6 +646,34 @@ func button_state(player: Astronaut) -> Dictionary:
 	return {"show": true, "text": state["text"], "ok": state["ok"], "do": &"call", "arg": state["index"]}
 
 
+## The zone whose lit teleport pad this player stands on; -1: none.
+const TELEPORT_REACH_TILES := 3.0
+func teleport_zone(player: Astronaut) -> int:
+	if not LandingGrounds.has(Game.planet):
+		return -1
+	var tile := float(WorldCoords.TILE_PX)
+	var zone := Game.planet.zone_of(floori(player.position.x / tile))
+	if not Game.lit_pads.has(zone):
+		return -1
+	var col := LandingGrounds.teleport_column(Game.planet, zone, Game.edits.sampler.structures)
+	var at := Vector2(col + 0.5, Game.surface_y(col) - 1.0) * tile
+	return zone if Game.ring_distance(player.position, at) <= TELEPORT_REACH_TILES * tile else -1
+
+
+## Moves a player to a zone's teleport pad, if it is lit: astronauts only, with what is in
+## the pack (tech spec M5 section 4). False if that pad is dark.
+func teleport(player: Astronaut, zone: int) -> bool:
+	if not LandingGrounds.has(Game.planet) or not Game.lit_pads.has(zone):
+		return false
+	var col := LandingGrounds.teleport_column(Game.planet, zone, Game.edits.sampler.structures)
+	player.position = WorldCoords.cell_to_px(Vector2i(WorldCoords.wrap_x(col, Game.planet.ring_tiles()), Game.surface_y(col))) + Vector2(WorldCoords.TILE_PX * 0.5, -(Astronaut.HALF_H + 1.0))
+	player.velocity = Vector2.ZERO
+	Events.drone_news.emit("TELEPORTED TO %s" % Zones.title(zone))
+	_play(1.6)
+	Save.request_save()
+	return true
+
+
 ## A press of the button, with what button_state gave. False if nothing came of it.
 func press(what: StringName, arg: Variant) -> bool:
 	match what:
@@ -644,6 +681,9 @@ func press(what: StringName, arg: Variant) -> bool:
 			return call_to(int(arg))
 		&"fabricator":
 			Events.fabricator_requested.emit()
+			return true
+		&"teleport":
+			Events.teleport_requested.emit()
 			return true
 		&"build":
 			Game.hand = arg as StandingShip          # the ship he is beside: one on a berth, or (null) the build pad's
@@ -1389,6 +1429,8 @@ func _landed(s: StandingShip, to_pad: bool) -> void:
 	else:
 		Game.arrive(s)
 	_play(1.2)
+	if Game.light_pad(zone):                         # the first ship to land on this ground lights its teleport pad
+		Events.drone_news.emit("TELEPORT PAD LIT IN %s" % Zones.title(zone))
 	if zone != Game.fabricator.zone:
 		var why := base_refusal(zone)
 		if why == "":

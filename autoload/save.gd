@@ -128,6 +128,12 @@ func load_slot(n: int) -> bool:
 	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
 	var ships: Array = meta.get("ships", []) if meta.get("ships") is Array else []
 	Game.ship.load_data(ships[0] if not ships.is_empty() and ships[0] is Dictionary else {})
+	Game.lit_pads.clear()                            # the teleport pads that are lit (a save from before them: Drones lights those it can tell)
+	var pads: Variant = meta.get("pads", [])
+	if pads is Array:
+		for z: Variant in pads:
+			if (z is int or z is float) and not Game.lit_pads.has(int(z)):
+				Game.lit_pads.append(int(z))
 	Game.parked.clear()                              # the ships on the berths: their tiles are in the edits already
 	for i in range(1, ships.size()):
 		var parked := StandingShip.from_data(ships[i], ShipSpecs.library()) if ships[i] is Dictionary and LandingGrounds.has(Game.planet) else null
@@ -194,6 +200,7 @@ func save_now() -> void:
 		"ships": _ships_to_save(),
 		"summary": {"ships": Game.standing().size(), "zone": _zone_now()},
 		"plan": Game.plan.to_data(),
+		"pads": Game.lit_pads.duplicate(),
 		"fabricator": Game.fabricator.to_data(),
 		"ground": ground,
 		"seed": Game.world_seed,

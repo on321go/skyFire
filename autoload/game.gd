@@ -190,6 +190,21 @@ func unpark(s: StandingShip) -> bool:
 ## (the free LAUNCH TOY button, which Joey kept, 2026-11-19).
 var fly_built: bool = false
 
+## The zones whose teleport pad is lit (tech spec M5 section 4, step 20): home's when the
+## drones wake, another's the first time a ship lands on its ground. Saved.
+var lit_pads: Array[int] = []
+
+
+## Lights a zone's teleport pad. True if it was dark.
+func light_pad(zone: int) -> bool:
+	if not LandingGrounds.has(planet) or zone < 0 or zone >= planet.zone_count or lit_pads.has(zone):
+		return false
+	lit_pads.append(zone)
+	lit_pads.sort()
+	Events.ship_changed.emit()
+	return true
+
+
 ## A built ship's flight on a planet of zones, handed between the digging world and the
 ## flight scene (tech spec M5 section 5); empty: none. Not saved: a game closed in flight
 ## comes back with the ship on the ground it left.

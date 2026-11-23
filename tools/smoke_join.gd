@@ -166,6 +166,24 @@ func _physics_process(_delta: float) -> bool:
 			_check(man_zone == 1 and absf(man.position.x - (_ship.cell.x + _ship.footprint()["size"].x * 0.5) * 16.0) < 30.0 * 16.0, "the astronaut is beside it")
 			_check(fab.zone == 1 and planet.zone_of(fab.cell.x) == 1 and not bool(_game.call("ship_assembled")), "the base followed: the fabricator is in zone 1, its pad bare")
 			_check((_game.get("plan") as ShipPlan).parts.is_empty(), "and the blueprint is empty for the next ship")
+			# the teleport pads (step 20): home's lit when the drones woke, zone 1's by this landing
+			var lit: Array = _game.get("lit_pads")
+			var drones := dig.get_node("Drones")
+			var map := dig.get_node("DigMap")
+			_check(lit == [0, 1], "two teleport pads are lit: home's and zone 1's (%s)" % [lit])
+			var st := (_game.get("edits") as WorldEdits).sampler.structures
+			var pad_col := LandingGrounds.teleport_column(planet, 1, st)
+			man.position = Vector2(pad_col + 0.5, float(_game.call("surface_y", pad_col)) - 1.5) * 16.0
+			var button: Dictionary = drones.call("button_state", man)
+			_check(button["do"] == &"teleport" and bool(button["ok"]) and int(drones.call("teleport_zone", man)) == 1, "on zone 1's pad the button is TELEPORT (%s)" % button)
+			_check(bool(drones.call("press", button["do"], button["arg"])) and bool(map.get("is_open")) and bool(map.get("choosing")), "it opens the map to choose a ground")
+			_check(not bool(map.call("teleport_to", 2)) and not bool(map.call("teleport_to", 1)) and bool(map.get("is_open")), "a dark pad, or the one he stands on, is not a choice")
+			_check(bool(map.call("teleport_to", 0)) and not bool(map.get("is_open")), "home's is: the map closes")
+			var home_col := LandingGrounds.teleport_column(planet, 0, st)
+			_check(absf(man.position.x - posmod(home_col, planet.ring_tiles()) * 16.0) < 32.0 and int(drones.call("teleport_zone", man)) == 0, "and he stands on home's teleport pad (%s)" % man.position)
+			_save.call("save_now")
+			_check(SaveIO.read_meta(String(_save.call("slot_dir", 0))).get("pads") == [0.0, 1.0], "the lit pads are saved (%s)" % [SaveIO.read_meta(String(_save.call("slot_dir", 0))).get("pads")])
+			print("smoke_join: teleport pads lit %s; from zone 1's pad to home's: the astronaut at %s" % [lit, man.position])
 			# zone 2 is full: two ships stand on its berths
 			for berth: StringName in [&"berth_0", &"berth_1"]:
 				var e := ShipCatalogue.entry(&"interceptor")

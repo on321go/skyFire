@@ -81,3 +81,6 @@ signal resources_stored(player: int)
 ## A player is standing on something their pack has no room for. Not fired every tick.
 @warning_ignore("unused_signal")
 signal pack_full(player: int)
+
+## The TELEPORT button at a lit teleport pad was pressed: the map opens to choose a ground.
+signal teleport_requested

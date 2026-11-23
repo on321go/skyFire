@@ -88,3 +88,9 @@ static func fabricator_cell(planet: PlanetDef, zone: int, sampler: WorldGen.Samp
 ## The astronaut is put this many tiles east of his ship's hull when it comes down from
 ## a flight (step 18): near enough that the landing is in his view, clear of where it stands.
 const STAND_CLEAR := 3
+
+
+## The middle column of a zone's teleport pad.
+static func teleport_column(planet: PlanetDef, zone: int, structures: Structures) -> int:
+	var at: Vector2i = places(centre(planet, zone, structures))[&"teleport"]
+	return at.x + at.y / 2
