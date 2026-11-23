@@ -8,8 +8,9 @@ class_name DigMap extends CanvasLayer
 ## buried part that has been found and not yet lifted. Every marker is at its true place
 ## round the ring and its true depth; depth is drawn larger than life (the planet is
 ## deeper than its own radius), evenly from the ground line to bedrock near the middle.
-## Found things only: nothing still hidden is shown. Nothing on it can be pressed: the
-## world keeps running, and any press or key closes it.
+## Found things only: nothing still hidden is shown. The world keeps running, and any
+## press or key closes it (but WHOLE PLANET / THIS ZONE, and a ground chosen to teleport to).
+## Milestone 5: the zones, each landing ground, every ship that stands, the teleport pads.
 
 signal toggled(open: bool)
 
@@ -26,6 +27,19 @@ var is_open: bool = false
 ## ground, or its number key, moves the astronaut there. Any other press closes the map.
 var choosing: bool = false
 
+## On a planet of zones the map opens on the zone he is in, unrolled flat and enlarged
+## (tech spec M5 section 6, step 21); WHOLE PLANET shows the ring, THIS ZONE goes back.
+## Choosing a teleport is always on the ring.
+var whole: bool = false
+var _scope := Button.new()
+var _banner := Label.new()               # the zone's name across the screen when he crosses into it
+var _banner_s := 99.0
+var _zone_was := -1
+const BANNER_S := 2.6
+const BANNER_FONT := 16
+const ZONE_SKY := 70                     # rows of sky over row 0 in the zone's picture
+const ZONE_TOP := 30.0                   # px from the top of the view to the picture's top
+const ZONE_FOOT := 34.0                  # and from its foot to the view's
 var _button := Button.new()
 var _panel := Control.new()
 var _ground := PackedFloat32Array()      # generation's surface row at each sample
@@ -58,18 +72,34 @@ func _ready() -> void:
 	SceneSwitch.dress(_button)
 	_button.pressed.connect(toggle)
 	add_child(_button)
+	_scope.focus_mode = Control.FOCUS_NONE
+	SceneSwitch.dress(_scope)
+	_scope.pressed.connect(func() -> void:
+		whole = not whole
+		_panel.queue_redraw())
+	_panel.add_child(_scope)
+	_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_theme_font_size_override(&"font_size", BANNER_FONT)
+	_banner.add_theme_color_override(&"font_color", Game.t.color_astronaut)
+	_banner.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
+	_banner.add_theme_constant_override(&"outline_size", 4)
+	_banner.visible = false
+	add_child(_banner)
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
 	Events.teleport_requested.connect(func() -> void:
 		if not is_open and not _screen_open():
 			toggle()
-			choosing = true)
+			choosing = true
+			whole = true)
 	_layout()
 
 
 func toggle() -> void:
 	is_open = not is_open
 	choosing = false
+	whole = Game.planet.zone_count <= 0              # a planet of zones: the zone he is in first
 	_panel.visible = is_open
 	Game.pointer_over_ui = is_open
 	toggled.emit(is_open)
@@ -82,6 +112,37 @@ func _process(_delta: float) -> void:
 		_layout()
 	if is_open:
 		_panel.queue_redraw()                        # the player's marker moves and blinks
+	_scope.visible = is_open and not choosing and Game.planet.zone_count > 0
+	if _scope.visible:
+		_scope.text = "THIS ZONE" if whole else "WHOLE PLANET"
+		_scope.custom_minimum_size = Hub.BUTTON_MM * Game.px_per_mm
+		_scope.size = Vector2.ZERO
+		var view := get_viewport().get_visible_rect().size
+		_scope.position = Vector2(view.x - MARGIN - _scope.size.x, view.y - MARGIN - _scope.size.y)      # the bottom right corner: clear of the ring's names and of the legend
+	# the banner: the zone's name across the screen when he walks or flies into it
+	_banner_s += _delta
+	if Game.planet.zone_count > 0:
+		var here := _here()
+		if _zone_was >= 0 and here >= 0 and here != _zone_was:
+			_banner_s = 0.0
+			_banner.text = Zones.title(here)
+		_zone_was = here
+	_banner.visible = _banner_s < BANNER_S and not is_open and not _screen_open()
+	if _banner.visible:
+		var view := get_viewport().get_visible_rect().size
+		_banner.modulate.a = clampf(minf(_banner_s / 0.3, (BANNER_S - _banner_s) / 0.6), 0.0, 1.0)
+		_banner.size = Vector2(view.x, 24.0)
+		_banner.position = Vector2(0.0, view.y * 0.22)
+
+
+## The zone this map's player is in; -1 on a planet with none, or with no player.
+func _here() -> int:
+	if Game.planet.zone_count <= 0:
+		return -1
+	for p in Game.players:
+		if p.player_id == player_id:
+			return Game.planet.zone_of(floori(p.position.x / WorldCoords.TILE_PX))
+	return -1
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,7 +171,7 @@ func _on_panel_input(event: InputEvent) -> void:
 ## The zone under a point of the map; -1 on a planet with none, or at its very middle.
 func _zone_at(at: Vector2) -> int:
 	var rel := at - _middle()
-	if Game.planet.zone_count <= 0 or rel.length() < CORE_R * 0.5:
+	if Game.planet.zone_count <= 0 or rel.length() < CORE_R * 0.5 or not whole:
 		return -1
 	return Game.planet.zone_of(roundi(_base_x + atan2(rel.x, -rel.y) / TAU * Game.planet.ring_tiles()))
 
@@ -159,10 +220,25 @@ func _middle() -> Vector2:
 
 
 ## A place in the world, in tiles (x anywhere, y a row: 0 the datum, down positive), on the map.
+const OFF_MAP := Vector2(-99999.0, -99999.0)
 func _on_map(tiles: Vector2) -> Vector2:
+	if not whole:                                    # the zone he is in, unrolled: its west border at the left, row -ZONE_SKY at the top
+		var wide := Game.planet.zone_tiles()
+		var into := fposmod(tiles.x - (Game.planet.zone_first() + _here() * wide), Game.planet.ring_tiles())
+		if into > wide:
+			return OFF_MAP                           # in another zone: not on this picture
+		var area := _zone_area()
+		return area.position + Vector2(into / wide * area.size.x, (tiles.y + ZONE_SKY) / (Game.planet.depth_tiles() + ZONE_SKY) * area.size.y)
 	var a := TAU * (tiles.x - _base_x) / Game.planet.ring_tiles()
 	var r := RIM_R - tiles.y * (RIM_R - CORE_R) / Game.planet.depth_tiles()
 	return _middle() + Vector2(sin(a), -cos(a)) * r
+
+
+## Where the zone's picture is on the screen.
+func _zone_area() -> Rect2:
+	var view := get_viewport().get_visible_rect().size
+	var left := Game.safe_inset().x + MARGIN + 4.0
+	return Rect2(left, Game.safe_inset().y + ZONE_TOP, view.x - left - MARGIN - 4.0, view.y - Game.safe_inset().y - ZONE_TOP - ZONE_FOOT)
 
 
 func _px_on_map(px: Vector2) -> Vector2:
@@ -180,36 +256,18 @@ func _draw_panel() -> void:
 	var dim_label := t.color_dim.lightened(0.3)
 	_panel.draw_rect(Rect2(Vector2.ZERO, view), Color(t.color_bg, 0.95))
 	_panel.draw_string(font, Vector2(Game.safe_inset().x + MARGIN, Game.safe_inset().y + MARGIN + 7.0), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
-	# the planet: the rock from the ground line down to bedrock, the ground line over it
-	var rim := PackedVector2Array()
-	var n := _ground.size()
-	for i in n + 1:
-		rim.append(_on_map(Vector2((i % n) * STEP_TILES, _ground[i % n])))
-	var rock := t.color_bg.lerp(t.color_dim, 0.45)
-	var mid := _middle()
-	for i in n:
-		_panel.draw_colored_polygon(PackedVector2Array([rim[i], rim[i + 1], mid]), rock)
-	_panel.draw_circle(mid, CORE_R, t.color_bg)
-	_panel.draw_arc(mid, CORE_R, 0.0, TAU, 48, t.color_dim.lightened(0.15), 1.0)
-	for row in Game.planet.layer_depths:               # where the ground changes, faintly: something to judge depth by
-		_panel.draw_arc(mid, RIM_R - row * (RIM_R - CORE_R) / Game.planet.depth_tiles(), 0.0, TAU, 96, Color(t.color_line, 0.18), 1.0)
-	_panel.draw_polyline(rim, t.color_line, 1.0)
-	# the zones (tech spec M5 section 2): a tick out from the ground at each border, each zone's name outside it
-	if Game.planet.zone_count > 0:
-		var wide := Game.planet.zone_tiles()
-		var here := -1
-		for p in Game.players:
-			here = Game.planet.zone_of(floori(p.position.x / WorldCoords.TILE_PX))
+	if whole:
+		_draw_ring(font, dim_label)
+	else:
+		_draw_zone(font, dim_label)
+	# the landing grounds (step 21): a bright line along each one's flat
+	if LandingGrounds.has(Game.planet):
 		for z in Game.planet.zone_count:
-			var edge := float(Game.planet.zone_first() + z * wide)
-			var from := _on_map(Vector2(edge, 0.0))
-			_panel.draw_line(from, from + (from - mid).normalized() * 9.0, t.color_line, 1.0)
-			var at := _on_map(Vector2(edge + wide * 0.5, 0.0))
-			var out := (at - mid).normalized()
-			at += out * 16.0
-			var words := Zones.title(z)
-			var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
-			_panel.draw_string(font, at + Vector2(size.x * 0.5 * (out.x - 1.0), 3.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if z == here else dim_label)
+			var c := Game.planet.zone_middle(z)
+			var a := _on_map(Vector2(c - Game.planet.landing_half_tiles, Game.surface_y(c) - 1.0))
+			var b := _on_map(Vector2(c + Game.planet.landing_half_tiles, Game.surface_y(c) - 1.0))
+			if a != OFF_MAP and b != OFF_MAP:
+				_panel.draw_line(a, b, t.color_astronaut, 2.0)
 	# the teleport pads (step 20): a ring at each ground's pad, bright where it is lit
 	if LandingGrounds.has(Game.planet):
 		for z in Game.planet.zone_count:
@@ -232,15 +290,26 @@ func _draw_panel() -> void:
 		_mark(&"fabricator", _on_map(Vector2(Game.fabricator.cell) + Vector2(FabricatorSite.SIZE) * 0.5), now)
 		shown["fabricator"] = true
 	var base := st.placements[0]
-	var has_ship := Game.ship_assembled()
-	if has_ship or not Game.fabricator.base_taken:     # a bare pad has nothing to mark
+	var has_ship := Game.ship_assembled() or not Game.parked.is_empty()
+	if not Game.fabricator.base_taken:               # the crashed base, still standing as the world made it
 		_mark(&"ship", _on_map(Vector2(base.cell) + Vector2(base.size) * 0.5), now)
+	if Game.ship_assembled():                        # the build pad's ship, on whichever ground the fabricator is
+		var pad_mid := Vector2(base.cell) + Vector2(base.size) * 0.5
+		if Game.fabricator.zone != 0 and LandingGrounds.has(Game.planet):
+			var pad: Vector2i = LandingGrounds.places(LandingGrounds.centre(Game.planet, Game.fabricator.zone, st))[&"build"]
+			pad_mid = Vector2(pad.x + pad.y * 0.5, Game.surface_y(pad.x + pad.y / 2) - 4.0)
+		_mark(&"ship", _on_map(pad_mid), now)
+	for s in Game.parked:                            # and every ship that stands anywhere else
+		if not s.arriving:
+			_mark(&"ship", _on_map(Vector2(s.cell) + Vector2(s.footprint()["size"]) * 0.5), now)
 	for p in Game.players:
 		_mark(&"you", _px_on_map(p.position), now)
 	# what the marks mean
 	var legend: Array = [[&"you", "YOU"]]
 	if has_ship or not Game.fabricator.base_taken:
 		legend.append([&"ship", "SHIP" if has_ship else "BASE"])
+	if LandingGrounds.has(Game.planet):
+		legend.append([&"ground", "LANDING GROUND"])
 	if shown["fabricator"]:
 		legend.append([&"fabricator", "FABRICATOR"])
 	if shown["generator"]:
@@ -249,20 +318,31 @@ func _draw_panel() -> void:
 		legend.append([&"part", "SHIP PART"])
 	if not Game.lit_pads.is_empty():
 		legend.append([&"pad", "TELEPORT PAD"])
-	var at := Vector2(Game.safe_inset().x + MARGIN + 5.0, view.y - MARGIN - legend.size() * 11.0 + 4.0)
-	for entry: Array in legend:
-		_mark(entry[0], at, 0.0)
-		_panel.draw_string(font, at + Vector2(9.0, 3.0), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if entry[0] == &"you" else t.color_line)
-		at.y += 11.0
+	if whole:                                        # beside the ring: a column in the bottom left corner
+		var at := Vector2(Game.safe_inset().x + MARGIN + 5.0, view.y - MARGIN - legend.size() * 11.0 + 4.0)
+		for entry: Array in legend:
+			_mark(entry[0], at, 0.0)
+			_panel.draw_string(font, at + Vector2(9.0, 3.0), entry[1], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if entry[0] == &"you" else t.color_line)
+			at.y += 11.0
+	else:                                            # under the zone's picture: two rows
+		var per_row := ceili(legend.size() / 2.0)
+		for i in legend.size():
+			var at := Vector2(Game.safe_inset().x + MARGIN + 9.0 + (i % per_row) * 88.0, view.y - ZONE_FOOT + 11.0 + (i / per_row) * 11.0)
+			_mark(legend[i][0], at, 0.0)
+			_panel.draw_string(font, at + Vector2(9.0, 3.0), legend[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if legend[i][0] == &"you" else t.color_line)
 	var hint := "TAP OR PRESS ANY KEY TO CLOSE"
-	_panel.draw_string(font, Vector2(view.x - MARGIN - font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x, view.y - MARGIN - 2.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	_panel.draw_string(font, Vector2(view.x - MARGIN - font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x, Game.safe_inset().y + MARGIN + 7.0), hint, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
 
 
 ## One marker, its middle at `at`. `now` 0 draws it still (the legend).
 func _mark(kind: StringName, at: Vector2, now: float) -> void:
 	var t := Game.t
+	if at == OFF_MAP:
+		return                                       # not on the picture that is up
 	at = at.round()
 	match kind:
+		&"ground":                                   # the legend's: a short bright line
+			_panel.draw_line(at + Vector2(-4.0, 0.0), at + Vector2(4.0, 0.0), t.color_astronaut, 2.0)
 		&"you":                                      # a bright dot in a ring that beats
 			var beat := fmod(now * 1.2, 1.0) if now > 0.0 else 0.4
 			_panel.draw_arc(at, 3.0 + 5.0 * beat, 0.0, TAU, 16, Color(t.color_astronaut, 1.0 - beat), 1.0)
@@ -293,3 +373,67 @@ func _mark(kind: StringName, at: Vector2, now: float) -> void:
 			var d := PackedVector2Array([at + Vector2(0.0, -4.0), at + Vector2(4.0, 0.0), at + Vector2(0.0, 4.0), at + Vector2(-4.0, 0.0), at + Vector2(0.0, -4.0)])
 			_panel.draw_colored_polygon(d.slice(0, 4), t.color_bg)
 			_panel.draw_polyline(d, t.color_astronaut, 1.0)
+
+
+## The whole planet as a ring: the rock from the ground line down to bedrock, the ground
+## line over it, and on a planet of zones a tick at each border with each zone's name.
+func _draw_ring(font: Font, dim_label: Color) -> void:
+	var t := Game.t
+	var rim := PackedVector2Array()
+	var n := _ground.size()
+	for i in n + 1:
+		rim.append(_on_map(Vector2((i % n) * STEP_TILES, _ground[i % n])))
+	var rock := t.color_bg.lerp(t.color_dim, 0.45)
+	var mid := _middle()
+	for i in n:
+		_panel.draw_colored_polygon(PackedVector2Array([rim[i], rim[i + 1], mid]), rock)
+	_panel.draw_circle(mid, CORE_R, t.color_bg)
+	_panel.draw_arc(mid, CORE_R, 0.0, TAU, 48, t.color_dim.lightened(0.15), 1.0)
+	for row in Game.planet.layer_depths:               # where the ground changes, faintly: something to judge depth by
+		_panel.draw_arc(mid, RIM_R - row * (RIM_R - CORE_R) / Game.planet.depth_tiles(), 0.0, TAU, 96, Color(t.color_line, 0.18), 1.0)
+	_panel.draw_polyline(rim, t.color_line, 1.0)
+	if Game.planet.zone_count <= 0:
+		return
+	var wide := Game.planet.zone_tiles()
+	var here := _here()
+	for z in Game.planet.zone_count:
+		var edge := float(Game.planet.zone_first() + z * wide)
+		var from := _on_map(Vector2(edge, 0.0))
+		_panel.draw_line(from, from + (from - mid).normalized() * 9.0, t.color_line, 1.0)
+		var at := _on_map(Vector2(edge + wide * 0.5, 0.0))
+		var out := (at - mid).normalized()
+		at += out * 16.0
+		var words := Zones.title(z)
+		if choosing and Game.lit_pads.has(z):
+			words = "%d  %s" % [z + 1, words]            # the key that chooses it
+		var size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE)
+		var bright := z == here if not choosing else (Game.lit_pads.has(z) and z != here)
+		_panel.draw_string(font, at + Vector2(size.x * 0.5 * (out.x - 1.0), 3.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut if bright else dim_label)
+
+
+## The zone he is in, unrolled flat from border to border: the sky over it, the ground
+## line, the rock down to bedrock, the names of the zones either side.
+func _draw_zone(font: Font, dim_label: Color) -> void:
+	var t := Game.t
+	var here := _here()
+	var wide := Game.planet.zone_tiles()
+	var first := Game.planet.zone_first() + here * wide
+	var area := _zone_area()
+	var line := PackedVector2Array()
+	for i in wide / STEP_TILES + 1:
+		var x := first + mini(i * STEP_TILES, wide)
+		line.append(area.position + Vector2(minf(i * STEP_TILES, wide) / wide * area.size.x, (Game.surface_y(x) + ZONE_SKY) / float(Game.planet.depth_tiles() + ZONE_SKY) * area.size.y))
+	var rock := t.color_bg.lerp(t.color_dim, 0.45)
+	for i in line.size() - 1:
+		_panel.draw_colored_polygon(PackedVector2Array([line[i], line[i + 1], Vector2(line[i + 1].x, area.end.y), Vector2(line[i].x, area.end.y)]), rock)
+	for row in Game.planet.layer_depths:
+		var y := area.position.y + (row + ZONE_SKY) / float(Game.planet.depth_tiles() + ZONE_SKY) * area.size.y
+		_panel.draw_line(Vector2(area.position.x, y), Vector2(area.end.x, y), Color(t.color_line, 0.18), 1.0)
+	_panel.draw_polyline(line, t.color_line, 1.0)
+	_panel.draw_rect(area, Color(t.color_line, 0.5), false, 1.0)
+	var title := Zones.title(here)
+	_panel.draw_string(font, Vector2(area.get_center().x - font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x * 0.5, area.position.y - 6.0), title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+	var west := "< %s" % Zones.title(posmod(here - 1, Game.planet.zone_count))
+	var east := "%s >" % Zones.title(posmod(here + 1, Game.planet.zone_count))
+	_panel.draw_string(font, Vector2(area.position.x + 3.0, area.position.y + 10.0), west, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
+	_panel.draw_string(font, Vector2(area.end.x - 3.0 - font.get_string_size(east, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x, area.position.y + 10.0), east, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)

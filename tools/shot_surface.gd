@@ -164,6 +164,8 @@ func _physics_process(_d: float) -> bool:
 				_surf.get_node("Fabricator").call("set_free", true)
 				if not bool(_surf.get_node("Fabricator").call("lay_out", StringName(arg.get_slice("=", 1)))) or not bool(_surf.get_node("Fabricator").call("build")):
 					printerr("shot: it could not be built")
+	if "--whole" in OS.get_cmdline_user_args() and bool(_surf.get_node("DigMap").get("is_open")):     # --whole (with --map): the whole planet, not the zone he is in
+		_surf.get_node("DigMap").set("whole", true)
 	for arg in OS.get_cmdline_user_args():           # --lit=0,1,3: those zones' teleport pads are lit (tick 60); --teleport=T: the TELEPORT button's press at tick T (the map opens to choose)
 		if arg.begins_with("--lit=") and _tick == 60:
 			for z in arg.get_slice("=", 1).split(","):

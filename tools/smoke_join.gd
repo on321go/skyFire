@@ -181,6 +181,13 @@ func _physics_process(_delta: float) -> bool:
 			_check(bool(map.call("teleport_to", 0)) and not bool(map.get("is_open")), "home's is: the map closes")
 			var home_col := LandingGrounds.teleport_column(planet, 0, st)
 			_check(absf(man.position.x - posmod(home_col, planet.ring_tiles()) * 16.0) < 32.0 and int(drones.call("teleport_zone", man)) == 0, "and he stands on home's teleport pad (%s)" % man.position)
+			map.call("_process", 0.016)                  # the banner (step 21): crossing into a zone names it across the screen
+			_check(String((map.get("_banner") as Label).text) == "MOUNTAINS" and float(map.get("_banner_s")) < 0.1, "the zone's name is shown on crossing into it (\"%s\")" % (map.get("_banner") as Label).text)
+			map.call("toggle")                           # the map opens on the zone he is in, and shows the whole planet at a press
+			_check(bool(map.get("is_open")) and not bool(map.get("whole")) and map.call("_on_map", Vector2(pad_col, 0.0)) == map.get("OFF_MAP") and map.call("_on_map", Vector2(home_col, 0.0)) != map.get("OFF_MAP"), "the map opens on his zone: home's pad is on it, zone 1's is not")
+			map.set("whole", true)
+			_check(map.call("_on_map", Vector2(pad_col, 0.0)) != map.get("OFF_MAP"), "WHOLE PLANET: zone 1's pad is on the map too")
+			map.call("toggle")
 			_save.call("save_now")
 			_check(SaveIO.read_meta(String(_save.call("slot_dir", 0))).get("pads") == [0.0, 1.0], "the lit pads are saved (%s)" % [SaveIO.read_meta(String(_save.call("slot_dir", 0))).get("pads")])
 			print("smoke_join: teleport pads lit %s; from zone 1's pad to home's: the astronaut at %s" % [lit, man.position])
