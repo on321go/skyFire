@@ -176,6 +176,7 @@ class_name Tunables extends Resource
 @export var stick_jump_release: float = 0.8      # fraction of the threshold at which it lets go
 @export var stick_zone: float = 0.4              # each stick owns this fraction of the width
 @export var move_deadzone: float = 0.2
+@export var move_full_at: float = 0.4            # of the touch stick's travel sideways: from here out he runs at full speed (Joey, 2026-11-24: "smaller movements triggering the max move")
 @export var aim_deadzone: float = 0.1
 
 @export_group("Debug")

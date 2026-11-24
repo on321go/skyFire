@@ -28,6 +28,8 @@ func _physics_process(_delta: float) -> void:
 		return
 	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_up", &"move_down"))
 	input.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
+	if touch_sticks():                               # a thumb on glass: a small push sideways is a full run (up and down keep their own thresholds)
+		input.move.x = InputCurve.full_early(input.move.x, Game.t.move_full_at)
 	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Game.pointer_over_ui:
 		input.aim = (mouse_aim_origin.get_global_mouse_position() - mouse_aim_origin.global_position).normalized()
 	var was_up := _stick_up
@@ -37,3 +39,8 @@ func _physics_process(_delta: float) -> void:
 	input.jump_pressed = Input.is_action_just_pressed(&"jump") or (_stick_up and not was_up)
 	input.jump_held = Input.is_action_pressed(&"jump") or _stick_up
 	input.interact_pressed = Input.is_action_just_pressed(&"interact")
+
+
+## True while the on-screen sticks are what moves him (ui/touch_layer.gd shows them then).
+static func touch_sticks() -> bool:
+	return (DisplayServer.is_touchscreen_available() or Game.t.debug_touch_on_desktop) and Input.get_connected_joypads().is_empty()

@@ -11,7 +11,7 @@ extends CanvasLayer
 
 
 func _ready() -> void:
-	_move.joystick_mode = VirtualJoystick.JOYSTICK_DYNAMIC
+	_move.joystick_mode = VirtualJoystick.JOYSTICK_FOLLOWING      # its ring follows a thumb that slides past its edge, as the aim stick's does: with a ring fixed where the thumb first came down, a thumb that had drifted had to be pushed out again and again to stay at full speed (Joey, 2026-11-24)
 	_move.visibility_mode = VirtualJoystick.VISIBILITY_WHEN_TOUCHED
 	_move.action_left = &"move_left"
 	_move.action_right = &"move_right"
