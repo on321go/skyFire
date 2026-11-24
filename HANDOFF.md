@@ -9,6 +9,20 @@ kids' playtest, was run 2026-11-21 and what it found is at the top of the next b
 
 ## Status
 
+### START HERE (written 2026-11-24, 09:15, at the end of the conversation that built milestone 5's steps 14 to 23b)
+
+**Nothing is in progress and the tree is clean** (last commit: the docs of the device playtest). Everything in `docs/tech-spec-m5.md` is built except step 24 (tuning) and step 25 (the playtest); each step has an "as built" note there. `home` is the planet of six zones since step 23 (seed 1: `557ae4569c31`); the old planet is `data/planets/home_m4.tres`, for tests only.
+
+**Waiting on Joey:** he is testing the five fixes of 2026-11-24 on iPad and iPhone (the 5 fps, the two Anvils, drones per piece, the left stick, the background). His last word (09:11): "I did not notice any performace issues on the iphone testing doing the same things that resulted in the ipad 5 fps. So, maybe it was just the ipad needing a new build." So the 5 fps is **not confirmed fixed**: the footprint cost was real and is gone, but whether it was what his iPad showed is his to see. If it comes back: his overlay's numbers, where he stood, and which ships stood where.
+
+**Then, in order:** what his testing turns up; the rest of step 24 (fuel and cloud numbers, depths, repair costs for the pieces; **moving `tools/smoke.gd` from `home_m4` to `home`**, which needs nothing from him and can be done first); the exit of spec section 1 (`check.sh` on his Mac, the fingerprint on the iPhone against the Mac's, the hop / part / second ship / flight back played by him, the hour from bare suit to orbit); then the tech spec for milestone 6 (space), agreed before any code.
+
+**Still his to say:** HEIGHT on the flight HUD reads from the landing grounds' level, not the ground under the ship; whether the real ground stands out enough from the skyline in flight; whether the ridgelines should lift less when he jetpacks high; the landing-assist setting (step 1, put off).
+
+**How the work is done here** (his rules, unchanged): one step at a time; `tools/check.sh` before anything is called ready (on the assistant's Linux shell it is run in three parts: see "How to run the checks"); stills as evidence, and say plainly what nobody has seen; a commit a step; this file and the spec's "as built" note updated each step; stop for his review; where there is a real choice, lay out the options and wait. **Any change to what is buried is a second save reset: he is told first.**
+
+The notes of milestone 5, newest last, are under "Milestone 5" below; the last entries there (2026-11-23 and 24) are where things stand.
+
 ### Milestone 4 (Wrecks, the Constructor, ship parts as loot): spec AGREED 2026-11-19, NOTHING BUILT
 
 `docs/tech-spec-m4.md`. Four parts, each its own conversation ending in a playtest (Joey:
@@ -3514,6 +3528,8 @@ Six stages, non-zero exit on any failure: `--import`; `tools/compile_all.gd` (lo
 of the main scene; `tools/smoke.gd` (scripted dig, jetpack and chunk reload, then every drawn
 cell compared with world state); `tools/smoke_flight.gd` (the launch toy: ignition hold,
 lift-off, tip over, fall back). The last three also fail on any script error in the log.
+
+**On the assistant's Linux shell (the Mac's folder mounted on a VM; written 2026-11-24):** Godot is at `$HOME/godot/Godot_v4.7-stable_linux.arm64` (the official 4.7-stable linux.arm64 build, downloaded with Joey's leave into the session's scratch, not the project; a new session downloads it again). The project is at `$HOME/mnt/sky-fire`. `tools/check.sh` is not executable through the mount (run it with `sh`) and takes longer than the 180 s one command may run, and a command's background jobs die with it, so it is run in three parts: split at the lines `# One of Joey's whole ships put on the blueprint` and `# The save slots and the slot picker`; the second and third parts get the text before `"$GODOT" --headless --path . --import` and `LOG=$(mktemp)` in front; each is copied to `tools/_x.sh`, run as `GODOT=... sh tools/_x.sh`, and removed. Split it again whenever `check.sh` changes. Stills need a display: `xvfb-run -a -s "-screen 0 1920x1080x24" $GODOT --path . --rendering-driver opengl3 --resolution 1920x1080 --fixed-fps 60 -s res://tools/shot_surface.gd -- ...` (also `shot_toy.gd`, `shot_join.gd`, `shot_picker.gd`); a device's view: `--view-h=682 --resolution 2730x2046` (iPad), `--view-h=241 --resolution 2620x1205` (iPhone). git there has no identity (take the name and e-mail from the last commit into `GIT_AUTHOR_*` and `GIT_COMMITTER_*`) and cannot delete its lock files until Joey grants deletion in the folder. `drone_concepts.png` in the root is his and is not committed.
 
 Writing a test: `tests/test_<name>.gd`, `extends "res://tests/suite.gd"`, methods named
 `test_*() -> void`, assert with `check()`, `eq()`, `near()`. Tests run in `SceneTree._init()`,
