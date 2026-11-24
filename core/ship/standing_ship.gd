@@ -55,8 +55,19 @@ static func hull_for(p_plan: ShipPlan) -> HullDef:
 
 
 ## Its footprint in tiles: {"size", "solid"} (ShipSpecs.footprint of the whole plan).
+## Kept once made: a ship's hull does not change while it stands (it is asked for several
+## times a tick, and making it from an Anvil's four parts took 3.7 ms each time: on the
+## iPad that pushed a tick past its sixteenth of a second, so the engine ran eight ticks a
+## frame to catch up, at 5 frames a second. Joey, 2026-11-24).
+var _footprint: Dictionary = {}
+var _footprint_of: ShipPlan
+var _footprint_parts := -1
 func footprint() -> Dictionary:
-	return ShipSpecs.footprint(plan.spec())
+	if _footprint.is_empty() or _footprint_of != plan or _footprint_parts != plan.parts.size():
+		_footprint = ShipSpecs.footprint(plan.spec())
+		_footprint_of = plan
+		_footprint_parts = plan.parts.size()
+	return _footprint
 
 
 func to_data() -> Dictionary:

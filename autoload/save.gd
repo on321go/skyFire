@@ -123,10 +123,19 @@ func load_slot(n: int) -> bool:
 		Game.plan = ShipPlan.new()
 		Game.plan.load_data(saved_plan, ShipSpecs.library())
 	Game.fabricator.load_data(meta.get("fabricator", {}))
+	# The ships that stand away from the pad, before the pad is asked about: an Anvil on a
+	# berth or in the open is why the pad is bare though its sections are ASSEMBLED
+	# (Game.ship_assembled). Read after, a second Anvil stood on the pad of every game
+	# loaded with the first one away (Joey, 2026-11-24: "I had 2 Anvils").
+	var ships: Array = meta.get("ships", []) if meta.get("ships") is Array else []
+	Game.parked.clear()                              # their tiles are in the edits already
+	for i in range(1, ships.size()):
+		var parked := StandingShip.from_data(ships[i], ShipSpecs.library()) if ships[i] is Dictionary and LandingGrounds.has(Game.planet) else null
+		if parked != null:
+			Game.parked.append(parked)
 	Game.reconcile_plan()                            # the plan holds what is on the blueprint, no more
 	Game.refresh_ship_hull()                         # its slots, before what is fitted in them
 	ArtProvider.rebuild_ship()                       # and its picture and tiles, before any chunk draws
-	var ships: Array = meta.get("ships", []) if meta.get("ships") is Array else []
 	Game.ship.load_data(ships[0] if not ships.is_empty() and ships[0] is Dictionary else {})
 	Game.lit_pads.clear()                            # the teleport pads that are lit (a save from before them: Drones lights those it can tell)
 	var pads: Variant = meta.get("pads", [])
@@ -140,11 +149,6 @@ func load_slot(n: int) -> bool:
 		for key: Variant in told:
 			if bool(told[key]):
 				Game.tutorial[str(key)] = true
-	Game.parked.clear()                              # the ships on the berths: their tiles are in the edits already
-	for i in range(1, ships.size()):
-		var parked := StandingShip.from_data(ships[i], ShipSpecs.library()) if ships[i] is Dictionary and LandingGrounds.has(Game.planet) else null
-		if parked != null:
-			Game.parked.append(parked)
 	ArtProvider.rebuild_parked()
 	for s in Game.parked:                            # one saved while the drones carried it: it stands now (no tile changes if it stood already)
 		Game.arrive(s)

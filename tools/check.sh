@@ -90,4 +90,8 @@ grep "^smoke_base:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_join.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_join:" "$LOG"
+# The wreck's own ship away from its pad: a tick costs no more, and a loaded game has one Anvil, not two.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_away.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_away:" "$LOG"
 echo "check.sh: OK"
