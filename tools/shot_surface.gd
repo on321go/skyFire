@@ -48,6 +48,9 @@ var _hold := Vector2i(0, -99999)
 var _dig := Vector2i(0, -99999)
 func _initialize() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--view-h="):               # --view-h=682: the view is that many canvas px tall, as on an iPad (with --resolution 2730x2046: 910 x 682 at k 3; an iPhone: --view-h=241 --resolution 2620x1205)
+			(root.get_node("Game").get("t") as Tunables).desktop_view_height = a.get_slice("=", 1).to_int()
+			root.get_node("Game").call("apply_scale")
 		if a.begins_with("--drops="):
 			_drops = a.get_slice("=", 1).to_int()
 		if a.begins_with("--cell=") or a.begins_with("--dig="):

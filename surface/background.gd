@@ -13,6 +13,15 @@ const FILL_BELOW_PX := 600.0
 const FADE_TILES := 64
 
 var _shapes := {}                # skyline shape -> its layers (far, near)
+var _level := false              # a planet of landing grounds: the ridgelines stand on the zone's own ground level, on a screen of any height
+
+## The ridgelines were placed by eye on a view 270 px tall with the ground at row 0. A
+## Parallax2D layer is placed from the screen's top edge, so on a taller view (an iPad's is
+## 682 px) the same ridgeline stood 144 px higher over the ground, and on a ground levelled
+## 10 rows up it sank behind it (Joey, 2026-11-24: "iPhone seems too low, iPad leaves a huge
+## empty area and seems too high"). Each layer is moved by what those two differ by, so a
+## camera at the zone's ground level sees the ridgeline where it was drawn to be.
+const DESIGN_VIEW_H := 270.0
 
 
 func _ready() -> void:
@@ -27,8 +36,9 @@ func _ready() -> void:
 		_shapes[shape] = [
 			_add_layer(ArtProvider.skyline(shape, false, Game.planet.sky_wrecks), Vector2(0.25, 0.3), -3.0, false, -20),
 			_add_layer(ArtProvider.skyline(shape, true, Game.planet.sky_wrecks), Vector2(0.5, 0.4), 41.0, false, -10)]
-	set_process(shapes.size() > 1)
-	if shapes.size() > 1:
+	_level = LandingGrounds.has(Game.planet)
+	set_process(shapes.size() > 1 or _level)
+	if shapes.size() > 1 or _level:
 		_process(0.0)
 
 
@@ -57,9 +67,32 @@ func _add_layer(tex: Texture2D, scale_v: Vector2, y: float, tile_y: bool, z: int
 
 func _process(_delta: float) -> void:
 	var cam := get_viewport().get_camera_2d()
-	var shown := Game.planet.skyline_shares(floori((cam.get_screen_center_position().x if cam != null else 0.0) / WorldCoords.TILE_PX), FADE_TILES)
+	var column := floori((cam.get_screen_center_position().x if cam != null else 0.0) / WorldCoords.TILE_PX)
+	var shown := Game.planet.skyline_shares(column, FADE_TILES) if _shapes.size() > 1 else {}
+	var level_px := ground_level_px(column) if _level else 0.0
+	var view_h := get_viewport_rect().size.y / (cam.zoom.y if cam != null else 1.0)
 	for shape: int in _shapes:
-		var a: float = shown.get(shape, 0.0)
+		var a: float = shown.get(shape, 1.0 if _shapes.size() == 1 else 0.0)
 		for layer: Parallax2D in _shapes[shape]:
 			layer.visible = a > 0.0
 			layer.modulate.a = a
+			if _level:
+				layer.scroll_offset.y = lift(level_px, view_h, layer.scroll_scale.y)
+
+
+## How far down a layer of vertical scroll scale `scale_y` is moved (see DESIGN_VIEW_H).
+static func lift(level_px: float, view_h: float, scale_y: float) -> float:
+	return level_px * scale_y + (view_h - DESIGN_VIEW_H) * 0.5 * (1.0 - scale_y)
+
+
+## The level of the landing grounds at `column`, in px: each zone's own, eased from one
+## ground's to the next's between their middles (as the flight scene's ground line is).
+static func ground_level_px(column: int) -> float:
+	var planet := Game.planet
+	var ring := planet.ring_tiles()
+	var c := posmod(column, ring)
+	var zone := planet.zone_of(c)
+	var from_mid := posmod(c - planet.zone_middle(zone) + ring / 2, ring) - ring / 2
+	var next := posmod(zone + (1 if from_mid >= 0 else -1), planet.zone_count)
+	var sampler := Game.edits.sampler
+	return lerpf(float(sampler.ground_level(zone)), float(sampler.ground_level(next)), absf(from_mid) * planet.zone_count / float(ring)) * WorldCoords.TILE_PX
