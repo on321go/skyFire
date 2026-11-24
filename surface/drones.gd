@@ -443,7 +443,7 @@ func _physics_process(delta: float) -> void:
 	if fuelling:
 		_work_fuel(delta)
 	if not awake:
-		if _tick % CHECK_TICKS == 0 and Game.sections.all(_ids, SectionState.DUG_OUT):
+		if _tick % CHECK_TICKS == 0 and Game.sections.count(_ids, SectionState.DUG_OUT) > 0:     # the first of the wreck's sections dug out wakes them (Joey, 2026-11-24: "Let's call drones when each piece is found. Going back to find them is unnecessary grind"; it was all three)
 			_wake(_tick > QUIET_TICKS)
 		return
 	if job != null:
