@@ -82,6 +82,11 @@ var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
 var _hand_flip_v := false
 var _hover := Vector2i(-99, -99)         # FREE: the grid cell under the pointer
+var _drag := &""                         # FREE: the part a held finger or button is moving: the one in hand, or one on the blueprint
+var _grab := Vector2i.ZERO               # the cell of that part the drag holds it by, from its top-left
+var _press_at := Vector2.INF             # where a press came down on a part on the blueprint: it is a drag once the pointer leaves that cell
+var _touched := false                    # a touch has been seen: the part is drawn above the finger, not under it
+const LIFT_MM := 7.0                     # how far above the finger
 var _tap_frame := -1                     # the frame of the last press on the panel: a touch also arrives as a click, and one tap is one press
 var _said := ""                          # why the last press did nothing
 var _why := ""                           # why the last part tried did not fit (_fits)
@@ -438,7 +443,14 @@ func move(id: StringName, cell: Vector2i) -> bool:
 	var part := Game.plan.find(id)
 	if part == null or Game.ship_assembled():
 		return false
-	var to := cell - _size(id) / 2
+	return move_to(id, cell - _size(id) / 2)
+
+
+## The same, by where its top-left cell goes (a drag keeps hold of the cell it was taken by).
+func move_to(id: StringName, to: Vector2i) -> bool:
+	var part := Game.plan.find(id)
+	if part == null or Game.ship_assembled():
+		return false
 	if not _fits(id, to, part.flip, part.flip_v):
 		return false
 	Game.plan.remove(id)                             # and back on at the end of the list: on top
@@ -617,7 +629,7 @@ func tap(id: StringName) -> void:
 		_hand_flip = false
 		_hand_flip_v = false
 		_sel = &""
-		_said = "FREE BUILDING: TAP A SQUARE OF THE GRID TO PUT IT DOWN"
+		_said = "FREE BUILDING: DRAG IT ONTO THE GRID, OR TAP A SQUARE"
 	elif _hand == id:
 		_drop_hand()                                 # put back
 	else:
@@ -639,10 +651,7 @@ func tap_cell(cell: Vector2i) -> void:
 			_drop_hand()
 		else:
 			_said = _why
-	elif under != &"":
-		if free and _sel == under:                   # a second tap on the chosen part: off the blueprint
-			lift(under)
-			return
+	elif under != &"":                               # chosen: REMOVE takes it off, a drag or a tap on an empty square moves it (a second tap took it off until 2026-11-26)
 		_sel = under
 	elif free and Game.plan.find(_sel) != null:      # the chosen part moves to the empty square
 		if not move(_sel, cell):
@@ -748,8 +757,15 @@ func _top() -> float:
 
 
 ## A hull cell on the blueprint, px: whole pixels, as big as the grid's room allows.
+## Never smaller than GRID_ROOM gives (the phone, the desktop window); on a tall screen it
+## takes the height there is over the two lines at the foot and the buttons under it
+## (Joey, 2026-11-26, the iPad: the grid stood in a corner of the screen, "super small").
 func _cell_px() -> float:
-	return floorf(minf(GRID_ROOM.x / ShipPlan.GRID.x, GRID_ROOM.y / ShipPlan.GRID.y))
+	var view := get_viewport().get_visible_rect().size
+	var foot := 3.0 + Hub.BUTTON_MM.y * Game.px_per_mm + 3.0 + 26.0 + MARGIN
+	var room := Vector2(view.x - _left() - 14.0 - 10.0 - TILES_ACROSS * (TILE.x + TILE_GAP) - MARGIN, view.y - _top() - 14.0 - foot)
+	room = room.max(GRID_ROOM)
+	return floorf(minf(room.x / ShipPlan.GRID.x, room.y / ShipPlan.GRID.y))
 
 
 func _grid_at() -> Vector2:
@@ -840,11 +856,25 @@ func _layout() -> void:
 
 
 func _on_panel_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and free and _hand != &"":
-		var over := _cell_under((event as InputEventMouseMotion).position)
-		if over != _hover:
-			_hover = over
-			_panel.queue_redraw()
+	if event is InputEventScreenTouch or event is InputEventScreenDrag:
+		_touched = true
+	# A drag (Joey, 2026-11-26: on a device "I am using my finger so I don't get the fine
+	# control ... make parts movable on the board"). Followed by the pointer's own events,
+	# which a touch screen sends too (the click and the motion the engine makes of a touch).
+	if event is InputEventMouseMotion:
+		var motion := event as InputEventMouseMotion
+		var held := (motion.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0
+		if held and _drag == &"" and _press_at != Vector2.INF and Game.plan.find(_sel) != null and _cell_under(motion.position) != _cell_under(_press_at):
+			_drag = _sel                             # a part on the blueprint, held and pulled off its cell
+			_grab = _cell_under(_press_at) - Game.plan.find(_sel).at
+		if free and (_hand != &"" or _drag != &""):
+			var over := _cell_under(_pointer(motion.position) if held else motion.position)
+			if over != _hover:
+				_hover = over
+				_panel.queue_redraw()
+		return
+	if event is InputEventMouseButton and not (event as InputEventMouseButton).pressed and (event as InputEventMouseButton).button_index == MOUSE_BUTTON_LEFT:
+		_let_go()
 		return
 	var press := false
 	var at := Vector2.ZERO
@@ -860,6 +890,7 @@ func _on_panel_input(event: InputEvent) -> void:
 	if not press or Engine.get_process_frames() == _tap_frame:
 		return
 	_tap_frame = Engine.get_process_frames()
+	_press_at = Vector2.INF
 	if catalogue:                                    # the SHIPS page: a ship is chosen; the blueprint is left alone
 		var ships := ShipCatalogue.entries()
 		for i in ships.size():
@@ -869,10 +900,52 @@ func _on_panel_input(event: InputEvent) -> void:
 	var listed := _listed()
 	for i in listed.size():
 		if _slot(i) >= 0 and _row_rect(_slot(i)).has_point(at):
-			tap(listed[i])
+			if _hand != listed[i]:                   # (the part in hand, pressed again, stays in hand: REMOVE puts it back)
+				tap(listed[i])
+			if _hand == listed[i]:                   # in hand: held, it is dragged to the grid from here
+				_drag = _hand
+				_grab = _size(_hand) / 2
+				_hover = Vector2i(-99, -99)
 			return
 	if _grid_rect().has_point(at):
+		var had := _hand
 		tap_cell(_cell_under(at))
+		if free and had == &"" and _hand == &"" and Game.plan.find(_sel) != null and _part_at(_cell_under(at)) == _sel and not Game.ship_assembled():
+			_press_at = at                           # on a part of the blueprint: a drag if the pointer now leaves this cell
+
+
+## Where a held pointer counts as pointing: a finger hides what is under it, so the part
+## it drags is drawn, and put down, LIFT_MM above it.
+func _pointer(at: Vector2) -> Vector2:
+	return at - Vector2(0.0, LIFT_MM * Game.px_per_mm) if _touched else at
+
+
+## The button or the finger is let go: a dragged part goes down where it was shown. A part
+## from the list that will not go there stays in hand (a tap on a square still puts it
+## down); one from the blueprint that will not go there stays where it was.
+func _let_go() -> void:
+	var id := _drag
+	_drag = &""
+	_press_at = Vector2.INF
+	if id == &"" or not free or Game.ship_assembled():
+		return
+	if not Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(_hover):
+		_hover = Vector2i(-99, -99)
+		_refresh()
+		return
+	_said = ""
+	if id == _hand:
+		if place_at(_hand, _hover - _grab, _hand_flip, _hand_flip_v):
+			_drop_hand()
+		else:
+			_said = _why
+	elif Game.plan.find(id) != null and _hover - _grab != Game.plan.find(id).at:
+		if move_to(id, _hover - _grab):
+			_sel = id
+		else:
+			_said = _why
+	_hover = Vector2i(-99, -99)
+	_refresh()
 
 
 func _cell_under(at: Vector2) -> Vector2i:
@@ -920,9 +993,14 @@ func _draw_panel() -> void:
 			_panel.draw_rect(box.grow(1.0), t.color_astronaut, false, 1.0)
 	# FREE: the part in hand, where it would go (a pointer shows it; a finger just taps)
 	if _hand != &"" and Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(_hover):
-		var at := _hover - _size(_hand) / 2
+		var at := _hover - (_grab if _drag == _hand else _size(_hand) / 2)
 		_draw_part(_hand, at, _hand_flip, _hand_flip_v, 0.6)
-		_dashed_rect(_cells_rect(at, _size(_hand)), t.color_astronaut)
+		_dashed_rect(_cells_rect(at, _size(_hand)), t.color_astronaut if _fits(_hand, at, _hand_flip, _hand_flip_v) else dim_label)
+	elif _drag != &"" and Game.plan.find(_drag) != null and Rect2i(Vector2i.ZERO, ShipPlan.GRID).has_point(_hover):
+		var moved := Game.plan.find(_drag)               # a part of the blueprint being dragged: where it would go
+		var at := _hover - _grab
+		_draw_part(_drag, at, moved.flip, moved.flip_v, 0.6)
+		_dashed_rect(_cells_rect(at, _size(_drag)), t.color_astronaut if _fits(_drag, at, moved.flip, moved.flip_v) else dim_label)
 	if catalogue:
 		_draw_catalogue(font, dim_label)
 	else:
@@ -1045,9 +1123,9 @@ func _next_words() -> String:
 	if Game.ship_assembled():
 		return "TAKE IT APART TO BUILD IT AGAIN OR CHANGE IT"
 	if _hand != &"":
-		return "TAP A SQUARE OF THE GRID TO PUT IT DOWN"
+		return "DRAG IT ONTO THE GRID, OR TAP A SQUARE"
 	if free and Game.plan.find(_sel) != null and fab.state(_sel) == FabricatorState.REPAIRED:
-		return "TAP AN EMPTY SQUARE TO MOVE IT, OR IT AGAIN TO REMOVE IT"
+		return "DRAG IT TO MOVE IT, OR TAP AN EMPTY SQUARE. REMOVE TAKES IT OFF"
 	if not free and Game.plan.find(_sel) != null and fab.state(_sel) == FabricatorState.REPAIRED:
 		return "%s: PRESS REMOVE TO TAKE IT OFF THE BLUEPRINT" % _title(_sel)
 	for p in Game.plan.parts:

@@ -12,6 +12,7 @@ extends SceneTree
 ##    leaves the map open (it closed it: the same double event as 1).
 ## 4. A scanner pulse lights the wreck's nearest buried section (SiteGlow) and no site.
 ## 5. A glow crystal three tiles off recharges him at 60 a second, with the beam drawn.
+## 6. A part is dragged from its tile onto the grid, and dragged again where it lies.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_touch"
@@ -25,6 +26,9 @@ var _man: Node2D
 var _tick := 0
 var _fails: Array[String] = []
 var _glow_at := -1
+var _dragged := &""
+var _was := Vector2i.ZERO
+var _from := Vector2.ZERO
 
 
 func _initialize() -> void:
@@ -51,6 +55,26 @@ func _tap(at: Vector2) -> void:
 		click.position = at
 		click.pressed = down
 		_fab.call("_on_panel_input", click)
+
+
+## A drag as a mouse or a finger gives it to the panel: pressed, moved in steps, let go.
+func _drag(from: Vector2, to: Vector2) -> void:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.position = from
+	click.pressed = true
+	_fab.set("_tap_frame", -1)                       # (several presses in one frame here; a person's are frames apart)
+	_fab.call("_on_panel_input", click)
+	for i in range(1, 9):
+		var motion := InputEventMouseMotion.new()
+		motion.position = from.lerp(to, i / 8.0)
+		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
+		_fab.call("_on_panel_input", motion)
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.position = to
+	up.pressed = false
+	_fab.call("_on_panel_input", up)
 
 
 func _on_pad(zone: int) -> void:
@@ -155,17 +179,52 @@ func _physics_process(_delta: float) -> bool:
 		var id: StringName = listed[6]
 		_tap((_fab.call("_row_rect", _fab.call("_slot", 6)) as Rect2).get_center())
 		_check(_fab.get("_hand") == id, "one tap on %s: in hand (hand '%s')" % [id, _fab.get("_hand")])
-	if _tick == 332:                                 # a frame later: a second tap puts it back
+	if _tick == 332:                                 # a frame later: a second tap on its tile keeps it in hand (REMOVE puts it back)
 		_tap((_fab.call("_row_rect", _fab.call("_slot", 6)) as Rect2).get_center())
-		_check(_fab.get("_hand") == &"", "a second tap: put back")
-	if _tick == 334:
+		_check(_fab.get("_hand") != &"", "a second tap on its tile: still in hand")
+	# 6. the drag: the part in hand is pressed on its tile, pulled over the grid and let go there;
+	#    then pressed where it lies, pulled three cells right and let go; a tap on it does not take it off
+	if _tick == 333:
+		var id: StringName = _fab.get("_hand")
+		var grid: Rect2 = _fab.call("_grid_rect")
+		var cell := float(_fab.call("_cell_px"))
+		var tile: Vector2 = (_fab.call("_row_rect", _fab.call("_slot", 6)) as Rect2).get_center()
+		var a := grid.position + Vector2(4.5, 6.5) * cell
+		_check((_fab.call("_pointer", Vector2(100.0, 100.0)) as Vector2).y < 100.0, "after a touch, a dragged part is drawn above the finger")
+		_fab.set("_touched", false)                      # the drags below are a mouse's: the part goes where the pointer is
+		_drag(tile, a)
+		var plan := _game.get("plan") as ShipPlan
+		_check(plan.find(id) != null and _fab.get("_hand") == &"", "dragged from its tile and let go over the grid: on the blueprint (%s)" % [_fab.get("_said")])
+		_dragged = id
+		if plan.find(id) != null:
+			_was = plan.find(id).at
+			_from = grid.position + (Vector2(_was) + Vector2(0.5, 0.5)) * cell
+			for c: Vector2i in plan.find(id).hull_cells():       # a cell of its hull to take it by
+				_from = grid.position + (Vector2(c) + Vector2(0.5, 0.5)) * cell
+				break
+	if _tick == 335 and _dragged != &"":
+		var plan := _game.get("plan") as ShipPlan
+		var cell := float(_fab.call("_cell_px"))
+		_drag(_from, _from + Vector2(3.0, 0.0) * cell)
+		_check(plan.find(_dragged) != null and plan.find(_dragged).at == _was + Vector2i(3, 0), "pressed where it lies and pulled three cells right: it moved (%s to %s)" % [_was, plan.find(_dragged).at if plan.find(_dragged) != null else null])
+	if _tick == 337 and _dragged != &"":
+		var plan := _game.get("plan") as ShipPlan
+		var cell := float(_fab.call("_cell_px"))
+		_tap(_from + Vector2(3.0, 0.0) * cell)
+	if _tick == 339 and _dragged != &"":
+		var plan := _game.get("plan") as ShipPlan
+		var cell := float(_fab.call("_cell_px"))
+		_tap(_from + Vector2(3.0, 0.0) * cell)
+		_check(plan.find(_dragged) != null and _fab.get("_sel") == _dragged, "tapped twice where it lies: chosen, still on the blueprint")
+		_fab.call("clear_all")
+	if _tick == 342:
 		_fab.call("set_catalogue", true)
 		var r: Rect2 = _fab.call("_ship_rect", 1)
 		_tap(r.get_center())
 		_check(_fab.get("_ship_sel") != &"", "a tap on a ship of the SHIPS page chooses it")
 	if _tick == 280:
 		_check(_glow_at >= 0, "the ground over the nose was loaded in time for the crystal")
-	if _tick == 340:
+	if _tick == 350:
 		for f in _fails:
 			printerr("smoke_touch: FAIL ", f)
 		print("smoke_touch: %s" % ("OK" if _fails.is_empty() else "%d FAILED" % _fails.size()))
