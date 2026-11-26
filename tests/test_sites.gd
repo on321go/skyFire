@@ -165,6 +165,35 @@ func test_a_site_is_dug_out_like_a_section() -> void:
 	eq(fin.around.size(), 4 * 4 - 2 * 2, "a fin's hull is one cell, two tiles square: twelve tiles round it")
 
 
+## section_showing keeps its answer and forgets it when a tile near that section changes:
+## asked again it is the same as worked out anew, before a dig, after it, and after the
+## ground is put back; a dig far away costs nothing; a loaded table starts clean.
+func test_showing_is_kept_and_forgotten() -> void:
+	var e := WorldEdits.new(_planet, 1)
+	var st := e.sampler.structures
+	var i := Structures.SECTIONS
+	var fin := st.placements[i]
+	for n in range(1, st.placements.size()):
+		e.section_showing(n)                              # every answer kept
+	var t0 := Time.get_ticks_usec()
+	for n in range(1, st.placements.size()):
+		e.section_showing(n)
+	check(Time.get_ticks_usec() - t0 < 2000, "asked again, all of them cost next to nothing")
+	e.set_tile(fin.cell + Vector2i(-40, 0), WorldGen.Tile.AIR)
+	check(not e.section_showing(i), "a dig forty tiles off: still hidden")
+	var hull := fin.solid.find(1)                         # its first hull tile: the leftmost of the top row that has any
+	var beside := fin.cell + Vector2i(hull % fin.size.x - Structures.REVEAL_TILES, hull / fin.size.x)
+	var was := e.set_tile(beside, WorldGen.Tile.AIR)
+	check(e.section_showing(i), "air within reach of its hull: it shows, though the answer was kept")
+	e.set_tile(beside, was)
+	check(not e.section_showing(i), "the ground put back: hidden again")
+	e.set_tile(beside, WorldGen.Tile.AIR)
+	var other := WorldEdits.new(_planet, 1)
+	check(not other.section_showing(i), "another table: hidden")
+	other.load_bytes(e.to_bytes())
+	check(other.section_showing(i), "loaded with the dig in it: it shows")
+
+
 ## Every kind that can be buried has a footprint, and nothing solid in the cells it only keeps clear.
 func test_site_specs() -> void:
 	for spec in ShipSpecs.part_kinds():

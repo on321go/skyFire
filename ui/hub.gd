@@ -47,6 +47,7 @@ var _ship_card := Button.new()       # SHIP: the rebuilt ship's slots and gauges
 var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
 var _sel_pack: int = -1              # an index into the pack when a carried part is selected
+var _tap_frame := -1                     # the frame of the last press on the panel: a touch also arrives as a click, and one tap is one press
 var _empty: Dictionary[StringName, Texture2D] = {}
 ## The ship's store, a column a kind: the suit's seven, a gap, then the ship's modules.
 var _kinds: Array[StringName] = Item.TYPES + Item.SHIP_TYPES
@@ -334,8 +335,9 @@ func _on_panel_input(event: InputEvent) -> void:
 		press = true
 		at = (event as InputEventScreenTouch).position
 	var p := _player()
-	if not press or p == null:
+	if not press or p == null or Engine.get_process_frames() == _tap_frame:
 		return
+	_tap_frame = Engine.get_process_frames()
 	for type in Item.TYPES:
 		if _slot_rect(type).grow(3.0).has_point(at) and p.suit.item(type) != null:
 			_sel_worn = type

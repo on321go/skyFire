@@ -442,6 +442,16 @@ func _physics_process(delta: float) -> void:
 	_tick += 1
 	if fuelling:
 		_work_fuel(delta)
+	if _tick % CHECK_TICKS == 0:
+		# An astronaut who reaches a dark teleport pad lights it, however he came: on foot, by
+		# jetpack (Joey, 2026-11-26: "if I fly in the jet pack to the mesa, I don't unlock the
+		# area. I have to be in a ship. We should fix that"). A ship landing there still does.
+		for p in Game.players:
+			var zone := pad_zone(p)
+			if zone >= 0 and Game.light_pad(zone):
+				Events.drone_news.emit("TELEPORT PAD LIT IN %s" % Zones.title(zone))
+				_play(1.2)
+				Save.request_save()
 	if not awake:
 		if _tick % CHECK_TICKS == 0 and Game.sections.count(_ids, SectionState.DUG_OUT) > 0:     # the first of the wreck's sections dug out wakes them (Joey, 2026-11-24: "Let's call drones when each piece is found. Going back to find them is unnecessary grind"; it was all three)
 			_wake(_tick > QUIET_TICKS)
@@ -652,12 +662,16 @@ func button_state(player: Astronaut) -> Dictionary:
 ## The zone whose lit teleport pad this player stands on; -1: none.
 const TELEPORT_REACH_TILES := 3.0
 func teleport_zone(player: Astronaut) -> int:
+	var zone := pad_zone(player)
+	return zone if Game.lit_pads.has(zone) else -1
+
+
+## The zone whose teleport pad, lit or dark, this player stands on; -1: none.
+func pad_zone(player: Astronaut) -> int:
 	if not LandingGrounds.has(Game.planet):
 		return -1
 	var tile := float(WorldCoords.TILE_PX)
 	var zone := Game.planet.zone_of(floori(player.position.x / tile))
-	if not Game.lit_pads.has(zone):
-		return -1
 	var col := LandingGrounds.teleport_column(Game.planet, zone, Game.edits.sampler.structures)
 	var at := Vector2(col + 0.5, Game.surface_y(col) - 1.0) * tile
 	return zone if Game.ring_distance(player.position, at) <= TELEPORT_REACH_TILES * tile else -1

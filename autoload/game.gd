@@ -241,7 +241,8 @@ func unpark(s: StandingShip) -> bool:
 var fly_built: bool = false
 
 ## The zones whose teleport pad is lit (tech spec M5 section 4, step 20): home's when the
-## drones wake, another's the first time a ship lands on its ground. Saved.
+## drones wake, another's the first time a ship lands on its ground; and any pad when an
+## astronaut reaches it, on foot or by jetpack (Joey, 2026-11-26). Saved.
 var lit_pads: Array[int] = []
 
 

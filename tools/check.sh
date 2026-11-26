@@ -94,4 +94,8 @@ grep "^smoke_join:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_away.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_away:" "$LOG"
+# What the iPad and the iPhone showed (2026-11-25): one tap is one press in the fabricator; the SHIPS page's questions are cheap; a pad lights for an astronaut who reaches it.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_touch.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_touch:" "$LOG"
 echo "check.sh: OK"

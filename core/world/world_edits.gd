@@ -8,6 +8,7 @@ var sampler: WorldGen.Sampler
 var _ring: int
 var _edits: Dictionary[Vector2i, PackedInt32Array] = {}   # chunk coord -> [local_index, tile_id, ...]
 var _lookup: Dictionary[Vector2i, int] = {}               # canonical cell -> tile id; mirrors _edits for O(1) reads
+var _showing: Dictionary[int, bool] = {}                  # section index -> section_showing's answer, kept until a tile near that section changes
 
 
 func _init(planet: PlanetDef, world_seed: int) -> void:
@@ -46,13 +47,35 @@ func wreck_shows(cell: Vector2i) -> bool:
 
 
 ## True when any hull tile of section `i` shows (see wreck_shows).
+## The answer is kept (set_tile forgets it for the sections a changed tile is near): worked
+## out anew for all 62 buried things it is a few hundred thousand tile samples, which the
+## fabricator's SHIPS page asked for eight times a draw and the dig map every frame
+## (Joey, 2026-11-25: taps there took seconds to answer on the iPhone and the iPad).
 func section_showing(i: int) -> bool:
+	if _showing.has(i):
+		return _showing[i]
 	var p := sampler.structures.placements[i]
+	var shows := false
 	for y in p.size.y:
 		for x in p.size.x:
 			if p.solid[y * p.size.x + x] != 0 and wreck_shows(p.cell + Vector2i(x, y)):
-				return true
-	return false
+				shows = true
+				break
+		if shows:
+			break
+	_showing[i] = shows
+	return shows
+
+
+## Forgets section_showing's kept answer for every section with a tile within
+## Structures.REVEAL_TILES of `c` (canonical): only those can have changed.
+func _forget_showing(c: Vector2i) -> void:
+	var r := Structures.REVEAL_TILES
+	for i: int in _showing.keys():
+		var p := sampler.structures.placements[i]
+		var dy := c.y - (p.cell.y - r)
+		if dy >= 0 and dy < p.size.y + 2 * r and posmod(c.x - (p.cell.x - r), _ring) < p.size.x + 2 * r:
+			_showing.erase(i)
 
 
 ## How far section `i` is dug out: the share, 0 to 1, of the cells touching its hull that are open air.
@@ -96,6 +119,7 @@ func set_tile(cell: Vector2i, id: int) -> int:
 		_edits.erase(chunk)
 	else:
 		_edits[chunk] = pairs
+	_forget_showing(c)
 	return old
 
 
@@ -114,6 +138,7 @@ func to_bytes() -> PackedByteArray:
 func load_bytes(bytes: PackedByteArray) -> void:
 	_edits.clear()
 	_lookup.clear()
+	_showing.clear()
 	if bytes.is_empty():
 		return
 	var raw: Variant = bytes_to_var(bytes)

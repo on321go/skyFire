@@ -37,6 +37,7 @@ var _to_pad := Button.new()           # MOVE TO BUILD PAD: a ship on a berth is 
 var _fuel := Button.new()             # FUEL: the drones fill the tank from the ice in the ship's store (tech spec M5 section 7)
 var _sel_slot := -1                      # a slot of the ship, or -1
 var _sel_store := Vector2i(-1, -1)       # (index into Item.SHIP_TYPES, rarity), or (-1, -1)
+var _tap_frame := -1                     # the frame of the last press on the panel: a touch also arrives as a click, and one tap is one press
 var _empty: Dictionary[StringName, Texture2D] = {}
 var _flight: FlightDef = preload("res://data/flight/launch_toy.tres")
 
@@ -261,8 +262,12 @@ func _on_panel_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		press = true
 		at = (event as InputEventScreenTouch).position
-	if not press:
+	# On a touch screen every tap comes twice, as a touch and as the click the engine makes of
+	# it: taken twice, a part picked up was put back by the same tap (Joey, 2026-11-25, iPad
+	# and iPhone: "the selected part would not get selected"). LaunchToy._input's rule.
+	if not press or Engine.get_process_frames() == _tap_frame:
 		return
+	_tap_frame = Engine.get_process_frames()
 	for i in Game.ship_now().hull.slot_count():
 		if _slot_rect(i).grow(2.0).has_point(at):
 			_sel_slot = i

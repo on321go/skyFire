@@ -82,6 +82,7 @@ var _hand := &""                         # FREE: the part being carried, or none
 var _hand_flip := false
 var _hand_flip_v := false
 var _hover := Vector2i(-99, -99)         # FREE: the grid cell under the pointer
+var _tap_frame := -1                     # the frame of the last press on the panel: a touch also arrives as a click, and one tap is one press
 var _said := ""                          # why the last press did nothing
 var _why := ""                           # why the last part tried did not fit (_fits)
 var _snap: Dictionary[StringName, Vector2i] = ShipSpecs.anvil_blueprint()
@@ -852,8 +853,12 @@ func _on_panel_input(event: InputEvent) -> void:
 	elif event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
 		press = true
 		at = (event as InputEventScreenTouch).position
-	if not press:
+	# On a touch screen every tap comes twice, as a touch and as the click the engine makes of
+	# it: taken twice, a part picked up was put back by the same tap (Joey, 2026-11-25, iPad
+	# and iPhone: "the selected part would not get selected"). LaunchToy._input's rule.
+	if not press or Engine.get_process_frames() == _tap_frame:
 		return
+	_tap_frame = Engine.get_process_frames()
 	if catalogue:                                    # the SHIPS page: a ship is chosen; the blueprint is left alone
 		var ships := ShipCatalogue.entries()
 		for i in ships.size():
