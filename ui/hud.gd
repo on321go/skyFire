@@ -19,8 +19,8 @@ const PARTS_FLASH_S := 2.0      # the count turns white this long after a part i
 var _fraction: float = 1.0
 var _energy: float = 0.0        # the number beside the bar
 var _hint: Label                # what to do, while the wreck's parts are still in the ground (Joey, 2026-11-26: "so my kids can tell what to do without help")
-const HINT_BRIGHT_S := 20.0     # the hint is bright this long after the game opens, and after each part is dug out; then dim
-var _hint_s := HINT_BRIGHT_S
+const HINT_S := 20.0            # shown this long after the game opens, then gone: always there it was "distracting" (Joey, the same day); the PACK screen keeps it (Hub.next_words)
+var _hint_s := HINT_S
 var _flash: Tween
 var _done: int = 0
 var _total: int = 0
@@ -92,6 +92,7 @@ func _ready() -> void:
 	_hint.add_theme_constant_override(&"line_spacing", -2)
 	_hint.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
 	_hint.add_theme_constant_override(&"outline_size", 3)
+	_hint.add_theme_color_override(&"font_color", Game.t.color_astronaut)
 	add_child(_hint)
 	_show_parts()
 	_seed.visible = OS.is_debug_build()
@@ -118,8 +119,8 @@ func _show_parts() -> void:
 	if _beside != "" or _note != "":
 		_parts.text += "\n" + (_beside if _beside != "" else _note)
 	if _hint != null:
-		_hint.visible = _done < _total
-		_hint.text = "DIG ALL ROUND IT TO FREE IT" if _beside != "" else "FIND THE SHIP'S PARTS BURIED NEAR THE BASE\nMORE BARS: CLOSER.  PRESS SCAN TO SEE WHERE THEY ARE"
+		_hint.visible = _done < _total and _hint_s > 0.0
+		_hint.text = Hub.NEXT_FIND
 
 
 ## A line of news under the parts count for NOTE_S, the count white while it shows.
@@ -162,7 +163,6 @@ func _draw_signal() -> void:
 func _on_section_uncovered(_id: StringName, done: int, total: int) -> void:
 	_done = done
 	_total = total
-	_hint_s = HINT_BRIGHT_S
 	_show_parts()
 	if _flash != null:
 		_flash.kill()
@@ -243,7 +243,7 @@ func _process(delta: float) -> void:
 		_pack.queue_redraw()
 	if _hint.visible:
 		_hint_s = maxf(0.0, _hint_s - delta)
-		_hint.add_theme_color_override(&"font_color", Game.t.color_astronaut if _hint_s > 0.0 or _beside != "" else Game.t.color_dim.lightened(0.45))
+		_hint.visible = _hint_s > 0.0
 
 
 ## Each resource's icon and how many the pack holds; a count shows white just after it

@@ -43,6 +43,11 @@ var _equip := Button.new()
 var _back := Button.new()
 var _fuse := Button.new()
 var _drop := Button.new()
+## What to do next, shown here while it applies (and on the HUD for a moment when the game
+## opens). One line of a quest list to come (Joey, 2026-11-26: "we could always have a
+## quest hub that shares the info as well").
+const NEXT_FIND := "FIND THE SHIP'S PARTS BURIED NEAR THE BASE\nMORE BARS: CLOSER.  PRESS SCAN TO SEE WHERE THEY ARE"
+var _next := Label.new()
 var _exit := Button.new()            # SAVE AND EXIT: back to the slot picker (Joey, 2026-11-26)
 var _ship_card := Button.new()       # SHIP: the rebuilt ship's slots and gauges (the Constructor's screen, to look at)
 var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
@@ -86,6 +91,13 @@ func _ready() -> void:
 		Save.leaving = true                          # the picker forgets this game once this scene is gone (Save.leave_game)
 		get_tree().change_scene_to_file.call_deferred("res://ui/slot_picker.tscn"))
 	_panel.add_child(_exit)
+	_next.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_next.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_next.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_next.add_theme_font_size_override(&"font_size", FONT_SIZE)
+	_next.add_theme_constant_override(&"line_spacing", -2)
+	_next.add_theme_color_override(&"font_color", Game.t.color_astronaut)
+	_panel.add_child(_next)
 	_back.text = "BACK"
 	_back.pressed.connect(toggle)
 	_equip.text = "EQUIP"
@@ -264,6 +276,17 @@ func _refresh() -> void:
 	_panel.queue_redraw()
 
 
+const NEXT_W := 124.0              # the room between SAVE AND EXIT and the card of the part chosen
+## "NEXT: ..." while there is something to say; "" when not. Today one thing: the wreck's
+## parts still in the ground.
+func next_words() -> String:
+	var st := Game.edits.sampler.structures
+	for i in range(1, Structures.SECTIONS):
+		if Game.sections.stage(st.placements[i].id) < SectionState.DUG_OUT:
+			return "NEXT: " + NEXT_FIND.replace("\n", ". ")
+	return ""
+
+
 func _layout() -> void:
 	var view := get_viewport().get_visible_rect().size
 	var inset := Vector2(0.0, Game.safe_inset().y)
@@ -280,6 +303,10 @@ func _layout() -> void:
 	_ship_card.position = Vector2(_back.position.x - 3.0 - _ship_card.size.x, inset.y + 3.0)
 	_exit.custom_minimum_size = _button.custom_minimum_size
 	_exit.size = Vector2.ZERO
+	_next.text = next_words()
+	_next.visible = _next.text != ""
+	_next.size = Vector2(NEXT_W, 60.0)
+	_next.position = Vector2(Game.safe_inset().x + 3.0 + _exit.get_combined_minimum_size().x + 6.0, view.y - 3.0 - _next.size.y)
 	_exit.position = Vector2(Game.safe_inset().x + 3.0, view.y - 3.0 - _exit.size.y)      # the bottom-left corner: out of the way of the pack's lines and of BACK
 	_equip.custom_minimum_size = _button.custom_minimum_size
 	_equip.size = Vector2.ZERO
