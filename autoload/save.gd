@@ -75,7 +75,7 @@ func slot_summary(n: int) -> Dictionary:
 
 ## Makes slot `n` the one in play and loads it: the game continues from its save, or, with
 ## none (or one of another world, which is set aside), a new game begins on a random seed
-## (`new_seed` if given: tests). Call once, before any scene of the world is opened.
+## (`new_seed` if given: tests). Call before any scene of the world is opened; after leave_game, again.
 func open_slot(n: int, new_seed: int = -1) -> void:
 	slot = clampi(n, 0, SLOTS - 1)
 	var summary := slot_summary(slot)
@@ -88,6 +88,8 @@ func open_slot(n: int, new_seed: int = -1) -> void:
 		print("[save] slot %d: a new game on seed %d" % [slot, Game.world_seed])
 	else:
 		Game.world_seed = int(summary["seed"])
+	Game.edits = null                                # the world of this seed, whatever was asked for before
+	Game.loot = null
 	ArtProvider.ensure_world()
 	if not fresh:
 		load_slot(slot)
@@ -244,6 +246,23 @@ func _nests_to_save() -> Dictionary:
 				nest[String(kind)] = int(nest.get(String(kind), 0)) + z.carry[kind]
 				out[z.nest_key] = nest
 	return out
+
+
+## Forgets the game that was in play, so the slot picker can open any slot next (open_slot
+## was once a run until 2026-11-26). Called by the picker once the game's scene is gone:
+## while it runs its nodes still ask for the world.
+var leaving := false            # set by the hub's SAVE AND EXIT, which saves; the picker then calls leave_game
+func leave_game() -> void:
+	leaving = false
+	Game.forget_game()
+	ArtProvider.forget_world()
+	_players = []
+	_ground = []
+	_saved_at.clear()
+	played_s = 0.0
+	new_look = -1
+	_dirty = false
+	_since_save = 0.0
 
 
 ## Debug: forget the slot and everything dug, so the next scene load is a new game.

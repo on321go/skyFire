@@ -43,6 +43,7 @@ var _equip := Button.new()
 var _back := Button.new()
 var _fuse := Button.new()
 var _drop := Button.new()
+var _exit := Button.new()            # SAVE AND EXIT: back to the slot picker (Joey, 2026-11-26)
 var _ship_card := Button.new()       # SHIP: the rebuilt ship's slots and gauges (the Constructor's screen, to look at)
 var _sel_ship := Vector2i(-1, -1)    # (index into Item.TYPES, rarity) when a kind in the ship's store is selected
 var _sel_worn: StringName = &""      # a slot's type when a worn part is selected
@@ -70,7 +71,7 @@ func _ready() -> void:
 	_panel.draw.connect(_draw_panel)
 	_panel.gui_input.connect(_on_panel_input)
 	add_child(_panel)
-	for b: Button in [_button, _equip, _back, _fuse, _drop, _ship_card]:
+	for b: Button in [_button, _equip, _back, _fuse, _drop, _ship_card, _exit]:
 		b.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(b)
 	_button.pressed.connect(toggle)
@@ -79,6 +80,12 @@ func _ready() -> void:
 		toggle()
 		Events.ship_card_requested.emit())
 	_panel.add_child(_ship_card)
+	_exit.text = "SAVE AND\nEXIT"
+	_exit.pressed.connect(func() -> void:
+		Save.save_now()
+		Save.leaving = true                          # the picker forgets this game once this scene is gone (Save.leave_game)
+		get_tree().change_scene_to_file.call_deferred("res://ui/slot_picker.tscn"))
+	_panel.add_child(_exit)
 	_back.text = "BACK"
 	_back.pressed.connect(toggle)
 	_equip.text = "EQUIP"
@@ -271,6 +278,9 @@ func _layout() -> void:
 	_ship_card.custom_minimum_size = _button.custom_minimum_size
 	_ship_card.size = Vector2.ZERO
 	_ship_card.position = Vector2(_back.position.x - 3.0 - _ship_card.size.x, inset.y + 3.0)
+	_exit.custom_minimum_size = _button.custom_minimum_size
+	_exit.size = Vector2.ZERO
+	_exit.position = Vector2(Game.safe_inset().x + 3.0, view.y - 3.0 - _exit.size.y)      # the bottom-left corner: out of the way of the pack's lines and of BACK
 	_equip.custom_minimum_size = _button.custom_minimum_size
 	_equip.size = Vector2.ZERO
 	_fuse.custom_minimum_size = _button.custom_minimum_size

@@ -352,6 +352,30 @@ var edits: WorldEdits:
 		return edits
 
 
+## Everything of the game in play is forgotten, as when the app was just opened: for going
+## back to the slot picker to play another slot, or the same one again (Joey, 2026-11-26:
+## "to stop the game or load another save I have to close the app and reopen"). The
+## caller saves first. Save.forget and ArtProvider.forget_world do their own share.
+func forget_game() -> void:
+	stored.clear()
+	nests.clear()
+	parked.clear()
+	hand = null
+	fly_built = false
+	flight = {}
+	lit_pads.clear()
+	tutorial = {}
+	sections.clear()
+	plan = ShipPlan.new()
+	fabricator.clear()
+	glow.clear()
+	ship_parts.load_data({})
+	ship = Ship.new(preload("res://data/ships/anvil.tres") as HullDef)
+	loot = null                                      # made anew from the next slot's seed, as edits is
+	edits = null
+	pointer_over_ui = false
+
+
 ## Another planet for this run: its file in data/planets (use_planet("home5")). Before the
 ## world is asked for: nothing made for the planet there was is carried over.
 func use_planet(id: String) -> bool:

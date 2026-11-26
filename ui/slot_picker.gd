@@ -26,6 +26,8 @@ var _opening := false
 
 
 func _ready() -> void:
+	if Save.leaving:                                 # back from a game (the hub's SAVE AND EXIT): it is forgotten, and any slot can be opened
+		Save.leave_game()
 	if not Game.saves_enabled:
 		get_tree().change_scene_to_file.call_deferred(GAME)
 		return

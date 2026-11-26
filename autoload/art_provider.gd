@@ -122,6 +122,31 @@ func ensure_world() -> void:
 	_build_wrecks()
 
 
+## The world's own art is thrown away, so ensure_world can make another world's (the slot
+## picker opening another slot: Save.leave_game). Every TileSet source but the ground's
+## own (0) is one of this world's: its sections and sites, the pad's ship, the parked ships.
+## No scene of the world may be running: its chunks draw from those sources.
+func forget_world() -> void:
+	if _tileset == null:
+		return
+	for i in range(_tileset.get_source_count() - 1, -1, -1):
+		var id := _tileset.get_source_id(i)
+		if id != 0:
+			_tileset.remove_source(id)
+	_wrecks.clear()
+	_ship = null
+	_ship_only.clear()
+	_ship_tex = null
+	_ship_origin = Vector2i.ZERO
+	_parked.clear()
+	_parked_tex.clear()
+	_parked_origin.clear()
+	_section_tex.clear()
+	_section_core.clear()
+	pad_hidden = false
+	_world_built = false
+
+
 ## Draws each placed hull section (Structures) turned the way it lies, and adds it to the
 ## TileSet as its own source: one tile per 16 px of the picture, with collision on the tiles
 ## the section's footprint fills. Built for Game.world_seed, once (ensure_world). The last source is
