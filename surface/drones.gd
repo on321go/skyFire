@@ -446,9 +446,14 @@ func _physics_process(delta: float) -> void:
 		# An astronaut who reaches a dark teleport pad lights it, however he came: on foot, by
 		# jetpack (Joey, 2026-11-26: "if I fly in the jet pack to the mesa, I don't unlock the
 		# area. I have to be in a ship. We should fix that"). A ship landing there still does.
+		# Home's is lit from the first moment, so a pad he reaches always has one to go to
+		# (Joey, 2026-11-26, twice: NO OTHER PAD LIT at the Mesas' pad; not reproduced here).
+		if Game.light_pad(0):
+			print("[pads] home's lit; lit %s, drones awake %s" % [Game.lit_pads, awake])
 		for p in Game.players:
 			var zone := pad_zone(p)
 			if zone >= 0 and Game.light_pad(zone):
+				print("[pads] zone %d's lit by player %d at x %d; lit %s" % [zone, p.player_id, floori(p.position.x / WorldCoords.TILE_PX), Game.lit_pads])
 				Events.drone_news.emit("TELEPORT PAD LIT IN %s" % Zones.title(zone))
 				_play(1.2)
 				Save.request_save()
