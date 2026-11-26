@@ -62,8 +62,6 @@ func _physics_process(_delta: float) -> void:
 	_button.disabled = not state["ok"]
 	if _button.text != state["text"]:
 		_button.text = state["text"]
-		if state["do"] == &"teleport":               # for the console, while the pads are being chased (2026-11-26)
-			print("[pads] button \"%s\" on zone %s's pad; lit %s" % [String(state["text"]).replace("\n", " / "), state["arg"], Game.lit_pads])
 		_place()                                     # two lines and long costs need a bigger button
 
 

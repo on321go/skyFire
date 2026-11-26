@@ -5,7 +5,9 @@ extends CanvasLayer
 ## (tech spec M3 section 6); the seed in debug builds.
 ## Follows one player id; listens to Events and never polls the astronaut.
 
-const BAR_SIZE := Vector2(48.0, 6.0)
+const BAR_SIZE := Vector2(64.0, 9.0)        # the energy bar: it was 48 x 6 with no word and no number, and hard to find (Joey, 2026-11-26)
+const BAR_AT := Vector2(34.0, 0.0)          # from the HUD's top-left: after the word ENERGY
+const ROW := 5.0                            # how much lower the rows under the bar stand than they did under the small one
 const MARGIN := 4.0
 
 var player_id: int = 0
@@ -15,6 +17,10 @@ const SIGNAL_AT := Vector2(70.0, 3.0)    # from the top-left of the parts line: 
 const PARTS_FLASH_S := 2.0      # the count turns white this long after a part is dug out
 
 var _fraction: float = 1.0
+var _energy: float = 0.0        # the number beside the bar
+var _hint: Label                # what to do, while the wreck's parts are still in the ground (Joey, 2026-11-26: "so my kids can tell what to do without help")
+const HINT_BRIGHT_S := 20.0     # the hint is bright this long after the game opens, and after each part is dug out; then dim
+var _hint_s := HINT_BRIGHT_S
 var _flash: Tween
 var _done: int = 0
 var _total: int = 0
@@ -80,6 +86,13 @@ func _ready() -> void:
 			_show_note("DUG OUT: %s" % title)
 		else:                                        # a part: say what to do with it, or why nothing can be done yet
 			_show_note("%s DUG OUT: %s" % [title, "CALL THE DRONES" if Game.fabricator.is_set else "THE DRONES MUST WAKE TO FETCH IT"]))
+	_hint = Label.new()
+	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hint.add_theme_font_size_override(&"font_size", 8)
+	_hint.add_theme_constant_override(&"line_spacing", -2)
+	_hint.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
+	_hint.add_theme_constant_override(&"outline_size", 3)
+	add_child(_hint)
 	_show_parts()
 	_seed.visible = OS.is_debug_build()
 	_seed.text = "seed %d" % Game.world_seed
@@ -90,18 +103,23 @@ func _ready() -> void:
 func _layout() -> void:
 	var at := Game.safe_inset() + Vector2(MARGIN, MARGIN)
 	_bar.position = at
-	_bar.size = BAR_SIZE
-	_seed.position = at + Vector2(BAR_SIZE.x + 4.0, -3.0)
+	_bar.size = Vector2(BAR_AT.x + BAR_SIZE.x + 40.0, BAR_SIZE.y)
+	_seed.position = at + Vector2(BAR_AT.x + BAR_SIZE.x + 44.0, -2.0)
 	_parts.position = at + Vector2(0.0, BAR_SIZE.y - 1.0)
 	_signal.position = _parts.position + SIGNAL_AT
-	_pack.position = at + PACK_AT
+	_pack.position = at + PACK_AT + Vector2(0.0, ROW - 2.0)
+	_hint.position = at + Vector2(0.0, HINT_Y)
 	_found_box.position = Vector2(roundf(get_viewport().get_visible_rect().size.x * 0.5) - 30.0, at.y)
 
 
+const HINT_Y := 38.0             # from the HUD's top-left: under the pack's line
 func _show_parts() -> void:
 	_parts.text = "SHIP PARTS %d/%d" % [_done, _total]
 	if _beside != "" or _note != "":
 		_parts.text += "\n" + (_beside if _beside != "" else _note)
+	if _hint != null:
+		_hint.visible = _done < _total
+		_hint.text = "DIG ALL ROUND IT TO FREE IT" if _beside != "" else "FIND THE SHIP'S PARTS BURIED NEAR THE BASE\nMORE BARS: CLOSER.  PRESS SCAN TO SEE WHERE THEY ARE"
 
 
 ## A line of news under the parts count for NOTE_S, the count white while it shows.
@@ -144,6 +162,7 @@ func _draw_signal() -> void:
 func _on_section_uncovered(_id: StringName, done: int, total: int) -> void:
 	_done = done
 	_total = total
+	_hint_s = HINT_BRIGHT_S
 	_show_parts()
 	if _flash != null:
 		_flash.kill()
@@ -222,6 +241,9 @@ func _process(delta: float) -> void:
 		_count_flash[kind] = maxf(0.0, _count_flash[kind] - delta)
 	if live:
 		_pack.queue_redraw()
+	if _hint.visible:
+		_hint_s = maxf(0.0, _hint_s - delta)
+		_hint.add_theme_color_override(&"font_color", Game.t.color_astronaut if _hint_s > 0.0 or _beside != "" else Game.t.color_dim.lightened(0.45))
 
 
 ## Each resource's icon and how many the pack holds; a count shows white just after it
@@ -266,12 +288,23 @@ func _on_energy_changed(player: int, value: float) -> void:
 		if p.player_id == player_id:
 			full = p.stats.energy_max          # a battery makes the bar stand for more
 	_fraction = value / full
-	_bar.queue_redraw()
+	if floorf(value) != floorf(_energy) or _bar.get_meta(&"f", -1.0) != roundf(_fraction * (BAR_SIZE.x - 4.0)):
+		_bar.set_meta(&"f", roundf(_fraction * (BAR_SIZE.x - 4.0)))
+		_bar.queue_redraw()
+	_energy = value
 
 
+## ENERGY, the bar, and the number: white, and the word and number blinking, when it is low.
 func _draw_bar() -> void:
 	var line := Game.t.color_line
-	_bar.draw_rect(Rect2(Vector2(0.5, 0.5), BAR_SIZE - Vector2.ONE), line, false, 1.0)
-	var inner := BAR_SIZE - Vector2(4.0, 4.0)
+	var font := ThemeDB.fallback_font
 	var low := _fraction <= Game.t.energy_low
-	_bar.draw_rect(Rect2(Vector2(2.0, 2.0), Vector2(roundf(inner.x * _fraction), inner.y)), Game.t.color_astronaut if low else line)
+	var ink := Game.t.color_astronaut if low else line
+	_bar.draw_string(font, Vector2(0.0, 8.0), "ENERGY", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, ink)
+	_bar.draw_rect(Rect2(BAR_AT + Vector2(0.5, 0.5), BAR_SIZE - Vector2.ONE), line, false, 1.0)
+	var inner := BAR_SIZE - Vector2(4.0, 4.0)
+	_bar.draw_rect(Rect2(BAR_AT + Vector2(2.0, 2.0), Vector2(roundf(inner.x * _fraction), inner.y)), ink)
+	for p in Game.players:                           # read from the suit itself: a full suit sends no news of its energy
+		if p.player_id == player_id:
+			_energy = p.energy
+	_bar.draw_string(font, Vector2(BAR_AT.x + BAR_SIZE.x + 4.0, 8.0), "%d" % floori(_energy), HORIZONTAL_ALIGNMENT_LEFT, -1.0, 8, Game.t.color_astronaut)
