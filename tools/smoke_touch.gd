@@ -7,8 +7,10 @@ extends SceneTree
 ##    took both, so the tap that picked a part up put it back. Both events are given to the
 ##    panel here in one frame, as the engine gives them (seen under xvfb with a real touch).
 ## 2. The SHIPS page's question (which ships are found) costs next to nothing asked again.
-## 3. An astronaut who reaches a dark teleport pad lights it: home's with the drones
-##    asleep, the next zone's after; then the button there reads TELEPORT and works.
+## 3. Home's teleport pad is lit from the start, and an astronaut who reaches a dark pad
+##    lights it; then the button there reads TELEPORT and works.
+## 4. A scanner pulse lights the wreck's nearest buried section (SiteGlow) and no site.
+## 5. A glow crystal three tiles off recharges him at 60 a second, with the beam drawn.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_touch"
@@ -21,6 +23,7 @@ var _fab: Node
 var _man: Node2D
 var _tick := 0
 var _fails: Array[String] = []
+var _glow_at := -1
 
 
 func _initialize() -> void:
@@ -77,12 +80,12 @@ func _physics_process(_delta: float) -> bool:
 		_drones = _surf.get_node("Drones")
 		_fab = _surf.get_node("Fabricator")
 		_man = (_game.get("players") as Array)[0]
-		_check(pads.is_empty(), "a new game: no pad lit")
+		_check(pads == [0], "a new game: home's pad is lit, and no other (%s)" % [pads])
 		_check(not bool(_drones.get("awake")), "a new game: the drones asleep")
 	if _tick >= 60 and _tick < 90:
 		_on_pad(0)
 	if _tick == 89:
-		_check(pads == [0], "on home's pad, the drones asleep: it lights (%s)" % [pads])
+		_check(pads == [0], "on home's pad, the drones asleep: still the one (%s)" % [pads])
 		var b: Dictionary = _drones.call("button_state", _man)
 		_check(b["show"] and not b["ok"] and String(b["text"]).contains("NO OTHER PAD"), "one pad lit: the button says so (%s)" % [b["text"]])
 	if _tick >= 90 and _tick < 120:
@@ -93,7 +96,36 @@ func _physics_process(_delta: float) -> bool:
 		_check(b["show"] and b["ok"] and b["do"] == &"teleport" and String(b["text"]) == "TELEPORT", "two lit: TELEPORT (%s)" % [b["text"]])
 		_check(bool(_drones.call("teleport", _man, 0)), "and it takes him home")
 		_check(planet.zone_of(floori(_man.position.x / 16.0)) == 0, "he is at home")
-	if _tick == 120:
+	# 4. the scanner lights the wreck's nearest section from the surface over it, and no site
+	var st := (_game.get("edits") as WorldEdits).sampler.structures
+	var nose := st.placements[1]
+	var over := Vector2i(nose.cell.x + nose.size.x / 2, int(_game.call("surface_y", nose.cell.x + nose.size.x / 2)) - 1)
+	if _tick >= 120 and _tick < 300:
+		_man.position = (Vector2(over) + Vector2(0.5, 0.0)) * 16.0
+		_man.set("velocity", Vector2.ZERO)
+	if _tick == 281:
+		_man.set("scan_left", 5.0)
+	if _tick == 297:
+		var glow := _surf.get_node("LootGlints").get_child(-1)
+		var lit: Array = glow.call("lit")
+		var sites := 0
+		for i: int in lit:
+			sites += 1 if Structures.is_site(i) else 0
+		_check(lit.has(1) and sites == 0, "a scan over the nose lights it and no site (%s)" % [lit])
+		print("smoke_touch: a scan lights %s" % [lit])
+	# 5. a glow crystal three tiles off recharges him at 60 a second through a beam
+	if _tick >= 122 and _glow_at < 0 and not bool(_man.get("frozen")):      # once the ground there is loaded
+		_glow_at = _tick
+		_game.call("set_tile", over + Vector2i(3, -2), WorldGen.Tile.GLOW, -1)
+		_man.call("set_energy", 5.0)
+	if _glow_at >= 0 and _tick == _glow_at + 38:
+		var e := float(_man.get("energy"))
+		var tether := _man.get_child(-1)
+		_check(e > 5.0 + 60.0 * 0.4, "38 ticks beside a crystal: energy %.1f from 5" % e)
+		_check(bool(tether.call("showing")), "and the beam is drawn")
+		print("smoke_touch: beside a crystal: energy 5 to %.1f in 38 ticks; the beam %s" % [e, tether.call("showing")])
+		_game.call("set_tile", over + Vector2i(3, -2), WorldGen.Tile.AIR, -1)
+	if _tick == 300:
 		var edits := _game.get("edits") as WorldEdits
 		_fab.call("ship_state", &"heavy")
 		var t0 := Time.get_ticks_usec()
@@ -104,23 +136,25 @@ func _physics_process(_delta: float) -> bool:
 		print("smoke_touch: eight ship_state: %.2f ms" % ms)
 		_check(not edits.section_showing(Structures.SECTIONS), "the first site is still hidden")
 		_drones.call("debug_give_parts")
-	if _tick == 140:
+	if _tick == 320:
 		_fab.call("toggle")
 		_fab.call("set_free", true)
-	if _tick == 150:
+	if _tick == 330:
 		var listed: Array = _fab.call("_listed")
 		var id: StringName = listed[6]
 		_tap((_fab.call("_row_rect", _fab.call("_slot", 6)) as Rect2).get_center())
 		_check(_fab.get("_hand") == id, "one tap on %s: in hand (hand '%s')" % [id, _fab.get("_hand")])
-	if _tick == 152:                                 # a frame later: a second tap puts it back
+	if _tick == 332:                                 # a frame later: a second tap puts it back
 		_tap((_fab.call("_row_rect", _fab.call("_slot", 6)) as Rect2).get_center())
 		_check(_fab.get("_hand") == &"", "a second tap: put back")
-	if _tick == 154:
+	if _tick == 334:
 		_fab.call("set_catalogue", true)
 		var r: Rect2 = _fab.call("_ship_rect", 1)
 		_tap(r.get_center())
 		_check(_fab.get("_ship_sel") != &"", "a tap on a ship of the SHIPS page chooses it")
-	if _tick == 160:
+	if _tick == 280:
+		_check(_glow_at >= 0, "the ground over the nose was loaded in time for the crystal")
+	if _tick == 340:
 		for f in _fails:
 			printerr("smoke_touch: FAIL ", f)
 		print("smoke_touch: %s" % ("OK" if _fails.is_empty() else "%d FAILED" % _fails.size()))

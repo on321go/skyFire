@@ -52,6 +52,13 @@ func uncovered_count() -> int:
 	return n
 
 
+## True for a buried thing the detector answers to now: not yet dug out, and one of the
+## wreck's sections, or a site once the drones are awake (the rule of _physics_process).
+func detectable(i: int) -> bool:
+	return not _points.has(i) and Game.sections.stage(Game.edits.sampler.structures.placements[i].id) < SectionState.DUG_OUT \
+			and (not Structures.is_site(i) or uncovered_count() >= Structures.SECTIONS - 1)
+
+
 func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
 	var st := Game.edits.sampler.structures
 	for i in range(1, st.placements.size()):

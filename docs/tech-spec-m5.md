@@ -72,7 +72,7 @@ A `LookDef` (resource, `data/looks/*.tres`) holds everything that differs: the s
 
 **The drones' reach (agreed)** is `Zones.of(dock) == Zones.of(site)`. `Tunables.drone_range_tiles` goes. Beside a dug-out part in another zone the button is grey: THE DRONES ARE IN <ZONE>: BRING A SHIP. They wake once, at home, as now.
 
-**Teleport pads.** A ground's pad lights the first time a ship lands there (home's when the drones wake). **Since 2026-11-26, on Joey's word, a pad also lights when an astronaut reaches it, on foot or by jetpack.** At a lit pad a button opens the map; a tap on another lit ground moves the astronaut there. Astronauts only: nothing is carried but the pack.
+**Teleport pads.** A ground's pad lights the first time a ship lands there (home's when the drones wake). **Since 2026-11-26, on Joey's word, a pad also lights when an astronaut reaches it, on foot or by jetpack., and home's is lit from the start of a game.** At a lit pad a button opens the map; a tap on another lit ground moves the astronaut there. Astronauts only: nothing is carried but the pack.
 
 ## 5. The join
 

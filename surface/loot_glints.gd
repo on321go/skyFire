@@ -35,6 +35,7 @@ var _next_pulse: Dictionary[int, float] = {}    # player id -> seconds until the
 var _clock: float = 0.0
 var _in: int = 0
 var _ping: AudioStreamPlayer
+var _sites := SiteGlow.new()                    # the big buried things a pulse lights (its own script)
 
 
 func _ready() -> void:
@@ -44,6 +45,7 @@ func _ready() -> void:
 	_ping.stream = SfxBuilder.ping()
 	_ping.max_polyphony = 2
 	add_child(_ping)
+	add_child(_sites)
 
 
 ## A tile broke: a part that was in it is not buried any more.
@@ -100,6 +102,7 @@ func _emit(player: Astronaut) -> void:
 	pulse.hits = _parts_round(player.position, radius, RARER_REACH)
 	pulse.hits.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["dist"]) < float(b["dist"]))
 	_pulses.append(pulse)
+	_sites.pulse(player)
 	_ping.volume_db = Game.t.sfx_volume_db - 6.0
 	_ping.play()
 
