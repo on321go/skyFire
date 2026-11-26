@@ -20,6 +20,9 @@ var _lift_i := 0
 var _own := false                 # and again, as a ship of the tester's own from the test parts
 var _odd := false                 # the ship has been taken apart again and built as a tower
 var _rebuilt := false             # the ship has been taken apart and BUILD pressed again
+const NO_FOOT := -99999
+var _anvil_foot := NO_FOOT
+var _anvil_at := Vector2i.MAX
 var _hold_at := -1               # ticks since he was put beside the loot wreck; negative: not yet
 var _hold_pickups := 0
 var _busy_first := -1.0          # what Drones.busy_seconds said when the fin was first in the beam, and at the last look
@@ -190,10 +193,10 @@ func _physics_process(_delta: float) -> bool:
 						fin_there = int(_game.call("tile", fin.cell + Vector2i(x, y))) == WorldGen.Tile.WRECK
 			print("smoke: a buried site (%s, %d tiles from the pad) dug round is %s; %d ship parts counted" % [fin.id,
 				absi(posmod(fin.cell.x - st.placements[0].cell.x + ring_of(st) / 2, ring_of(st)) - ring_of(st) / 2), "dug out" if fin_out else "NOT DUG OUT", counted])
-			if not fin_out or counted > 3 or not fin_there or st.placements.size() != Structures.SECTIONS + 20:
+			if not fin_out or counted > 3 or not fin_there or st.placements.size() != Structures.SECTIONS + (59 if (_game.get("planet") as PlanetDef).zone_count > 0 else 20):
 				printerr("smoke: the buried site was not left as it should be")
 				_bad += 1
-			var pad := Rect2i(Structures.ship_cell(st.placements[0]), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
+			var pad := Rect2i(_pad_cell(st), ShipSpecs.footprint(ShipSpecs.anvil())["size"])
 			var ring := (_game.get("planet") as PlanetDef).ring_tiles()
 			var off := posmod(fab.cell.x - pad.position.x + ring / 2, ring) - ring / 2      # its left edge from the pad's, the short way round
 			var clear := FabricatorSite.clear_of(pad, ring, fab.cell)
@@ -216,14 +219,14 @@ func _physics_process(_delta: float) -> bool:
 		_hold_at += 1
 		var sections := _game.get("sections") as SectionState
 		var st := (_game.get("edits") as WorldEdits).sampler.structures
-		var wreck := st.find(&"wreck.10")
+		var wreck := _wreck(st)
 		_a.position = WorldCoords.cell_center_px(wreck.cell + Vector2i(-2, wreck.size.y - 1))
 		_a.set("velocity", Vector2.ZERO)
-		var lying := (_surf.get_node("Pickups").get("list") as Array).size() - _hold_pickups
+		var lying := _items_lying() - _hold_pickups
 		if _hold_at == 5:
 			(_a.get("suit") as Suit).equip(Item.make(&"laser", Rarity.UNCOMMON))
 		if _hold_at == 90:
-			if sections.stage(&"wreck.10") != SectionState.BURIED or lying > 0 or bool(_game.call("hold_open", st.placements.find(wreck))):
+			if sections.stage(_wreck(st).id) != SectionState.BURIED or lying > 0 or bool(_game.call("hold_open", st.placements.find(wreck))):
 				printerr("smoke: the wreck's hold opened for a green laser")
 				_bad += 1
 			(_a.get("suit") as Suit).equip(Item.make(&"laser", Rarity.RARE))
@@ -234,8 +237,8 @@ func _physics_process(_delta: float) -> bool:
 			var open := bool(_game.call("hold_open", st.placements.find(wreck)))
 			print("smoke: the loot wreck dug round stayed sealed to a green laser; with a blue one its hold is %s and threw out %d things (%d on the ground, %d picked up)" % [
 				"open" if open else "STILL SHUT", lying + in_pack, lying, in_pack])
-			if not open or sections.stage(&"wreck.10") != SectionState.DUG_OUT or lying + in_pack < WreckHold.contents(1).size() or bool(_surf.get_node("Drones").call("liftable", st.placements.find(wreck))):
-				printerr("smoke: the wreck's hold did not open as it should")
+			if not open or sections.stage(_wreck(st).id) != SectionState.DUG_OUT or lying + in_pack < WreckHold.contents(1).size() or bool(_surf.get_node("Drones").call("liftable", st.placements.find(wreck))):
+				printerr("smoke: the wreck's hold did not open as it should (stage %s, %d things wanted, liftable %s)" % [SectionState.NAMES[sections.stage(_wreck(st).id)], WreckHold.contents(1).size(), _surf.get_node("Drones").call("liftable", st.placements.find(wreck))])
 				_bad += 1
 			quit(mini(_bad, 125))
 			return true
@@ -279,14 +282,14 @@ func _physics_process(_delta: float) -> bool:
 			# M4D step 13: on to the loot wreck. He is put beside it and the ground is cleared from round it.
 			_fetch = false
 			_hold_at = 0
-			var wreck := st.find(&"wreck.10")
+			var wreck := _wreck(st)
 			for y in range(-2, wreck.size.y + 2):
 				for x in range(-2, wreck.size.x + 2):
 					var c := wreck.cell + Vector2i(x, y)
 					if st.index_at(c) < 0 and int(_game.call("tile", c)) != WorldGen.Tile.AIR:
 						_game.call("set_tile", c, WorldGen.Tile.AIR, -1)
 			_a.position = WorldCoords.cell_center_px(wreck.cell + Vector2i(-2, wreck.size.y - 1))
-			_hold_pickups = (_surf.get_node("Pickups").get("list") as Array).size()
+			_hold_pickups = _items_lying()
 			return false
 		if _lift_ticks > 6000:
 			printerr("smoke: the drones did not bring the fin home in 6000 ticks (stage %d)" % sections.stage(&"delta.0"))
@@ -296,7 +299,12 @@ func _physics_process(_delta: float) -> bool:
 		_lift_ticks += 1
 		if bool(_game.call("ship_assembled")):
 			var st := (_game.get("edits") as WorldEdits).sampler.structures
-			var ship := Structures.ship_cell(st.placements[0])
+			var ship := _pad_cell(st)
+			if _anvil_at == Vector2i.MAX:
+				_anvil_at = ship                         # where the Anvil stood: the two tiles below are looked at there for every ship after
+			ship = _anvil_at
+			if _anvil_foot == NO_FOOT:
+				_anvil_foot = ship.y + 10                # the row under the Anvil's feet: every ship built after stands on it
 			var nose_tile := int(_game.call("tile", ship + Vector2i(5, 0)))          # where there was sky over the base
 			var feet_tile := int(_game.call("tile", ship + Vector2i(0, 9)))          # the ship's left foot
 			var stored: Dictionary = _game.get("stored")
@@ -313,15 +321,14 @@ func _physics_process(_delta: float) -> bool:
 				printerr("smoke: the assembled ship or the repair bill is not as it should be")
 				_bad += 1
 			if _odd:                            # the third ship: the same four parts in another shape (M4D step 10)
-				var pad := Structures.ship_cell(st.placements[0])
-				var rect := Rect2i(Structures.ship_cell_for(st.placements[0], Vector2i(12, 14)), Vector2i(12, 14))
+				var rect := Rect2i(_pad_cell(st, Vector2i(12, 14)), Vector2i(12, 14))
 				var top := int(_game.call("tile", rect.position + Vector2i(5, 0)))          # the nose's antenna cell, four tiles higher than the Anvil's
 				var waist := int(_game.call("tile", rect.position + Vector2i(1, 5)))        # beside the cargo, which is alone in its rows: open air
 				var foot := int(_game.call("tile", rect.position + Vector2i(0, 13)))        # the engines' left end, on the pad's old foot row
 				var art: Vector3i = _surf.get_node("/root/ArtProvider").call("wreck_art", rect.position + Vector2i(5, 0))
 				print("smoke: the same parts built as a tower stand %d tiles tall on the Anvil's feet; tiles %s, %s, %s; drawn from the ship's own picture: %s" % [rect.size.y,
 						WorldGen.Tile.keys()[top], WorldGen.Tile.keys()[waist], WorldGen.Tile.keys()[foot], art.x > 0])
-				if rect.end.y != pad.y + 10 or top != WorldGen.Tile.WRECK or waist != WorldGen.Tile.AIR or foot != WorldGen.Tile.WRECK or art.x <= 0 \
+				if rect.end.y != _anvil_foot or top != WorldGen.Tile.WRECK or waist != WorldGen.Tile.AIR or foot != WorldGen.Tile.WRECK or art.x <= 0 \
 						or not bool(_surf.get_node("/root/ArtProvider").call("is_ship_art", art.x)):
 					printerr("smoke: a ship from another plan does not stand on the pad as its plan says")
 					_bad += 1
@@ -529,7 +536,34 @@ func _start_assembly() -> void:
 
 ## A cell that is hull only while the ship stands: the top of its nose, over the base.
 func ship_cell_probe(st: Structures) -> Vector2i:
-	return Structures.ship_cell(st.placements[0]) + Vector2i(5, 0)
+	return _pad_cell(st) + Vector2i(5, 0)
+
+
+## Where the ship of the plan there is now stands on the build pad, its footprint's top-left
+## tile: on a planet of landing grounds it stands on its engines on the ground's floor
+## (ArtProvider.pad_cell); on the planet of milestones 1 to 4 its feet are in the ground.
+func _pad_cell(st: Structures, size: Vector2i = Vector2i.ZERO) -> Vector2i:
+	if (_game.get("planet") as PlanetDef).zone_count > 0:
+		return root.get_node("ArtProvider").call("pad_cell", _game.call("pad_plan"))
+	return Structures.ship_cell(st.placements[0]) if size == Vector2i.ZERO else Structures.ship_cell_for(st.placements[0], size)
+
+
+## The components lying on the ground. Not the resources: clearing the ground round the
+## wreck throws out whatever ore and ice was in it, which he then gathers, so the list as
+## a whole grows and shrinks for reasons that are not the hold's.
+func _items_lying() -> int:
+	var n := 0
+	for p: Variant in _surf.get_node("Pickups").get("list") as Array:
+		n += 1 if p.get("item") != null else 0
+	return n
+
+
+## The loot wreck: wreck.10 on the old planet; on the planet of zones wherever the seed put it.
+func _wreck(st: Structures) -> Structures.Placement:
+	for p in st.placements:
+		if p.part == &"wreck":
+			return p
+	return null
 
 
 func _index_of(id: StringName) -> int:

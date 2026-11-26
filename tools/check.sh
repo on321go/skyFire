@@ -24,12 +24,15 @@ echo "check.sh: using $GODOT"
 LOG=$(mktemp)
 "$GODOT" --headless --path . --quit-after 30 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then cat "$LOG"; exit 1; fi
-# Play smoke: scripted dig, fly and chunk reload, then every drawn cell checked against world state.
-# On home_m4, the planet of milestones 1 to 4: this smoke knows that world's places by heart and has not been
-# moved to the planet of zones (step 23), where smoke_whole, smoke_ships, smoke_base and smoke_join run instead.
-"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd -- --planet=home_m4 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+# Play smoke: scripted dig, fly and chunk reload, then every drawn cell checked against world state; the drones
+# bring the wreck's sections home, repair, assembly, a site's part, the loot wreck's hold. On home, the planet of zones.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke:" "$LOG"
+# The same on home_m4, the planet of milestones 1 to 4: no zones, no landing grounds; that code is all still in.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke.gd -- --planet=home_m4 >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke:" "$LOG" | tail -1
 # Launch toy smoke: ignition hold, lift-off, tip over, fall back.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_flight.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

@@ -49,7 +49,7 @@ class_name FlightDef extends Resource
 @export var cloud_high: float = 2700.0       # and its top: under the top of the air
 @export var cloud_spacing: float = 1500.0    # px of ring to a cloud
 @export var cloud_radius: float = 90.0       # px: the ship's middle this near a cloud's takes it
-@export var cloud_fuel: float = 0.06         # share of a full tank one cloud gives
+@export var cloud_fuel: float = 0.12         # share of a full tank one cloud gives
 @export var cloud_back_s: float = 60.0       # seconds until a taken cloud is back
 
 @export_group("Landing")
