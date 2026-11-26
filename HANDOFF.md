@@ -42,6 +42,15 @@ kids' playtest, was run 2026-11-21 and what it found is at the top of the next b
 
 **Sixth round (12:42: "having the text to find the ship parts always on the screen is distracting ... lets put that under the pack also, or make a toggle? We could always have a quest hub that shares the info as well"). Built, `check.sh` passes, stills seen, not on a device:** the two lines are on the HUD for the first 20 s after a game opens and then gone (no dim line left, nothing after a part is dug out, no line beside a part); the PACK screen has them as NEXT: ..., bottom-left beside SAVE AND EXIT, while any of the wreck's parts is in the ground (`Hub.next_words`, `Hub.NEXT_FIND`). **No toggle was made. The quest hub is his idea for later: `next_words` is where its first line already is; to be laid out and agreed before it is built.**
 
+**TO COME BACK TO (Joey, 2026-11-26 12:53: "We should add that to the handoff for things we need to come back to"). None is built; each is laid out and agreed first:**
+1. **A quest hub** (his idea, 12:42): one place that says what to do next, through the whole game: find the wreck's parts, call the drones, the fabricator, build, fuel, the first hop, the ship parts of the other zones. Its first line exists as NEXT on the PACK screen (`Hub.next_words`). To settle: where it lives (its own screen, or the PACK screen), what the list covers, whether the HUD's 20 s line at a game's opening stays.
+2. **A bigger hull on the phone's Constructor:** its column is 80 px wide; more means moving the modules' store on the right.
+3. **The fabricator's foot on the phone:** the two lines at the bottom run under < and > (older than this conversation).
+4. **The 7 mm lift of a dragged part:** a part on the blueprint jumps up by it when the drag begins. His to say after more use.
+5. **The first opening of the SHIPS page or the map in a session** still costs the whole count once (131 ms on the Linux shell). Spread over frames if it shows on the phone.
+6. **The scan's glow:** 48 tiles' range was the assistant's choice; over a big section it fills a third of a phone's screen.
+7. **NO OTHER PAD LIT at the Mesas' pad on the morning's save was never explained** (home's pad is lit from the start now, so it cannot show again that way).
+
 **Then, in order:** what his next device test turns up; the rest of step 24 (fuel and cloud numbers, depths, repair costs for the pieces; **moving `tools/smoke.gd` from `home_m4` to `home`**); the exit of spec section 1 (`check.sh` on his Mac, the fingerprint on the iPhone against the Mac's, the hop / part / second ship / flight back played by him, the hour from bare suit to orbit); then the tech spec for milestone 6 (space), agreed before any code.
 
 **Still his to say:** HEIGHT on the flight HUD reads from the landing grounds' level, not the ground under the ship; whether the real ground stands out enough from the skyline in flight; whether the ridgelines should lift less when he jetpacks high; the landing-assist setting (step 1, put off).
