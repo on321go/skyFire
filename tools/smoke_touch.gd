@@ -8,7 +8,8 @@ extends SceneTree
 ##    panel here in one frame, as the engine gives them (seen under xvfb with a real touch).
 ## 2. The SHIPS page's question (which ships are found) costs next to nothing asked again.
 ## 3. Home's teleport pad is lit from the start, and an astronaut who reaches a dark pad
-##    lights it; then the button there reads TELEPORT and works.
+##    lights it; then the button there reads TELEPORT, and the touch that presses it
+##    leaves the map open (it closed it: the same double event as 1).
 ## 4. A scanner pulse lights the wreck's nearest buried section (SiteGlow) and no site.
 ## 5. A glow crystal three tiles off recharges him at 60 a second, with the beam drawn.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
@@ -94,6 +95,16 @@ func _physics_process(_delta: float) -> bool:
 		_check(pads == [0, 1], "on the next zone's pad: it lights (%s)" % [pads])
 		var b: Dictionary = _drones.call("button_state", _man)
 		_check(b["show"] and b["ok"] and b["do"] == &"teleport" and String(b["text"]) == "TELEPORT", "two lit: TELEPORT (%s)" % [b["text"]])
+		# the press that opens the map is a click; the touch it was made of then falls on the map, in the same frame
+		var map := _surf.get_node("DigMap")
+		_drones.call("press", &"teleport", 1)
+		var touch := InputEventScreenTouch.new()
+		touch.position = Vector2(400.0, 200.0)
+		touch.pressed = true
+		map.call("_on_panel_input", touch)
+		_check(bool(map.get("is_open")) and bool(map.get("choosing")), "TELEPORT pressed by a touch: the map is open to choose from, not closed by the same touch")
+		if bool(map.get("is_open")):
+			map.call("toggle")
 		_check(bool(_drones.call("teleport", _man, 0)), "and it takes him home")
 		_check(planet.zone_of(floori(_man.position.x / 16.0)) == 0, "he is at home")
 	# 4. the scanner lights the wreck's nearest section from the surface over it, and no site

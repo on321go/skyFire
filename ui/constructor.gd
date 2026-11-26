@@ -87,6 +87,7 @@ func _ready() -> void:
 
 func toggle() -> void:
 	is_open = not is_open
+	_tap_frame = Engine.get_process_frames()      # the press that opened the screen is not also a press on it (DigMap._on_panel_input)
 	_panel.visible = is_open
 	Game.pointer_over_ui = is_open
 	_sel_slot = -1

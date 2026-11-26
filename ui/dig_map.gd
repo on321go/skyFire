@@ -96,8 +96,12 @@ func _ready() -> void:
 	_layout()
 
 
+var _open_frame := -1            # the frame the map was last opened or closed in
+
+
 func toggle() -> void:
 	is_open = not is_open
+	_open_frame = Engine.get_process_frames()
 	choosing = false
 	whole = Game.planet.zone_count <= 0              # a planet of zones: the zone he is in first
 	_panel.visible = is_open
@@ -160,6 +164,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_panel_input(event: InputEvent) -> void:
+	# A touch comes twice, as the click the engine makes of it and then as itself. The click
+	# pressed TELEPORT, which opened this map; the touch then fell on the map and closed it
+	# in the same frame (Joey, 2026-11-26, iPad and iPhone: "when I press it at the mesa,
+	# nothing happens"). A press in the frame the map opened is the one that opened it.
+	if Engine.get_process_frames() == _open_frame:
+		return
 	if (event is InputEventMouseButton or event is InputEventScreenTouch) and event.is_pressed():
 		if choosing:
 			var at: Vector2 = event.position
