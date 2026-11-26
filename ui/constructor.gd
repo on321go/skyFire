@@ -22,7 +22,6 @@ const SLOT_GAP := 4.0
 const STORE_CELL := Vector2(26.0, 11.0)  # a count in the store
 const STORE_HEAD := 22.0                 # the row of pictograms over the counts
 const GAUGE_W := 96.0
-const HULL_SCALE := 0.6                  # the hull's picture is drawn this size, to leave room for its slots under it
 
 var player_id: int = 0
 var is_open: bool = false
@@ -220,16 +219,45 @@ func _top() -> float:
 	return Game.safe_inset().y + MARGIN
 
 
+## The left of the screen is two columns (Joey, 2026-11-26: on the iPhone the gauges lay
+## over the slots and the hull over both; everything was placed by hand for a view 270
+## tall): the hull on the left, as big as its column allows, and beside it the slots with
+## the gauges under them. The store keeps the right half.
+const MID_W := 208.0                     # the slots and the gauges at their full width
+const HULL_MIN_W := 80.0
+const HULL_MOST := 2.0                   # the hull's picture is never drawn bigger than this
+func _mid_x() -> float:
+	var room := _store_at().x - 10.0 - _left()
+	return _left() + maxf(room - MID_W - 6.0, HULL_MIN_W) + 6.0
+
+
+func _mid_w() -> float:
+	return _store_at().x - 10.0 - _mid_x()
+
+
+## Where the hull's picture may be: from under the title to the foot of the screen.
+func _hull_room() -> Rect2:
+	var view := get_viewport().get_visible_rect().size
+	return Rect2(_left(), _top() + 14.0, _mid_x() - 6.0 - _left(), view.y - MARGIN - _top() - 14.0)
+
+
 ## The engine slots in rows of three; the open ones in rows of three beside them. (The
 ## Anvil: three engines in a row, six open in two rows. A ship built to another plan has
 ## as many of each as its parts give it.)
 func _slot_rect(index: int) -> Rect2:
-	var at := Vector2(_left() + 4.0, _top() + 165.0)
+	var at := Vector2(_mid_x(), _top() + 26.0)
 	var step := SLOT + SLOT_GAP
 	if Game.ship_now().hull.is_engine_slot(index):
 		return Rect2(at + Vector2((index % 3) * step, floorf(index / 3.0) * step), Vector2(SLOT, SLOT))
 	var i := index - Game.ship_now().hull.engine_slots
-	return Rect2(at + Vector2(96.0 + (i % 3) * step, floorf(i / 3.0) * step - step * 0.5), Vector2(SLOT, SLOT))
+	return Rect2(at + Vector2(clampf(_mid_w() - 3.0 * step, 3.0 * step + 2.0, 96.0) + (i % 3) * step, floorf(i / 3.0) * step), Vector2(SLOT, SLOT))
+
+
+## The top of the gauges: under the lowest row of slots.
+func _gauges_y() -> float:
+	var hull := Game.ship_now().hull
+	var rows := maxi(ceili(hull.engine_slots / 3.0), ceili((hull.slot_count() - hull.engine_slots) / 3.0))
+	return _top() + 26.0 + maxi(rows, 1) * (SLOT + SLOT_GAP) + 8.0
 
 
 func _store_at() -> Vector2:
@@ -316,8 +344,9 @@ func _draw_panel() -> void:
 	_panel.draw_string(font, Vector2(left, top + 7.0), ("YOUR SHIP: %s   (GO TO THE SHIP TO CHANGE IT)" if read_only else "BUILD: %s") % ship.hull.title, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
 	# the hull
 	var hull := ArtProvider.ship_texture_now()
-	var hull_size := hull.get_size() * HULL_SCALE
-	_panel.draw_texture_rect(hull, Rect2(Vector2(left + (view.x * 0.5 - left - hull_size.x) * 0.5, top + 12.0), hull_size), false)
+	var room := _hull_room()
+	var hull_size := (hull.get_size() * minf(HULL_MOST, minf(room.size.x / hull.get_width(), room.size.y / hull.get_height()))).floor()
+	_panel.draw_texture_rect(hull, Rect2((room.get_center() - hull_size * 0.5).floor(), hull_size), false)
 	# its slots
 	var dim_label := t.color_dim.lightened(0.3)
 	_panel.draw_string(font, _slot_rect(0).position + Vector2(0.0, -3.0), "ENGINES", HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, dim_label)
@@ -375,11 +404,12 @@ func _draw_panel() -> void:
 		["RANGE", stats.burn_s / 400.0, stats.range_word(), ShipStats.BURN_BACK_S / 400.0],
 		["HANDLING", stats.turn / 14.0, stats.handling_word(), ShipStats.TURN_NIMBLE / 14.0]]
 	for i in gauges.size():
-		var at := Vector2(left + 4.0, view.y - MARGIN - 58.0 + i * 14.0)
+		var at := Vector2(_mid_x(), _gauges_y() + i * 14.0)
+		var gauge_w := clampf(_mid_w() - 48.0 - 6.0 - 58.0, 40.0, GAUGE_W)
 		_panel.draw_string(font, at + Vector2(0.0, 7.0), gauges[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_line)
-		var bar := Rect2(at + Vector2(48.0, 1.0), Vector2(GAUGE_W, 7.0))
+		var bar := Rect2(at + Vector2(48.0, 1.0), Vector2(gauge_w, 7.0))
 		_panel.draw_rect(bar, t.color_line, false, 1.0)
 		_panel.draw_rect(Rect2(bar.position + Vector2(1.0, 1.0), Vector2((bar.size.x - 2.0) * clampf(float(gauges[i][1]), 0.0, 1.0), bar.size.y - 2.0)), t.color_line)
 		var mark := bar.position.x + bar.size.x * float(gauges[i][3])           # where the next word begins
 		_panel.draw_line(Vector2(mark, bar.position.y - 1.0), Vector2(mark, bar.end.y + 1.0), t.color_astronaut, 1.0)
-		_panel.draw_string(font, at + Vector2(48.0 + GAUGE_W + 6.0, 7.0), gauges[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
+		_panel.draw_string(font, at + Vector2(48.0 + gauge_w + 6.0, 7.0), gauges[i][2], HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
