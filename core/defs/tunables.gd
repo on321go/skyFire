@@ -24,9 +24,9 @@ class_name Tunables extends Resource
 @export var energy_max: float = 600.0
 @export var recharge_pod: float = 150.0      # energy/s near the crashed ship
 @export var recharge_sun: float = 25.0       # energy/s on the surface under open sky
-@export var recharge_glow: float = 30.0      # energy/s standing next to glow crystals
-@export var glow_radius_tiles: int = 2       # how close "next to" is
-@export var glow_charge: float = 150.0       # energy a glow crystal gives before it goes dim (GlowCharge)
+@export var recharge_glow: float = 60.0      # energy/s standing next to glow crystals
+@export var glow_radius_tiles: int = 3       # how close "next to" is
+@export var glow_charge: float = 300.0       # energy a glow crystal gives before it goes dim (GlowCharge)
 @export var glow_regrow_s: float = 240.0     # a dim crystal is full again this long after it ran out
 @export var recharge_trickle: float = 2.0    # energy/s everywhere, always: you can never be stranded
 @export var find_radius_tiles: int = 8        # beside a hull section: found on first sight, and the HUD shows its progress

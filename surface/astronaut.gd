@@ -49,6 +49,7 @@ var _sun_in: int = 0
 var _in_sun: bool = false
 var _near_glow: bool = false
 var _glow_cells: Array[Vector2i] = []    # the glow crystals in reach, nearest first (dim ones included: they may regrow)
+var _tether: GlowTether                  # the beam from the crystal that is recharging him
 var _hurt_s: float = 0.0           # blinking after a hit
 
 @onready var _sprite: Sprite2D = $Sprite
@@ -69,6 +70,8 @@ func _ready() -> void:
 	look = Game.t.astronaut_look
 	_laser.player_id = player_id
 	_laser.position = MUZZLE
+	_tether = GlowTether.new()
+	add_child(_tether)
 	refresh_stats()
 	set_energy(stats.energy_max)
 	Events.tile_changed.connect(_on_tile_changed)
@@ -244,7 +247,16 @@ func _take_glow(delta: float, t: Tunables, rate: float) -> float:
 		return 0.0
 	var went_dim: Array[Vector2i] = []
 	var want := minf(t.recharge_glow * delta, stats.energy_max - energy)
+	var from := Vector2i.ZERO
+	var lit := false
+	for c in _glow_cells:                            # the nearest that still holds charge: the one drain takes from first
+		if Game.glow.held(c, t.glow_charge, Game.now(), t.glow_regrow_s) > 0.0:
+			from = c
+			lit = true
+			break
 	var got := Game.glow.drain(_glow_cells, want, t.glow_charge, Game.now(), t.glow_regrow_s, went_dim)
+	if got > 0.0 and lit:
+		_tether.hold(from)
 	for c in went_dim:
 		Events.glow_changed.emit(c)
 	return got
