@@ -191,6 +191,8 @@ class_name Tunables extends Resource
 @export var color_line: Color = Color("6fb7e8")
 @export var color_dim: Color = Color("2c4a6b")
 @export var color_astronaut: Color = Color("f2f6fa")
+## The crashed ship's own three buried pieces, wherever they are marked: the map, the scan's glow, the HUD's count and bars, the mark over one that shows (Joey, 2026-11-29: "yellow or another color so the user knows they are special and should be grabbed first"). Not a rarity's colour.
+@export var color_anvil: Color = Color("ffd84a")
 # The five rarity colours: the only hues outside the blueprint palette (tech spec M3 section 3).
 @export var color_common: Color = Color("a7afb8")
 @export var color_uncommon: Color = Color("6ee06a")

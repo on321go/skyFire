@@ -36,6 +36,7 @@ var _clock: float = 0.0
 var _in: int = 0
 var _ping: AudioStreamPlayer
 var _sites := SiteGlow.new()                    # the big buried things a pulse lights (its own script)
+var _own := AnvilMarks.new()                    # the mark over each of the crashed ship's pieces that shows
 
 
 func _ready() -> void:
@@ -45,7 +46,8 @@ func _ready() -> void:
 	_ping.stream = SfxBuilder.ping()
 	_ping.max_polyphony = 2
 	add_child(_ping)
-	add_child(_sites)
+	add_child(_own)
+	add_child(_sites)                                # the last child: tools/smoke_touch.gd finds it so
 
 
 ## A tile broke: a part that was in it is not buried any more.

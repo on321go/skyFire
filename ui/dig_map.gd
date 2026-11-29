@@ -287,12 +287,13 @@ func _draw_panel() -> void:
 		var words := "TELEPORT: TAP A LIT GROUND, OR PRESS ITS NUMBER"
 		_panel.draw_string(font, Vector2((view.x - font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x) * 0.5, Game.safe_inset().y + MARGIN + 7.0), words, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE, t.color_astronaut)
 	# what has been found: parts still in the ground, generators, the fabricator, the base or ship
-	var shown := {"part": false, "generator": false, "fabricator": false}
+	var shown := {"part": false, "anvil": false, "generator": false, "fabricator": false}
 	for i in range(1, st.placements.size()):
 		var p := st.placements[i]
 		if Game.sections.stage(p.id) < SectionState.IN_BEAM and (Game.sections.stage(p.id) == SectionState.DUG_OUT or Game.edits.section_showing(i)):
-			_mark(&"part", _on_map(Vector2(p.cell) + Vector2(p.size) * 0.5), now)
-			shown["part"] = true
+			var own := not Structures.is_site(i)     # one of the crashed ship's three: marked apart from the spare parts of the sites
+			_mark(&"anvil_part" if own else &"part", _on_map(Vector2(p.cell) + Vector2(p.size) * 0.5), now)
+			shown["anvil" if own else "part"] = true
 	for cell in Game.sections.beacons:
 		_mark(&"generator", _on_map(Vector2(cell) + Vector2(0.5, 0.5)), now)
 		shown["generator"] = true
@@ -324,8 +325,10 @@ func _draw_panel() -> void:
 		legend.append([&"fabricator", "FABRICATOR"])
 	if shown["generator"]:
 		legend.append([&"generator", "GENERATOR"])
+	if shown["anvil"]:
+		legend.append([&"anvil_part", "YOUR SHIP'S PART"])
 	if shown["part"]:
-		legend.append([&"part", "SHIP PART"])
+		legend.append([&"part", "SPARE PART"])
 	if not Game.lit_pads.is_empty():
 		legend.append([&"pad", "TELEPORT PAD"])
 	if whole:                                        # beside the ring: a column in the bottom left corner
@@ -379,6 +382,13 @@ func _mark(kind: StringName, at: Vector2, now: float) -> void:
 				if now > 0.0:
 					var beat := fmod(now * 1.5, 1.0)
 					_panel.draw_arc(at, 4.0 + 6.0 * beat, 0.0, TAU, 16, Color(t.color_astronaut, 1.0 - beat), 1.0)
+		&"anvil_part":                               # a filled yellow diamond that beats: one of the crashed ship's three, to fetch first
+			var a := PackedVector2Array([at + Vector2(0.0, -5.0), at + Vector2(5.0, 0.0), at + Vector2(0.0, 5.0), at + Vector2(-5.0, 0.0), at + Vector2(0.0, -5.0)])
+			_panel.draw_colored_polygon(a.slice(0, 4), t.color_anvil)
+			_panel.draw_polyline(a, t.color_bg, 1.0)
+			if now > 0.0:
+				var beat := fmod(now * 1.2, 1.0)
+				_panel.draw_arc(at, 5.0 + 6.0 * beat, 0.0, TAU, 16, Color(t.color_anvil, 1.0 - beat), 1.0)
 		&"part":                                     # a hollow diamond: something to come back for
 			var d := PackedVector2Array([at + Vector2(0.0, -4.0), at + Vector2(4.0, 0.0), at + Vector2(0.0, 4.0), at + Vector2(-4.0, 0.0), at + Vector2(0.0, -4.0)])
 			_panel.draw_colored_polygon(d.slice(0, 4), t.color_bg)

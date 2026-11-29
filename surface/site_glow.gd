@@ -64,9 +64,10 @@ func _draw() -> void:
 		var at := (Vector2(p.cell) + Vector2(p.size) * 0.5) * tile
 		at.x += roundf((centre.x - at.x) / ring) * ring          # the copy nearest the view
 		var r := (maxf(p.size.x, p.size.y) * 0.5 + MARGIN_TILES) * tile
+		var hue := t.color_astronaut if Structures.is_site(i) else t.color_anvil     # the crashed ship's own pieces glow yellow
 		for k in RINGS:                                  # soft: discs one inside the other, brightest at the middle
-			draw_circle(at, r * (1.0 - float(k) / RINGS) * (0.94 + 0.06 * beat), Color(t.color_astronaut, (0.05 + 0.03 * beat) * strength))
-		draw_arc(at, r * (0.94 + 0.06 * beat), 0.0, TAU, 64, Color(t.color_astronaut, (0.35 + 0.3 * beat) * strength), 1.0)
+			draw_circle(at, r * (1.0 - float(k) / RINGS) * (0.94 + 0.06 * beat), Color(hue, (0.05 + 0.03 * beat) * strength))
+		draw_arc(at, r * (0.94 + 0.06 * beat), 0.0, TAU, 64, Color(hue, (0.35 + 0.3 * beat) * strength), 1.0)
 		var off := at - centre
 		if absf(off.x) > half.x + r or absf(off.y) > half.y + r:     # none of it in view: point to it
 			var inner := half - Vector2(ARROW_INSET, ARROW_INSET)
@@ -74,6 +75,6 @@ func _draw() -> void:
 			var tip := centre + off * s
 			var dir := off.normalized()
 			var across := Vector2(-dir.y, dir.x)
-			var c := Color(t.color_astronaut, (0.6 + 0.4 * beat) * strength)
+			var c := Color(hue, (0.6 + 0.4 * beat) * strength)
 			draw_colored_polygon(PackedVector2Array([tip, tip - dir * ARROW_PX + across * ARROW_PX * 0.7, tip - dir * ARROW_PX - across * ARROW_PX * 0.7]), c)
 			draw_arc(tip - dir * ARROW_PX * 0.5, ARROW_PX * (1.2 + 0.3 * beat), 0.0, TAU, 20, Color(c, c.a * 0.5), 1.0)

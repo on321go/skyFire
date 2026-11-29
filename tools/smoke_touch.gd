@@ -148,6 +148,11 @@ func _physics_process(_delta: float) -> bool:
 			sites += 1 if Structures.is_site(i) else 0
 		_check(lit.has(1) and sites == 0, "a scan over the nose lights it and no site (%s)" % [lit])
 		print("smoke_touch: a scan lights %s" % [lit])
+		var marked: Array = _surf.get_node("LootGlints").get_child(-2).call("marked")      # AnvilMarks: the crashed ship's pieces that show, and never a site's spare part
+		var spare := 0
+		for i: int in marked:
+			spare += 1 if Structures.is_site(i) else 0
+		_check(marked.has(1) and spare == 0, "the nose, which shows, is marked as the ship's own and no spare part is (%s)" % [marked])
 	# 5. a glow crystal three tiles off recharges him at 60 a second through a beam
 	if _tick >= 122 and _glow_at < 0 and not bool(_man.get("frozen")):      # once the ground there is loaded
 		_glow_at = _tick

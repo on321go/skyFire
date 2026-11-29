@@ -75,8 +75,8 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_layout)
 	_pack.draw.connect(_draw_pack)
 	_bar.draw.connect(_draw_bar)
-	_parts.add_theme_color_override(&"font_color", Game.t.color_line)
 	_total = Structures.SECTIONS - 1                 # every section but the base; the buried sites are extras, not counted
+	_parts.add_theme_color_override(&"font_color", _parts_colour())
 	Events.site_uncovered.connect(func(id: StringName) -> void:
 		var site := Game.edits.sampler.structures.find(id)
 		var title := site.title if site != null else String(id).to_upper()
@@ -114,6 +114,12 @@ func _layout() -> void:
 
 
 const HINT_Y := 38.0             # from the HUD's top-left: under the pack's line
+## The count and the bars are the crashed ship's colour while any of its three pieces is
+## still in the ground: the same yellow as those pieces on the map and under the scan.
+func _parts_colour() -> Color:
+	return Game.t.color_anvil if _done < _total else Game.t.color_line
+
+
 func _show_parts() -> void:
 	_parts.text = "SHIP PARTS %d/%d" % [_done, _total]
 	if _beside != "" or _note != "":
@@ -140,7 +146,7 @@ func _on_section_progress(player: int, id: StringName, progress: float) -> void:
 	if player != player_id:
 		return
 	var part := Game.edits.sampler.structures.find(id)   # a section, or a buried site: by its name, not its id ("DELTA FIN", not "DELTA.4")
-	_beside = "" if id == &"" else "%s %d%%" % [part.title if part != null else String(id).to_upper(), floori(progress * 100.0)]
+	_beside = "" if id == &"" else "%s%s %d%%" % ["SPARE: " if _done < _total and part != null and Game.edits.sampler.structures.placements.find(part) >= Structures.SECTIONS else "", part.title if part != null else String(id).to_upper(), floori(progress * 100.0)]
 	_show_parts()
 
 
@@ -157,7 +163,7 @@ func _draw_signal() -> void:
 		return
 	for i in SIGNAL_BARS:
 		var h := 2.0 + i
-		_signal.draw_rect(Rect2(i * 3.0, 6.0 - h, 2.0, h), Game.t.color_line if i < _bars else Game.t.color_dim)
+		_signal.draw_rect(Rect2(i * 3.0, 6.0 - h, 2.0, h), _parts_colour() if i < _bars else Game.t.color_dim)
 
 
 func _on_section_uncovered(_id: StringName, done: int, total: int) -> void:
@@ -169,7 +175,7 @@ func _on_section_uncovered(_id: StringName, done: int, total: int) -> void:
 	_parts.add_theme_color_override(&"font_color", Game.t.color_astronaut)
 	_flash = create_tween()
 	_flash.tween_interval(PARTS_FLASH_S)
-	_flash.tween_callback(_parts.add_theme_color_override.bind(&"font_color", Game.t.color_line))
+	_flash.tween_callback(func() -> void: _parts.add_theme_color_override(&"font_color", _parts_colour()))
 
 
 func _on_resource_collected(player: int, kind: StringName, total: int) -> void:
