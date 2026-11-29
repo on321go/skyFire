@@ -4,7 +4,9 @@ extends Node2D
 ## before any of the real space is built on it. Every number is in the tuning panel
 ## (T, F3, gamepad Select, or a three-finger tap).
 ##   WASD, the left touch stick or a gamepad's stick: the way to go; let go to stop.
-##   DOCK (E): beside a big enough rock, the docking assist sets the ship down on it.
+##   DOCK (E): beside a rock, the docking assist brings the ship to rest by it and a cord
+##     goes out from the ship and takes hold of the rock.
+##   VIEW (Z): AUTO (close at rest, far when moving), FAR (as on leaving the planet), WIDE.
 ##   SHIP (N): the free test Anvil, then every ship standing in the game in play.
 ##   Docked, the toy's tank fills by itself: fuel here is not the game's.
 
@@ -17,7 +19,10 @@ const MESSAGE_S := 1.6
 const STAR_TILE := 512.0
 const STAR_LAYERS: Array[Array] = [[0.02, 90, 0.45], [0.05, 50, 0.7], [0.1, 24, 1.0]]      # how far it slides with the ship, how many, how bright
 
+const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
+
 static var _defaults: SpaceFlightDef
+static var _view := 0             # which of VIEWS the player has chosen: kept over a Restart
 
 @onready var _rocks: ToyRocks = $Rocks
 @onready var _ship: SpaceShip = $Ship
@@ -35,6 +40,11 @@ var _dock_at := -1                # the rock it is docking on, or docked on
 var _input_source := SpaceInputSource.new()
 var _dock := Button.new()
 var _pick := Button.new()
+var _zoom := Button.new()
+## The cord: 0 to 1, how far out it is. It goes out once the assist has the ship at rest,
+## and the ship is docked when it has hold of the rock.
+var cord: float = 0.0
+var _cord_node := Node2D.new()
 var _which := 0                   # 0: the free test ship; n: the nth ship standing in the game
 var _tick := 0
 var _message_s := 0.0
@@ -63,6 +73,7 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
+	_rocks.field = maxf(SPACE.toy_zone_tiles, 200.0) * ToyRocks.TILE
 	var start := Vector2(_rocks.field * 0.5, _rocks.field * 0.5)
 	_rocks.def = SPACE
 	_rocks.make(6, start)
@@ -90,7 +101,12 @@ func _ready() -> void:
 	_info.add_theme_constant_override(&"line_spacing", -2)
 	_message.add_theme_font_size_override(&"font_size", 12)
 	_message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	for button: Button in [_dock, _pick]:
+	_cord_node.draw.connect(_draw_cord)
+	add_child(_cord_node)
+	move_child(_cord_node, _ship.get_index())    # over the rocks, under the ship
+	_zoom.pressed.connect(next_view)
+	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+	for button: Button in [_dock, _pick, _zoom]:
 		button.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(button)
 		button.resized.connect(_layout)
@@ -167,12 +183,16 @@ func toggle_dock() -> void:
 func _fly_dock(inp: SpaceInput) -> void:
 	var rock := _rocks.rocks[_dock_at]
 	dock_phase = DockPilot.fly(def, _ship.state, rock.pos, rock.radius, inp)
-	if dock_phase == DockPilot.Phase.DOCKED:
-		_ship.state.docked = true
+	if dock_phase == DockPilot.Phase.DOCKED:         # at rest by the rock: the cord goes out, and docked when it has hold
+		inp.aim = Vector2.ZERO
+		inp.throttle = 0.0
 		_ship.state.vel = Vector2.ZERO
-		docking = false
-		_input_source.autopilot = Callable()
-		_say("DOCKED")
+		cord = minf(cord + 1.0 / (60.0 * maxf(def.cord_s, 0.05)), 1.0)
+		if cord >= 1.0:
+			_ship.state.docked = true
+			docking = false
+			_input_source.autopilot = Callable()
+			_say("DOCKED")
 
 
 func _stop_docking(words: String) -> void:
@@ -180,6 +200,40 @@ func _stop_docking(words: String) -> void:
 		_say(words)
 	docking = false
 	_input_source.autopilot = Callable()
+
+
+## VIEW: the next of AUTO, FAR and WIDE.
+func next_view() -> void:
+	_view = (_view + 1) % VIEWS.size()
+	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+
+
+## The cord, from the hull's side nearest the rock to the rock's skin: a line with a little
+## slack in it, a reel at the ship and a clamp on the rock.
+func _draw_cord() -> void:
+	if cord <= 0.0 or _dock_at < 0 or _dock_at >= _rocks.rocks.size():
+		return
+	var t := Game.t
+	var w := _rocks.line_px
+	var to := _rocks.skin_point(_dock_at, _ship.position)
+	var dir := (to - _ship.position).normalized()
+	var from := _ship.position + dir * minf(_ship.half.x, _ship.half.y) * 0.9
+	var tip := from.lerp(to, cord)
+	var across := Vector2(-dir.y, dir.x)
+	var slack := 7.0 * sin(cord * PI) + (2.0 if cord >= 1.0 else 0.0)
+	var pts := PackedVector2Array()
+	for i in 13:
+		var f := i / 12.0
+		pts.append(from.lerp(tip, f) + across * slack * sin(f * PI))
+	_cord_node.draw_polyline(pts, t.color_astronaut, w * 1.5)
+	_cord_node.draw_rect(Rect2(from - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), t.color_bg)
+	_cord_node.draw_rect(Rect2(from - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), t.color_astronaut, false, w)
+	if cord >= 1.0:
+		_cord_node.draw_line(tip - across * 9.0, tip + across * 9.0, t.color_astronaut, w * 2.0)
+		_cord_node.draw_line(tip - across * 9.0, tip - across * 9.0 + dir * 7.0, t.color_astronaut, w * 1.5)
+		_cord_node.draw_line(tip + across * 9.0, tip + across * 9.0 + dir * 7.0, t.color_astronaut, w * 1.5)
+	else:
+		_cord_node.draw_circle(tip, 4.0, t.color_astronaut)
 
 
 func _say(words: String) -> void:
@@ -195,12 +249,17 @@ func _physics_process(delta: float) -> void:
 	_rocks.step(delta, s, def.radius)
 	if s.docked:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
+	elif not (docking and dock_phase == DockPilot.Phase.DOCKED):
+		cord = maxf(cord - delta * 5.0, 0.0)         # let go: it reels in
 
 
 func _process(delta: float) -> void:
 	var s := _ship.state
 	var moving := s.vel.length() > 12.0 or _ship.input.throttle > 0.0
-	var goal := def.zoom_fly if moving else def.zoom_rest
+	var goal := def.zoom_fly if moving or _view == 1 else def.zoom_rest
+	if _view == 2:
+		goal = def.zoom_wide
+	_cord_node.queue_redraw()
 	var z := exp(lerpf(log(_camera.zoom.x), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
 	_camera.zoom = Vector2(z, z)
 	_camera.position = _ship.position
@@ -213,12 +272,14 @@ func _process(delta: float) -> void:
 	var near := _rocks.dock_rock(s.pos, def.radius)
 	_dock.visible = docking or (near >= 0 and not s.docked)
 	_dock.text = "DOCKING...  (E)" if docking else "DOCK  (E)"
-	_info.text = "FUEL %d%%   SPEED %d   %s\n%s%s\nknocked open %d   canisters %d   hardest knock %d\n%d fps   zoom %d%%   top %d  accel %d  turn %.1f" % [
+	var across_s := _rocks.field / maxf(def.top, 1.0)
+	_info.text = "FUEL %d%%   SPEED %d   %s\n%s%s\nknocked open %d   canisters %d   hardest knock %d\n%d fps   zoom %d%%   top %d  accel %d  turn %.1f\nzone %d tiles: %d s across flat out" % [
 		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
-		"DOCKED: THE TANK FILLS. PUSH A STICK TO LEAVE" if s.docked else ("TANK EMPTY: BOOSTERS ONLY. DOCK TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP"),
+		"DOCKED BY THE CORD: THE TANK FILLS. PUSH A STICK TO LEAVE" if s.docked else ("TANK EMPTY: BOOSTERS ONLY. DOCK TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP"),
 		"" if def.stop_assist else "   (STOP ASSIST OFF)",
 		_rocks.broken, _rocks.scooped, roundi(_hardest),
-		Engine.get_frames_per_second(), roundi(z * 100.0), roundi(def.top), roundi(def.accel), def.turn]
+		Engine.get_frames_per_second(), roundi(z * 100.0), roundi(def.top), roundi(def.accel), def.turn,
+		roundi(_rocks.field / ToyRocks.TILE), roundi(across_s)]
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -229,6 +290,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		toggle_dock()
 	elif key.physical_keycode == KEY_N:
 		next_ship()
+	elif key.physical_keycode == KEY_Z:
+		next_view()
 
 
 func _layout() -> void:
@@ -241,6 +304,8 @@ func _layout() -> void:
 	_pick.size = Vector2.ZERO
 	_dock.position = Vector2((view.x - _dock.size.x) * 0.5, view.y - _dock.size.y - 4.0)      # bottom middle, between the thumbs
 	_pick.position = Vector2(view.x - _pick.size.x - 4.0 - inset.x, inset.y + 4.0)
+	_zoom.size = Vector2.ZERO
+	_zoom.position = Vector2(view.x - _zoom.size.x - 4.0 - inset.x, _pick.position.y + _pick.size.y + 3.0)
 	_stars.size = view
 
 

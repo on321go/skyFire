@@ -3,7 +3,7 @@ extends SceneTree
 ## boots space/space_toy.tscn and flies the ship through a scripted SpaceInput. It reaches
 ## top speed where the stick points and stops when it is let go; it knocks a loose rock
 ## away and is slowed by it; a hard blow breaks one open; a canister fills the tank; the
-## docking assist sets it down on a rock, a push of the stick takes it back, and docked
+## docking assist brings it to rest by a rock and its cord takes hold, and docked
 ## the toy's tank fills; the barrier holds it in.
 ## Exits non-zero on a failure; check.sh also fails on any script error in the log.
 ## Scripts run with -s compile before autoloads exist, so the scene's nodes are reached
@@ -142,8 +142,11 @@ func _physics_process(_delta: float) -> bool:
 		_check(s.docked and not bool(_toy.get("docking")), "ten seconds on, the ship is docked")
 		var rock: RefCounted = (_rocks.get("rocks") as Array)[int(_toy.get("_dock_at"))]
 		var gap := s.pos.distance_to(rock.get("pos")) - float(rock.get("radius")) - d.radius
-		_check(absf(gap - d.dock_gap) <= DockPilot.NEAR_PX + 0.5, "a gap off the rock (%.1f px)" % gap)
-		print("smoke_space: the docking assist set the ship %.1f px off a rock of radius %.0f, at rest: %s" % [gap, float(rock.get("radius")), s.vel == Vector2.ZERO])
+		_check(absf(gap - d.dock_gap) <= DockPilot.NEAR_PX + 0.5, "a cord's length off the rock (%.1f px)" % gap)
+		_check(float(_toy.get("cord")) >= 1.0, "and the cord is out and has hold (%.2f)" % float(_toy.get("cord")))
+		var hold: Vector2 = _rocks.call("skin_point", int(_toy.get("_dock_at")), s.pos)
+		_check(absf(hold.distance_to(rock.get("pos")) - float(rock.get("radius"))) < float(rock.get("radius")) * 0.35, "on the rock's skin")
+		print("smoke_space: the docking assist brought the ship to rest %.1f px off a rock of radius %.0f and the cord took hold: %s" % [gap, float(rock.get("radius")), float(_toy.get("cord")) >= 1.0])
 		s.fuel = 0.0
 	if _tick == 484 + 600 + 200:
 		_check(s.fuel >= d.fuel_max - 0.01, "docked, the toy's tank fills (%.1f)" % s.fuel)

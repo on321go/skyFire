@@ -68,6 +68,20 @@ func _physics_process(_delta: float) -> bool:
 		_shot("space_docking")
 	if _tick == 700:
 		_shot("space_docked")
+		_toy.call("next_view")
+		_toy.call("next_view")                       # WIDE
+		for i in (_rocks.get("rocks") as Array).size():      # and the cord on a small rock
+			var small: RefCounted = (_rocks.get("rocks") as Array)[i]
+			if float(small.get("radius")) < 60.0 and float(small.get("radius")) > 30.0 and (_rocks.call("push_out", (small.get("pos") as Vector2) + Vector2(260.0, 0.0), 120.0) as Vector2) == Vector2.ZERO:
+				_ship.call("put", (small.get("pos") as Vector2) + Vector2(260.0, 0.0))
+				s.docked = false
+				break
+	if _tick == 760:
+		_shot("space_wide")
+		_toy.call("next_view")                       # AUTO again
+		_toy.call("toggle_dock")
+	if _tick == 1000:
+		_shot("space_cord_small")
 		quit(0)
 		return true
 	return false

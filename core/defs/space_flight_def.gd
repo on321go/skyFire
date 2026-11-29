@@ -39,10 +39,15 @@ class_name SpaceFlightDef extends Resource
 @export var booster_accel: float = 200.0
 
 @export_group("Docking")
-@export var dock_range: float = 700.0      # px from a rock's skin: nearer than this, DOCK is offered
+## Docking is by a cord (Joey, 2026-11-29: "a cord that comes from the ship and attaches to
+## the asteroid ... like a docking umbilical"; set down on a small rock the ship "doesn't
+## look right"): the assist brings the ship to rest a little off the rock, as it is
+## pointing, and the cord goes out to the rock's skin.
+@export var dock_range: float = 600.0      # px from a rock's skin: nearer than this, DOCK is offered
 @export var dock_speed: float = 260.0      # px/s: the fastest the docking assist flies
-@export var dock_gap: float = 6.0          # px left between the ship and the rock
-@export var dock_least: float = 70.0       # px: a rock smaller than this (its radius) is not docked on
+@export var dock_gap: float = 90.0         # px left between the ship and the rock: the cord's length
+@export var dock_least: float = 24.0       # px: a rock smaller than this (its radius) is not docked on
+@export var cord_s: float = 0.45           # seconds the cord takes to go out
 
 @export_group("Loose things")
 @export var loose_drag: float = 0.04       # share of its speed a drifting thing loses a second
@@ -52,9 +57,19 @@ class_name SpaceFlightDef extends Resource
 @export var canister_fuel: float = 0.15    # share of a full tank one canister gives
 
 @export_group("View")
-@export var zoom_fly: float = 0.2          # while flying (Joey, 2026-11-16: 20% in space)
-@export var zoom_rest: float = 0.4         # at rest
+## The player chooses the view (VIEW; Joey, 2026-11-29: "the ability to set the zoom size to
+## the furthest away we get when leaving the planet, so the player can see more space"):
+## AUTO closes in at rest and pulls back to zoom_fly moving; FAR holds zoom_fly; WIDE holds zoom_wide.
+@export var zoom_fly: float = 0.2          # while flying (Joey, 2026-11-16: 20% in space, as on leaving the planet)
+@export var zoom_rest: float = 0.4         # at rest, in AUTO
+@export var zoom_wide: float = 0.1         # WIDE: twice as far again
 @export var zoom_ease: float = 1.6         # per second
+
+@export_group("The toy's field")
+## Tiles along a side of the toy's one zone (a zone of the planet is 608 across; the spec's
+## first number for space is 768). The rocks keep their spacing: a bigger zone has more of
+## them. Read when the toy starts: press Restart.
+@export var toy_zone_tiles: float = 768.0
 
 
 ## What one ship's parts make of the numbers above, and what the scene tells the model.

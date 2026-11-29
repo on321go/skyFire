@@ -44,9 +44,10 @@ func make(rng_seed: int, start: Vector2) -> void:
 	loose.clear()
 	canisters = PackedVector2Array()
 	# fixed, by size: [how many west, how many east, least radius, most radius] in tiles
+	var share := (field / (768.0 * TILE)) * (field / (768.0 * TILE))      # as many again as the zone is bigger: the spacing is kept
 	for row: Array in [[1, 1, 44.0, 70.0], [18, 4, 5.0, 15.0], [70, 14, 1.5, 4.0]]:
 		for side in 2:
-			for i in int(row[side]):
+			for i in roundi(float(row[side]) * share):
 				for attempt in 60:
 					var r := rng.randf_range(row[2], row[3]) * TILE
 					var at := Vector2(rng.randf_range(0.0, field * 0.5) + side * field * 0.5, rng.randf_range(0.0, field))
@@ -58,7 +59,7 @@ func make(rng_seed: int, start: Vector2) -> void:
 						rocks.append(rock)
 						break
 	for side in 2:
-		for i in int([70, 24][side]):
+		for i in roundi(float([70, 24][side]) * share):
 			var l := Loose.new()
 			l.radius = rng.randf_range(10.0, 42.0)
 			l.weight = l.radius * l.radius / 40.0
@@ -70,7 +71,7 @@ func make(rng_seed: int, start: Vector2) -> void:
 			l.spin = rng.randf_range(-0.6, 0.6)
 			l.shape = _lumpy(rng, l.radius, 7, 0.22)
 			loose.append(l)
-	for i in 10:
+	for i in roundi(10.0 * share):
 		for attempt in 40:
 			var at := Vector2(rng.randf_range(300.0, field - 300.0), rng.randf_range(300.0, field - 300.0))
 			if push_out(at, 60.0) == Vector2.ZERO:
@@ -132,6 +133,20 @@ func push_out(pos: Vector2, radius: float) -> Vector2:
 			var far := off.length()
 			out += (off / far if far > 0.0 else Vector2.UP) * (reach - far)
 	return out
+
+
+## The point of a fixed rock's outline nearest to `from` (where a cord takes hold).
+func skin_point(rock_index: int, from: Vector2) -> Vector2:
+	var rock := rocks[rock_index]
+	var best := rock.pos
+	var best_d := INF
+	for i in rock.shape.size():
+		var p := Geometry2D.get_closest_point_to_segment(from, rock.pos + rock.shape[i], rock.pos + rock.shape[(i + 1) % rock.shape.size()])
+		var d := p.distance_squared_to(from)
+		if d < best_d:
+			best_d = d
+			best = p
+	return best
 
 
 ## The fixed rock to dock on from `pos`: the nearest by its skin that is big enough and

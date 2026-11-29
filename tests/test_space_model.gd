@@ -176,6 +176,6 @@ func test_the_docking_assist_sets_every_ship_down() -> void:
 			eq(phase, DockPilot.Phase.DOCKED, "%s: it docks" % what)
 			check(ticks * DT < 15.0, "%s: in under fifteen seconds (%.1f)" % [what, ticks * DT])
 			check(s.vel.length() <= DockPilot.REST_SPEED, "%s: at rest" % what)
-			near(s.pos.distance_to(rock), rock_radius + d.radius + d.dock_gap, DockPilot.NEAR_PX + 0.5, "%s: a gap off the rock's skin" % what)
-			check(absf(angle_difference(s.heading, (s.pos - rock).angle())) <= DockPilot.FACE_RAD + 0.001, "%s: its feet to the rock" % what)
+			near(s.pos.distance_to(rock), rock_radius + d.radius + d.dock_gap, DockPilot.NEAR_PX + 0.5, "%s: a cord's length off the rock's skin" % what)
+			check(d.dock_gap >= 40.0, "%s: far enough off for a cord to be seen (%.0f px)" % [what, d.dock_gap])
 			check(struck < 60.0, "%s: without striking the rock hard (%.0f px/s)" % [what, struck])
