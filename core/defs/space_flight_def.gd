@@ -1,0 +1,93 @@
+class_name SpaceFlightDef extends Resource
+## The numbers of flight in space (tech spec M6, section 6): one set for the game, in
+## data/flight/space.tres, and what a ship's own parts make of them (for_ship). Nothing
+## here is the planet's: no gravity, no air. Units: base-canvas pixels, seconds.
+## Every number is in the space toy's tuning panel: the toy exists to settle them.
+
+@export_group("Flight")
+## The engines' top speed for the free test ship; a ship's own follows from its thrust for weight (below).
+@export var top_speed: float = 560.0
+## How fast the engines reach it, px/s^2, for the same ship.
+@export var accel_base: float = 700.0
+## How fast the nose turns to the stick, rad/s, for a ship with no gyro.
+@export var turn_rate: float = 9.0
+## The space boosters take off whatever speed is not along the nose, this share a second
+## (as a rate: 0 slides like a real ship, 5 has lost nearly all of it in half a second).
+@export var grip: float = 5.0
+## The boosters' braking, px/s^2: with the stick let go (stop assist), and against speed
+## that is backwards or over what the stick asks for.
+@export var brake: float = 500.0
+## Stick let go: the boosters bring the ship to rest. Off: it coasts.
+@export var stop_assist: bool = true
+## One stick flies the ship: where it points is the way, how far it is pushed is the speed.
+## Off: the left stick only points, and the right stick's throttle is the speed (as over the planet).
+@export var one_stick: bool = true
+## Share of its speed into a rock that a ship keeps, bouncing off.
+@export var bounce: float = 0.3
+
+@export_group("A ship's parts")
+## Thrust for weight of the ship the numbers above are for (the free test ship: 3200 / 34).
+@export var ref_ratio: float = 94.0
+## How strongly thrust for weight tells: top speed and acceleration go with (ratio / ref) ^ this.
+@export var ratio_power: float = 0.5
+@export var ratio_least: float = 0.6       # no ship is slower than this share of the numbers above
+@export var ratio_most: float = 1.5        # or faster than this
+
+@export_group("Boosters alone")
+## With an empty tank the boosters still move the ship, slowly: never stranded.
+@export var booster_top: float = 90.0
+@export var booster_accel: float = 200.0
+
+@export_group("Docking")
+@export var dock_range: float = 700.0      # px from a rock's skin: nearer than this, DOCK is offered
+@export var dock_speed: float = 260.0      # px/s: the fastest the docking assist flies
+@export var dock_gap: float = 6.0          # px left between the ship and the rock
+@export var dock_least: float = 70.0       # px: a rock smaller than this (its radius) is not docked on
+
+@export_group("Loose things")
+@export var loose_drag: float = 0.04       # share of its speed a drifting thing loses a second
+@export var loose_bounce: float = 0.6      # how springy a knock is, 0 to 1
+@export var loose_break: float = 330.0     # px/s: a blow harder than this breaks a loose rock open
+@export var ship_weight: float = 34.0      # the free test ship's weight in a knock (a loose rock of radius 30 weighs 22)
+@export var canister_fuel: float = 0.15    # share of a full tank one canister gives
+
+@export_group("View")
+@export var zoom_fly: float = 0.2          # while flying (Joey, 2026-11-16: 20% in space)
+@export var zoom_rest: float = 0.4         # at rest
+@export var zoom_ease: float = 1.6         # per second
+
+
+## What one ship's parts make of the numbers above, and what the scene tells the model.
+## Not saved; set by for_ship and the scene.
+var top: float = 560.0
+var accel: float = 700.0
+var turn: float = 9.0
+var fuel_max: float = 24.0
+var burn: float = 0.08            # fuel a second at full push
+var radius: float = 60.0          # the ship as a ball, for bumping: px
+var weight: float = 34.0
+## Callable(pos: Vector2, radius: float) -> Vector2: how far a ball there must be pushed to
+## be clear of everything fixed (ZERO: it is clear). Not set: nothing is in the way.
+var obstacle: Callable
+
+
+## These numbers for one ship: `ship` is its FlightDef (ShipStats.from(...).def, or the
+## toy's own), `ship_radius` the ball it is bumped as.
+func for_ship(ship: FlightDef, ship_radius: float) -> SpaceFlightDef:
+	var d := duplicate() as SpaceFlightDef
+	var k := ship_factor(ship)
+	d.top = top_speed * k
+	d.accel = accel_base * k
+	d.turn = turn_rate * clampf(ship.turn_accel / 6.0, 0.6, 1.8)      # 6: a hull with no gyro
+	d.fuel_max = ship.fuel_max
+	d.burn = ship.burn_rate * ship.space_burn
+	d.radius = ship_radius
+	d.weight = ship.dry_mass + ship.fuel_max
+	d.obstacle = obstacle
+	return d
+
+
+## The share of the top speed and the acceleration a ship of this thrust for weight gets.
+func ship_factor(ship: FlightDef) -> float:
+	var ratio := ship.thrust / maxf(ship.dry_mass + ship.fuel_max, 0.001)
+	return clampf(pow(ratio / ref_ratio, ratio_power), ratio_least, ratio_most)

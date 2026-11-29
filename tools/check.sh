@@ -73,6 +73,10 @@ for id in rocket needle heavy; do
     if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
     grep "^smoke_flight:" "$LOG"
 done
+# The space-flight toy (milestone 6 step 1): top speed where the stick points, the stop, a loose rock knocked away and one broken open, a canister, the docking assist, the barrier.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_space.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_space:" "$LOG"
 # One of Joey's whole ships put on the blueprint, built and standing as its picture says; then the biggest; and the Interceptor buried at home is crated where it lies and brought up.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_whole.gd >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

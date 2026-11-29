@@ -10,9 +10,11 @@ kids' playtest, was run 2026-11-21 and what it found is at the top of the next b
 
 ## Status
 
-### START HERE (written 2026-11-29, in the conversation that drafted milestone 6's spec)
+### START HERE (written 2026-11-29, in the conversation that drafted and agreed milestone 6's spec and built its step 1)
 
-**Nothing is in progress and the tree is clean. `docs/tech-spec-m6.md` is a DRAFT: Joey has not agreed it, and no game code of milestone 6 may be written until he has.** Its section 16 lists the sixteen things the draft assumes, for him to confirm; its first build step is a space-flight toy. Milestone 5 is built and played and step 24 is closed (2026-11-26); one thing was added to it this day (below).
+**`docs/tech-spec-m6.md` is AGREED (Joey, 2026-11-29 14:35: "Ok, lets build it"). Its step 1, the space-flight toy, is built and waits for him and the kids to fly it; the tree is clean.** `check.sh` passes on the Linux shell (in four parts; `smoke_space` is the last of the second). **Nobody has flown the toy: the stills show that it draws, the tests that the numbers are what is written, and neither says how it feels.** Step 1's "as built" in the spec has the dials and what was not seen.
+
+**What he is to try, and say:** SPACE TOY (bottom left in the digging game, beside LAUNCH TOY). WASD or the left stick flies; let go to stop; E or DOCK beside a rock; N or SHIP for another ship; T for the dials. To settle: `top_speed`, `accel_base`, `grip`, `brake`, `turn_rate`; one stick or two (`one_stick`); stop assist on by default or not; the docking assist's speed; how a knock feels (`loose_bounce`, `loose_break`, the weights); the two zooms; and whether a zone of 12,288 px with this many rocks is too full or too empty (the toy's west half is a belt, its east half sparse). **Step 2 (worlds in `Game`, save version 6) does not wait on those numbers,** only on his word to go on.
 
 **Asked by Joey before the spec: can the digging code serve a free-floating asteroid of the same tiles? Checked in the code and by a run (the spec's section 2 has the table).**
 - **Yes, if the rock keeps still on the world's grid.** Chunks, the laser, cracks, gates, glints, the scanner, pickups and glow crystals only ask `Game.tile`, `Game.is_solid` and `Game.set_tile` by cell. A body of 99 tiles set in open sky over the base with gravity 0 was drawn whole, stopped the astronaut at its face to the pixel, and was cut by the beam.

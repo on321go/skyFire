@@ -1,6 +1,6 @@
 class_name SceneSwitch extends CanvasLayer
-## A small button in the bottom-left corner that swaps between the digging game and the
-## launch toy (Joey, 2026-11-16: the editor's run-this-scene key was not a usable way in).
+## A small button in the bottom-left corner that swaps between the digging game and a
+## toy (the launch toy; from milestone 6 the space-flight toy too, beside it) (Joey, 2026-11-16: the editor's run-this-scene key was not a usable way in).
 ## Each scene has one, pointing at the other. The digging game is saved before it is left.
 ## Stands in for the tuning panel's "Launch toy" button of tech spec M2 step 10.
 
@@ -9,6 +9,8 @@ const MARGIN := 3.0
 
 @export_file("*.tscn") var target_scene: String
 @export var label: String = ""
+## How far right of the corner this button stands, px: a second button beside the first (SPACE TOY beside LAUNCH TOY).
+@export var shift: float = 0.0
 
 var _button := Button.new()
 
@@ -47,7 +49,7 @@ func _place() -> void:
 	if OS.has_feature("mobile"):
 		var safe := DisplayServer.get_display_safe_area()
 		inset.y = maxf(DisplayServer.window_get_size().y - safe.end.y, 0.0) / Game.pixel_scale
-	_button.position = Vector2(inset.x + MARGIN, view.y - inset.y - MARGIN - _button.size.y)
+	_button.position = Vector2(inset.x + MARGIN + shift, view.y - inset.y - MARGIN - _button.size.y)
 
 
 func _on_pressed() -> void:
