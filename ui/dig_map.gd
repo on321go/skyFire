@@ -290,8 +290,8 @@ func _draw_panel() -> void:
 	var shown := {"part": false, "anvil": false, "generator": false, "fabricator": false}
 	for i in range(1, st.placements.size()):
 		var p := st.placements[i]
-		if Game.sections.stage(p.id) < SectionState.IN_BEAM and (Game.sections.stage(p.id) == SectionState.DUG_OUT or Game.edits.section_showing(i)):
-			var own := not Structures.is_site(i)     # one of the crashed ship's three: marked apart from the spare parts of the sites
+		var own := not Structures.is_site(i)         # one of the crashed ship's three: marked apart from the spare parts of the sites, and on the map from a game's start, found or not (Joey, 2026-11-29)
+		if Game.sections.stage(p.id) < SectionState.IN_BEAM and (own or Game.sections.stage(p.id) == SectionState.DUG_OUT or Game.edits.section_showing(i)):
 			_mark(&"anvil_part" if own else &"part", _on_map(Vector2(p.cell) + Vector2(p.size) * 0.5), now)
 			shown["anvil" if own else "part"] = true
 	for cell in Game.sections.beacons:
