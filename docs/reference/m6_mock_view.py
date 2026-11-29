@@ -156,11 +156,11 @@ a.text(VW / 2, 16, "THE BELT", font(13 * K, True), WHITE, "mm")
 mx, my, mc = VW - 62, 6, 17                                               # the small map
 for r in range(3):
     for c in range(3):
-        a.rect(mx + c * mc, my + r * mc, mc, mc, outline=LINE if (r, c) == (1, 0) else DIM, width=K)
-a.circle(mx + 0.7 * mc, my + 1.55 * mc, 1.6, fill=WHITE)
-a.poly([(mx + 1.5 * mc - 3, my + 3 * mc + 4), (mx + 1.5 * mc + 3, my + 3 * mc + 4), (mx + 1.5 * mc, my + 3 * mc + 0.5)], fill=WHITE)
-a.circle(mx + 2.6 * mc, my + 0.4 * mc, 3, outline=WHITE, width=K)
-a.text(mx + 1.5 * mc, my + 3 * mc + 6, "HOME", f_s, LINE, "ma")
+        a.rect(mx + c * mc, my + r * mc, mc, mc, outline=LINE if (r, c) == (0, 1) else DIM, width=K)
+a.circle(mx + 1.6 * mc, my + 0.6 * mc, 1.6, fill=WHITE)                   # the ship
+a.circle(mx + 1.5 * mc, my + 1.5 * mc, 4, outline=WHITE, width=K)          # home, in the middle
+a.circle(mx + 2.5 * mc, my + 0.5 * mc, 2.5, outline=WHITE, width=K)        # the moon
+a.text(mx + 1.5 * mc, my + 3 * mc + 2, "HOME: MIDDLE", f_s, LINE, "ma")
 a.stick(52, VH - 46); a.text(52, VH - 13, "POINT", f_s, DIM, "mm")
 a.stick(VW - 52, VH - 46); a.text(VW - 52, VH - 13, "THRUST", f_s, DIM, "mm")
 a.button(VW / 2 - 62, VH - 24, 58, 18, "DOCK")

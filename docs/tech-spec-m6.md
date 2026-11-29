@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 6 (space)
 
-Nov 29, 2026 · **DRAFT. Not agreed. Nothing of it is built.** Changed the same day on his reply (13:45): the big rocks may keep still "as long as we have other space stuff that can move and be bumped and crash into stuff with inertia" (section 5b, new); the jetpack in space thrusts in all directions (section 8, as it was drafted). Two mock-up pictures, drawn from this spec and not by the game: `docs/m6_field_mock.png` (the whole field) and `docs/m6_view_mock.png` (the screen, flying and out of the ship). Written from Joey's ideas for space (2026-11-26, 13:48) and his answers (14:23), both in HANDOFF, and from a check of the digging code made the day this was written (section 2). What he has said is marked **his**; everything the draft adds is listed in section 14 for him to confirm. Read HANDOFF first for what exists.
+Nov 29, 2026 · **DRAFT. Not agreed. Nothing of it is built.** Changed the same day on his reply (13:45): the big rocks may keep still "as long as we have other space stuff that can move and be bumped and crash into stuff with inertia" (section 5b, new); the jetpack in space thrusts in all directions (section 8, as it was drafted). **Changed again at 14:27 on his word: home is in the middle of the grid** ("I love this, home in the middle. Then as we add planets we can add the cells of space around them"), the field's edge is a barrier, and the change between the planet's flight view and space is made while the view is pulled far back (sections 4, 7, 10). Two mock-up pictures, drawn from this spec and not by the game: `docs/m6_field_mock.png` (the whole field) and `docs/m6_view_mock.png` (the screen, flying and out of the ship). Written from Joey's ideas for space (2026-11-26, 13:48) and his answers (14:23), both in HANDOFF, and from a check of the digging code made the day this was written (section 2). What he has said is marked **his**; everything the draft adds is listed in section 14 for him to confirm. Read HANDOFF first for what exists.
 
 ## 1. Scope and exit
 
@@ -54,28 +54,30 @@ Three scenes: the digging world (`surface.tscn`, on home and on the moon), plane
 
 A square of 3 by 3 zones. **A zone is 768 tiles a side** (24 chunks, 12,288 px): five screens across at the space view, about 22 s at a ship's top speed, about a minute from one edge of the field to the other. The number is `SpaceDef.zone_chunks` and is settled in the toy (step 1) on a field of dummy rocks at the real spacing.
 
-**The field is a box.** At its edge the ship is turned back gently (UNCHARTED SPACE). The world's ring is made a zone wider than the field so the planet's wrap is never met.
+**The field is a box with a barrier round it** (his, 14:27: "space anomalies and giant space barriers to the edges the ship can't currently fly through. If we ever expand we can create an object that removes the barrier allowing a ship to get through"). The barrier is drawn (an anomaly: a wall of light, not tiles) and is solid to a ship, a suit and every loose thing. Nothing opens it in this milestone. **The grid is data, not a fixed 3 by 3** (`SpaceDef.cells`: each cell its look, and a planet if it holds one), so a later planet brings its own cells beyond a gap in the barrier. The world's ring is made a zone wider than the field so the planet's wrap is never met.
 
 `core/world/space_zones.gd` (`SpaceZones`, pure): `of(pos)`, `middle(zone)`, `look(zone)`, `border_share(pos)` for the fade.
 
 | | West | Middle | East |
 | --- | --- | --- | --- |
-| **Far** | SPIRAL GALAXY | BINARY STAR | MANY MOONS: **the moon** |
-| **Between** | THE BELT | SHIP GRAVEYARD | THE BELT |
-| **Near** | SHIP GRAVEYARD | HOME ORBIT: **home is below** | SPIRAL GALAXY |
+| **North** | SPIRAL GALAXY | THE BELT | MANY MOONS: **the moon** |
+| **Middle** | SHIP GRAVEYARD | HOME ORBIT: **home** | BINARY STAR |
+| **South** | THE BELT | SPIRAL GALAXY | SHIP GRAVEYARD |
 
-Six looks on nine zones, none beside itself. Home lies under the near middle zone, the moon in the far east corner: two zones up and one over, with the belt or the graveyard to cross on any way there.
+Six looks on nine zones, none beside itself. **Home is in the middle (his, 14:27):** space on every side of it and every other zone next to it. The moon is in the north-east corner, one zone away.
+
+**A planet in the field is a disc** at the middle of its zone, drawn and not tiles, about a fifth of its real size (home: a radius of 110 tiles; for real it is 580, so wider across than a zone, which is why it cannot be tiles here). Round it is its zone's ordinary space, to fly and get out in. The disc is the way into the planet's own flight view (section 7).
 
 **A look is its background and what it favours** (`SpaceLookDef`, `data/space_looks/*.tres`):
 
 | Look | Background (drawn in code, far behind the stars) | Favours |
 | --- | --- | --- |
-| HOME ORBIT | The planet's rim, big, along the bottom | Junk, satellites, small rocks, fuel canisters. Nothing hostile, ever |
+| HOME ORBIT | Plain stars: the planet itself is in the zone | Junk, satellites, small rocks, fuel canisters. Nothing hostile, ever |
 | THE BELT | A ringed giant | Rocks thick enough to thread; ore and ice |
 | SHIP GRAVEYARD | A nebula, old hulls small in it | Derelicts, ship pieces, modules |
 | SPIRAL GALAXY | The spiral | Few bodies, big ones: giant asteroids with caves; crystal |
 | BINARY STAR | Two suns | Ice and crystal; the best loot |
-| MANY MOONS | Three moons, one near | The moon; giant rocks round it |
+| MANY MOONS | Small far moons | The moon itself; giant rocks round it |
 
 Backgrounds fade one into the next over the last 64 tiles before a border, as the skylines do, and the zone's name crosses the screen on entering. **Strong colours stay reserved for rarity:** the looks differ by shape.
 
@@ -93,7 +95,7 @@ Backgrounds fade one into the next over the last 64 tiles before a border, as th
 | Ship piece | A part | A site, as on the planet |
 | Canister | No tiles | A fuel canister: flown through, it gives fuel as a cloud does |
 
-Rules, each with a test: no two bodies touch; a lane at least 12 tiles wide runs through every zone in both directions, the belt included; nothing lies within 40 tiles of where a ship arrives from a planet; a body lies wholly in one zone. **Hardness by depth becomes depth into the body** (tiles in from its skin), so a giant's core is the deep rock of space.
+Rules, each with a test: no two bodies touch; a lane at least 12 tiles wide runs through every zone in both directions, the belt included; nothing fixed lies within 45 tiles of a planet's air, all the way round, since a ship may come out anywhere there; a body lies wholly in one zone. **Hardness by depth becomes depth into the body** (tiles in from its skin), so a giant's core is the deep rock of space.
 
 **First-cut counts a zone** (the mock-up's; `SpaceLookDef` holds them; step 3's picture and his eye settle them):
 
@@ -106,7 +108,7 @@ Rules, each with a test: no two bodies touch; a lane at least 12 tiles wide runs
 | BINARY STAR | 30 | 10 | 1 | 2 | 1 | 2 | 2 | 25 |
 | MANY MOONS | 20 | 8 | 2 | 2 | 0 | 1 | 2 | 20 |
 
-In the belt the bodies lie thick along the middle of the row, so the three zones of that row make one wall across the field with the graveyard as its gap. Over the whole field the mock-up has 9 giants, 88 rocks, about 270 small rocks, 70 pieces of junk, 9 derelicts, 14 ship pieces, 30 canisters and about 350 loose things.
+In a belt zone the bodies lie thick in a band across it. Over the whole field the mock-up has 9 giants, 88 rocks, about 270 small rocks, 70 pieces of junk, 9 derelicts, 14 ship pieces, 30 canisters and about 350 loose things.
 
 **Loot.** Space is where orange is (his, 2026-11-19: "orange is the reason to explore other worlds"): the space world's `max_rarity` is legendary; blue and purple are commoner than at home. Tables by look, counted by `tools/loot_census.gd`.
 
@@ -135,10 +137,15 @@ Its own model, not the planet's: `core/flight/space_model.gd` (`SpaceModel`, pur
 
 **The toy comes first (step 1), as the launch toy did:** a scene of stars, the ship and dummy rocks that are not tiles, with every number above in its tuning panel, on touch and keyboard, for the free test ship and for any built ship. The feel is settled there, by him and the kids, before anything else is built on it.
 
-## 7. Up from the planet and back down
+## 7. Between a planet and space
 
-- **Up:** over the planet, a ship that is ESCAPING (the flight scene already knows: at escape speed, heading out, clear of the air) for two seconds, or that passes `space_gate_px` (proposed 8,000 px up, for a ship that climbs slowly), leaves: the space scene opens with it at the foot of HOME ORBIT, going up at the speed it had. Orbiting below the gate stays as it is.
-- **Down:** the planet's rim is along the foot of HOME ORBIT. Flying down into it opens the planet's flight scene with the ship high over the zone it left, coming down, back from space: the re-entry the kids like.
+His, 14:16 and 14:27: a ship may leave from any zone of the planet, "from the other side of the planet from the home base" too, and must find space there; and the change may be made "when we zoom out when flying deep enough into space ... so the planet is smaller and more appropriate for the zone. Whatever works better for performance."
+
+- **Two views of one place.** The planet's flight view is as it is today: the planet at its real size, round, with its air and the space over it. In the field the same planet is a disc a fifth of that size. The change from one to the other is made where the two pictures can be the same picture: with the flight view pulled far back (the round planet view there is today), the planet on the screen is the size the disc is in the space view.
+- **Up:** a ship that is ESCAPING (the flight scene already knows: at escape speed, heading out, clear of the air) for two seconds, or that passes `space_gate_px` (proposed 8,000 px up, for a ship that climbs slowly), leaves. The camera pulls back to the round view as it does now; at the far end of that pull the space scene opens: the ship beside the disc **on the side of the planet it left from**, going outward at its speed. Orbiting below the gate stays as it is.
+- **Down:** flying into the disc's air opens the flight view, pulled far back, with the ship high **over the side it flew in on**, coming down, back from space: the re-entry the kids like. The view closes in as it descends. So the zone to land in is chosen by which side the ship comes from.
+- **Which side is which:** an angle round the disc is the same angle round the planet (`StripMap`), so east of the disc is over the zone that is east on the round planet view.
+- **Performance:** nothing new is asked of either scene. The flight view makes no chunks; the space scene has none to make near a disc (the 45 tiles kept clear).
 - **Fuel** is the ship's own tank across all three scenes.
 - **Out of fuel in space:** the boosters still steer and stop it; TOW BACK takes it to the ground it left, empty, as now.
 - **A game closed in space** opens in space, the ship at rest where it was.
@@ -167,11 +174,11 @@ A second planet, small: `data/planets/moon.tres`, three zones of 608 tiles (1,82
 - **Two new looks** (working names CRATERS and RILLES; each a skyline, a ground pattern and its dials), in the moon's own muted family.
 - **What it holds:** ten sites a zone as home's outer zones have; a second loot wreck; **the orange laser, placed** (his, 2026-11-19: lasers are placed, not rolled). Legendary loot.
 - **Per world:** ships standing, teleport pads, sites and what is dug each belong to a world. There is one fabricator and it follows the ship, to the moon too. No teleport between worlds.
-- **Arriving:** in MANY MOONS the moon is a great disc, not tiles. Flying into it opens the flight scene over the moon, the ship high and coming down. Leaving is section 7, from the moon.
+- **Arriving and leaving** are section 7's, at the moon's disc (a radius of 70 tiles) in MANY MOONS: the side flown in on is the side come down over.
 
 ## 11. The map
 
-- **In 6A, small:** the 3 by 3 grid with each zone's name, the ship, home. Opened by the planet-view button.
+- **In 6A, small:** the grid with each zone's name, the ship, home in the middle, the barrier. Opened by the planet-view button.
 - **In 6C, whole:** the moon, every derelict and giant he has come near, a ship left at rest, and **a destination**: a tap on a zone, on home or on the moon, sets it; **AUTOPILOT** flies there along the clear lanes (`SpacePilot`, pure), offered every time, any push of the stick taking the ship back, as on a hop.
 
 ## 12. Fights (6D)
@@ -198,9 +205,9 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 1. **The space-flight toy.** `SpaceModel`, `DockPilot`, `space/space_toy.tscn`, a SPACE TOY button beside LAUNCH TOY. With dummy loose rocks to knock about, so the feel of a bump is settled here too. Check: `tests/test_space_model.gd` (it stops from top speed inside a stated distance; a full turn-about inside a stated time; the dock pilot ends at rest beside a rock for each of the eight ships); a smoke; stills. **Then Joey and the kids fly it and the numbers are set.**
 2. **Worlds in `Game`** and save version 6. Check: home's fingerprint unchanged; a version 5 save read; a smoke that goes to another world and back in one run with nothing carried over.
 3. **`SpaceDef`, `SpaceField`, `SpaceZones`,** the sampler's space branch. Check: tests of the four rules and that the same seed gives the same field; `tools/space_map.gd` writes a picture of the whole field; the time to make it printed.
-4. **The space scene:** chunks only where a body is, the ship among real rocks, the bump, the camera, the edge. Check: a smoke that flies the belt at top speed and prints the worst frame and the chunks alive; stills.
+4. **The space scene:** chunks only where a body is, the ship among real rocks, the bump, the camera, the barrier. Check: a smoke that flies the belt at top speed and prints the worst frame and the chunks alive; stills.
 5. **Looks:** six backgrounds, the fade, the zone's name, the small map. Check: stills of each and of a border.
-6. **The join:** up, down, the tow, a game closed in space. Check: a smoke that leaves home, crosses a zone and re-enters with its fuel; stills.
+6. **The join:** the disc, up and down by the far view, the side kept, the tow, a game closed in space. Check: a test that a ship leaving over each of the planet's six zones comes out on that side of the disc and one flying in from each of eight sides comes down over the zone on that side; a smoke that leaves home, crosses a zone and re-enters with its fuel; stills of the two pictures at the change, side by side.
 7. **Loose things** (section 5b): drifting rocks, debris, crates and canisters; the bump, the breaking open, the scoop. Check: tests (speed shared by weight; one comes to rest against a body and not inside it; the same seed gives the same ones); a smoke that rams one into a rock and takes what it drops; stills.
 8. **Playtest 6A:** up from home, three zones crossed, things knocked about and something scooped, home by re-entry.
 
@@ -235,15 +242,16 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 - **Whether 768 tiles a zone is right:** too small and space is crowded, too big and it is empty.
 - **How long a change of world takes** (the world's pictures are made again: `ArtProvider.forget_world`, `ensure_world`); never timed on a phone.
 - **Whether a slow ship can leave at all:** the gate height is the fallback, untried.
+- **Whether the change at the far view reads as one move** or as a cut: the planet is the same size in both pictures, but the stars, the ship's size on the screen and the loose things are not the same. Step 6's side-by-side stills, then his eye.
 - **Whether the kids find their way home** with the small map of 6A.
 
 ## 16. Assumed in the draft: for Joey to confirm
 
 1. **Agreed 13:45.** Asteroids, and everything else made of tiles, do not drift or turn; loose things do (17).
 2. **One scene for flying and for the spacewalk.** EXIT works wherever the ship is at rest; DOCK is only the autopilot that parks it neatly. Small and giant rocks are handled the same way, so there is no separate "land on a big one".
-3. **The field is a box** with a soft edge, not a ring; **a zone is 768 tiles** until the toy says otherwise.
-4. **The grid of section 4:** six looks and their names, home under the near middle, the moon in the far east corner.
-5. **Leaving the planet** by escaping, or past 8,000 px; arriving at the foot of HOME ORBIT; **coming home is a re-entry** over the zone the ship left.
+3. **The field is a box with a barrier round it (his, 14:27), not a ring;** the grid is data so cells can be added with a later planet; **a zone is 768 tiles** until the toy says otherwise.
+4. **Agreed 14:27: home in the middle.** Still to confirm: the six looks and their names, where each lies, the moon in the north-east corner.
+5. **Leaving the planet** by escaping, or past 8,000 px, and coming out beside its disc on the side left from; **coming home is a re-entry** over the side flown in on; the change made at the far view (his, 14:27).
 6. **Space flight:** the stick is the direction, the ship stops when it is let go, the boosters burn no fuel, engines set the top speed. No damage from bumping a rock until 6D.
 7. **The suit in space** flies where the stick points, any way (his, 13:45), and stops when it is let go; no sunlight charge; drawn back to the hatch at no energy.
 8. **Derelicts are loot wrecks:** a hold that opens, no inside to walk in.
@@ -256,4 +264,5 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 15. **A game closed in space opens in space.**
 16. **The order of section 14,** with the flight toy first and the small map in 6A.
 17. **Loose things** (section 5b): not tiles, never dug into; knocked about with inertia, broken open by a hard blow or the beam; only those near are alive; where they drifted to is not saved.
-18. **The counts of section 5** and the belt as one wall across the middle row, as the mock-up shows them.
+18. **The counts of section 5,** as the mock-up shows them.
+19. **A planet in the field is a disc a fifth of its size,** with its zone's ordinary space round it.

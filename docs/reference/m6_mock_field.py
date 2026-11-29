@@ -9,7 +9,8 @@ S = 0.56                     # px a tile
 M = 96                       # margin px
 PANEL = 430                  # legend panel width
 F = int(3 * Z * S)
-W, H = M * 2 + F + PANEL - 40, M + F + 130
+W, H = M * 2 + F + PANEL - 40, M * 2 + F + 10
+PURPLE_DIM, PURPLE_TXT = (86, 62, 120), (160, 130, 200)
 BG, DIM, LINE, WHITE = (15, 20, 36), (44, 74, 107), (111, 183, 232), (242, 246, 250)
 FILL, FAINT, GREY, YELLOW = (22, 34, 58), (30, 46, 74), (167, 175, 184), (255, 216, 74)
 MOVER = (120, 150, 190)
@@ -23,9 +24,10 @@ f_s, f_m, f_b, f_t = font(13), font(15), font(17, True), font(24, True)
 def P(x, y):                 # tiles (0,0 top-left of the field) -> px
     return (M + x * S, M + y * S)
 
-LOOKS = [["SPIRAL GALAXY", "BINARY STAR", "MANY MOONS"],
-         ["THE BELT", "SHIP GRAVEYARD", "THE BELT"],
-         ["SHIP GRAVEYARD", "HOME ORBIT", "SPIRAL GALAXY"]]
+LOOKS = [["SPIRAL GALAXY", "THE BELT", "MANY MOONS"],
+         ["SHIP GRAVEYARD", "HOME ORBIT", "BINARY STAR"],
+         ["THE BELT", "SPIRAL GALAXY", "SHIP GRAVEYARD"]]
+DISCS = ((1.5 * Z, 1.5 * Z, 110), (2.5 * Z, 0.5 * Z, 70))    # tiles: each planet as it is drawn in the field
 #            small rock giant junk derelict piece canister loose
 COUNTS = {"HOME ORBIT":     (30, 4, 0, 14, 0, 1, 8, 40),
           "THE BELT":       (90, 22, 1, 4, 0, 1, 3, 70),
@@ -83,14 +85,17 @@ def in_lane(x, y, rad):
     c, r = min(2, int(x // Z)), min(2, int(y // Z))
     return any(abs(x - lx) < LANE / 2 + rad for lx in lanes_v[c]) or any(abs(y - ly) < LANE / 2 + rad for ly in lanes_h[r])
 
-MOON = (2 * Z + 520, 250, 170)                # tiles: centre and radius of the moon's disc
-ARRIVE = (1.5 * Z, 3 * Z - 30)               # where a ship comes up from home
+MOON = (2.5 * Z, 0.5 * Z, 10)                # tiles: centre and radius of the moon's disc
+ARRIVE = (-9999, -9999)               # where a ship comes up from home
 placed = []                                    # (x, y, rad)
 def free(x, y, rad, zx, zy, gap=4):
     if x - rad < zx + 6 or y - rad < zy + 6 or x + rad > zx + Z - 6 or y + rad > zy + Z - 6:
         return False
     if in_lane(x, y, rad):
         return False
+    for (qx, qy, qr) in DISCS:                     # clear round a planet: its air, and where ships come out
+        if math.hypot(x - qx, y - qy) < qr * 1.3 + 45 + rad:
+            return False
     if math.hypot(x - MOON[0], y - MOON[1]) < MOON[2] + rad + 20:
         return False
     if math.hypot(x - ARRIVE[0], y - ARRIVE[1]) < 40 + rad:
@@ -177,7 +182,7 @@ for r in range(3):
         for _ in range(n_loose):                               # loose things: they move, so lanes do not bind them
             x = zx + random.uniform(10, Z - 10)
             y = zy + (Z / 2 + random.gauss(0, Z * 0.22) if look == "THE BELT" else random.uniform(10, Z - 10))
-            if math.hypot(x - MOON[0], y - MOON[1]) < MOON[2] + 10 or not (zy + 8 < y < zy + Z - 8):
+            if not (zy + 8 < y < zy + Z - 8) or any(math.hypot(x - qx, y - qy) < qr * 1.3 + 6 for (qx, qy, qr) in DISCS):
                 continue
             a = random.uniform(0, 6.28); px, py = P(x, y)
             d.line((px, py, px - 6 * math.cos(a), py - 6 * math.sin(a)), fill=DIM)
@@ -211,21 +216,42 @@ for i in range(1, 3):
     d.line((P(0, i * Z), P(3 * Z, i * Z)), fill=DIM, width=2)
 d.rectangle((P(0, 0), P(3 * Z, 3 * Z)), outline=LINE, width=2)
 
-# ---- the moon, home, and the ways between
-mx, my = P(MOON[0], MOON[1]); mr = MOON[2] * S
-d.ellipse((mx - mr, my - mr, mx + mr, my + mr), fill=FILL, outline=WHITE, width=3)
-for (ox, oy, q) in ((-30, -20, 16), (25, 30, 10), (20, -40, 7), (-45, 35, 8)):
-    d.ellipse((mx + ox - q, my + oy - q, mx + ox + q, my + oy + q), outline=DIM, width=2)
-d.text((mx, my), "THE MOON", font=f_b, fill=WHITE, anchor="mm")
-d.text((mx, my + 20), "second planet: loaded", font=f_s, fill=LINE, anchor="mm")
-hx, hy = P(1.5 * Z, 3 * Z); hr = 1500
-d.arc((hx - hr, hy + 4, hx + hr, hy + 4 + 2 * hr), 180 + 74, 360 - 74, fill=WHITE, width=4)   # the planet's rim under HOME ORBIT
-d.text((hx, hy + 60), "HOME (the planet): loaded", font=f_b, fill=WHITE, anchor="mm")
-d.text((hx, hy + 82), "up: reach escape speed    down: fly into the rim = re-entry", font=f_s, fill=LINE, anchor="mm")
-ax, ay = P(*ARRIVE)
-d.polygon([(ax, ay - 16), (ax + 7, ay - 4), (ax - 7, ay - 4)], fill=YELLOW)
-d.line((ax, ay - 4, ax, ay + 16), fill=YELLOW, width=2)
-d.text((ax + 12, ay - 14), "a ship arrives here", font=f_s, fill=YELLOW)
+# ---- the two planets: discs in the field, each the way into its own round flight view
+def disc(q, name, sub):
+    cx, cy = P(q[0], q[1]); rad = q[2] * S
+    air = rad * 1.3
+    d.ellipse((cx - air, cy - air, cx + air, cy + air), fill=(11, 15, 28), outline=DIM, width=2)   # the top of its air
+    d.ellipse((cx - rad, cy - rad, cx + rad, cy + rad), fill=FILL, outline=WHITE, width=3)
+    d.text((cx, cy - 8), name, font=f_b, fill=WHITE, anchor="mm")
+    d.text((cx, cy + 11), sub, font=f_s, fill=LINE, anchor="mm")
+    return cx, cy, rad, air
+cx, cy, rad, air = disc(DISCS[0], "HOME", "the planet")
+for k in range(6):                                                                    # its six zones, round the rim
+    a0 = 6.283 * k / 6 + 0.52
+    d.line((cx + (rad - 7) * math.cos(a0), cy + (rad - 7) * math.sin(a0), cx + (rad + 6) * math.cos(a0), cy + (rad + 6) * math.sin(a0)), fill=WHITE, width=2)
+for k in range(8):                                                                    # out, on any side
+    a0 = 6.283 * k / 8 + 0.39
+    ux, uy = math.cos(a0), math.sin(a0)
+    a1 = (cx + ux * (air + 8), cy + uy * (air + 8)); a2 = (cx + ux * (air + 40), cy + uy * (air + 40))
+    d.line((a1, a2), fill=YELLOW, width=2)
+    qx_, qy_ = -uy, ux
+    d.polygon([a2, (a2[0] - ux * 9 + qx_ * 5, a2[1] - uy * 9 + qy_ * 5), (a2[0] - ux * 9 - qx_ * 5, a2[1] - uy * 9 - qy_ * 5)], fill=YELLOW)
+for n, line in enumerate(("up from any side of the planet: you are", "in space on that side of it. Fly into it:", "you come down over the side you came from.")):
+    d.text((cx, cy + air + 62 + n * 16), line, font=f_s, fill=YELLOW, anchor="mm")
+mx, my, mrad, mair = disc(DISCS[1], "MOON", "2nd planet")
+
+# ---- the barrier round the field
+x0, y0 = P(0, 0); x1, y1 = P(3 * Z, 3 * Z)
+for k in range(0, int((x1 - x0) * 2 + (y1 - y0) * 2), 9):
+    t = k
+    side = x1 - x0
+    if t < side: a_, b_ = (x0 + t, y0 - 4), (x0 + t + 5, y0 - 13)
+    elif t < 2 * side: a_, b_ = (x1 + 4, y0 + t - side), (x1 + 13, y0 + t - side + 5)
+    elif t < 3 * side: a_, b_ = (x0 + t - 2 * side, y1 + 4), (x0 + t - 2 * side + 5, y1 + 13)
+    else: a_, b_ = (x0 - 4, y0 + t - 3 * side), (x0 - 13, y0 + t - 3 * side + 5)
+    d.line((a_, b_), fill=PURPLE_DIM, width=2)
+d.rectangle((x0 - 15, y0 - 15, x1 + 15, y1 + 15), outline=PURPLE_DIM, width=2)
+d.text(((x0 + x1) / 2, y1 + 32), "THE BARRIER: an anomaly no ship can fly through. One day a found thing opens a gap, and a new planet's cells lie beyond.", font=f_s, fill=PURPLE_TXT, anchor="mm")
 
 # ---- zone names and what each favours
 for r in range(3):
@@ -236,13 +262,13 @@ for r in range(3):
         d.rectangle((x - 4, y - 3, x + tw + 6, y + 40), fill=BG)
         d.text((x, y), look, font=f_b, fill=WHITE)
         d.text((x, y + 21), NOTE[look], font=f_s, fill=LINE)
-for r, name in enumerate(("FAR", "BETWEEN", "NEAR")):
+for r, name in enumerate(()):
     x, y = P(0, (r + 0.5) * Z)
     d.text((x - 12, y), name, font=f_m, fill=DIM, anchor="rm")
-d.text((M + F / 2, M - 14), "UNCHARTED SPACE: at the edge the ship is turned back", font=f_s, fill=DIM, anchor="mm")
+
 
 # ---- scale: what one screen covers
-sx, sy = P(1.5 * Z - 75, 2 * Z + 330)
+sx, sy = P(0.5 * Z - 75, 1 * Z + 560)
 d.rectangle((sx, sy, sx + 150 * S, sy + 84 * S), outline=YELLOW, width=2)
 d.text((sx + 150 * S + 6, sy + 6), "one screen while flying", font=f_s, fill=YELLOW)
 d.text((sx + 150 * S + 6, sy + 22), "(150 x 84 tiles)", font=f_s, fill=YELLOW)
@@ -253,7 +279,7 @@ d.text((ex + 30 * S + 6, ey - 3), "one screen out of the ship", font=f_s, fill=Y
 # ---- the panel
 px = M + F + 34
 y = M
-d.text((px, y), "SPACE: the whole field", font=f_t, fill=WHITE); y += 34
+d.text((px, y), "SPACE: home in the middle", font=f_t, fill=WHITE); y += 34
 for line in ("Mock-up from the draft spec's rules.", "Not the game's generator: counts and", "places are first guesses to react to."):
     d.text((px, y), line, font=f_s, fill=LINE); y += 17
 y += 14
@@ -295,7 +321,7 @@ d.rectangle((px + 2, y + 2, px + 22, y + 14), outline=YELLOW, width=2)
 d.text((px + 34, y), "What one screen shows", font=f_m, fill=WHITE); y += 34
 y += 8
 d.text((px, y), "FOR SIZE", font=f_b, fill=WHITE); y += 26
-for line in ("A zone is 768 tiles a side.", "A zone of the planet is 608 across.", "The whole planet is 3,648 round:", "the field is 2,304 a side.", "Edge to edge: about a minute", "at a ship's top speed."):
+for line in ("A zone is 768 tiles a side; all nine", "are one field. In it a planet is a disc", "about a fifth of its real size: flying", "into it opens the round flight view you", "have today, and the change is made while", "the view is pulled far back, where the", "planet is that small anyway.", "Edge to edge: about a minute."):
     d.text((px, y), line, font=f_s, fill=LINE); y += 17
 
 img.save("/mnt/user-data/outputs/m6_field_mock.png")
