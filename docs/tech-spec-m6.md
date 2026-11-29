@@ -1,6 +1,6 @@
 # Sky-Fire — Technical Spec: Milestone 6 (space)
 
-Nov 29, 2026 · **DRAFT. Not agreed. Nothing of it is built.** Written from Joey's ideas for space (2026-11-26, 13:48) and his answers (14:23), both in HANDOFF, and from a check of the digging code made the day this was written (section 2). What he has said is marked **his**; everything the draft adds is listed in section 14 for him to confirm. Read HANDOFF first for what exists.
+Nov 29, 2026 · **DRAFT. Not agreed. Nothing of it is built.** Changed the same day on his reply (13:45): the big rocks may keep still "as long as we have other space stuff that can move and be bumped and crash into stuff with inertia" (section 5b, new); the jetpack in space thrusts in all directions (section 8, as it was drafted). Two mock-up pictures, drawn from this spec and not by the game: `docs/m6_field_mock.png` (the whole field) and `docs/m6_view_mock.png` (the screen, flying and out of the ship). Written from Joey's ideas for space (2026-11-26, 13:48) and his answers (14:23), both in HANDOFF, and from a check of the digging code made the day this was written (section 2). What he has said is marked **his**; everything the draft adds is listed in section 14 for him to confirm. Read HANDOFF first for what exists.
 
 ## 1. Scope and exit
 
@@ -25,7 +25,7 @@ Checked in the code and by a run (a body of 99 tiles put in open sky over the ba
 
 **It can, as it stands, if the rock keeps still on the world's grid.** Nothing in the digging code knows what ground is. The chunks, the laser, its cracks, the hardness gates, glints and the scanner, pickups and glow crystals all ask three things of `Game` (`tile`, `is_solid`, `set_tile`), by cell, in one grid. In the run the body was drawn (99 of 99 cells), stopped the astronaut at its face to the pixel, and was cut by the beam tile by tile.
 
-**It cannot serve a rock that drifts or turns.** A cell is turned into pixels with no body of its own in between (`WorldCoords`), in 32 uses of `Game.is_solid` under `surface/`, the laser's grid walk, the cracks, the pickups and the astronaut's collision. A second grid with its own place and angle would have to be carried through all of them. **So: asteroids do not move.**
+**It cannot serve a rock of tiles that drifts or turns.** A cell is turned into pixels with no body of its own in between (`WorldCoords`), in 32 uses of `Game.is_solid` under `surface/`, the laser's grid walk, the cracks, the pickups and the astronaut's collision. A second grid with its own place and angle would have to be carried through all of them. **So: anything made of tiles does not move** (his, 13:45: fine, so long as other things do: section 5b).
 
 **What does assume a planet, and has to change (each seen in the code, the starred ones also in the run):**
 
@@ -95,7 +95,32 @@ Backgrounds fade one into the next over the last 64 tiles before a border, as th
 
 Rules, each with a test: no two bodies touch; a lane at least 12 tiles wide runs through every zone in both directions, the belt included; nothing lies within 40 tiles of where a ship arrives from a planet; a body lies wholly in one zone. **Hardness by depth becomes depth into the body** (tiles in from its skin), so a giant's core is the deep rock of space.
 
+**First-cut counts a zone** (the mock-up's; `SpaceLookDef` holds them; step 3's picture and his eye settle them):
+
+| Look | Small rocks | Rocks | Giants | Junk | Derelicts | Ship pieces | Canisters | Loose things |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| HOME ORBIT | 30 | 4 | 0 | 14 | 0 | 1 | 8 | 40 |
+| THE BELT | 90 | 22 | 1 | 4 | 0 | 1 | 3 | 70 |
+| SHIP GRAVEYARD | 25 | 6 | 0 | 20 | 3 | 3 | 4 | 50 |
+| SPIRAL GALAXY | 15 | 5 | 2 | 2 | 1 | 1 | 2 | 15 |
+| BINARY STAR | 30 | 10 | 1 | 2 | 1 | 2 | 2 | 25 |
+| MANY MOONS | 20 | 8 | 2 | 2 | 0 | 1 | 2 | 20 |
+
+In the belt the bodies lie thick along the middle of the row, so the three zones of that row make one wall across the field with the graveyard as its gap. Over the whole field the mock-up has 9 giants, 88 rocks, about 270 small rocks, 70 pieces of junk, 9 derelicts, 14 ship pieces, 30 canisters and about 350 loose things.
+
 **Loot.** Space is where orange is (his, 2026-11-19: "orange is the reason to explore other worlds"): the space world's `max_rarity` is legendary; blue and purple are commoner than at home. Tables by look, counted by `tools/loot_census.gd`.
+
+## 5b. What moves
+
+His, 13:45: "I don't want all of space to be static but large parts of it are fine." So beside the bodies of tiles there are **loose things**: drifting rocks, debris off the junk and the derelicts, crates, canisters. They are not tiles and are never dug into.
+
+- `space/loose.gd` (`Loose`): one node holds them all as data, as `Pickups` does: a place, a speed, a spin, a size, a weight. Where each begins comes from the seed (`SpaceField.loose`), most of them already drifting slowly.
+- **They have inertia.** The ship knocks them away and is slowed by the heavy ones (speed is shared out by weight); they strike one another; they bounce off the bodies of tiles (`Game.is_solid`) and off the field's edge. Nothing slows them but a faint drag, so a struck rock sails a long way.
+- **A hard enough blow breaks one open:** a loose rock into ore or ice to pick up, debris into scrap and now and then a module. The astronaut's beam breaks one too, as it would one tile. He can shove the small ones about; a big one shoves him.
+- **A crate or a canister** is taken by flying or floating into it.
+- **Only those near are alive:** within about two screens of the ship or of an astronaut. The rest wait where they are.
+- **No harm from a blow until 6D;** from then a fast one costs shield, and creatures are the other things that move.
+- **Kept:** where they have drifted to, while the game runs; in the save only which are broken or taken. A game opened again has the rest back where the seed puts them.
 
 ## 6. Space flight
 
@@ -104,7 +129,7 @@ Its own model, not the planet's: `core/flight/space_model.gd` (`SpaceModel`, pur
 - **The ship goes where the stick points.** The nose turns to the stick at once (the gyros' number), the engines push along the nose up to a top speed (first cut: about 560 px/s for a bare Anvil, near the speed of a low orbit today), and the boosters take off whatever speed is not along the nose: `grip`, from 0 (it slides as a real ship would) to 1 (it turns like a car). That is the fast change of direction.
 - **Stop assist:** stick let go, the boosters bring it to rest: `brake`, px/s². A switch in the tuning panel, on by default.
 - **What a ship's parts do here:** engines give the top speed and how fast it is reached; gyros the turn; tanks how long the engines burn. The boosters are every ship's, the same, and burn nothing. Engine fuel burns at the space rate the toy has today (0.4 of the air's).
-- **Bumping a rock:** the ship's box against the tile data (`Game.is_solid`), a soft bounce. No damage until 6D.
+- **Bumping a rock:** the ship's box against the tile data (`Game.is_solid`), a soft bounce; a loose thing is knocked away (section 5b). No damage until 6D.
 - **Docking assist:** near a body a DOCK button. Pressed, the ship flies itself to rest beside the nearest clear face, feet to the rock: `core/flight/dock_pilot.gd` (`DockPilot`, pure, giving the same input a player's hands would, as `HopPilot` does). Any push of the stick takes the ship back.
 - **The view:** 20% while flying, as space is now; it closes in when the ship stops and when the astronaut is out.
 
@@ -121,7 +146,7 @@ Its own model, not the planet's: `core/flight/space_model.gd` (`SpaceModel`, pur
 ## 8. Out of the ship
 
 - **EXIT** whenever the ship is at rest (docked or not). The astronaut is beside the hatch; the camera closes in to the digging view. **BOARD** within reach of the ship. The ship at rest is a recharge point and takes the pack, as a ship on the ground does.
-- **The suit in space** (`Astronaut` where the world has no gravity): he flies where the left stick points, up and down too, and stops when it is let go: the ship's rule, small. No jump, no step. The jetpack drains energy only while it pushes.
+- **The suit in space** (`Astronaut` where the world has no gravity; his, 13:45: "we can just use the pack to move with thrust in all directions when in space", down included, since nothing falls): he flies where the left stick points and stops when it is let go: the ship's rule, small. No jump, no step. The jetpack drains energy only while it pushes.
 - **Energy:** the ship, glow crystals in the giants, and the trickle. No sunlight charge in space. At no energy he is drawn back to the hatch by the ship's drones: never stranded.
 - **Digging** is the planet's: the same laser, gates, glints, scanner and pickups. A thrown pickup slows to rest (no gravity to bring it down) and is drawn in as now.
 - **Fuel in space:** FUEL in the Constructor of a ship at rest, from ice in the ship's store. No hose, no fabricator.
@@ -170,14 +195,14 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 **6A: the space scene and its flight**
 
-1. **The space-flight toy.** `SpaceModel`, `DockPilot`, `space/space_toy.tscn`, a SPACE TOY button beside LAUNCH TOY. Check: `tests/test_space_model.gd` (it stops from top speed inside a stated distance; a full turn-about inside a stated time; the dock pilot ends at rest beside a rock for each of the eight ships); a smoke; stills. **Then Joey and the kids fly it and the numbers are set.**
+1. **The space-flight toy.** `SpaceModel`, `DockPilot`, `space/space_toy.tscn`, a SPACE TOY button beside LAUNCH TOY. With dummy loose rocks to knock about, so the feel of a bump is settled here too. Check: `tests/test_space_model.gd` (it stops from top speed inside a stated distance; a full turn-about inside a stated time; the dock pilot ends at rest beside a rock for each of the eight ships); a smoke; stills. **Then Joey and the kids fly it and the numbers are set.**
 2. **Worlds in `Game`** and save version 6. Check: home's fingerprint unchanged; a version 5 save read; a smoke that goes to another world and back in one run with nothing carried over.
 3. **`SpaceDef`, `SpaceField`, `SpaceZones`,** the sampler's space branch. Check: tests of the four rules and that the same seed gives the same field; `tools/space_map.gd` writes a picture of the whole field; the time to make it printed.
 4. **The space scene:** chunks only where a body is, the ship among real rocks, the bump, the camera, the edge. Check: a smoke that flies the belt at top speed and prints the worst frame and the chunks alive; stills.
 5. **Looks:** six backgrounds, the fade, the zone's name, the small map. Check: stills of each and of a border.
 6. **The join:** up, down, the tow, a game closed in space. Check: a smoke that leaves home, crosses a zone and re-enters with its fuel; stills.
-7. **Canisters and loose loot** scooped by flying through junk. Check: a test of the sums; a still.
-8. **Playtest 6A:** up from home, three zones crossed, something scooped, home by re-entry.
+7. **Loose things** (section 5b): drifting rocks, debris, crates and canisters; the bump, the breaking open, the scoop. Check: tests (speed shared by weight; one comes to rest against a body and not inside it; the same seed gives the same ones); a smoke that rams one into a rock and takes what it drops; stills.
+8. **Playtest 6A:** up from home, three zones crossed, things knocked about and something scooped, home by re-entry.
 
 **6B: docking and the spacewalk**
 
@@ -214,13 +239,13 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 
 ## 16. Assumed in the draft: for Joey to confirm
 
-1. **Asteroids do not drift or turn** (section 2: the price of using the digging code as it is).
+1. **Agreed 13:45.** Asteroids, and everything else made of tiles, do not drift or turn; loose things do (17).
 2. **One scene for flying and for the spacewalk.** EXIT works wherever the ship is at rest; DOCK is only the autopilot that parks it neatly. Small and giant rocks are handled the same way, so there is no separate "land on a big one".
 3. **The field is a box** with a soft edge, not a ring; **a zone is 768 tiles** until the toy says otherwise.
 4. **The grid of section 4:** six looks and their names, home under the near middle, the moon in the far east corner.
 5. **Leaving the planet** by escaping, or past 8,000 px; arriving at the foot of HOME ORBIT; **coming home is a re-entry** over the zone the ship left.
 6. **Space flight:** the stick is the direction, the ship stops when it is let go, the boosters burn no fuel, engines set the top speed. No damage from bumping a rock until 6D.
-7. **The suit in space** flies where the stick points and stops; no sunlight charge; drawn back to the hatch at no energy.
+7. **The suit in space** flies where the stick points, any way (his, 13:45), and stops when it is let go; no sunlight charge; drawn back to the hatch at no energy.
 8. **Derelicts are loot wrecks:** a hold that opens, no inside to walk in.
 9. **A ship piece found in space rides in the ship's hold** and reaches the fabricator at the next landing on a landing ground.
 10. **Orange loot starts in space; the orange laser is placed on the moon.**
@@ -230,3 +255,5 @@ Each ends in something to see or a test, is committed on its own, and `tools/che
 14. **No creatures on or in asteroids** in this milestone.
 15. **A game closed in space opens in space.**
 16. **The order of section 14,** with the flight toy first and the small map in 6A.
+17. **Loose things** (section 5b): not tiles, never dug into; knocked about with inertia, broken open by a hard blow or the beam; only those near are alive; where they drifted to is not saved.
+18. **The counts of section 5** and the belt as one wall across the middle row, as the mock-up shows them.
