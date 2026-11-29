@@ -6,10 +6,27 @@ to 17) and `docs/tech-spec-m4d.md` (part 4D: **agreed 2026-11-20**; all 17 steps
 kids' playtest, was run 2026-11-21 and what it found is at the top of the next block). `docs/tech-spec-m3.md` is milestone 3 (loot, built; its build steps are section 10). `docs/tech-spec-m2.md` is milestone 2 (closed 2026-11-17) and
 `docs/tech-spec-m1.md` milestone 1.
 `docs/roadmap.md` is the one-page view of all nine milestones.
+`docs/tech-spec-m5.md` is milestone 5 (built and played). **`docs/tech-spec-m6.md` is milestone 6 (space): a draft of 2026-11-29, not agreed.**
 
 ## Status
 
-### START HERE (written 2026-11-26, 13:15, in the conversation that fixed the device taps and the SHIPS page)
+### START HERE (written 2026-11-29, in the conversation that drafted milestone 6's spec)
+
+**Nothing is in progress and the tree is clean. `docs/tech-spec-m6.md` is a DRAFT: Joey has not agreed it, and no game code of milestone 6 may be written until he has.** Its section 16 lists the sixteen things the draft assumes, for him to confirm; its first build step is a space-flight toy. Milestone 5 is built and played and step 24 is closed (2026-11-26); one thing was added to it this day (below).
+
+**Asked by Joey before the spec: can the digging code serve a free-floating asteroid of the same tiles? Checked in the code and by a run (the spec's section 2 has the table).**
+- **Yes, if the rock keeps still on the world's grid.** Chunks, the laser, cracks, gates, glints, the scanner, pickups and glow crystals only ask `Game.tile`, `Game.is_solid` and `Game.set_tile` by cell. A body of 99 tiles set in open sky over the base with gravity 0 was drawn whole, stopped the astronaut at its face to the pixel, and was cut by the beam.
+- **No, for a rock that drifts or turns:** a cell becomes pixels with no body's own place or angle in between, in every one of those.
+- **What has to change, seen in the run:** no chunk is made above the highest ground (`ChunkManager._top_row`: a body 300 rows up was solid in the data and not drawn); with no gravity the jetpack climbs at 140 px/s for ever and cannot fly down; a thrown pickup never comes to rest. And by reading: the generator, one world at a time in `Game`, sunlight charge, the underground backdrop, hardness by row, what is buried by distance from the base.
+- **So the draft makes space a world the digging code is pointed at** (one grid, rocks at fixed cells, `Game.use_world`), with the ship flying in that same scene: no second scene for a spacewalk and no loading of a rock, small or giant. Only planets are loaded. **The probe script is not in the project** (it was in the session's scratch).
+
+**Built this day, one commit, `check.sh` passes on the Linux shell (in four parts), three stills seen, NOT seen on a device: the crashed ship's three pieces are marked apart** (Joey, playing with his son: "there are a lot of extra ship parts around the starting area, and it gets a little confusing for a user to know that they aren't the 3 pieces we need"). Found: at a game's start three things show on the map as the same diamond: the nose, and two spare parts of the sites that poke out of the ground. Now the ship's own are yellow (`Tunables.color_anvil`) on the map (filled, beating: YOUR SHIP'S PART; a site's is hollow white: SPARE PART), under the scan's glow, in the HUD's SHIP PARTS count and bars, and under a chevron over one that shows (`surface/anvil_marks.gd`); beside a site the HUD reads SPARE: until the three are dug out. **Nothing buried moved: no reset.** Moving the spares further out (his other thought) was not done: it is a reset and it undoes his choice of 2026-11-21 that a second ship can be built at home. `docs/tech-spec-m5.md` step 24b has the rest. **The words (YOUR SHIP'S PART, SPARE PART, SPARE:) and the yellow are the assistant's: his to change. Seen and left: the second line under SHIP PARTS runs a few px into the pack's row (older than this).**
+
+**Still owed from milestone 5, his to run:** `tools/check.sh` on the Mac; the fingerprint on the iPhone against the Mac's; step 25 (the kids' playtest of the whole loop) not reported as such. The list TO COME BACK TO below stands.
+
+**Next:** his word on the draft (section 16), then step 1, the space-flight toy.
+
+### The device rounds of 2026-11-25 and 26 (this was START HERE until 2026-11-29)
 
 **Nothing is in progress and the tree is clean.** Everything in `docs/tech-spec-m5.md` is built; step 24 (tuning) closed 2026-11-26 on Joey's word; step 25 (the kids' playtest) not reported. `home` is the planet of six zones (seed 1: `557ae4569c31`); the old planet is `data/planets/home_m4.tres`, for tests only.
 

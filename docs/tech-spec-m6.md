@@ -1,0 +1,232 @@
+# Sky-Fire — Technical Spec: Milestone 6 (space)
+
+Nov 29, 2026 · **DRAFT. Not agreed. Nothing of it is built.** Written from Joey's ideas for space (2026-11-26, 13:48) and his answers (14:23), both in HANDOFF, and from a check of the digging code made the day this was written (section 2). What he has said is marked **his**; everything the draft adds is listed in section 14 for him to confirm. Read HANDOFF first for what exists.
+
+## 1. Scope and exit
+
+Milestone 6 puts a space to fly, dig and fight in above the planet, and a second planet at the far end of it.
+
+**His (2026-11-26):**
+
+1. Space is zones in a 3 by 3 grid, 4 to 6 looks, told apart by the background. Done the simple way: one field, a zone is only where the ship is.
+2. Asteroids small and giant, asteroid fields that split space, junk, derelict ships and ship pieces, "filled with loot and exploration". The astronaut gets out to mine and explore.
+3. Space flight is "very responsive": a stop assist, a fast change of direction, a docking assist "like a quick autopilot landing". Every ship has small space boosters that work only in space, and they are why.
+4. The moon seen from the starting planet is the second planet, a smaller one, loaded into. A map for travel.
+5. Fights last: damage drains shields, energy and fuel and is mended with resources; modules can be knocked off and fetched back; the ship is never lost.
+6. Four parts, each ending in a playtest: **6A** the space scene and its flight, **6B** docking and the spacewalk, **6C** the moon and the map, **6D** fights.
+
+**Exit:** the bible's gate for this milestone: "Is the second planet exciting to arrive at?" Before that, each part's own playtest (steps 8, 14, 20 and 25), and `tools/check.sh` passing on the Mac.
+
+**Out of scope:** a third planet (the roadmap's line says "second and third"; this spec stops at the moon); walkable insides of derelicts (the bible's own scope valve: loot on docking); creatures living on asteroids, pets and hybrids (7); the Shipyard, alien ships and raids (8); warp; the unlock that the second planet is to be in the store build (9); one world with no cut between flying and digging.
+
+## 2. What the digging code can and cannot do for a floating rock
+
+Checked in the code and by a run (a body of 99 tiles put in open sky over the base with the planet's gravity set to 0, the astronaut beside it; the probe is not in the project).
+
+**It can, as it stands, if the rock keeps still on the world's grid.** Nothing in the digging code knows what ground is. The chunks, the laser, its cracks, the hardness gates, glints and the scanner, pickups and glow crystals all ask three things of `Game` (`tile`, `is_solid`, `set_tile`), by cell, in one grid. In the run the body was drawn (99 of 99 cells), stopped the astronaut at its face to the pixel, and was cut by the beam tile by tile.
+
+**It cannot serve a rock that drifts or turns.** A cell is turned into pixels with no body of its own in between (`WorldCoords`), in 32 uses of `Game.is_solid` under `surface/`, the laser's grid walk, the cracks, the pickups and the astronaut's collision. A second grid with its own place and angle would have to be carried through all of them. **So: asteroids do not move.**
+
+**What does assume a planet, and has to change (each seen in the code, the starred ones also in the run):**
+
+| What | Where | Today |
+| --- | --- | --- |
+| The generator | `WorldGen.Sampler.terrain` | Sky above a ground line, rock below. Space needs its own: empty, but for bodies |
+| Which chunks exist* | `ChunkManager._top_row`, `is_ready_at` | No chunk is made above the highest ground: a body 300 rows up was solid in the data and not drawn (0 of 99) |
+| One world at a time | `Game.planet`, `Game.edits`, `Game.loot` (174 and 78 uses) | One planet, one table of edits, one save of them a slot |
+| The astronaut's flying* | `Astronaut._physics_process` | With no gravity the jetpack climbs at 140 px/s and never stops; pushing the stick down only switches it off. No way to fly down |
+| Pickups* | `Pickups` (`Game.planet.gravity`) | Thrown out, they never come to rest and drift away |
+| Sunlight charge, the underground backdrop, tufts on dirt | `Astronaut._scan`, `Chunk._draw_backing`, `Chunk._draw_cell` | All read the ground line |
+| Hardness by depth | `Gate.tier` | By row from the surface |
+| What is buried | `Structures`, `Sites`, `LootGen` | Placed by distance from the base and depth under the ground |
+
+**What follows for the design.** Space itself is made a world the digging code is pointed at: one grid for the whole field, rocks at fixed cells in it. Then there is no second scene for a spacewalk and no loading of a rock: the ship stops, the astronaut steps out where he is, and small rocks and giant ones are the same thing at different sizes. This is the simple transition he asked for, for both. Only planets are loaded (the moon).
+
+## 3. Worlds
+
+`Game` holds one world in play at a time and the state of each: `Game.world` (`&"home"`, `&"space"`, `&"moon"`), and for each its `PlanetDef`, its edits, its loot, its pickups on the ground, what is dug out. `Game.use_world(id)` swaps them at a change of scene, as `Game.forget_game` and `Save.open_slot` already swap a whole game (2026-11-26). Everything that reads `Game.planet` or `Game.edits` goes on reading it.
+
+Space is a `PlanetDef` (`data/planets/space.tres`) that carries a `SpaceDef` (the field's own numbers: the zone's size, the looks, how many bodies): no gravity, no ground line, no zones of the planet's sort, its own generator (section 5). **The home planet's ground does not change: its fingerprint test holds at every step, and no step of this milestone resets a planet's save.**
+
+Three scenes: the digging world (`surface.tscn`, on home and on the moon), planet flight (`launch_toy.tscn`, over home and over the moon), and a new one, `space/space.tscn`: the digging world's own nodes (ChunkManager, Astronaut, Pickups, LootGlints, the hub and HUD) on the space world, with the ship flying in it.
+
+## 4. The field and its zones
+
+A square of 3 by 3 zones. **A zone is 768 tiles a side** (24 chunks, 12,288 px): five screens across at the space view, about 22 s at a ship's top speed, about a minute from one edge of the field to the other. The number is `SpaceDef.zone_chunks` and is settled in the toy (step 1) on a field of dummy rocks at the real spacing.
+
+**The field is a box.** At its edge the ship is turned back gently (UNCHARTED SPACE). The world's ring is made a zone wider than the field so the planet's wrap is never met.
+
+`core/world/space_zones.gd` (`SpaceZones`, pure): `of(pos)`, `middle(zone)`, `look(zone)`, `border_share(pos)` for the fade.
+
+| | West | Middle | East |
+| --- | --- | --- | --- |
+| **Far** | SPIRAL GALAXY | BINARY STAR | MANY MOONS: **the moon** |
+| **Between** | THE BELT | SHIP GRAVEYARD | THE BELT |
+| **Near** | SHIP GRAVEYARD | HOME ORBIT: **home is below** | SPIRAL GALAXY |
+
+Six looks on nine zones, none beside itself. Home lies under the near middle zone, the moon in the far east corner: two zones up and one over, with the belt or the graveyard to cross on any way there.
+
+**A look is its background and what it favours** (`SpaceLookDef`, `data/space_looks/*.tres`):
+
+| Look | Background (drawn in code, far behind the stars) | Favours |
+| --- | --- | --- |
+| HOME ORBIT | The planet's rim, big, along the bottom | Junk, satellites, small rocks, fuel canisters. Nothing hostile, ever |
+| THE BELT | A ringed giant | Rocks thick enough to thread; ore and ice |
+| SHIP GRAVEYARD | A nebula, old hulls small in it | Derelicts, ship pieces, modules |
+| SPIRAL GALAXY | The spiral | Few bodies, big ones: giant asteroids with caves; crystal |
+| BINARY STAR | Two suns | Ice and crystal; the best loot |
+| MANY MOONS | Three moons, one near | The moon; giant rocks round it |
+
+Backgrounds fade one into the next over the last 64 tiles before a border, as the skylines do, and the zone's name crosses the screen on entering. **Strong colours stay reserved for rarity:** the looks differ by shape.
+
+## 5. Bodies
+
+`core/world/space_field.gd` (`SpaceField`, pure, cached and shared as `Structures` is): every body of a (space, seed), each with its kind, its cells and its zone. The sampler asks it; a chunk no body touches is never made (`touches`, as `Structures.touches`).
+
+| Kind | Size | What it is |
+| --- | --- | --- |
+| Small rock | 3 to 8 tiles | Rock with ore or ice. In clusters. Too small to dock on: the ship stops beside |
+| Rock | 10 to 30 | A mix by look; parts buried in it as in the planet's ground |
+| Giant | 80 to 200 | Caves and glow crystals inside (the planet's cave fields), a hard core behind the laser gates, placed finds. One or two a zone where the look has them |
+| Junk | 2 to 12 | Scrap: a new tile, soft, with a high chance of a module |
+| Derelict | A hull | One of the game's hulls, drifting whole: a loot wreck with a hold (section 9) |
+| Ship piece | A part | A site, as on the planet |
+| Canister | No tiles | A fuel canister: flown through, it gives fuel as a cloud does |
+
+Rules, each with a test: no two bodies touch; a lane at least 12 tiles wide runs through every zone in both directions, the belt included; nothing lies within 40 tiles of where a ship arrives from a planet; a body lies wholly in one zone. **Hardness by depth becomes depth into the body** (tiles in from its skin), so a giant's core is the deep rock of space.
+
+**Loot.** Space is where orange is (his, 2026-11-19: "orange is the reason to explore other worlds"): the space world's `max_rarity` is legendary; blue and purple are commoner than at home. Tables by look, counted by `tools/loot_census.gd`.
+
+## 6. Space flight
+
+Its own model, not the planet's: `core/flight/space_model.gd` (`SpaceModel`, pure, one `step()` as `FlightModel` has). No gravity anywhere in the field.
+
+- **The ship goes where the stick points.** The nose turns to the stick at once (the gyros' number), the engines push along the nose up to a top speed (first cut: about 560 px/s for a bare Anvil, near the speed of a low orbit today), and the boosters take off whatever speed is not along the nose: `grip`, from 0 (it slides as a real ship would) to 1 (it turns like a car). That is the fast change of direction.
+- **Stop assist:** stick let go, the boosters bring it to rest: `brake`, px/s². A switch in the tuning panel, on by default.
+- **What a ship's parts do here:** engines give the top speed and how fast it is reached; gyros the turn; tanks how long the engines burn. The boosters are every ship's, the same, and burn nothing. Engine fuel burns at the space rate the toy has today (0.4 of the air's).
+- **Bumping a rock:** the ship's box against the tile data (`Game.is_solid`), a soft bounce. No damage until 6D.
+- **Docking assist:** near a body a DOCK button. Pressed, the ship flies itself to rest beside the nearest clear face, feet to the rock: `core/flight/dock_pilot.gd` (`DockPilot`, pure, giving the same input a player's hands would, as `HopPilot` does). Any push of the stick takes the ship back.
+- **The view:** 20% while flying, as space is now; it closes in when the ship stops and when the astronaut is out.
+
+**The toy comes first (step 1), as the launch toy did:** a scene of stars, the ship and dummy rocks that are not tiles, with every number above in its tuning panel, on touch and keyboard, for the free test ship and for any built ship. The feel is settled there, by him and the kids, before anything else is built on it.
+
+## 7. Up from the planet and back down
+
+- **Up:** over the planet, a ship that is ESCAPING (the flight scene already knows: at escape speed, heading out, clear of the air) for two seconds, or that passes `space_gate_px` (proposed 8,000 px up, for a ship that climbs slowly), leaves: the space scene opens with it at the foot of HOME ORBIT, going up at the speed it had. Orbiting below the gate stays as it is.
+- **Down:** the planet's rim is along the foot of HOME ORBIT. Flying down into it opens the planet's flight scene with the ship high over the zone it left, coming down, back from space: the re-entry the kids like.
+- **Fuel** is the ship's own tank across all three scenes.
+- **Out of fuel in space:** the boosters still steer and stop it; TOW BACK takes it to the ground it left, empty, as now.
+- **A game closed in space** opens in space, the ship at rest where it was.
+
+## 8. Out of the ship
+
+- **EXIT** whenever the ship is at rest (docked or not). The astronaut is beside the hatch; the camera closes in to the digging view. **BOARD** within reach of the ship. The ship at rest is a recharge point and takes the pack, as a ship on the ground does.
+- **The suit in space** (`Astronaut` where the world has no gravity): he flies where the left stick points, up and down too, and stops when it is let go: the ship's rule, small. No jump, no step. The jetpack drains energy only while it pushes.
+- **Energy:** the ship, glow crystals in the giants, and the trickle. No sunlight charge in space. At no energy he is drawn back to the hatch by the ship's drones: never stranded.
+- **Digging** is the planet's: the same laser, gates, glints, scanner and pickups. A thrown pickup slows to rest (no gravity to bring it down) and is drawn in as now.
+- **Fuel in space:** FUEL in the Constructor of a ship at rest, from ice in the ship's store. No hose, no fabricator.
+
+## 9. Derelicts and ship pieces
+
+Both are `Structures` placements in the space world, so the detector, the scan's glow, the map's marks and the hold are the code there is.
+
+- **A derelict** is the loot wreck's kind: dug round (it lies part sunk in a rock, or free), its hold opens to a laser of a given colour and throws out what is in it. No inside to walk in.
+- **A ship piece** freed in space is crated by the drones that ride in the ship and goes into **the ship's hold**; it reaches the fabricator when that ship next lands on a landing ground. The ship must be at rest within 40 tiles of it.
+- Which pieces: the kit's kinds from the bag, as the planet's zones deal them. No new hull art in this milestone.
+
+## 10. The moon
+
+A second planet, small: `data/planets/moon.tres`, three zones of 608 tiles (1,824 round, half of home), its own seed drawn from the game's.
+
+- **On foot:** gravity 400 (home is 700). **In flight:** weaker gravity, **no air**: no drag, no re-entry glow, no fuel clouds. Fuel there is ice.
+- **Two new looks** (working names CRATERS and RILLES; each a skyline, a ground pattern and its dials), in the moon's own muted family.
+- **What it holds:** ten sites a zone as home's outer zones have; a second loot wreck; **the orange laser, placed** (his, 2026-11-19: lasers are placed, not rolled). Legendary loot.
+- **Per world:** ships standing, teleport pads, sites and what is dug each belong to a world. There is one fabricator and it follows the ship, to the moon too. No teleport between worlds.
+- **Arriving:** in MANY MOONS the moon is a great disc, not tiles. Flying into it opens the flight scene over the moon, the ship high and coming down. Leaving is section 7, from the moon.
+
+## 11. The map
+
+- **In 6A, small:** the 3 by 3 grid with each zone's name, the ship, home. Opened by the planet-view button.
+- **In 6C, whole:** the moon, every derelict and giant he has come near, a ship left at rest, and **a destination**: a tap on a zone, on home or on the moon, sets it; **AUTOPILOT** flies there along the clear lanes (`SpacePilot`, pure), offered every time, any push of the stick taking the ship back, as on a hop.
+
+## 12. Fights (6D)
+
+Laid out here to the depth 6A to 6C need; **re-specified after 6C is played, as 4D was.**
+
+- **A fight toy first** in the space toy: one creature, the gun, the shield.
+- **Who:** large versions of the planet's creatures (`CreatureBuilder` at three to four times the size), two kinds to begin: one that rams, one that spits slow bolts. By look; none in HOME ORBIT. A PEACEFUL switch turns them off.
+- **The gun:** every ship has one. It fires by itself at what is ahead of the nose and in range. Weapon and shield modules (named since milestone 4, never generated) come into the loot and the Constructor.
+- **Being hit:** the shield first, which comes back after a quiet spell; then fuel; and with the shield down a hit may knock a module off: it floats where it fell until fetched, and its slot is mended with resources. Nothing is destroyed. A ship with no fuel is towed.
+- **What a win gives:** crystal, modules, a chance of orange.
+
+## 13. Save, and resets
+
+- **Save version 6:** the world in play; a file of edits a world (`edits_home.bin`, `edits_space.bin`, `edits_moon.bin`); each ship's world and where it stands or floats; the ship's hold; pickups a world. A version 5 save is read: its one table is home's.
+- **No planet save is reset by this milestone.** Space and the moon are new worlds, each with its own fingerprint. If space's layout has to change after it has been played, only what was dug in space is set aside, and he is told first.
+
+## 14. Build steps
+
+Each ends in something to see or a test, is committed on its own, and `tools/check.sh` passes before it is called ready. Stills are the evidence; what was not seen is said.
+
+**6A: the space scene and its flight**
+
+1. **The space-flight toy.** `SpaceModel`, `DockPilot`, `space/space_toy.tscn`, a SPACE TOY button beside LAUNCH TOY. Check: `tests/test_space_model.gd` (it stops from top speed inside a stated distance; a full turn-about inside a stated time; the dock pilot ends at rest beside a rock for each of the eight ships); a smoke; stills. **Then Joey and the kids fly it and the numbers are set.**
+2. **Worlds in `Game`** and save version 6. Check: home's fingerprint unchanged; a version 5 save read; a smoke that goes to another world and back in one run with nothing carried over.
+3. **`SpaceDef`, `SpaceField`, `SpaceZones`,** the sampler's space branch. Check: tests of the four rules and that the same seed gives the same field; `tools/space_map.gd` writes a picture of the whole field; the time to make it printed.
+4. **The space scene:** chunks only where a body is, the ship among real rocks, the bump, the camera, the edge. Check: a smoke that flies the belt at top speed and prints the worst frame and the chunks alive; stills.
+5. **Looks:** six backgrounds, the fade, the zone's name, the small map. Check: stills of each and of a border.
+6. **The join:** up, down, the tow, a game closed in space. Check: a smoke that leaves home, crosses a zone and re-enters with its fuel; stills.
+7. **Canisters and loose loot** scooped by flying through junk. Check: a test of the sums; a still.
+8. **Playtest 6A:** up from home, three zones crossed, something scooped, home by re-entry.
+
+**6B: docking and the spacewalk**
+
+9. **The suit with no gravity,** pickups that come to rest, the pull back to the hatch. Check: tests; a smoke; a still.
+10. **EXIT, BOARD, DOCK on real bodies,** the ship as a recharge point. Check: a smoke that docks, gets out, cuts a tile, takes what it drops and boards; stills.
+11. **What rocks hold:** materials by look, caves and crystals in giants, depth into the body, the tables. Check: the census by look; stills inside a giant.
+12. **Derelicts and ship pieces,** the hold, the ship's hold to the fabricator. Check: tests; a smoke that opens a derelict and brings a piece home; stills.
+13. **FUEL from ice at a ship at rest.** Check: a test; a still.
+14. **Tuning, then playtest 6B.**
+
+**6C: the moon and the map**
+
+15. **The moon as a world:** its planet file, two looks, its flight numbers. Check: its fingerprint held by a test; stills of both looks and of a landing ground.
+16. **Per-world ships, pads and sites;** the fabricator follows to the moon. Check: tests; a smoke.
+17. **Space to the moon and back.** Check: a smoke that lands there and leaves; stills.
+18. **What the moon holds:** its sites, its wreck, the orange laser. Check: `tools/sites_map.gd --planet=moon`; the census.
+19. **The whole map, a destination, AUTOPILOT.** Check: `tests/test_space_pilot.gd` (from each zone to each other, for the eight ships, it arrives or says beforehand that the tank will not reach); stills.
+20. **Playtest 6C,** and the bible's question.
+
+**6D: fights** (steps to be re-specified after 6C)
+
+21. The fight toy. 22. Shield and weapon modules. 23. Damage, a module knocked off and fetched, mending. 24. Creatures by look, what they drop, PEACEFUL. 25. Playtest, and the milestone's gate.
+
+## 15. Not known until built
+
+- **Whether chunks keep up with a ship at top speed on a phone.** A chunk takes 45 ms to make and about 4.5 ms to draw on the assistant's shell, one drawn a tick; at 560 px/s the ship needs about seven new ones a second in the belt. The space generator should be far cheaper than the planet's. If it is not enough: far rocks drawn as plain outlines and tiles made only near a slow ship. Step 4 measures it.
+- **Whether tile rocks read at the 20% view on a phone,** where a tile is about a millimetre.
+- **Whether the dock pilot copes with a ragged rock.** Step 1 tries it on dummy rocks only.
+- **How flying the suit with no gravity feels on touch.** Nobody has tried it.
+- **Whether 768 tiles a zone is right:** too small and space is crowded, too big and it is empty.
+- **How long a change of world takes** (the world's pictures are made again: `ArtProvider.forget_world`, `ensure_world`); never timed on a phone.
+- **Whether a slow ship can leave at all:** the gate height is the fallback, untried.
+- **Whether the kids find their way home** with the small map of 6A.
+
+## 16. Assumed in the draft: for Joey to confirm
+
+1. **Asteroids do not drift or turn** (section 2: the price of using the digging code as it is).
+2. **One scene for flying and for the spacewalk.** EXIT works wherever the ship is at rest; DOCK is only the autopilot that parks it neatly. Small and giant rocks are handled the same way, so there is no separate "land on a big one".
+3. **The field is a box** with a soft edge, not a ring; **a zone is 768 tiles** until the toy says otherwise.
+4. **The grid of section 4:** six looks and their names, home under the near middle, the moon in the far east corner.
+5. **Leaving the planet** by escaping, or past 8,000 px; arriving at the foot of HOME ORBIT; **coming home is a re-entry** over the zone the ship left.
+6. **Space flight:** the stick is the direction, the ship stops when it is let go, the boosters burn no fuel, engines set the top speed. No damage from bumping a rock until 6D.
+7. **The suit in space** flies where the stick points and stops; no sunlight charge; drawn back to the hatch at no energy.
+8. **Derelicts are loot wrecks:** a hold that opens, no inside to walk in.
+9. **A ship piece found in space rides in the ship's hold** and reaches the fabricator at the next landing on a landing ground.
+10. **Orange loot starts in space; the orange laser is placed on the moon.**
+11. **The moon:** three zones, gravity 400, no air, two new looks; one fabricator that follows the ship there; no teleport between worlds.
+12. **Only the moon in this milestone;** a third planet later.
+13. **Fights:** the gun fires by itself at what is ahead; two kinds of creature; HOME ORBIT is always safe; a PEACEFUL switch; 6D is specified again after 6C.
+14. **No creatures on or in asteroids** in this milestone.
+15. **A game closed in space opens in space.**
+16. **The order of section 14,** with the flight toy first and the small map in 6A.
