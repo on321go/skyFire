@@ -79,6 +79,18 @@ func to_pad() -> void:
 	rotation = _to_rot
 
 
+## In the sky as `s` has it: a ship back from space (SpaceJoin.reentry). A jump, not a move.
+func to_sky(s: FlightState) -> void:
+	state = s
+	strip = StripMap.to_strip(def, s.pos)
+	last_impact = FlightState.Impact.NONE
+	_place()
+	_from_pos = _to_pos
+	_from_rot = _to_rot
+	position = _to_pos
+	rotation = _to_rot
+
+
 ## Standing on the ground `x` px along the strip from the launch pad (a zone's landing
 ## ground: tech spec M5 section 5), with a full tank.
 func to_ground(x: float) -> void:

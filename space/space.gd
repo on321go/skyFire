@@ -12,11 +12,18 @@ extends Node2D
 ## Behind the stars each look has its own picture (SpaceBackdrop), fading into the next at
 ## a border; a zone's name crosses the screen on entering it.
 ##
-## **As far as step 5 goes.** Not here yet: the way down to a planet and up from it, and the
-## game's own fuel (6: until then the way in is the SPACE button in the digging game, the
-## ship begins north of home, and its tank fills by itself at rest); loose things and
-## canisters (7); getting out, DOCK on a real rock, digging (9 and 10).
-## Nothing is saved from here: no astronaut is out, so Save writes nothing.
+##
+## **Two ways in (step 6, the join).** A built ship that flies up off the home planet and
+## away (launch_toy.gd) arrives here beside the planet's disc on the side it left over,
+## with the fuel it has: `joined`. It burns that fuel and nothing fills it; out of fuel it
+## is towed back to the ground it left; flown into its planet's disc it goes down over
+## that side; and the game is saved as it floats, so a game closed here opens here.
+## The other way is the SPACE button in the digging game: the free test ship, north of
+## home, a tank that fills at rest, SHIP (N) to try another, nothing saved. It cannot go
+## down: flying into a disc does nothing.
+##
+## **As far as step 6 goes.** Not here yet: loose things and canisters (7); getting out,
+## DOCK on a real rock, digging (9 and 10); the moon's disc as a way down (17).
 
 const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
 const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
@@ -31,6 +38,8 @@ const STATS_WINDOW_S := 2.0
 const STAR_TILE := 512.0
 const STAR_LAYERS: Array[Array] = [[0.02, 90, 0.45], [0.05, 50, 0.7], [0.1, 24, 1.0]]      # how far it slides with the ship, how many, how bright
 const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
+const SURFACE := "res://surface/surface.tscn"
+const LAUNCH := "res://space/launch_toy.tscn"
 const BANNER_S := 3.2             # how long a zone's name takes to cross the screen
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
@@ -47,6 +56,16 @@ static var _view := 0             # which of VIEWS the player has chosen: kept w
 ## resource's property is worked out when the script is compiled; space_toy.gd has the story).
 var _space: SpaceFlightDef = SPACE
 var def: SpaceFlightDef           # the dials as this ship flies them
+## The ship is a built ship of the game's, flown up here (Game.flight["space"]): its fuel
+## is real, it can go down, and the game is saved as it floats.
+var joined := false
+var going_down := -1              # the disc (an index into field.discs) it is going down through, or -1
+var _join: float = 0.0            # 0 to 1: how far the view is pulled back to the planet's disc, as the flight view has it at the change
+var _join_disc := -1              # the disc that view is of
+var _join_zoom: float = 0.05      # and its zoom: the disc as wide on the screen as the round planet is
+var _zoom_now: float = 0.4        # the view's own zoom, before that pull
+var _tow := Button.new()
+var _was_moving := false
 var field: SpaceField
 var zone: int = -1                # the zone the ship is in
 var crashes: int = 0              # how often it has crashed (SpaceFlightDef.crash_speed or harder)
@@ -102,8 +121,12 @@ func _ready() -> void:
 	_barrier_px = float(field.def.barrier_tiles * WorldCoords.TILE_PX)
 	_field_view.field = field
 	_space.obstacle = _push_out
-	_set_ship(0)
-	_ship.put(start())
+	joined = Game.fly_built and Game.flight.has("space")
+	if joined:
+		_arrive()
+	else:
+		_set_ship(0)
+		_ship.put(start())
 	_ship.bumped.connect(_on_bumped)
 	Events.tile_changed.connect(func(_cell: Vector2i, _old: int, _new: int, _by: int) -> void: _solid.clear())
 	add_child(_fx)                               # over the ship
@@ -127,7 +150,12 @@ func _ready() -> void:
 	# touch in the toy (Joey's phone, 2026-11-29).
 	_buttons.layer = 15
 	add_child(_buttons)
-	for button: Button in [_pick, _zoom, _map]:
+	_tow.text = "TOW BACK  (H)"
+	_tow.pressed.connect(tow_back)
+	_tow.visible = false
+	_pick.visible = not joined                   # a built ship is the one that was flown here
+	($SceneSwitch as CanvasLayer).visible = not joined      # and its ways home are down through the disc, or a tow: not a button
+	for button: Button in [_pick, _zoom, _map, _tow]:
 		button.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(button)
 		button.resized.connect(_layout)
@@ -159,8 +187,10 @@ func _ready() -> void:
 	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
 	if planet != null:
 		planet.visible = false                   # the round planet's view has no meaning here
-	_camera.zoom = Vector2(_space.zoom_rest, _space.zoom_rest)
+	_zoom_now = _space.zoom_rest
+	_camera.zoom = Vector2(_zoom_now, _zoom_now)
 	_camera.position = _ship.position
+	_frame_camera(0.0)
 	_camera.make_current()
 	Game.scale_changed.connect(_layout)
 	get_viewport().size_changed.connect(_layout)
@@ -168,7 +198,95 @@ func _ready() -> void:
 	_set_view()
 
 
-## Where the ship begins until the join is built (step 6): north of the home planet, just
+## A built ship arrives (Game.flight["space"]): up from its planet, beside the disc on
+## the side it left over, going outward, the view pulled back to the disc as the flight
+## view left it; or, in a game opened again, at rest where it floated.
+func _arrive() -> void:
+	var sp: Dictionary = Game.flight["space"]
+	_ship.build(Game.plan_now())
+	_flight = ShipStats.from(Game.ship_now(), Game.component_defs, FLIGHT).def
+	_refresh_def()
+	_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
+	if sp.has("pos"):                            # a game opened again
+		_ship.put(Vector2(float(sp["pos"][0]), float(sp["pos"][1])))
+		_ship.state.heading = float(sp.get("heading", -PI / 2.0))
+		_ship.put(_ship.state.pos)
+		return
+	var disc := disc_of(StringName(str(sp.get("planet", Game.HOME))))
+	if disc < 0:
+		_ship.put(start())
+		return
+	var d := field.discs[disc]
+	var angle := float(sp.get("angle", -PI / 2.0))
+	_ship.state.heading = angle
+	_ship.put(SpaceJoin.out_place(d.mid, d.radius, d.air, angle) * WorldCoords.TILE_PX)
+	_ship.state.vel = Vector2.from_angle(angle) * minf(float(sp.get("speed", 0.0)), def.top)
+	_join = 1.0
+	_join_disc = disc
+	_join_zoom = float(sp.get("planet_px", 160.0)) / (2.0 * d.radius * WorldCoords.TILE_PX)
+
+
+## The disc of a planet in the field (an index into field.discs), or -1.
+func disc_of(planet: StringName) -> int:
+	for i in field.discs.size():
+		if field.discs[i].planet == planet:
+			return i
+	return -1
+
+
+## Down through a planet's disc (tech spec M6 section 7): the view pulls back to the disc,
+## and at the far end of that pull the planet's own flight view opens, the ship high over
+## the side it flew in on.
+func _go_down(delta: float) -> void:
+	var s := _ship.state
+	if going_down < 0:
+		var into := field.disc_at(s.pos / WorldCoords.TILE_PX)
+		if into < 0 or not joined or field.discs[into].planet != StringName(str(Game.flight["space"].get("planet", Game.HOME))) \
+				or not ResourceLoader.exists("res://data/planets/%s.tres" % field.discs[into].planet):
+			return
+		going_down = into
+		_join_disc = into
+		_join_zoom = SpaceJoin.planet_px(_flight, get_viewport_rect().size.y, FlightCamera.PLANET_FILL, _flight.atmo_height + SpaceJoin.REENTRY_OVER) / (2.0 * field.discs[into].radius * WorldCoords.TILE_PX)
+		_input_source.enabled = false
+		_ship.input.aim = Vector2.ZERO
+		_ship.input.throttle = 0.0
+		_ship.input.brake = true
+		return
+	if _join < 0.999:
+		return
+	var d := field.discs[going_down]
+	Game.ship_now().fuel = clampf(s.fuel, 0.0, Game.ship_now().hull.fuel)
+	Game.flight["reentry"] = {"angle": SpaceJoin.side_of(d.mid, s.pos / WorldCoords.TILE_PX)}
+	Game.flight.erase("space")
+	set_physics_process(false)
+	Save.go_to_world(d.planet, LAUNCH)
+
+
+## Out of fuel: fetched back to the ground it left, empty, and the digging world opens there.
+func tow_back() -> void:
+	if not joined or going_down >= 0 or _ship.state.fuel > 0.0:
+		return
+	var home := StringName(str(Game.flight["space"].get("planet", Game.HOME)))
+	Game.tow_flight_from_space()
+	set_physics_process(false)
+	Save.go_to_world(home, SURFACE)
+
+
+## Where the camera is and how far out, with the pull back to a planet's disc laid over
+## the view's own zoom.
+func _frame_camera(delta: float) -> void:
+	_join = move_toward(_join, 1.0 if going_down >= 0 else 0.0, delta / FlightCamera.FAR_S)
+	var z := _zoom_now
+	var at := _ship.position
+	if _join > 0.0 and _join_disc >= 0:
+		var e := smoothstep(0.0, 1.0, _join)
+		z = exp(lerpf(log(z), log(_join_zoom), e))
+		at = at.lerp(field.discs[_join_disc].mid * WorldCoords.TILE_PX, e)
+	_camera.zoom = Vector2(z, z)
+	_camera.position = at
+
+
+## Where the free test ship begins: north of the home planet, just
 ## beyond what is kept clear round it. With no home in the field: the field's middle.
 func start() -> Vector2:
 	for d in field.discs:
@@ -239,6 +357,8 @@ func _refresh_def() -> void:
 
 
 func next_ship() -> void:
+	if joined:
+		return
 	var at := _ship.state.pos
 	_set_ship(_which + 1)
 	_ship.put(at + _push_out(at, def.radius))        # a bigger ship beside a rock: clear of it
@@ -287,7 +407,18 @@ func _physics_process(delta: float) -> void:
 	if _tick % REFRESH_TICKS == 0:
 		_refresh_def()
 	var s := _ship.state
-	if s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
+	if joined:
+		# the game's own ship: its tank is real, and where it floats is kept for the save
+		Game.ship_now().fuel = clampf(s.fuel, 0.0, Game.ship_now().hull.fuel)
+		if Game.flight.has("space"):
+			Game.flight["space"]["pos"] = [s.pos.x, s.pos.y]
+			Game.flight["space"]["heading"] = s.heading
+		var moving := s.vel.length() > 1.0
+		if (_was_moving and not moving) or _tick == 30:      # come to rest, and on arriving: the game is saved as it floats
+			Save.save_now()
+		_was_moving = moving
+		_go_down(delta)
+	elif s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
 	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
 	if zone >= 0 and zone != _named:             # into another zone: its name crosses the screen
@@ -314,9 +445,10 @@ func _process(delta: float) -> void:
 	var goal := def.zoom_fly if moving or _view == 1 else def.zoom_rest
 	if _view == 2:
 		goal = def.zoom_wide
-	var z := exp(lerpf(log(_camera.zoom.x), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
-	_camera.zoom = Vector2(z, z)
-	_camera.position = _ship.position
+	_zoom_now = exp(lerpf(log(_zoom_now), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
+	_frame_camera(delta)
+	var z := _camera.zoom.x
+	_tow.visible = joined and going_down < 0 and s.fuel <= 0.0
 	_shake = maxf(_shake - delta * SHAKE_PX * 2.2, 0.0)
 	_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake / (z * Game.pixel_scale) if _shake > 0.0 else Vector2.ZERO
 	_fx.line_px = 1.0 / z
@@ -339,16 +471,35 @@ func _process(delta: float) -> void:
 	_info.text = "FUEL %d%%   SPEED %d   %s\n%s\n%s\n%d fps  worst %.1f ms (%.0fs)   zoom %d%%   tile %d, %d\nchunks %d live  %d pending  %d pooled  apply max %.2f ms   knocks %d  hardest %d" % [
 		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
 		SpaceZones.title(field.def, zone) if zone >= 0 else "",
-		"CRASH! THE BOOSTERS ARE RIGHTING HER" if s.tumble > 0.0 else ("TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP"),
+		_line_now(),
 		Engine.get_frames_per_second(), _shown_worst, STATS_WINDOW_S, roundi(z * 100.0), cell.x, cell.y,
 		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms, bumps, roundi(hardest)]
+
+
+## The HUD's third line: the one thing to know now.
+func _line_now() -> String:
+	var s := _ship.state
+	if going_down >= 0:
+		return "GOING DOWN TO %s" % String(field.discs[going_down].planet).to_upper()
+	if s.tumble > 0.0:
+		return "CRASH! THE BOOSTERS ARE RIGHTING HER"
+	if s.fuel <= 0.0:
+		return "TANK EMPTY: BOOSTERS ONLY. TOW BACK (H) TAKES HER HOME" if joined else "TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT"
+	if not joined and field.disc_at(s.pos / WorldCoords.TILE_PX) >= 0:
+		return "THE TEST SHIP CANNOT GO DOWN: FLY A BUILT SHIP UP FROM THE PLANET"
+	return "STICK: THE WAY TO GO. LET GO: STOP"
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed(&"tow"):
+		tow_back()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	var key := event as InputEventKey
 	if key == null or not key.pressed or key.echo:
 		return
-	if key.physical_keycode == KEY_N:
+	if key.physical_keycode == KEY_N and not joined:
 		next_ship()
 	elif key.physical_keycode == KEY_Z:
 		next_view()
@@ -366,6 +517,8 @@ func _layout() -> void:
 	_zoom.position = Vector2(view.x - _zoom.size.x - 4.0 - inset.x, _pick.position.y + _pick.size.y + 3.0)
 	_map.size = Vector2.ZERO
 	_map.position = Vector2(view.x - _map.size.x - 4.0 - inset.x, _zoom.position.y + _zoom.size.y + 3.0)
+	_tow.size = Vector2.ZERO
+	_tow.position = Vector2((view.x - _tow.size.x) * 0.5, view.y * 0.34)
 	_stars.size = view
 	_backdrop.size = view
 	_chart.size = view

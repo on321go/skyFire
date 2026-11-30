@@ -256,9 +256,27 @@ func load_slot(n: int) -> bool:
 			if bool(told[key]):
 				Game.tutorial[str(key)] = true
 	ArtProvider.rebuild_parked()
+	# A ship that was in space when the game was saved (version 6, tech spec M6 section 7):
+	# it is still away, its tiles lifted, and the flight is as it was.
+	Game.flight = {}
+	Game.fly_built = false
+	var away: StandingShip = null
+	var flying: Dictionary = meta.get("flight", {}) if meta.get("flight") is Dictionary else {}
+	if flying.has("pos") and str(meta.get("world", "home")) != "home":
+		var index := int(flying.get("ship", -1))
+		away = Game.parked[index] if index >= 0 and index < Game.parked.size() else null
+		Game.flight = {"ship": away, "from": int(flying.get("from", 0)), "place": StringName(str(flying.get("place", "build"))),
+			"space": {"planet": str(flying.get("planet", "home")), "pos": flying["pos"], "heading": float(flying.get("heading", 0.0))}}
+		if away != null:
+			Game.flight["col"] = int(flying.get("col", 0))
+			away.arriving = true
+		else:
+			ArtProvider.pad_hidden = true
+		Game.fly_built = true
 	for s in Game.parked:                            # one saved while the drones carried it: it stands now (no tile changes if it stood already)
-		Game.arrive(s)
-	Game.hand = null
+		if s != away:
+			Game.arrive(s)
+	Game.hand = away
 	Game.nests.clear()
 	var nests: Dictionary = meta.get("nests", {})
 	for key: Variant in nests:
@@ -319,11 +337,33 @@ func request_save() -> void:
 	_dirty = true
 
 
-## Writes the slot now. Nothing to write until a surface with players is running.
+## The scene a game is played in where it is now: space's for a game that is in space
+## (one closed there opens there: tech spec M6 section 7), else the digging world's.
+const DIG_SCENE := "res://surface/surface.tscn"
+const SPACE_SCENE := "res://space/space.tscn"
+func scene_now() -> String:
+	return SPACE_SCENE if Game.planet.space != null and Game.flight.has("space") else DIG_SCENE
+
+
+## True while the game is a ship in space with nobody out of it: there is no astronaut in
+## the scene, and the save is written from what was kept when the last world was left.
+func afloat() -> bool:
+	return Game.players.is_empty() and Game.world != Game.HOME and Game.flight.has("space") and (Game.flight["space"] as Dictionary).has("pos")
+
+
+## Writes the slot now. Nothing to write until a surface with players is running, or a
+## ship of the game is in space.
 func save_now() -> void:
-	if not Game.saves_enabled or Game.players.is_empty():
+	if not Game.saves_enabled or (Game.players.is_empty() and not afloat()):
 		return
 	var players := []
+	if Game.players.is_empty():                      # afloat: what each carries, as it was kept (no place: nobody stands in space)
+		for kept: Variant in _players:
+			if kept is Dictionary:
+				var carried: Dictionary = (kept as Dictionary).duplicate(true)
+				carried.erase("x")
+				carried.erase("y")
+				players.append(carried)
 	_saved_at.clear()
 	for p in Game.players:
 		players.append({"x": p.position.x, "y": p.position.y, "energy": p.energy, "look": p.look, "pack": p.pack.to_data(), "suit": p.suit.to_data()})
@@ -381,6 +421,11 @@ func save_now() -> void:
 		"played_s": snappedf(played_s, 0.1),
 		"players": players,
 	}
+	if afloat():                                     # the ship in space: which it is, where it left from, where it floats
+		var f := Game.flight
+		var sp: Dictionary = f["space"]
+		meta["flight"] = {"ship": Game.parked.find(f.get("ship")) if f.get("ship") != null else -1, "from": int(f["from"]), "place": String(f["place"]),
+			"col": int(f.get("col", 0)), "planet": String(sp.get("planet", Game.HOME)), "pos": sp["pos"], "heading": float(sp.get("heading", 0.0))}
 	var home_edits := Game.edits.to_bytes() if in_home else (home.edits.to_bytes() if home.edits != null else PackedByteArray())
 	var err := SaveIO.write(slot_dir(slot), meta, home_edits, others)
 	if err != OK:

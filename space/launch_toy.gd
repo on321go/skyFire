@@ -110,6 +110,21 @@ var _entered_s := 99.0             # seconds since it crossed into another
 const ENTERED_SHOWN_S := 3.0
 const ENDING_S := 1.6              # LANDED IN <ZONE> is read first
 const SURFACE := "res://surface/surface.tscn"
+## ---- The way up to space, and back down from it (tech spec M6 section 7, step 6).
+## A joined flight from the home planet that is ESCAPING (the line no longer comes back
+## down) above the air and going outward for ESCAPE_S, or that has climbed past
+## SPACE_GATE_PX however slowly, leaves: the camera pulls back to the round planet, and at
+## the far end of that pull the space scene opens with the ship beside the planet's disc on
+## the side it left from. A ship that flies into the disc comes back here high over that
+## side (Game.flight["reentry"]), coming down, the view pulled far back and closing in.
+const SPACE := "res://space/space.tscn"
+const SPACE_WORLD := &"space"
+const ESCAPE_S := 2.0
+const SPACE_GATE_PX := 8000.0
+const REENTRY_VIEW_S := 0.5        # how long the round planet is held on coming back, before the view closes in
+var leaving := false               # on its way to space: the camera is pulling back
+var _escaping_s := 0.0
+var _reentry_view_s := -1.0
 
 
 func _enter_tree() -> void:
@@ -213,6 +228,16 @@ func _ready() -> void:
 	_input_source.def = def
 	if joined:                                   # on the ground of the zone it left; a ship that stood in the open, where it stood
 		_ship.to_ground(_strip_of(int(Game.flight["col"])) if Game.flight.get("place") == StandingShip.OPEN else Zones.middle(def.ring_px, zone_first, int(Game.flight["from"])))
+	if joined and Game.flight.has("reentry"):    # back from space: high over the side it flew in on, coming down
+		_ship.to_sky(SpaceJoin.reentry(def, float(Game.flight["reentry"]["angle"])))
+		Game.flight.erase("reentry")
+		_lifted = true
+		_camera.planet_view = true               # the round planet, as the space view left it; then the view closes in
+		_camera.set(&"_far_t", 1.0)
+		_camera.far = 1.0
+		var fit := SpaceJoin.planet_px(def, get_viewport_rect().size.y, FlightCamera.PLANET_FILL, FlightModel.altitude(def, _ship.state)) / (2.0 * def.radius())
+		_camera.zoom = Vector2(fit, fit)             # at once: the camera eases its zoom, and would open close on the ship
+		_reentry_view_s = REENTRY_VIEW_S
 	if Game.fly_built:                           # it starts with what is in its tank, not a full one
 		_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
@@ -287,6 +312,11 @@ func _process(delta: float) -> void:
 			_ending_s -= delta
 			if _ending_s < 0.0:
 				end_flight(zone_now(), false)
+	_leave_for_space(delta)
+	if _reentry_view_s >= 0.0:                       # back from space: the round planet held a moment, then in
+		_reentry_view_s -= delta
+		if _reentry_view_s < 0.0:
+			_camera.planet_view = false
 	_since_moment_s += delta
 	_entered_s += delta
 	if not Game.planet.looks.is_empty():             # a border crossed in the air is said, whatever can be seen of the ground
@@ -538,6 +568,36 @@ func _fly_auto(inp: FlightInput) -> void:
 		stop_autopilot.call_deferred()
 
 
+## True where a flight can go on into space: a joined flight from the home planet of a
+## game that has a space.
+func can_leave() -> bool:
+	return joined and not _ended and Game.world == Game.HOME and Game.planet.id == Game.HOME and ResourceLoader.exists("res://data/planets/%s.tres" % SPACE_WORLD)
+
+
+## Watches for the ship leaving the planet, pulls the view back, and opens space.
+func _leave_for_space(delta: float) -> void:
+	if not can_leave():
+		return
+	var s := _ship.state
+	var height := FlightModel.altitude(def, s)
+	if not leaving:
+		var outward := not s.landed and height > def.atmo_height and s.vel.dot(s.pos) > 0.0
+		_escaping_s = _escaping_s + delta if outward and _line.ending == Trajectory.Ending.ESCAPE else 0.0
+		if _escaping_s >= ESCAPE_S or (outward and height >= SPACE_GATE_PX):
+			leaving = true
+			stop_autopilot()
+			_camera.planet_view = true
+		return
+	if _camera.far < 0.999:
+		return
+	# at the far end of the pull: the planet on the screen is the size its disc is in space
+	_ended = true
+	Game.ship_now().fuel = clampf(s.fuel, 0.0, Game.ship_now().hull.fuel)
+	Game.flight["space"] = {"planet": String(Game.planet.id), "angle": s.pos.angle(), "speed": s.vel.length(),
+		"planet_px": 2.0 * def.radius() * _camera.zoom.x}
+	Save.go_to_world(SPACE_WORLD, SPACE)
+
+
 ## The zone the ship is over.
 func zone_now() -> int:
 	return Zones.of(def.ring_px, zone_first, _ship.strip.x)
@@ -703,6 +763,8 @@ func _tow_home() -> void:
 ## The one line the player needs right now, most urgent first; empty most of the time.
 func _message_text() -> String:
 	var s := _ship.state
+	if leaving:
+		return "LEAVING %s FOR SPACE" % String(Game.planet.id).to_upper()
 	if _needs_tow():
 		return "OUT OF FUEL"
 	if _refused_s < REFUSED_SHOWN_S:

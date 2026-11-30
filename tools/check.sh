@@ -117,6 +117,10 @@ grep "^smoke_open:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_field.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_field:" "$LOG"
+# The join between the planet and space (milestone 6 step 6): a built ship up from home's pad into space on that side of the disc, with its fuel; saved as it floats, left and opened again in space; down through the disc over the side flown in on; a tow from space.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_up.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_up:" "$LOG"
 # SAVE AND EXIT: a game left, another slot's game opened in the same run with nothing of the first in it, and the first again.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_exit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

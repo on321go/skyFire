@@ -354,7 +354,36 @@ var tutorial: Dictionary = {}
 ##   "at"     the place it comes down on: a free berth, or in the zone it left, where it stood
 ##   "fuel"   what is in its tank
 ##   "towed"  it was brought back
+## and between a planet and space (tech spec M6 section 7):
+##   "space"    it is in space: { "planet": the world it left, "angle": the side of that
+##              planet it left over, "speed", "planet_px" (how wide the planet was on the
+##              screen at the change) } on the way up; once there also "pos" [x, y] and
+##              "heading", kept as it flies, for the save
+##   "reentry"  it is coming back down: { "angle": the side of the planet it flew in on }
 var flight: Dictionary = {}
+
+
+## A flight that is in space ends in a tow (the tank is empty): back to the ground it
+## left, empty; a ship that stood in the open is set on a berth of that zone if one is
+## free, as a tow over the planet does. The digging world is the caller's to open.
+func tow_flight_from_space() -> void:
+	var from := int(flight["from"])
+	flight.erase("space")
+	flight.erase("reentry")
+	flight.erase("x")
+	flight["to"] = from
+	flight["at"] = flight["place"]
+	if flight["place"] == StandingShip.OPEN:
+		for berth in StandingShip.BERTHS:
+			var taken := false
+			for s in parked:
+				taken = taken or (s.zone == from and s.place == berth and not s.arriving)
+			if not taken:
+				flight["at"] = berth
+				break
+	flight["fuel"] = 0.0
+	flight["towed"] = true
+	ship_now().fuel = 0.0
 
 
 ## True if the flight has ended and the ship is still to come down in the digging world.

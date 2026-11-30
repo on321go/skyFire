@@ -92,7 +92,7 @@ func open(n: int) -> void:
 		return
 	_opening = true
 	Save.open_slot(n)
-	get_tree().change_scene_to_file.call_deferred(GAME)
+	get_tree().change_scene_to_file.call_deferred(Save.scene_now())      # a game closed in space opens in space
 
 
 ## What each card says, from what is in its slot now.
