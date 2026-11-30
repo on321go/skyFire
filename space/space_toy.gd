@@ -45,6 +45,7 @@ var _input_source := SpaceInputSource.new()
 var _dock := Button.new()
 var _pick := Button.new()
 var _zoom := Button.new()
+var _buttons := CanvasLayer.new()
 ## The cord: 0 to 1, how far out it is. It goes out once the assist has the ship at rest,
 ## and the ship is docked when it has hold of the rock.
 var cord: float = 0.0
@@ -110,11 +111,16 @@ func _ready() -> void:
 	move_child(_cord_node, _ship.get_index())    # over the rocks, under the ship
 	_zoom.pressed.connect(next_view)
 	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+	# The buttons stand over the touch sticks (layer 10), as the corner's BACK TO DIGGING
+	# does: the right stick's zone is the whole right of the screen, and under it SHIP and
+	# VIEW took no touch (Joey's phone, 2026-11-29).
+	_buttons.layer = 15
+	add_child(_buttons)
 	for button: Button in [_dock, _pick, _zoom]:
 		button.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(button)
 		button.resized.connect(_layout)
-		$Layer.add_child(button)
+		_buttons.add_child(button)
 	_dock.pressed.connect(toggle_dock)
 	_pick.pressed.connect(next_ship)
 	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
@@ -154,6 +160,11 @@ var _flight: FlightDef = FLIGHT
 ## The dials as the panel has them now, for the ship in hand.
 func _refresh_def() -> void:
 	def = _space.for_ship(_flight, _ship.ball())
+	# With one stick the right stick has nothing to do: it is put away, so it neither shows under a thumb nor takes a touch.
+	var right := _touch.get_node_or_null(^"Root/ThrottleStick") as Control
+	if right != null and _touch.visible:
+		right.visible = not def.one_stick
+		right.process_mode = Node.PROCESS_MODE_DISABLED if def.one_stick else Node.PROCESS_MODE_INHERIT
 	_ship.def = def
 	_rocks.def = def
 	_input_source.def = def
