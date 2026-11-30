@@ -113,18 +113,22 @@ const SURFACE := "res://surface/surface.tscn"
 ## ---- The way up to space, and back down from it (tech spec M6 section 7, step 6).
 ## A joined flight from the home planet that is ESCAPING (the line no longer comes back
 ## down) above the air and going outward for ESCAPE_S, or that has climbed past
-## SPACE_GATE_PX however slowly, leaves: the camera pulls back to the round planet, and at
-## the far end of that pull the space scene opens with the ship beside the planet's disc on
-## the side it left from. A ship that flies into the disc comes back here high over that
-## side (Game.flight["reentry"]), coming down, the view pulled far back and closing in.
+## SPACE_GATE_PX however slowly, leaves: the screen dips to dark, and the space scene
+## opens with the ship beside the planet's disc on the side it left from. A ship that
+## flies into the disc comes back here high over that side (Game.flight["reentry"]),
+## coming down, out of the same dark. **The view stays on the ship both ways** (Joey,
+## 2026-11-29 22:49, of the first build, which pulled back to the round planet with the
+## ship as a marker and matched the planet's size to its disc: "very strange ... takes you
+## out of the immersion ... weird and almost glitchy"). The flight view high up and the
+## space view flying are both at 20%, so the ship is the same size either side of the dark.
 const SPACE := "res://space/space.tscn"
 const SPACE_WORLD := &"space"
 const ESCAPE_S := 2.0
 const SPACE_GATE_PX := 8000.0
-const REENTRY_VIEW_S := 0.5        # how long the round planet is held on coming back, before the view closes in
-var leaving := false               # on its way to space: the camera is pulling back
+const VEIL_S := 0.35               # how long the screen takes to go dark, and to clear again
+var leaving := false               # on its way to space: the screen is going dark
 var _escaping_s := 0.0
-var _reentry_view_s := -1.0
+var _veil := 0.0                   # 0 to 1: how dark the screen is, for the change to space and back
 
 
 func _enter_tree() -> void:
@@ -229,15 +233,12 @@ func _ready() -> void:
 	if joined:                                   # on the ground of the zone it left; a ship that stood in the open, where it stood
 		_ship.to_ground(_strip_of(int(Game.flight["col"])) if Game.flight.get("place") == StandingShip.OPEN else Zones.middle(def.ring_px, zone_first, int(Game.flight["from"])))
 	if joined and Game.flight.has("reentry"):    # back from space: high over the side it flew in on, coming down
-		_ship.to_sky(SpaceJoin.reentry(def, float(Game.flight["reentry"]["angle"])))
+		var back: Dictionary = Game.flight["reentry"]
+		_ship.to_sky(SpaceJoin.reentry(def, float(back["angle"]), float(back.get("heading", float(back["angle"]))), back.get("vel", Vector2.ZERO)))
 		Game.flight.erase("reentry")
 		_lifted = true
-		_camera.planet_view = true               # the round planet, as the space view left it; then the view closes in
-		_camera.set(&"_far_t", 1.0)
-		_camera.far = 1.0
-		var fit := SpaceJoin.planet_px(def, get_viewport_rect().size.y, FlightCamera.PLANET_FILL, FlightModel.altitude(def, _ship.state)) / (2.0 * def.radius())
-		_camera.zoom = Vector2(fit, fit)             # at once: the camera eases its zoom, and would open close on the ship
-		_reentry_view_s = REENTRY_VIEW_S
+		_camera.zoom = Vector2(FlightCamera.ZOOM_SPACE, FlightCamera.ZOOM_SPACE)      # as it is this high: the camera eases its zoom, and would open close on the ship
+		_veil = 1.0                              # out of the dark the space view went into
 	if Game.fly_built:                           # it starts with what is in its tank, not a full one
 		_ship.state.fuel = clampf(Game.ship_now().fuel, 0.0, def.fuel_max)
 	add_child(_input_source)
@@ -313,10 +314,9 @@ func _process(delta: float) -> void:
 			if _ending_s < 0.0:
 				end_flight(zone_now(), false)
 	_leave_for_space(delta)
-	if _reentry_view_s >= 0.0:                       # back from space: the round planet held a moment, then in
-		_reentry_view_s -= delta
-		if _reentry_view_s < 0.0:
-			_camera.planet_view = false
+	if leaving or _veil > 0.0:                       # the dark between here and space
+		_veil = move_toward(_veil, 1.0 if leaving else 0.0, delta / VEIL_S)
+		_flash.color = Color(Game.t.color_bg, _veil)
 	_since_moment_s += delta
 	_entered_s += delta
 	if not Game.planet.looks.is_empty():             # a border crossed in the air is said, whatever can be seen of the ground
@@ -586,15 +586,13 @@ func _leave_for_space(delta: float) -> void:
 		if _escaping_s >= ESCAPE_S or (outward and height >= SPACE_GATE_PX):
 			leaving = true
 			stop_autopilot()
-			_camera.planet_view = true
+			_camera.planet_view = false              # (if the player had the round planet up: the change is made on the ship)
 		return
-	if _camera.far < 0.999:
+	if _veil < 0.999:
 		return
-	# at the far end of the pull: the planet on the screen is the size its disc is in space
 	_ended = true
 	Game.ship_now().fuel = clampf(s.fuel, 0.0, Game.ship_now().hull.fuel)
-	Game.flight["space"] = {"planet": String(Game.planet.id), "angle": s.pos.angle(), "speed": s.vel.length(),
-		"planet_px": 2.0 * def.radius() * _camera.zoom.x}
+	Game.flight["space"] = {"planet": String(Game.planet.id), "angle": s.pos.angle(), "speed": s.vel.length()}
 	Save.go_to_world(SPACE_WORLD, SPACE)
 
 
@@ -764,7 +762,7 @@ func _tow_home() -> void:
 func _message_text() -> String:
 	var s := _ship.state
 	if leaving:
-		return "LEAVING %s FOR SPACE" % String(Game.planet.id).to_upper()
+		return ""
 	if _needs_tow():
 		return "OUT OF FUEL"
 	if _refused_s < REFUSED_SHOWN_S:

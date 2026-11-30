@@ -14,7 +14,7 @@ extends Node2D
 ##
 ##
 ## **Two ways in (step 6, the join).** A built ship that flies up off the home planet and
-## away (launch_toy.gd) arrives here beside the planet's disc on the side it left over,
+## away (launch_toy.gd) arrives here, out of a moment's dark, beside the planet's disc on the side it left over,
 ## with the fuel it has: `joined`. It burns that fuel and nothing fills it; out of fuel it
 ## is towed back to the ground it left; flown into its planet's disc it goes down over
 ## that side; and the game is saved as it floats, so a game closed here opens here.
@@ -40,6 +40,7 @@ const STAR_LAYERS: Array[Array] = [[0.02, 90, 0.45], [0.05, 50, 0.7], [0.1, 24, 
 const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
 const SURFACE := "res://surface/surface.tscn"
 const LAUNCH := "res://space/launch_toy.tscn"
+const VEIL_S := 0.35              # how long the screen takes to go dark, and to clear (launch_toy.gd's)
 const BANNER_S := 3.2             # how long a zone's name takes to cross the screen
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
@@ -60,9 +61,11 @@ var def: SpaceFlightDef           # the dials as this ship flies them
 ## is real, it can go down, and the game is saved as it floats.
 var joined := false
 var going_down := -1              # the disc (an index into field.discs) it is going down through, or -1
-var _join: float = 0.0            # 0 to 1: how far the view is pulled back to the planet's disc, as the flight view has it at the change
-var _join_disc := -1              # the disc that view is of
-var _join_zoom: float = 0.05      # and its zoom: the disc as wide on the screen as the round planet is
+## 0 to 1: how dark the screen is. The change between a planet and space is made in the
+## dark, the view on the ship all the while (launch_toy.gd has why).
+var _veil: float = 0.0
+var _veil_rect := ColorRect.new()
+var _zoom_arrive := false         # it arrives flying: the view begins as far out as the flight view was
 var _zoom_now: float = 0.4        # the view's own zoom, before that pull
 var _tow := Button.new()
 var _was_moving := false
@@ -176,6 +179,13 @@ func _ready() -> void:
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_banner.visible = false
 	$Layer.add_child(_banner)
+	# the dark for a change of scene, over everything
+	_veil_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_veil_rect.color = Color(Game.t.color_bg, _veil)
+	var veil_layer := CanvasLayer.new()
+	veil_layer.layer = 20
+	add_child(veil_layer)
+	veil_layer.add_child(_veil_rect)
 	# the small map, over the buttons
 	_chart_layer.layer = 16
 	add_child(_chart_layer)
@@ -187,7 +197,7 @@ func _ready() -> void:
 	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
 	if planet != null:
 		planet.visible = false                   # the round planet's view has no meaning here
-	_zoom_now = _space.zoom_rest
+	_zoom_now = _space.zoom_fly if _zoom_arrive else _space.zoom_rest
 	_camera.zoom = Vector2(_zoom_now, _zoom_now)
 	_camera.position = _ship.position
 	_frame_camera(0.0)
@@ -221,9 +231,8 @@ func _arrive() -> void:
 	_ship.state.heading = angle
 	_ship.put(SpaceJoin.out_place(d.mid, d.radius, d.air, angle) * WorldCoords.TILE_PX)
 	_ship.state.vel = Vector2.from_angle(angle) * minf(float(sp.get("speed", 0.0)), def.top)
-	_join = 1.0
-	_join_disc = disc
-	_join_zoom = float(sp.get("planet_px", 160.0)) / (2.0 * d.radius * WorldCoords.TILE_PX)
+	_veil = 1.0                                  # out of the dark the flight view went into
+	_zoom_arrive = true
 
 
 ## The disc of a planet in the field (an index into field.discs), or -1.
@@ -234,9 +243,8 @@ func disc_of(planet: StringName) -> int:
 	return -1
 
 
-## Down through a planet's disc (tech spec M6 section 7): the view pulls back to the disc,
-## and at the far end of that pull the planet's own flight view opens, the ship high over
-## the side it flew in on.
+## Down through a planet's disc (tech spec M6 section 7): into its air the screen dips to
+## dark, and the planet's own flight view opens, the ship high over the side it flew in on.
 func _go_down(delta: float) -> void:
 	var s := _ship.state
 	if going_down < 0:
@@ -245,18 +253,16 @@ func _go_down(delta: float) -> void:
 				or not ResourceLoader.exists("res://data/planets/%s.tres" % field.discs[into].planet):
 			return
 		going_down = into
-		_join_disc = into
-		_join_zoom = SpaceJoin.planet_px(_flight, get_viewport_rect().size.y, FlightCamera.PLANET_FILL, _flight.atmo_height + SpaceJoin.REENTRY_OVER) / (2.0 * field.discs[into].radius * WorldCoords.TILE_PX)
-		_input_source.enabled = false
+		_input_source.enabled = false            # it flies on as it was going, into the dark
 		_ship.input.aim = Vector2.ZERO
 		_ship.input.throttle = 0.0
-		_ship.input.brake = true
+		_ship.input.brake = false
 		return
-	if _join < 0.999:
+	if _veil < 0.999:
 		return
 	var d := field.discs[going_down]
 	Game.ship_now().fuel = clampf(s.fuel, 0.0, Game.ship_now().hull.fuel)
-	Game.flight["reentry"] = {"angle": SpaceJoin.side_of(d.mid, s.pos / WorldCoords.TILE_PX)}
+	Game.flight["reentry"] = {"angle": SpaceJoin.side_of(d.mid, s.pos / WorldCoords.TILE_PX), "heading": s.heading, "vel": s.vel}
 	Game.flight.erase("space")
 	set_physics_process(false)
 	Save.go_to_world(d.planet, LAUNCH)
@@ -272,18 +278,12 @@ func tow_back() -> void:
 	Save.go_to_world(home, SURFACE)
 
 
-## Where the camera is and how far out, with the pull back to a planet's disc laid over
-## the view's own zoom.
+## The camera on the ship, and the dark that covers a change of scene.
 func _frame_camera(delta: float) -> void:
-	_join = move_toward(_join, 1.0 if going_down >= 0 else 0.0, delta / FlightCamera.FAR_S)
-	var z := _zoom_now
-	var at := _ship.position
-	if _join > 0.0 and _join_disc >= 0:
-		var e := smoothstep(0.0, 1.0, _join)
-		z = exp(lerpf(log(z), log(_join_zoom), e))
-		at = at.lerp(field.discs[_join_disc].mid * WorldCoords.TILE_PX, e)
-	_camera.zoom = Vector2(z, z)
-	_camera.position = at
+	_veil = move_toward(_veil, 1.0 if going_down >= 0 else 0.0, delta / VEIL_S)
+	_veil_rect.color = Color(Game.t.color_bg, _veil)
+	_camera.zoom = Vector2(_zoom_now, _zoom_now)
+	_camera.position = _ship.position
 
 
 ## Where the free test ship begins: north of the home planet, just
@@ -480,7 +480,7 @@ func _process(delta: float) -> void:
 func _line_now() -> String:
 	var s := _ship.state
 	if going_down >= 0:
-		return "GOING DOWN TO %s" % String(field.discs[going_down].planet).to_upper()
+		return ""
 	if s.tumble > 0.0:
 		return "CRASH! THE BOOSTERS ARE RIGHTING HER"
 	if s.fuel <= 0.0:
@@ -522,6 +522,7 @@ func _layout() -> void:
 	_stars.size = view
 	_backdrop.size = view
 	_chart.size = view
+	_veil_rect.size = view
 
 
 ## Stars far behind everything: three layers that slide a little with the ship, so speed

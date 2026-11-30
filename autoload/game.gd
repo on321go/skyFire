@@ -356,10 +356,10 @@ var tutorial: Dictionary = {}
 ##   "towed"  it was brought back
 ## and between a planet and space (tech spec M6 section 7):
 ##   "space"    it is in space: { "planet": the world it left, "angle": the side of that
-##              planet it left over, "speed", "planet_px" (how wide the planet was on the
-##              screen at the change) } on the way up; once there also "pos" [x, y] and
+##              planet it left over, "speed" } on the way up; once there also "pos" [x, y] and
 ##              "heading", kept as it flies, for the save
-##   "reentry"  it is coming back down: { "angle": the side of the planet it flew in on }
+##   "reentry"  it is coming back down: { "angle": the side of the planet it flew in on,
+##              "heading" and "vel": how it pointed and flew in space }
 var flight: Dictionary = {}
 
 

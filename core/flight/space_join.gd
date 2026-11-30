@@ -7,7 +7,8 @@ class_name SpaceJoin
 
 const OUT_TILES := 8.0            # how far beyond the disc's air a ship comes out, tiles
 const REENTRY_OVER := 300.0       # px above the top of the air where a ship comes back in
-const REENTRY_SPEED := 220.0      # px/s, straight down, to begin with
+const REENTRY_SPEED := 220.0      # px/s down, at the least, to begin with
+const REENTRY_MOST := 340.0       # and at the most, however fast it flew in
 
 
 ## The angle round the planet (and so round its disc) over a zone's middle.
@@ -31,19 +32,19 @@ static func side_of(disc_mid: Vector2, pos: Vector2) -> float:
 	return (pos - disc_mid).angle()
 
 
-## A ship back from space, high over the side it flew in on, coming down: nose away from
-## the planet, so its engines are under it. The fuel is the caller's to set.
-static func reentry(d: FlightDef, angle: float) -> FlightState:
+## A ship back from space, high over the side it flew in on, coming down, **pointing as
+## it pointed in space and going the way it was going** (both views have the same up and
+## down, so nothing turns over in the dark between them): `heading` and `vel` are the
+## ship's in space. It comes down at REENTRY_SPEED at the least and REENTRY_MOST at the
+## most, with what it had sideways. The fuel is the caller's to set.
+static func reentry(d: FlightDef, angle: float, heading: float, vel: Vector2) -> FlightState:
 	var s := FlightState.new()
 	var up := Vector2.from_angle(angle)
 	s.pos = up * (d.radius() + d.atmo_height + REENTRY_OVER)
-	s.vel = -up * REENTRY_SPEED
-	s.heading = angle
+	var down := clampf(-vel.dot(up), REENTRY_SPEED, REENTRY_MOST)
+	var across := up.orthogonal()
+	s.vel = -up * down + across * clampf(vel.dot(across), -REENTRY_MOST, REENTRY_MOST)
+	s.heading = heading
 	s.from_space = true
 	return s
 
-
-## How wide the planet is on the screen (canvas px) in the flight view pulled far back
-## with the ship `height` px up: the size its disc is drawn in space at the change.
-static func planet_px(d: FlightDef, view_h: float, fill: float, height: float) -> float:
-	return 2.0 * d.radius() * view_h * fill / (2.0 * (d.radius() + maxf(height, d.atmo_height + 300.0)))

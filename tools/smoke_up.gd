@@ -12,7 +12,8 @@ extends SceneTree
 ## high over home's zone, coming down, with its fuel. Up again, and with the tank run dry
 ## TOW BACK takes it to the pad it left, empty.
 ## With `--shots` (under xvfb, not headless) it also writes debug_out/join_up.png and
-## join_down.png: the two pictures at each change, side by side.
+## join_down.png: the last clear frame before each change and the first clear one after
+## it, side by side (between them the screen is dark for about two thirds of a second).
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_up"
@@ -34,6 +35,7 @@ var _fuel_down := -1.0
 var _rest_at := Vector2.ZERO
 var _was_far := false
 var _trips := 0
+var _shot_in := -1
 
 
 func _initialize() -> void:
@@ -131,6 +133,10 @@ func _physics_process(_delta: float) -> bool:
 	if _tick < 60:
 		return false
 	_since += 1
+	if _shot_in >= 0:
+		_shot_in -= 1
+		if _shot_in == 0:
+			_pair(_before, _grab(), "join_up")
 	if _since > MOST_TICKS:
 		printerr("smoke_up: step %d did not finish in %d ticks (flight %s)" % [_step, MOST_TICKS, _flight()])
 		for f in _fails:
@@ -180,8 +186,9 @@ func _physics_process(_delta: float) -> bool:
 				st.fuel = (toy.get("def") as FlightDef).fuel_max      # (the second climb is only to get to the tow: a full tank by hand)
 			if bool(toy.get("leaving")):
 				_fuel_up = st.fuel
-				if (toy.get_node("Camera") as Camera2D).get("far") > 0.97:
-					_before = _grab()
+				_check(not bool((toy.get_node("Camera") as Camera2D).get("planet_view")) and float((toy.get_node("Camera") as Camera2D).get("far")) < 0.01, "leaving, the view stays on the ship: no round planet")
+			elif float(toy.get("_escaping_s")) > 1.6:
+				_before = _grab()                        # (the last clear frame before the dark)
 			if _since == 30 and _step == 2:
 				_check(bool(toy.call("can_leave")), "a joined flight from home can go on into space")
 			return false
@@ -254,8 +261,8 @@ func _physics_process(_delta: float) -> bool:
 				inp.aim = Vector2.DOWN
 				inp.throttle = 1.0
 				_fuel_down = s.fuel
-			elif float(space.get("_join")) > 0.97:
-				_before = _grab()
+				if (s.pos / TILE).distance_to(disc.mid) < disc.radius + disc.air + 14.0:
+					_before = _grab()                    # (the last clear frame before the dark)
 			return false
 		7:      # the flight view: high over home's zone, coming down, with its fuel
 			var toy := _toy()
@@ -265,16 +272,19 @@ func _physics_process(_delta: float) -> bool:
 			var st: FlightState = ship.get("state")
 			var def: FlightDef = toy.get("def")
 			if _since == 2:
-				_pair(_before, _grab(), "join_down")
 				_check(bool(toy.get("joined")) and StringName(_game.get("world")) == &"home", "down through the disc: the planet's flight view, joined, on home")
 				_check(FlightModel.altitude(def, st) > def.atmo_height and st.vel.dot(st.pos) < 0.0 and st.from_space, "high above the air, coming down, back from space (%.0f px up)" % FlightModel.altitude(def, st))
 				_check(int(toy.call("zone_now")) == 0, "over home's zone: it flew in from the north (zone %d)" % int(toy.call("zone_now")))
 				_check(absf(st.fuel - _fuel_down) < 0.05, "with the fuel it had in space (%.2f, was %.2f)" % [st.fuel, _fuel_down])
-				_check((toy.get_node("Camera") as Camera2D).get("far") > 0.9 and (toy.get_node("Camera") as Camera2D).zoom.x < 0.02, "the view pulled far back, as space left it (zoom %.3f)" % (toy.get_node("Camera") as Camera2D).zoom.x)
-				print("smoke_up: into the disc from the north: the flight view opened %.0f px up over zone %d, coming down at %.0f px/s, %.2f fuel" % [FlightModel.altitude(def, st), int(toy.call("zone_now")), st.vel.length(), st.fuel])
+				_check(float((toy.get_node("Camera") as Camera2D).get("far")) < 0.01 and absf((toy.get_node("Camera") as Camera2D).zoom.x - 0.2) < 0.03, "the view on the ship at 20%%, as the space view was: no round planet (zoom %.3f)" % (toy.get_node("Camera") as Camera2D).zoom.x)
+				_check(float(toy.get("_veil")) > 0.8, "out of the dark")
+				_check(Vector2.from_angle(st.heading).dot(st.pos.normalized()) < -0.8, "still nose first, as it flew in: nothing turned over in the dark")
+				print("smoke_up: into the disc from the north: the flight view opened %.0f px up over zone %d, nose first, coming down at %.0f px/s, %.2f fuel" % [FlightModel.altitude(def, st), int(toy.call("zone_now")), st.vel.length(), st.fuel])
+			if _since == 40:
+				_pair(_before, _grab(), "join_down")
+				_check(float(toy.get("_veil")) < 0.01, "which has cleared")
 			if _since < 120:
 				return false
-			_check((toy.get_node("Camera") as Camera2D).get("far") < 0.2, "and then it closes in on the ship")
 			_next()
 		9:      # in space again; the tank run dry: TOW BACK
 			var space := _space()
@@ -319,15 +329,15 @@ func _arrived() -> bool:
 	var off := s.pos / TILE - disc.mid
 	_trips += 1
 	if _trips == 1:
-		_pair(_before, _grab(), "join_up")
 		_fuel_arrived = s.fuel
+		_shot_in = 40
 		_check(StringName(_game.get("world")) == &"space" and bool(space.get("joined")), "up and away: space opens, in the ship that was flown")
 		_check(off.length() > disc.radius + disc.air and off.length() < disc.radius + disc.air + 40.0, "beside home's disc, clear of its air (%.0f tiles from its middle)" % off.length())
 		_check(absf(angle_difference(off.angle(), -PI / 2.0)) < 0.35, "on its north side: it left over home's zone, which is the top of the round planet (%.0f degrees off north)" % rad_to_deg(angle_difference(off.angle(), -PI / 2.0)))
 		_check(s.vel.dot(off) > 0.0, "going outward")
 		_check(absf(s.fuel - _fuel_up) < 0.2 and is_equal_approx(s.fuel, _tank()), "with the fuel it had (%.2f; %.2f at the change)" % [s.fuel, _fuel_up])
 		_check(not (space.get("_pick") as Button).visible and not (space.get_node("SceneSwitch") as CanvasLayer).visible, "SHIP and BACK TO DIGGING are put away: this is the ship, and its ways home are down or a tow")
-		_check(float(space.get("_join")) > 0.9, "the view begins pulled back to the disc, as the flight view left it")
+		_check(float(space.get("_veil")) > 0.8 and absf((space.get_node("Camera") as Camera2D).zoom.x - 0.2) < 0.03, "out of the dark, the view on the ship at 20%%, as the flight view was (zoom %.3f)" % (space.get_node("Camera") as Camera2D).zoom.x)
 		print("smoke_up: up from home's pad: space opened after %d ticks of flight, the ship %.0f tiles from the disc's middle, %.0f degrees off north, going out at %.0f px/s, %.2f fuel" % [
 			_since, off.length(), rad_to_deg(angle_difference(off.angle(), -PI / 2.0)), s.vel.length(), s.fuel])
 		_step = 3
