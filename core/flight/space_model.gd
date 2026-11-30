@@ -18,6 +18,8 @@ static func at_rest(d: SpaceFlightDef, pos: Vector2) -> SpaceState:
 static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -> void:
 	s.bump = 0.0
 	s.bump_n = Vector2.ZERO
+	s.crashed = false
+	var was_tumbling := s.tumble > 0.0
 	var throttle := clampf(inp.throttle, 0.0, 1.0)
 	if s.tumble > 0.0:
 		# 0. after a crash: it spins and drifts, and nothing flies it. For the last third the
@@ -68,8 +70,11 @@ static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -
 			if into < 0.0:
 				s.bump = -into
 				s.bump_n = n
-				if -into >= d.crash_speed and d.crash_speed > 0.0:
-					# a crash: thrown back, spinning the way a glancing blow would turn it
+				var hard_blow := -into >= d.crash_speed and d.crash_speed > 0.0
+				var on_nose := Vector2.from_angle(s.heading).dot(-n) >= cos(deg_to_rad(d.crash_angle))
+				if hard_blow and on_nose and not was_tumbling:
+					# a crash: on the nose and hard. Thrown back, spinning the way a glancing blow would turn it
+					s.crashed = true
 					var hard := clampf(inverse_lerp(d.crash_speed, maxf(d.top, d.crash_speed + 1.0), -into), 0.0, 1.0)
 					var along := s.vel - n * into                # its speed along the rock's face
 					s.vel -= n * (into * (1.0 + d.crash_bounce))
@@ -80,6 +85,8 @@ static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -
 					s.tumbled = maxf(lerpf(d.tumble_least, d.tumble_most, hard), s.tumble)
 					s.tumble = s.tumbled
 					s.docked = false
+				elif hard_blow and not was_tumbling:
+					s.vel -= n * (into * (1.0 + d.side_bounce))      # a hard blow to its side: bounced off, still flown
 				else:
 					s.vel -= n * (into * (1.0 + d.bounce))
 

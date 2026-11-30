@@ -238,15 +238,52 @@ func test_a_light_bump_is_no_crash() -> void:
 	check(s.bump > 0.0 and s.tumble == 0.0 and s.spin == 0.0, "under the crash speed: a bump, no tumble")
 	near(s.vel.x, -s.bump * d.bounce, 1.0, "and the soft bounce")
 	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	s.heading = 0.0
 	s.vel = Vector2(d.crash_speed + 10.0, 0.0)
 	SpaceModel.step(d, s, inp, DT)
 	check(s.tumble > 0.0 and s.tumble < d.tumble_least + 0.1, "just over it: the shortest tumble (%.2f s)" % s.tumble)
 	# a glancing blow spins it the way the rock's face drags it
 	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
-	s.vel = Vector2(300.0, 300.0)
+	s.vel = Vector2(300.0, 180.0)
+	s.heading = s.vel.angle()
 	SpaceModel.step(d, s, inp, DT)
 	var one_way := s.spin
 	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
-	s.vel = Vector2(300.0, -300.0)
+	s.vel = Vector2(300.0, -180.0)
+	s.heading = s.vel.angle()
 	SpaceModel.step(d, s, inp, DT)
-	check(one_way * s.spin < 0.0, "a glancing blow from the other side spins it the other way")
+	check(one_way != 0.0 and one_way * s.spin < 0.0, "a blow a little off the nose spins it one way, and from the other side the other")
+
+
+## Only a blow on the nose is a crash (Joey, 2026-11-29 21:38: "only let the spin and loss
+## of control happen for head on collisions ... For side swipes and other hits to the sides
+## of the ship ... a bounce effect, but no spin or loss of control").
+func test_only_a_blow_on_the_nose_is_a_crash() -> void:
+	var d := _test_ship()
+	d.obstacle = func(pos: Vector2, radius: float) -> Vector2:
+		return Vector2(2000.0 - radius - pos.x, 0.0) if pos.x + radius > 2000.0 else Vector2.ZERO
+	var inp := SpaceInput.new()
+	inp.brake = false
+	for degrees: float in [0.0, 20.0, 35.0, -35.0, 50.0, 90.0, -90.0, 135.0, 180.0]:
+		var s := SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+		s.heading = deg_to_rad(degrees)                 # 0: nose to the wall; 90: side on; 180: tail first
+		s.vel = Vector2(450.0, 0.0)
+		SpaceModel.step(d, s, inp, DT)
+		check(s.bump > 400.0, "nose %d degrees off the wall: it struck hard" % degrees)
+		if absf(degrees) <= d.crash_angle:
+			check(s.crashed and s.tumble > 0.0 and s.spin != 0.0, "nose %d degrees off: a crash" % degrees)
+			near(s.vel.x, -s.bump * d.crash_bounce, 1.0, "thrown back")
+		else:
+			check(not s.crashed and s.tumble == 0.0 and s.spin == 0.0, "nose %d degrees off: no crash, no spin, still flown" % degrees)
+			near(s.vel.x, -s.bump * d.side_bounce, 1.0, "but bounced off, harder than a light bump")
+			eq(s.heading, deg_to_rad(degrees), "and pointing as it was")
+	# a tumbling ship is not thrown again by what it drifts into
+	var t := SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	t.heading = 0.0
+	t.tumble = 0.6
+	t.tumbled = 1.0
+	t.spin = 5.0
+	t.vel = Vector2(450.0, 0.0)
+	SpaceModel.step(d, t, inp, DT)
+	check(not t.crashed and t.tumble < 0.6, "already tumbling, a second blow is no second crash: the tumble runs out as it was going to")
+	check(t.vel.x < 0.0 and t.vel.x > -450.0 * d.bounce - 20.0, "it comes off softly (%.0f px/s)" % t.vel.x)

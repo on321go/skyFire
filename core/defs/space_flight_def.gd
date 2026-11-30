@@ -30,7 +30,15 @@ class_name SpaceFlightDef extends Resource
 ## like that if I hit an asteroid the ship just stops. There should be more of a crash and
 ## dramatic recovery needed." So a hard blow throws the ship back spinning, with nobody
 ## flying it; then the boosters right it and the stick has it again.
-@export var crash_speed: float = 200.0     # px/s into something fixed: this hard or harder is a crash
+## **Only a blow on the nose is a crash** (Joey, 2026-11-29 21:38, after flying it: "it
+## happens a little too much ... only let the spin and loss of control happen for head on
+## collisions, or fast collisions that happen close to head on. For side swipes and other
+## hits to the sides of the ship lets show the reaction and move the ship a little so it
+## has a bounce effect, but no spin or loss of control"). And a ship already tumbling is
+## not thrown again by what it drifts into.
+@export var crash_speed: float = 200.0     # px/s into something fixed: this hard or harder, and on the nose, is a crash
+@export var crash_angle: float = 40.0      # degrees either side of the nose within which a blow is "on the nose"
+@export var side_bounce: float = 0.6       # share of its speed into the rock that a hard blow anywhere else is bounced back with
 @export var crash_bounce: float = 0.85     # share of its speed into the rock that it is thrown back with
 @export var crash_spin: float = 9.0        # rad/s it spins at after a crash at top speed (less after a slower one)
 @export var tumble_least: float = 0.45     # seconds out of control after the lightest crash

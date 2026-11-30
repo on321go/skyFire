@@ -22,6 +22,7 @@ const REFRESH_TICKS := 20         # how often the panel's changes reach the ship
 const REFILL_S := 3.0             # at rest: a full tank in this long (until the game's own fuel, step 6)
 const START_CLEAR := 12.0         # tiles beyond what is kept clear round home, where the ship begins
 const SHAKE_PX := 7.0             # screen px the camera is thrown about by a crash at top speed
+const SCRAPE := 120.0             # px/s: a blow this hard that is no crash still throws a few sparks
 const KNOCK := 40.0               # px/s: a bump this hard or harder is counted
 const STATS_WINDOW_S := 2.0
 const STAR_TILE := 512.0
@@ -217,18 +218,23 @@ func next_view() -> void:
 	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
 
 
-## The ship struck something fixed. A crash (the model has thrown it back, tumbling):
-## sparks and chips where it struck, and the camera is shaken.
+## The ship struck something fixed. A crash (on the nose and hard: the model has thrown
+## it back, tumbling): a flash, sparks and chips where it struck, and the camera is
+## shaken. A hard blow anywhere else: a few sparks and a small shake.
 func _on_bumped(speed: float) -> void:
 	if speed >= KNOCK:                           # leaning on a rock is not a knock
 		bumps += 1
 	hardest = maxf(hardest, speed)
 	var s := _ship.state
-	if s.tumble > 0.0 and speed >= def.crash_speed:
+	var hard := clampf(inverse_lerp(def.crash_speed, maxf(def.top, def.crash_speed + 1.0), speed), 0.0, 1.0)
+	var at := s.pos - s.bump_n * minf(_ship.half.x, _ship.half.y)
+	if s.crashed:
 		crashes += 1
-		var hard := clampf(inverse_lerp(def.crash_speed, maxf(def.top, def.crash_speed + 1.0), speed), 0.0, 1.0)
-		_fx.burst(s.pos - s.bump_n * minf(_ship.half.x, _ship.half.y), s.bump_n, hard)
+		_fx.burst(at, s.bump_n, hard)
 		_shake = maxf(_shake, lerpf(SHAKE_PX * 0.5, SHAKE_PX, hard))
+	elif speed >= SCRAPE:                        # a blow to its side, or a lighter one: seen and felt, but still flown
+		_fx.burst(at, s.bump_n, hard, true)
+		_shake = maxf(_shake, SHAKE_PX * 0.3)
 
 
 ## What the camera shows, in the world's px, told to the chunks.

@@ -11,6 +11,7 @@ var bump: float = 0.0             # set for the one step in which the ship struc
 var bump_n := Vector2.ZERO        # and which way it was thrown back (a unit vector), that step
 ## A crash (SpaceFlightDef.crash_speed or harder): the ship is thrown off spinning and for
 ## `tumble` seconds nothing flies it; `tumbled` is how long that crash's tumble is in all.
+var crashed: bool = false         # set for the one step in which a blow was a crash
 var tumble: float = 0.0
 var tumbled: float = 0.0
 var spin: float = 0.0             # rad/s, while it tumbles and as it rights itself
@@ -25,6 +26,7 @@ func copy() -> SpaceState:
 	s.docked = docked
 	s.bump = bump
 	s.bump_n = bump_n
+	s.crashed = crashed
 	s.tumble = tumble
 	s.tumbled = tumbled
 	s.spin = spin

@@ -13,8 +13,9 @@ var _bursts: Array[Dictionary] = []      # { at, n, age, hard (0 to 1), salt }
 
 
 ## A crash at `at` (world px), the ship thrown back along `n`; `hard`: 0 the lightest crash, 1 one at top speed.
-func burst(at: Vector2, n: Vector2, hard: float) -> void:
-	_bursts.append({"at": at, "n": n, "age": 0.0, "hard": clampf(hard, 0.0, 1.0), "salt": randi()})
+## `glancing`: a blow to its side that was no crash: a few sparks and a chip or two, no flash.
+func burst(at: Vector2, n: Vector2, hard: float, glancing: bool = false) -> void:
+	_bursts.append({"at": at, "n": n, "age": 0.0, "hard": clampf(hard, 0.0, 1.0), "salt": randi(), "glancing": glancing})
 	if _bursts.size() > 6:
 		_bursts.pop_front()
 
@@ -37,16 +38,17 @@ func _draw() -> void:
 		var hard := float(b["hard"])
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(b["salt"])
-		if age < 0.18:                               # the flash
+		var glancing := bool(b["glancing"])
+		if age < 0.18 and not glancing:              # the flash
 			draw_circle(at, (30.0 + 50.0 * hard) * (0.4 + age / 0.18), Color(t.color_astronaut, 0.55 * (1.0 - age / 0.18)))
-		for i in SPARKS:                             # sparks: fast, bright, gone early
+		for i in (SPARKS / 2 if glancing else SPARKS):                             # sparks: fast, bright, gone early
 			var dir := n.rotated(rng.randf_range(-1.35, 1.35))
 			var speed := rng.randf_range(260.0, 620.0) * (0.6 + 0.6 * hard)
 			var far := speed * LIFE_S * (1.0 - pow(1.0 - age, 2.2))
 			var fade := clampf(1.0 - age * 1.5, 0.0, 1.0)
 			if fade > 0.0:
 				draw_line(at + dir * far, at + dir * (far + 10.0 + 26.0 * fade), Color(t.color_astronaut.lerp(t.color_line, age), fade), line_px * 1.5)
-		for i in CHIPS:                              # chips of rock: slower, turning, fading late
+		for i in (2 if glancing else CHIPS):                              # chips of rock: slower, turning, fading late
 			var dir := n.rotated(rng.randf_range(-1.1, 1.1))
 			var far := rng.randf_range(90.0, 260.0) * (0.6 + 0.5 * hard) * (1.0 - pow(1.0 - age, 1.6))
 			var side := rng.randf_range(5.0, 12.0)
