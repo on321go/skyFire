@@ -8,8 +8,11 @@ extends Node2D
 ## Select or a three-finger tap for the panel); what is in the way is the tiles
 ## (SpaceBump) and the barrier.
 ##
-## **As far as step 4 goes.** Not here yet: the looks' backgrounds, the zone's name across
-## the screen and the small map (5); the way down to a planet and up from it, and the
+##   MAP (M): the small map: the zones, the planets, the ship.
+## Behind the stars each look has its own picture (SpaceBackdrop), fading into the next at
+## a border; a zone's name crosses the screen on entering it.
+##
+## **As far as step 5 goes.** Not here yet: the way down to a planet and up from it, and the
 ## game's own fuel (6: until then the way in is the SPACE button in the digging game, the
 ## ship begins north of home, and its tank fills by itself at rest); loose things and
 ## canisters (7); getting out, DOCK on a real rock, digging (9 and 10).
@@ -28,6 +31,7 @@ const STATS_WINDOW_S := 2.0
 const STAR_TILE := 512.0
 const STAR_LAYERS: Array[Array] = [[0.02, 90, 0.45], [0.05, 50, 0.7], [0.1, 24, 1.0]]      # how far it slides with the ship, how many, how bright
 const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
+const BANNER_S := 3.2             # how long a zone's name takes to cross the screen
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
 
@@ -55,6 +59,13 @@ var most_live: int = 0            # the most chunks alive at once
 var _input_source := SpaceInputSource.new()
 var _pick := Button.new()
 var _zoom := Button.new()
+var _map := Button.new()
+var _backdrop := SpaceBackdrop.new()
+var _banner := Label.new()
+var _banner_s: float = BANNER_S   # how long the name has been crossing; BANNER_S: it is gone
+var _named: int = -1              # the zone whose name was last sent across
+var _chart := SpaceChart.new()
+var _chart_layer := CanvasLayer.new()
 var _buttons := CanvasLayer.new()
 var _flight: FlightDef = FLIGHT
 var _which := 0                   # 0: the free test ship; n: the nth ship standing in the game
@@ -116,7 +127,7 @@ func _ready() -> void:
 	# touch in the toy (Joey's phone, 2026-11-29).
 	_buttons.layer = 15
 	add_child(_buttons)
-	for button: Button in [_pick, _zoom]:
+	for button: Button in [_pick, _zoom, _map]:
 		button.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(button)
 		button.resized.connect(_layout)
@@ -124,6 +135,27 @@ func _ready() -> void:
 	_pick.pressed.connect(next_ship)
 	_zoom.pressed.connect(next_view)
 	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+	_map.pressed.connect(toggle_map)
+	_map.text = "MAP  (M)"
+	# each look's picture: over the stars, under everything of the world
+	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stars.add_sibling(_backdrop)
+	# a zone's name, crossing the screen
+	_banner.add_theme_font_size_override(&"font_size", 20)
+	_banner.add_theme_color_override(&"font_color", Game.t.color_astronaut)
+	_banner.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
+	_banner.add_theme_constant_override(&"outline_size", 4)
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.visible = false
+	$Layer.add_child(_banner)
+	# the small map, over the buttons
+	_chart_layer.layer = 16
+	add_child(_chart_layer)
+	_chart.field = field
+	_chart.ship = _ship.state
+	_chart.visible = false
+	_chart.shut.connect(toggle_map)
+	_chart_layer.add_child(_chart)
 	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
 	if planet != null:
 		planet.visible = false                   # the round planet's view has no meaning here
@@ -212,6 +244,11 @@ func next_ship() -> void:
 	_ship.put(at + _push_out(at, def.radius))        # a bigger ship beside a rock: clear of it
 
 
+## MAP: the small map, opened or shut.
+func toggle_map() -> void:
+	_chart.visible = not _chart.visible
+
+
 ## VIEW: the next of AUTO, FAR and WIDE.
 func next_view() -> void:
 	_view = (_view + 1) % VIEWS.size()
@@ -253,6 +290,10 @@ func _physics_process(delta: float) -> void:
 	if s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
 	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
+	if zone >= 0 and zone != _named:             # into another zone: its name crosses the screen
+		_named = zone
+		_banner.text = SpaceZones.title(field.def, zone)
+		_banner_s = 0.0
 	_set_view()
 	most_live = maxi(most_live, _chunks.live_count)
 
@@ -281,6 +322,19 @@ func _process(delta: float) -> void:
 	_fx.line_px = 1.0 / z
 	_field_view.line_px = 1.0 / z
 	_stars.queue_redraw()
+	# what shows behind the stars: this zone's picture, and a neighbour's fading in at a border
+	var at := s.pos / WorldCoords.TILE_PX
+	var showing := []
+	for pair: Array in SpaceZones.shares(field.def, at):
+		showing.append([field.def.cells[pair[0]].look.id, pair[1], at - SpaceZones.middle(field.def, pair[0])])
+	_backdrop.showing = showing
+	_backdrop.queue_redraw()
+	_banner_s = minf(_banner_s + delta, BANNER_S)
+	_banner.visible = _banner_s < BANNER_S
+	if _banner.visible:
+		var view := get_viewport().get_visible_rect().size
+		var wide := _banner.get_minimum_size().x
+		_banner.position = Vector2(lerpf(view.x, -wide, ease(_banner_s / BANNER_S, -1.6)), view.y * 0.24)      # in fast, slow across the middle, out fast
 	var cell := WorldCoords.px_to_cell(s.pos)
 	_info.text = "FUEL %d%%   SPEED %d   %s\n%s\n%s\n%d fps  worst %.1f ms (%.0fs)   zoom %d%%   tile %d, %d\nchunks %d live  %d pending  %d pooled  apply max %.2f ms   knocks %d  hardest %d" % [
 		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
@@ -298,6 +352,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		next_ship()
 	elif key.physical_keycode == KEY_Z:
 		next_view()
+	elif key.physical_keycode == KEY_M:
+		toggle_map()
 
 
 func _layout() -> void:
@@ -308,7 +364,11 @@ func _layout() -> void:
 	_pick.position = Vector2(view.x - _pick.size.x - 4.0 - inset.x, inset.y + 4.0)
 	_zoom.size = Vector2.ZERO
 	_zoom.position = Vector2(view.x - _zoom.size.x - 4.0 - inset.x, _pick.position.y + _pick.size.y + 3.0)
+	_map.size = Vector2.ZERO
+	_map.position = Vector2(view.x - _map.size.x - 4.0 - inset.x, _zoom.position.y + _zoom.size.y + 3.0)
 	_stars.size = view
+	_backdrop.size = view
+	_chart.size = view
 
 
 ## Stars far behind everything: three layers that slide a little with the ship, so speed

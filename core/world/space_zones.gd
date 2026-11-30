@@ -94,3 +94,26 @@ static func _nearest_side(def: SpaceDef, zone: int, pos: Vector2) -> int:
 			least = d
 			best = side
 	return best
+
+
+## How much of each zone's background shows at `pos`, for fading one into the next with
+## no line at a border (tech spec M6 section 4): [zone, share] pairs, the zone `pos` is in
+## first and whole. A zone next door fades in over the last `blend` tiles before its
+## border and is whole on it, so on either side of a border both are whole and nothing
+## jumps. Nothing fades in from the barrier. Empty outside the field.
+static func shares(def: SpaceDef, pos: Vector2, blend: float = -1.0) -> Array:
+	var zone := of(def, pos)
+	if zone < 0:
+		return []
+	if blend < 0.0:
+		blend = float(def.fade_tiles)
+	var out := [[zone, 1.0]]
+	var r := rect(def, zone)
+	for side in STEPS.size():
+		var other := beside(def, zone, side)
+		if other < 0:
+			continue
+		var share := clampf(1.0 - _to_side(r, side, pos) / maxf(blend, 0.0001), 0.0, 1.0)
+		if share > 0.0:
+			out.append([other, share])
+	return out

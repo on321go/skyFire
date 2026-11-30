@@ -81,6 +81,26 @@ func test_the_fade_at_a_border() -> void:
 	near(SpaceZones.border_share(d, Vector2(2.0, 1088.0 - 16.0)), 0.75, 0.001, "but the border along it still fades")
 
 
+func test_backgrounds_fade_with_no_jump() -> void:
+	var d := _p.space
+	var home := d.zone_of_planet(&"home")
+	var west := d.zone_at(0, 1)
+	var y := SpaceZones.middle(d, home).y
+	eq(SpaceZones.shares(d, SpaceZones.middle(d, home)), [[home, 1.0]], "in a zone's middle only its own background shows")
+	eq(SpaceZones.shares(d, Vector2(1088.0 + 64.0, y)), [[home, 1.0]], "and from 64 tiles in")
+	eq(SpaceZones.shares(d, Vector2(1088.0 + 32.0, y)), [[home, 1.0], [west, 0.5]], "32 tiles from the border the next one is half in")
+	var east_of := SpaceZones.shares(d, Vector2(1088.0 + 0.001, y))
+	var west_of := SpaceZones.shares(d, Vector2(1088.0 - 0.001, y))
+	eq(east_of[0][0], home, "just east of the border: in home")
+	eq(west_of[0][0], west, "just west: in the zone to the west")
+	near(east_of[1][1], 1.0, 0.001, "and on both sides both are whole: nothing jumps on crossing")
+	near(west_of[1][1], 1.0, 0.001, "(the other side)")
+	eq(west_of[1][0], home, "(home, seen from the west)")
+	eq(SpaceZones.shares(d, Vector2(2.0, y)).size(), 1, "nothing fades in from the barrier")
+	eq(SpaceZones.shares(d, Vector2(1088.0 + 16.0, 1088.0 + 16.0)).size(), 3, "near a corner the two zones beside it both show")
+	eq(SpaceZones.shares(d, Vector2(-5.0, y)), [], "and outside the field there is none")
+
+
 func test_the_same_seed_gives_the_same_field() -> void:
 	var a := SpaceField.make(_p, 1)
 	var b := SpaceField.make(_p, 1)

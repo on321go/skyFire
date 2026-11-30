@@ -151,6 +151,16 @@ func _physics_process(_delta: float) -> bool:
 		_check(home.planet == &"home" and from_home > home.keep and from_home < home.keep + 40.0 and _state().pos.y < home.mid.y * TILE, "the ship begins north of home, just clear of it (%.0f tiles from its middle)" % from_home)
 		_check(SpaceZones.title(_field.def, int(_scene.get("zone"))) == "HOME ORBIT", "in HOME ORBIT")
 		_check((_game.get("edits") as WorldEdits).edit_count() == 0, "nothing is dug in space")
+		# step 5: the zone's name is crossing the screen, its own background shows, and the small map opens and shuts
+		var banner := _scene.get("_banner") as Label
+		_check(banner.visible and banner.text == "HOME ORBIT", "on arriving the zone's name crosses the screen (\"%s\", showing: %s)" % [banner.text, banner.visible])
+		var showing: Array = (_scene.get("_backdrop") as Control).get("showing")
+		_check(showing.size() == 1 and StringName(showing[0][0]) == &"home_orbit" and float(showing[0][1]) == 1.0, "and only HOME ORBIT's background shows (%s)" % [showing])
+		var chart := _scene.get("_chart") as Control
+		_scene.call("toggle_map")
+		_check(chart.visible, "MAP opens the small map")
+		_scene.call("toggle_map")
+		_check(not chart.visible, "and shuts it")
 		print("smoke_field: through the SPACE button: the world is space (seed %d, gen %s); the ship %.0f tiles north of home's middle; %d chunks alive" % [int(_game.get("world_seed")),
 			WorldGen.fingerprint(planet, int(_game.get("world_seed"))), from_home, int(_chunks().get("live_count"))])
 		# to the west end of THE BELT's band, to fly it end to end
@@ -206,6 +216,10 @@ func _physics_process(_delta: float) -> bool:
 		if (s.pos - _goal).dot(_dir) < 0.0 and _since < 3600:
 			return false
 		_check(_since < 3600, "the ship came through the belt's band (it is at %s after a minute)" % (s.pos / TILE))
+		var banner := _scene.get("_banner") as Label
+		_check(banner.text == "THE BELT", "in THE BELT its name was sent across (\"%s\")" % banner.text)
+		var showing: Array = (_scene.get("_backdrop") as Control).get("showing")
+		_check(showing.size() >= 1 and StringName(showing[0][0]) == &"belt", "and the belt's background shows (%s)" % [showing])
 		_check(_inside == 0, "its middle was never in a solid tile (%d ticks)" % _inside)
 		_check(_fastest > 500.0, "it reached its top speed (%.0f px/s)" % _fastest)
 		_check(int(_scene.get("most_live")) > 8, "chunks were alive round it (%d at most)" % int(_scene.get("most_live")))
