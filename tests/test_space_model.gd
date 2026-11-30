@@ -179,3 +179,74 @@ func test_the_docking_assist_sets_every_ship_down() -> void:
 			near(s.pos.distance_to(rock), rock_radius + d.radius + d.dock_gap, DockPilot.NEAR_PX + 0.5, "%s: a cord's length off the rock's skin" % what)
 			check(d.dock_gap >= 40.0, "%s: far enough off for a cord to be seen (%.0f px)" % [what, d.dock_gap])
 			check(struck < 60.0, "%s: without striking the rock hard (%.0f px/s)" % [what, struck])
+
+
+## A crash (Joey, 2026-11-29: "more bounce ... more of a crash and dramatic recovery
+## needed"): flat out into something fixed the ship is thrown back nearly as fast as it
+## came, spinning, and nobody flies it until the boosters have righted it.
+func test_a_crash_throws_the_ship_back_tumbling() -> void:
+	var d := _test_ship()
+	d.obstacle = func(pos: Vector2, radius: float) -> Vector2:      # a wall across x = 2000
+		return Vector2(2000.0 - radius - pos.x, 0.0) if pos.x + radius > 2000.0 else Vector2.ZERO
+	var s := SpaceModel.at_rest(d, Vector2.ZERO)
+	s.heading = 0.0
+	var inp := SpaceInput.new()
+	inp.brake = true
+	inp.aim = Vector2.RIGHT
+	inp.throttle = 1.0
+	var struck := 0.0
+	var ticks := 0
+	while s.tumble <= 0.0 and ticks < 600:
+		SpaceModel.step(d, s, inp, DT)
+		struck = maxf(struck, s.bump)
+		ticks += 1
+	check(struck > d.top * 0.95, "it struck the wall flat out (%.0f px/s)" % struck)
+	check(s.vel.x < -struck * 0.8, "and is thrown back at over four fifths of that (%.0f px/s)" % s.vel.x)
+	near(s.tumble, d.tumble_most, 0.03, "tumbling for the longest a crash gives")
+	check(absf(s.spin) > d.crash_spin * 0.9, "spinning (%.1f rad/s)" % s.spin)
+	eq(s.bump_n, Vector2.LEFT, "thrown straight back off the wall")
+	# the stick is still held into the wall: it does nothing until the tumble is over
+	var from := s.pos.x
+	var turned := 0.0
+	var last := s.heading
+	var fuel := s.fuel
+	while s.tumble > 0.0:
+		SpaceModel.step(d, s, inp, DT)
+		turned += absf(angle_difference(last, s.heading))
+		last = s.heading
+		check(s.vel.x <= 0.0, "while it tumbles the engines do not push it back at the wall")
+	check(from - s.pos.x > 300.0, "it is thrown well clear of the wall (%.0f px)" % (from - s.pos.x))
+	check(turned > PI, "having turned over half a turn (%.1f rad)" % turned)
+	eq(s.fuel, fuel, "and burned nothing")
+	eq(s.spin, 0.0, "righted: the spin is gone")
+	# and then it is the player's again
+	inp.aim = Vector2.UP
+	for i in 90:
+		SpaceModel.step(d, s, inp, DT)
+	check(s.vel.y < -d.top * 0.8 and absf(s.vel.x) < 30.0, "the stick has it again: north at speed (%s)" % s.vel)
+
+
+## A light bump is only a bump: a soft bounce, no tumble. And a slower crash is a shorter one.
+func test_a_light_bump_is_no_crash() -> void:
+	var d := _test_ship()
+	d.obstacle = func(pos: Vector2, radius: float) -> Vector2:
+		return Vector2(2000.0 - radius - pos.x, 0.0) if pos.x + radius > 2000.0 else Vector2.ZERO
+	var inp := SpaceInput.new()
+	var s := SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	s.vel = Vector2(d.crash_speed - 20.0, 0.0)
+	SpaceModel.step(d, s, inp, DT)
+	check(s.bump > 0.0 and s.tumble == 0.0 and s.spin == 0.0, "under the crash speed: a bump, no tumble")
+	near(s.vel.x, -s.bump * d.bounce, 1.0, "and the soft bounce")
+	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	s.vel = Vector2(d.crash_speed + 10.0, 0.0)
+	SpaceModel.step(d, s, inp, DT)
+	check(s.tumble > 0.0 and s.tumble < d.tumble_least + 0.1, "just over it: the shortest tumble (%.2f s)" % s.tumble)
+	# a glancing blow spins it the way the rock's face drags it
+	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	s.vel = Vector2(300.0, 300.0)
+	SpaceModel.step(d, s, inp, DT)
+	var one_way := s.spin
+	s = SpaceModel.at_rest(d, Vector2(2000.0 - d.radius - 1.0, 0.0))
+	s.vel = Vector2(300.0, -300.0)
+	SpaceModel.step(d, s, inp, DT)
+	check(one_way * s.spin < 0.0, "a glancing blow from the other side spins it the other way")

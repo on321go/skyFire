@@ -69,13 +69,23 @@ func test_a_ship_bumps_a_rock_of_tiles() -> void:
 	inp.throttle = 1.0
 	var hardest := 0.0
 	var deepest := 0.0
-	for i in 240:
+	var thrown := 0.0
+	for i in 185:
 		SpaceModel.step(d, s, inp, 1.0 / 60.0)
 		hardest = maxf(hardest, s.bump)
 		deepest = maxf(deepest, s.pos.x + d.radius - 100.0 * TILE)
+		if hardest > 0.0:
+			thrown = maxf(thrown, 100.0 * TILE - d.radius - s.pos.x)
 	check(hardest > 400.0, "it struck the rock near its top speed (%.0f px/s)" % hardest)
 	check(deepest <= 0.01, "and was never inside it (%.2f px)" % deepest)
-	check(s.pos.x + d.radius <= 100.0 * TILE + 0.01 and s.pos.x > 100.0 * TILE - d.radius - 40.0, "held against it, it stays at the face (x %.0f)" % s.pos.x)
+	check(thrown > 200.0, "a crash: it is thrown back off the face (%.0f px)" % thrown)
+	inp.throttle = 0.25                              # then eased up to it, under the crash speed
+	for i in 420:
+		SpaceModel.step(d, s, inp, 1.0 / 60.0)
+		deepest = maxf(deepest, s.pos.x + d.radius - 100.0 * TILE)
+	inp.throttle = 1.0
+	check(deepest <= 0.01, "eased up to it, still never inside")
+	check(s.tumble <= 0.0 and s.pos.x + d.radius <= 100.0 * TILE + 0.01 and s.pos.x > 100.0 * TILE - d.radius - 40.0, "held gently against it, it stays at the face (x %.0f)" % s.pos.x)
 	# along the face
 	inp.aim = Vector2(0.3, -1.0).normalized()
 	var y0 := s.pos.y

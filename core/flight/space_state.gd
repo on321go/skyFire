@@ -8,6 +8,12 @@ var heading: float = -PI / 2.0    # radians; the way the nose points (Vector2.fr
 var fuel: float = 0.0
 var docked: bool = false          # at rest beside a rock, put there by the docking assist; any push of the engines undocks
 var bump: float = 0.0             # set for the one step in which the ship struck something fixed: how fast, px/s
+var bump_n := Vector2.ZERO        # and which way it was thrown back (a unit vector), that step
+## A crash (SpaceFlightDef.crash_speed or harder): the ship is thrown off spinning and for
+## `tumble` seconds nothing flies it; `tumbled` is how long that crash's tumble is in all.
+var tumble: float = 0.0
+var tumbled: float = 0.0
+var spin: float = 0.0             # rad/s, while it tumbles and as it rights itself
 
 
 func copy() -> SpaceState:
@@ -18,4 +24,8 @@ func copy() -> SpaceState:
 	s.fuel = fuel
 	s.docked = docked
 	s.bump = bump
+	s.bump_n = bump_n
+	s.tumble = tumble
+	s.tumbled = tumbled
+	s.spin = spin
 	return s

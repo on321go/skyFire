@@ -38,6 +38,7 @@ var _fastest := 0.0
 var _most_pending := 0
 var _rock: SpaceField.Body
 var _live_far := 0
+var _west_most := INF
 
 
 func _initialize() -> void:
@@ -236,6 +237,7 @@ func _physics_process(_delta: float) -> bool:
 			return _finish()
 		_ship.call("put", (_rock.mid + Vector2(-(_rock.reach + 40.0), 0.0)) * TILE)
 		_scene.set("bumps", 0)
+		_scene.set("crashes", 0)
 		_scene.set("hardest", 0.0)
 		_phase = 4
 		_since = 0
@@ -247,8 +249,9 @@ func _physics_process(_delta: float) -> bool:
 		var s := _state()
 		_check(int(_scene.get("bumps")) >= 1 and float(_scene.get("hardest")) > 250.0, "flat out into a rock: a knock (%d, hardest %.0f px/s)" % [int(_scene.get("bumps")), float(_scene.get("hardest"))])
 		_check(s.pos.x < _rock.mid.x * TILE and (_scene.call("_push_out", s.pos, 0.0) as Vector2).length() < 0.5, "and the ship is outside it, at rest (x %.0f, the rock's middle at %.0f)" % [s.pos.x, _rock.mid.x * TILE])
-		_check(s.vel.length() < 1.0, "stopped")
-		print("smoke_field: flat out into a rock of %.0f tiles: %d knock(s), the hardest %.0f px/s; the ship at rest %.0f px from its middle" % [_rock.reach * 2.0, int(_scene.get("bumps")), float(_scene.get("hardest")), s.pos.distance_to(_rock.mid * TILE)])
+		_check(s.vel.length() < 1.0 and s.tumble <= 0.0, "stopped, and righted")
+		_check(int(_scene.get("crashes")) >= 1 and s.pos.distance_to(_rock.mid * TILE) > _rock.reach * TILE + 250.0, "it was a crash: the ship was thrown well back off the rock (%.0f px from its middle)" % s.pos.distance_to(_rock.mid * TILE))
+		print("smoke_field: flat out into a rock of %.0f tiles: a crash (%d knock(s), the hardest %.0f px/s); thrown back, righted, at rest %.0f px from its middle" % [_rock.reach * 2.0, int(_scene.get("bumps")), float(_scene.get("hardest")), s.pos.distance_to(_rock.mid * TILE)])
 		# the barrier: the field's west edge, in the zone west of home
 		var y := SpaceZones.middle(_field.def, _field.def.zone_at(0, 1)).y
 		for tries in 60:
@@ -261,10 +264,13 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if _phase == 5:                                  # the barrier, then WIDE
 		_hold(Vector2.LEFT if _since < 150 else Vector2.ZERO)
+		if _since < 150:
+			_west_most = minf(_west_most, _state().pos.x)
 		if _since == 150:
 			var want := _field.def.barrier_tiles * TILE + (_ship.get("half") as Vector2).y      # nose on
-			_check(absf(_state().pos.x - want) < 2.0, "the barrier holds the ship at the field's west edge (x %.1f, want %.1f)" % [_state().pos.x, want])
-			print("smoke_field: the barrier held the ship at x %.0f" % _state().pos.x)
+			_check(absf(_west_most - want) < 2.0, "the barrier stops the ship at the field's west edge (x %.1f, want %.1f)" % [_west_most, want])
+			_check(int(_scene.get("crashes")) >= 2 and _state().pos.x > want + 100.0, "and flat out into it is a crash too: thrown back (to x %.0f)" % _state().pos.x)
+			print("smoke_field: the barrier stopped the ship at x %.0f and threw it back to x %.0f" % [_west_most, _state().pos.x])
 			var mid := SpaceZones.middle(_field.def, _field.def.zone_at(1, 0))
 			for tries in 60:                             # the nearest free spot east of the zone's middle
 				if _field.index_at(Vector2i(mid.floor())) < 0 and _clear_way(mid, mid + Vector2(8.0, 0.0), 8):

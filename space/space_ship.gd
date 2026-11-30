@@ -78,6 +78,8 @@ func put(pos: Vector2) -> void:
 
 ## 0 to 1: how hard the engines burn, for the flame. On the boosters alone, a flicker.
 func power() -> float:
+	if state.tumble > 0.0:
+		return 0.0                                   # after a crash the engines are out until it is righted
 	var throttle := clampf(input.throttle, 0.0, 1.0)
 	return throttle if state.fuel > 0.0 else throttle * 0.12
 
@@ -101,6 +103,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _process(_delta: float) -> void:
+	if _hull != null:                            # after a crash the hull flickers until someone is flying it again
+		_hull.modulate.a = 1.0 if state.tumble <= 0.0 else (0.45 if int(state.tumble * 16.0) % 2 == 0 else 1.0)
 	var f := Engine.get_physics_interpolation_fraction()
 	position = _from_pos.lerp(_to_pos, f)
 	rotation = lerp_angle(_from_rot, _to_rot, f)
@@ -116,6 +120,15 @@ func _place() -> void:
 ## The boosters' jets: short bright lines from the hull's four corners, pointing the way
 ## the boosters push gas (against the push they give the ship).
 func _draw_jets() -> void:
+	if state.tumble > 0.0:
+		if state.tumble < state.tumbled / 3.0:       # righting itself: every booster fires against the spin
+			var c := Game.t.color_astronaut
+			var against := -signf(state.spin)
+			for corner: Vector2 in [Vector2(-half.x, -half.y * 0.7), Vector2(half.x, -half.y * 0.7), Vector2(-half.x, half.y * 0.6), Vector2(half.x, half.y * 0.6)]:
+				var out := corner.orthogonal().normalized() * against
+				_jets.draw_line(corner, corner + out * JET_PX * 1.4, c, 3.0)
+				_jets.draw_line(corner + out * 4.0, corner + out * JET_PX * 2.0, Color(Game.t.color_line, 0.7), 5.0)
+		return
 	var strength := clampf((_shed.length() - JET_FROM) / maxf(def.brake if def != null else 500.0, 1.0), 0.0, 1.0)
 	if strength <= 0.0:
 		return

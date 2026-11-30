@@ -21,6 +21,7 @@ const OVERRIDE_PATH := "user://space_flight_override.json"      # the toy's: one
 const REFRESH_TICKS := 20         # how often the panel's changes reach the ship
 const REFILL_S := 3.0             # at rest: a full tank in this long (until the game's own fuel, step 6)
 const START_CLEAR := 12.0         # tiles beyond what is kept clear round home, where the ship begins
+const SHAKE_PX := 7.0             # screen px the camera is thrown about by a crash at top speed
 const KNOCK := 40.0               # px/s: a bump this hard or harder is counted
 const STATS_WINDOW_S := 2.0
 const STAR_TILE := 512.0
@@ -43,6 +44,9 @@ var _space: SpaceFlightDef = SPACE
 var def: SpaceFlightDef           # the dials as this ship flies them
 var field: SpaceField
 var zone: int = -1                # the zone the ship is in
+var crashes: int = 0              # how often it has crashed (SpaceFlightDef.crash_speed or harder)
+var _shake: float = 0.0           # screen px the camera is shaken by, dying away
+var _fx := CrashFx.new()
 var bumps: int = 0                # how often the ship has struck something fixed, at KNOCK or harder
 var hardest: float = 0.0          # and the hardest of them, px/s
 var worst_ms: float = 0.0         # the longest frame since the scene opened
@@ -88,11 +92,9 @@ func _ready() -> void:
 	_space.obstacle = _push_out
 	_set_ship(0)
 	_ship.put(start())
-	_ship.bumped.connect(func(speed: float) -> void:
-		if speed >= KNOCK:                       # leaning on a rock is not a knock
-			bumps += 1
-		hardest = maxf(hardest, speed))
+	_ship.bumped.connect(_on_bumped)
 	Events.tile_changed.connect(func(_cell: Vector2i, _old: int, _new: int, _by: int) -> void: _solid.clear())
+	add_child(_fx)                               # over the ship
 	_input_source.input = _ship.input
 	add_child(_input_source)
 	var rng := RandomNumberGenerator.new()
@@ -215,6 +217,20 @@ func next_view() -> void:
 	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
 
 
+## The ship struck something fixed. A crash (the model has thrown it back, tumbling):
+## sparks and chips where it struck, and the camera is shaken.
+func _on_bumped(speed: float) -> void:
+	if speed >= KNOCK:                           # leaning on a rock is not a knock
+		bumps += 1
+	hardest = maxf(hardest, speed)
+	var s := _ship.state
+	if s.tumble > 0.0 and speed >= def.crash_speed:
+		crashes += 1
+		var hard := clampf(inverse_lerp(def.crash_speed, maxf(def.top, def.crash_speed + 1.0), speed), 0.0, 1.0)
+		_fx.burst(s.pos - s.bump_n * minf(_ship.half.x, _ship.half.y), s.bump_n, hard)
+		_shake = maxf(_shake, lerpf(SHAKE_PX * 0.5, SHAKE_PX, hard))
+
+
 ## What the camera shows, in the world's px, told to the chunks.
 func _set_view() -> void:
 	var size := get_viewport_rect().size / _camera.zoom
@@ -254,13 +270,16 @@ func _process(delta: float) -> void:
 	var z := exp(lerpf(log(_camera.zoom.x), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
 	_camera.zoom = Vector2(z, z)
 	_camera.position = _ship.position
+	_shake = maxf(_shake - delta * SHAKE_PX * 2.2, 0.0)
+	_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake / (z * Game.pixel_scale) if _shake > 0.0 else Vector2.ZERO
+	_fx.line_px = 1.0 / z
 	_field_view.line_px = 1.0 / z
 	_stars.queue_redraw()
 	var cell := WorldCoords.px_to_cell(s.pos)
 	_info.text = "FUEL %d%%   SPEED %d   %s\n%s\n%s\n%d fps  worst %.1f ms (%.0fs)   zoom %d%%   tile %d, %d\nchunks %d live  %d pending  %d pooled  apply max %.2f ms   knocks %d  hardest %d" % [
 		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
 		SpaceZones.title(field.def, zone) if zone >= 0 else "",
-		"TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP",
+		"CRASH! THE BOOSTERS ARE RIGHTING HER" if s.tumble > 0.0 else ("TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP"),
 		Engine.get_frames_per_second(), _shown_worst, STATS_WINDOW_S, roundi(z * 100.0), cell.x, cell.y,
 		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms, bumps, roundi(hardest)]
 

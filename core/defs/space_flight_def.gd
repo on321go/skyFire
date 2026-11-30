@@ -22,8 +22,20 @@ class_name SpaceFlightDef extends Resource
 ## One stick flies the ship: where it points is the way, how far it is pushed is the speed.
 ## Off: the left stick only points, and the right stick's throttle is the speed (as over the planet).
 @export var one_stick: bool = true
-## Share of its speed into a rock that a ship keeps, bouncing off.
-@export var bounce: float = 0.3
+## Share of its speed into a rock that a ship keeps, bouncing off, in a light bump.
+@export var bounce: float = 0.4
+
+@export_group("A crash")
+## Joey, 2026-11-29, flying among the real rocks: "there should be more bounce ... I don't
+## like that if I hit an asteroid the ship just stops. There should be more of a crash and
+## dramatic recovery needed." So a hard blow throws the ship back spinning, with nobody
+## flying it; then the boosters right it and the stick has it again.
+@export var crash_speed: float = 200.0     # px/s into something fixed: this hard or harder is a crash
+@export var crash_bounce: float = 0.85     # share of its speed into the rock that it is thrown back with
+@export var crash_spin: float = 9.0        # rad/s it spins at after a crash at top speed (less after a slower one)
+@export var tumble_least: float = 0.45     # seconds out of control after the lightest crash
+@export var tumble_most: float = 1.1       # and after one at top speed
+@export var tumble_drag: float = 0.5       # share of its speed a tumbling ship loses a second
 
 @export_group("A ship's parts")
 ## Thrust for weight of the ship the numbers above are for (the free test ship: 3200 / 34).

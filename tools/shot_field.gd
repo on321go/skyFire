@@ -6,7 +6,7 @@ extends SceneTree
 ## The world is made space by hand (Save.use_world) and the scene opened. Stills, all
 ## debug_out/field_*.png: start (beside home, at rest); belt_far, belt_wide and belt_rest
 ## (in THE BELT's band, flying at FAR, at WIDE, and at rest beside a rock); giant (beside
-## the first giant, at rest); bump (held against a rock); barrier (at the field's west edge);
+## the first giant, at rest); crash and crash_tumble (flat out into a rock: 4 ticks after it strikes, and half a second on); barrier (at the field's west edge);
 ## home_west_wide (west of home at WIDE).
 ## --view-h=241 with --resolution 2620x1205 is a phone's view.
 ## A still shows layout and art, not motion or feel: those need a person.
@@ -17,6 +17,8 @@ var _tick := 0
 var _field: SpaceField
 var _rock: SpaceField.Body
 var _giant: SpaceField.Body
+var _crashed := false
+var _crash_tick := 0
 
 
 func _initialize() -> void:
@@ -79,9 +81,14 @@ func _physics_process(_delta: float) -> bool:
 	if _tick > 700 and _tick < 760:                  # into the rock, and held there
 		_inp.aim = Vector2.RIGHT
 		_inp.throttle = 1.0
-	if _tick == 758:
-		_shot("bump")
-	if _tick == 760:
+	if _tick > 700 and _tick < 790 and not _crashed and (_ship.get("state") as SpaceState).tumble > 0.0:
+		_crashed = true
+		_crash_tick = _tick
+	if _crashed and _tick == _crash_tick + 4:
+		_shot("crash")
+	if _crashed and _tick == _crash_tick + 30:
+		_shot("crash_tumble")
+	if _tick == 800:
 		_ship.call("put", (_giant.mid + Vector2(-(_giant.reach + 12.0), 0.0)) * tile)
 	if _tick == 940:
 		_shot("giant")

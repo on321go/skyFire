@@ -17,9 +17,20 @@ static func at_rest(d: SpaceFlightDef, pos: Vector2) -> SpaceState:
 ## Moves `s` forward by dt under the controls `inp`. Changes `s` in place.
 static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -> void:
 	s.bump = 0.0
+	s.bump_n = Vector2.ZERO
 	var throttle := clampf(inp.throttle, 0.0, 1.0)
-	# 1. the nose: to where the stick points, at once
-	if inp.aim != Vector2.ZERO:
+	if s.tumble > 0.0:
+		# 0. after a crash: it spins and drifts, and nothing flies it. For the last third the
+		#    boosters are righting it: the spin dies away.
+		s.tumble = maxf(s.tumble - dt, 0.0)
+		s.heading = wrapf(s.heading + s.spin * dt, -PI, PI)
+		if s.tumble < s.tumbled / 3.0:
+			s.spin *= exp(-9.0 * dt)
+		s.vel *= exp(-d.tumble_drag * dt)
+		if s.tumble <= 0.0:
+			s.spin = 0.0
+		throttle = 0.0
+	elif inp.aim != Vector2.ZERO:
 		s.heading = rotate_toward(s.heading, inp.aim.angle(), d.turn * dt)
 	elif inp.has_face:
 		s.heading = rotate_toward(s.heading, inp.face, d.turn * dt)
@@ -42,7 +53,7 @@ static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -
 		elif along > cap:
 			along = maxf(along - (push * throttle + d.brake) * dt, cap)
 		s.vel = nose * along + side
-	elif inp.brake:
+	elif inp.brake and s.tumble <= 0.0:
 		s.vel = s.vel.move_toward(Vector2.ZERO, d.brake * dt)
 	if s.docked:
 		s.vel = Vector2.ZERO
@@ -56,7 +67,21 @@ static func step(d: SpaceFlightDef, s: SpaceState, inp: SpaceInput, dt: float) -
 			var into := s.vel.dot(n)
 			if into < 0.0:
 				s.bump = -into
-				s.vel -= n * (into * (1.0 + d.bounce))
+				s.bump_n = n
+				if -into >= d.crash_speed and d.crash_speed > 0.0:
+					# a crash: thrown back, spinning the way a glancing blow would turn it
+					var hard := clampf(inverse_lerp(d.crash_speed, maxf(d.top, d.crash_speed + 1.0), -into), 0.0, 1.0)
+					var along := s.vel - n * into                # its speed along the rock's face
+					s.vel -= n * (into * (1.0 + d.crash_bounce))
+					var turn := along.cross(n)
+					if absf(turn) < 20.0:                        # head on: by which side of its nose was struck, and failing that one way
+						turn = Vector2.from_angle(s.heading).cross(n)
+					s.spin = (1.0 if turn >= 0.0 else -1.0) * d.crash_spin * lerpf(0.45, 1.0, hard)
+					s.tumbled = maxf(lerpf(d.tumble_least, d.tumble_most, hard), s.tumble)
+					s.tumble = s.tumbled
+					s.docked = false
+				else:
+					s.vel -= n * (into * (1.0 + d.bounce))
 
 
 ## How far a ship at top speed travels before the boosters have stopped it.
