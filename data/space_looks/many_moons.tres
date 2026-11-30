@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpaceLookDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/space_look_def.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"many_moons"
+title = "MANY MOONS"
+small_rocks = 40
+rocks = 16
+giants = 4
+junk = 4
+derelicts = 0
+ship_pieces = 2
+canisters = 4
+loose = 40
+belt = 0.0

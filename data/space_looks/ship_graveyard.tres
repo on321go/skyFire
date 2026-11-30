@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpaceLookDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/space_look_def.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"ship_graveyard"
+title = "SHIP GRAVEYARD"
+small_rocks = 50
+rocks = 12
+giants = 0
+junk = 40
+derelicts = 6
+ship_pieces = 6
+canisters = 8
+loose = 100
+belt = 0.0

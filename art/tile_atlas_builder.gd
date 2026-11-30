@@ -16,7 +16,7 @@ const TILE := WorldCoords.TILE_PX
 const MASKS := 16
 const VARIANTS := 6
 const PATTERNS := 5              # LookDef.Pattern
-const BLOCK := 12                # rows a pattern: one per tile type (ids 1 to 11), then the decorations' row
+const BLOCK := 13                # rows a pattern: one per tile type (ids 1 to 12), then the decorations' row
 const LIGHT := VARIANTS          # column-group offset of the light tone (dirt only)
 const STONE_SMALL := 4           # dirt looks with an embedded stone
 const STONE_LARGE := 5
@@ -28,7 +28,7 @@ const DOWN := 4
 const LEFT := 8
 
 ## TileDef.fill values.
-enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT, GEMS, BODY, DECK }
+enum Fill { NONE, SPARSE, CHECKER, HATCH, CROSSHATCH, GLINT, GEMS, BODY, DECK, PLATE }
 ## Decoration kinds: drawn in the air cell above a surface tile; no collision.
 enum Decor { TUFT, TUFT_TALL, PEBBLE, SPROUT, STALACTITE, STALACTITE_LONG, STALAGMITE, MUSHROOM }
 const DECOR_COUNT := 8
@@ -272,6 +272,8 @@ static func _fill_at(fill: int, x: int, y: int, variant: int, id: int, pattern: 
 			return (x + y) % 4 == 0 or posmod(x - y, 4) == 0
 		Fill.DECK:        # a landing ground's floor: a plate with a rail under its edge and ribs
 			return y == 3 or (y > 3 and y < 8 and x % 8 == 3) or (y == 11 and x % 4 < 2)
+		Fill.PLATE:       # scrap (space junk): four plates a tile, a rivet in each
+			return x % 8 == 0 or y % 8 == 0 or (x % 8 == 4 and y % 8 == 4)
 		Fill.BODY:        # a landform's body: a few dots, a ridge's shading
 			return x % 4 == 1 and y % 4 == 1 and block > 5
 		Fill.GLINT:       # short strokes, like light on glass; each variant places them differently

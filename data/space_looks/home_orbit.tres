@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpaceLookDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/space_look_def.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"home_orbit"
+title = "HOME ORBIT"
+small_rocks = 60
+rocks = 8
+giants = 0
+junk = 28
+derelicts = 0
+ship_pieces = 2
+canisters = 16
+loose = 80
+belt = 0.0

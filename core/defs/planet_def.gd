@@ -23,6 +23,10 @@ class_name PlanetDef extends Resource
 ## The seam: the band of marked ground on each border, this many tiles wide, half in each
 ## zone. It hides the change of pattern. Drawing only: resets no save.
 @export var seam_tiles: int = 8
+## Set on the world that is space (tech spec M6 section 3): the field's own numbers. With
+## it the generator makes no ground: only the bodies of SpaceField, in empty space.
+## **Part of world generation.**
+@export var space: SpaceDef
 @export var gravity: float = 900.0     # px/s^2
 @export var surface_amp: float = 26.0  # tiles: mountains and valleys
 @export var layer_depths: PackedInt32Array = [28, 130, 250]

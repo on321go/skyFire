@@ -1,0 +1,76 @@
+[gd_resource type="Resource" script_class="PlanetDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/planet_def.gd" id="1_planet"]
+[ext_resource type="Script" path="res://core/defs/space_def.gd" id="2_space"]
+[ext_resource type="Script" path="res://core/defs/space_cell_def.gd" id="3_cell"]
+[ext_resource type="Resource" path="res://data/space_looks/spiral_galaxy.tres" id="l_spiral_galaxy"]
+[ext_resource type="Resource" path="res://data/space_looks/belt.tres" id="l_belt"]
+[ext_resource type="Resource" path="res://data/space_looks/many_moons.tres" id="l_many_moons"]
+[ext_resource type="Resource" path="res://data/space_looks/ship_graveyard.tres" id="l_ship_graveyard"]
+[ext_resource type="Resource" path="res://data/space_looks/home_orbit.tres" id="l_home_orbit"]
+[ext_resource type="Resource" path="res://data/space_looks/binary_star.tres" id="l_binary_star"]
+
+[sub_resource type="Resource" id="cell_0_0"]
+script = ExtResource("3_cell")
+at = Vector2i(0, 0)
+look = ExtResource("l_spiral_galaxy")
+
+[sub_resource type="Resource" id="cell_1_0"]
+script = ExtResource("3_cell")
+at = Vector2i(1, 0)
+look = ExtResource("l_belt")
+
+[sub_resource type="Resource" id="cell_2_0"]
+script = ExtResource("3_cell")
+at = Vector2i(2, 0)
+look = ExtResource("l_many_moons")
+planet = &"moon"
+disc_tiles = 70
+air_tiles = 20
+
+[sub_resource type="Resource" id="cell_0_1"]
+script = ExtResource("3_cell")
+at = Vector2i(0, 1)
+look = ExtResource("l_ship_graveyard")
+
+[sub_resource type="Resource" id="cell_1_1"]
+script = ExtResource("3_cell")
+at = Vector2i(1, 1)
+look = ExtResource("l_home_orbit")
+planet = &"home"
+disc_tiles = 110
+air_tiles = 35
+
+[sub_resource type="Resource" id="cell_2_1"]
+script = ExtResource("3_cell")
+at = Vector2i(2, 1)
+look = ExtResource("l_binary_star")
+
+[sub_resource type="Resource" id="cell_0_2"]
+script = ExtResource("3_cell")
+at = Vector2i(0, 2)
+look = ExtResource("l_belt")
+
+[sub_resource type="Resource" id="cell_1_2"]
+script = ExtResource("3_cell")
+at = Vector2i(1, 2)
+look = ExtResource("l_spiral_galaxy")
+
+[sub_resource type="Resource" id="cell_2_2"]
+script = ExtResource("3_cell")
+at = Vector2i(2, 2)
+look = ExtResource("l_ship_graveyard")
+
+[sub_resource type="Resource" id="space"]
+script = ExtResource("2_space")
+cells = Array[ExtResource("3_cell")]([SubResource("cell_0_0"), SubResource("cell_1_0"), SubResource("cell_2_0"), SubResource("cell_0_1"), SubResource("cell_1_1"), SubResource("cell_2_1"), SubResource("cell_0_2"), SubResource("cell_1_2"), SubResource("cell_2_2")])
+
+[resource]
+script = ExtResource("1_planet")
+id = &"space"
+ring_chunks = 136
+depth_chunks = 102
+sky_chunks = 0
+space = SubResource("space")
+gravity = 0.0
+surface_amp = 0.0

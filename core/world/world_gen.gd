@@ -2,8 +2,10 @@ class_name WorldGen
 ## The world as a pure function of (planet, seed, cell). No state, no scene access.
 ## Terrain comes from noise; placed structures (Structures: wreck hull sections) lie over it.
 ## x is wrapped onto a circle before any noise lookup, so the ring is seamless.
+## A world that is space (PlanetDef.space) has no ground: it is empty but for the bodies of
+## SpaceField, and what a body's cell is made of is worked out here (Sampler.space_tile).
 
-enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK, LANDFORM, PAD }
+enum Tile { AIR, DIRT, ROCK, HARD_ROCK, ICE, ORE, CRYSTAL, BEDROCK, GLOW, WRECK, LANDFORM, PAD, SCRAP }
 
 const APRON_TILES := WorldCoords.CHUNK_TILES + 2   # 34: the chunk plus a one-cell apron
 const ICE_SQUASH := 2.5                            # y stretch on ice noise: flat lenses
@@ -16,6 +18,8 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 	var out := PackedByteArray()
 	out.resize(APRON_TILES * APRON_TILES)
 	var origin := WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE
+	if sampler.space != null and not sampler.space.touches(origin, APRON_TILES):
+		return out                                   # empty space: all AIR
 	var built := sampler.structures.touches(origin, APRON_TILES)   # almost always false: skip the per-cell lookup
 	var i := 0
 	for ly in APRON_TILES:
@@ -37,6 +41,14 @@ static func surface_rows(planet: PlanetDef, world_seed: int, chunk_x: int) -> Pa
 	return out
 
 
+## True for a chunk of space that no body reaches into (its apron counted): it is all AIR
+## and need never be made. False on a planet.
+static func is_empty_space(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> bool:
+	if planet.space == null:
+		return false
+	return not SpaceField.for_world(planet, world_seed).touches(WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE, APRON_TILES)
+
+
 ## MD5 of a generated chunk: the fingerprint the determinism test and the on-device overlay compare.
 static func chunk_md5(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> String:
 	var ctx := HashingContext.new()
@@ -50,6 +62,16 @@ static func chunk_md5(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> St
 static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 	var ctx := HashingContext.new()
 	ctx.start(HashingContext.HASH_MD5)
+	if planet.space != null:                         # space: every body, the dials, and the tiles of the first body of each kind
+		var field := SpaceField.for_world(planet, world_seed)
+		ctx.update(field.signature())
+		ctx.update(var_to_bytes(planet.space.dials()))
+		var seen := {}
+		for b in field.bodies:
+			if b.has_tiles() and not seen.has(b.kind):
+				seen[b.kind] = true
+				ctx.update(gen_chunk(planet, world_seed, WorldCoords.cell_to_chunk(Vector2i(b.mid.floor()))))
+		return ctx.finish().hex_encode().left(12)
 	ctx.update(gen_chunk(planet, world_seed, Vector2i(0, 0)))
 	ctx.update(gen_chunk(planet, world_seed, Vector2i(5, 3)))
 	var layout := []
@@ -103,6 +125,7 @@ class Sampler extends RefCounted:
 	var _col_h := {}                 # wrapped column -> the ground's height there, on a planet of grounds (flattened)
 	var _pad_blocked := PackedByteArray()   # per wrapped column: something is buried here, so the floor above it is ordinary ground
 	var _dials := {}                 # wrapped column -> its dials, on a planet of looks (filled as columns are asked for)
+	var space: SpaceField            # shared and read-only; null on a planet. See SpaceField.for_world
 
 	func _init(planet: PlanetDef, world_seed: int) -> void:
 		_p = planet
@@ -122,7 +145,11 @@ class Sampler extends RefCounted:
 		_tunnel = _noise(world_seed, "tunnel", planet.freq_tunnel, 1)
 		_ice = _noise(world_seed, "ice", planet.freq_ice, 1)
 		_ore = _noise(world_seed, "ore", planet.freq_ore, 1)
-		structures = Structures.for_world(planet, world_seed, self)
+		if planet.space != null:                     # space: nothing is placed on a ground there is not
+			space = SpaceField.for_world(planet, world_seed)
+			structures = Structures.none(_ring)
+		else:
+			structures = Structures.for_world(planet, world_seed, self)
 		landforms = Landforms.for_world(planet, world_seed, structures)
 
 	## Terrain height in tiles at column x (negative is above nominal surface).
@@ -229,6 +256,8 @@ class Sampler extends RefCounted:
 
 	## The ground alone, as if no structure were there (what a buried hull is hidden as).
 	func terrain(cell: Vector2i) -> int:
+		if space != null:
+			return space_tile(cell)
 		var p := _ring_point(cell.x)
 		var y := cell.y
 		# 1. sky
@@ -290,6 +319,54 @@ class Sampler extends RefCounted:
 		if y >= d[2] + _wobble(p, 2) and _ore.get_noise_3d(p.x, p.y, y) > _p.crystal_threshold:
 			return Tile.CRYSTAL
 		return Tile.HARD_ROCK
+
+	## What a cell of space is: AIR, or a tile of the body that lies there (tech spec M6
+	## section 5). **A first cut of what the bodies are made of: step 11 settles it by look.**
+	##   junk         scrap.
+	##   a small rock one in three is ice right through; the rest rock, half of them flecked with ore.
+	##   a rock, and the lump round a ship piece: rock with veins of ore and lenses of ice.
+	##   a giant      the same for its outer part; caves and worm tunnels that widen with depth
+	##                (the widest break out through the skin), glow crystals on their walls;
+	##                and from SpaceDef.core_depth in, a core of hard rock with crystal in it.
+	## A derelict's room is AIR until step 12 puts a hull there.
+	func space_tile(cell: Vector2i) -> int:
+		var at := Vector2i(posmod(cell.x, _ring), cell.y)
+		for i in space.near(at):
+			var b := space.bodies[i]
+			var depth := b.depth(at)
+			if depth <= 0.0:
+				continue
+			match b.kind:
+				SpaceField.Kind.DERELICT:
+					return Tile.AIR
+				SpaceField.Kind.JUNK:
+					return Tile.SCRAP
+				SpaceField.Kind.SMALL:
+					var roll := b.salt % 6
+					if roll < 2:
+						return Tile.ICE
+					if roll < 4 and (((at.x * 73856093) ^ (at.y * 19349663) ^ b.salt) & 0x7fffffff) % 3 == 0:
+						return Tile.ORE
+					return Tile.ROCK
+			var x := float(at.x)
+			var y := float(at.y)
+			if b.kind == SpaceField.Kind.GIANT:
+				var d := space.def
+				var ease := clampf(depth / d.cave_skin, 0.0, 1.0)
+				var thr := lerpf(0.62, _p.cave_threshold, ease)
+				var cave := _cave.get_noise_2d(x, y)
+				if cave > thr or absf(_tunnel.get_noise_2d(x, y)) < _p.tunnel_width * ease:
+					return Tile.AIR
+				if cave > thr - _p.glow_band and _glow.get_noise_2d(x, y) > _p.glow_threshold:
+					return Tile.GLOW
+				if depth >= d.core_depth + 6.0 * _layer.get_noise_2d(x, y):
+					return Tile.CRYSTAL if _ore.get_noise_2d(x, y) > _p.crystal_threshold else Tile.HARD_ROCK
+			if _ore.get_noise_2d(x, y) > _p.ore_threshold:
+				return Tile.ORE
+			if _ice.get_noise_2d(x, y) > _p.ice_threshold:
+				return Tile.ICE
+			return Tile.ROCK
+		return Tile.AIR
 
 	func _wobble(p: Vector2, boundary: int) -> float:
 		return _p.layer_wobble * _layer.get_noise_3d(p.x, p.y, boundary * 97.0)

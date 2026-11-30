@@ -70,5 +70,7 @@ func test_every_tile_type_exists() -> void:
 		for x in range(0, _planet.ring_tiles(), 5):
 			seen[sampler.tile(Vector2i(x, y))] = true
 	for id: int in WorldGen.Tile.values():
+		if id == WorldGen.Tile.SCRAP:
+			continue                                 # space's alone (tests/test_space_field.gd)
 		check(seen.has(id), "generator produces %s" % WorldGen.Tile.keys()[id])      # landforms and landing pads too, since the switch (step 23)
 

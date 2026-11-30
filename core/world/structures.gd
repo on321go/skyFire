@@ -66,6 +66,14 @@ static func for_world(planet: PlanetDef, world_seed: int, sampler: WorldGen.Samp
 	return s
 
 
+## A world with nothing placed in it: space, until its derelicts and ship pieces come
+## (tech spec M6 step 12).
+static func none(ring_tiles: int) -> Structures:
+	var s := Structures.new()
+	s._ring = ring_tiles
+	return s
+
+
 static func clear_cache() -> void:
 	_lock.lock()
 	_cache.clear()

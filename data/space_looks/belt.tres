@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpaceLookDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/space_look_def.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"belt"
+title = "THE BELT"
+small_rocks = 180
+rocks = 44
+giants = 2
+junk = 8
+derelicts = 0
+ship_pieces = 2
+canisters = 6
+loose = 140
+belt = 0.8

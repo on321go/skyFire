@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="SpaceLookDef" format=3]
+
+[ext_resource type="Script" path="res://core/defs/space_look_def.gd" id="1_look"]
+
+[resource]
+script = ExtResource("1_look")
+id = &"binary_star"
+title = "BINARY STAR"
+small_rocks = 60
+rocks = 20
+giants = 2
+junk = 4
+derelicts = 2
+ship_pieces = 4
+canisters = 4
+loose = 50
+belt = 0.0
