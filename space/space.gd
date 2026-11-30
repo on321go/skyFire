@@ -22,8 +22,14 @@ extends Node2D
 ## home, a tank that fills at rest, SHIP (N) to try another, nothing saved. It cannot go
 ## down: flying into a disc does nothing.
 ##
-## **As far as step 6 goes.** Not here yet: loose things and canisters (7); getting out,
-## DOCK on a real rock, digging (9 and 10); the moon's disc as a way down (17).
+## **Loose things (step 7; Loose, LooseField).** Drifting rocks, debris, crates and fuel
+## canisters. The ship knocks them away (never a crash: they give way); a hard blow breaks
+## a rock into pieces that fly on, down to bits of ore and ice; flown into, a bit or a
+## crate goes into the ship's store (a built ship: Game.stored; the test ship: counted on
+## the HUD only) and a canister into the tank.
+##
+## **As far as step 7 goes.** Not here yet: getting out, DOCK on a real rock, digging
+## (9 and 10); the moon's disc as a way down (17).
 
 const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
 const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
@@ -41,6 +47,8 @@ const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
 const SURFACE := "res://surface/surface.tscn"
 const LAUNCH := "res://space/launch_toy.tscn"
 const VEIL_S := 0.35              # how long the screen takes to go dark, and to clear (launch_toy.gd's)
+const CRATE_HOLDS := 3            # a crate: this many of one resource
+const NEWS_S := 2.5               # how long the HUD says what was just taken
 const BANNER_S := 3.2             # how long a zone's name takes to cross the screen
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
@@ -48,6 +56,7 @@ static var _view := 0             # which of VIEWS the player has chosen: kept w
 @onready var _chunks: ChunkManager = $ChunkManager
 @onready var _field_view: SpaceFieldView = $Field
 @onready var _ship: SpaceShip = $Ship
+@onready var _loose: Loose = $Loose
 @onready var _camera: Camera2D = $Camera
 @onready var _info: Label = $Layer/Info
 @onready var _stars: Control = $Back/Stars
@@ -71,6 +80,9 @@ var _tow := Button.new()
 var _was_moving := false
 var field: SpaceField
 var zone: int = -1                # the zone the ship is in
+var scooped: Dictionary[StringName, int] = {}      # what this flight has taken: a resource's id, or &"fuel" (canisters)
+var _news := ""                   # the last thing taken, for the HUD
+var _news_s: float = 0.0
 var crashes: int = 0              # how often it has crashed (SpaceFlightDef.crash_speed or harder)
 var _shake: float = 0.0           # screen px the camera is shaken by, dying away
 var _fx := CrashFx.new()
@@ -131,6 +143,11 @@ func _ready() -> void:
 		_set_ship(0)
 		_ship.put(start())
 	_ship.bumped.connect(_on_bumped)
+	_loose.open(field)
+	_loose.process_physics_priority = 5          # stepped by this scene, after the ship has moved
+	_loose.taken.connect(_on_taken)
+	_loose.struck.connect(func(at: Vector2, n: Vector2, radius: float, broke: bool) -> void:
+		_fx.burst(at, n, clampf(radius / 40.0, 0.0, 1.0) * (0.6 if broke else 0.2), true))
 	Events.tile_changed.connect(func(_cell: Vector2i, _old: int, _new: int, _by: int) -> void: _solid.clear())
 	add_child(_fx)                               # over the ship
 	_input_source.input = _ship.input
@@ -394,10 +411,29 @@ func _on_bumped(speed: float) -> void:
 		_shake = maxf(_shake, SHAKE_PX * 0.3)
 
 
+## The ship flew into something to take. A bit of ore, ice or crystal, or a crate (three
+## of one thing): into the store, for a built ship; a canister: into the tank.
+func _on_taken(kind: int, salt: int, _at: Vector2) -> void:
+	var what := &"fuel"
+	var n := 1
+	if kind == LooseField.Kind.CANISTER:
+		_ship.state.fuel = minf(_ship.state.fuel + def.fuel_max * def.canister_fuel, def.fuel_max)
+	else:
+		what = LooseField.RESOURCE.get(kind, Pack.RESOURCES[salt % Pack.RESOURCES.size()])      # a crate: what it holds is its own roll
+		n = CRATE_HOLDS if kind == LooseField.Kind.CRATE else 1
+		if joined:
+			Game.stored[what] = int(Game.stored.get(what, 0)) + n
+			Events.resources_stored.emit(0)
+	scooped[what] = int(scooped.get(what, 0)) + n
+	_news = "FUEL CANISTER: +%d%% FUEL" % roundi(def.canister_fuel * 100.0) if what == &"fuel" else "%s+%d %s" % ["A CRATE: " if kind == LooseField.Kind.CRATE else "", n, String(what).to_upper()]
+	_news_s = NEWS_S
+
+
 ## What the camera shows, in the world's px, told to the chunks.
 func _set_view() -> void:
 	var size := get_viewport_rect().size / _camera.zoom
 	_chunks.set_view(Rect2(_camera.position - size * 0.5, size))
+	_loose.view = Rect2(_camera.position - size * 0.5, size)
 
 
 func _physics_process(delta: float) -> void:
@@ -420,6 +456,8 @@ func _physics_process(delta: float) -> void:
 		_go_down(delta)
 	elif s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
+	if going_down < 0:
+		_loose.step(delta, def, s, _ship.half, _is_solid)
 	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
 	if zone >= 0 and zone != _named:             # into another zone: its name crosses the screen
 		_named = zone
@@ -452,6 +490,8 @@ func _process(delta: float) -> void:
 	_shake = maxf(_shake - delta * SHAKE_PX * 2.2, 0.0)
 	_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake / (z * Game.pixel_scale) if _shake > 0.0 else Vector2.ZERO
 	_fx.line_px = 1.0 / z
+	_loose.line_px = 1.0 / z
+	_news_s = maxf(_news_s - delta, 0.0)
 	_field_view.line_px = 1.0 / z
 	_stars.queue_redraw()
 	# what shows behind the stars: this zone's picture, and a neighbour's fading in at a border
@@ -469,11 +509,20 @@ func _process(delta: float) -> void:
 		_banner.position = Vector2(lerpf(view.x, -wide, ease(_banner_s / BANNER_S, -1.6)), view.y * 0.24)      # in fast, slow across the middle, out fast
 	var cell := WorldCoords.px_to_cell(s.pos)
 	_info.text = "FUEL %d%%   SPEED %d   %s\n%s\n%s\n%d fps  worst %.1f ms (%.0fs)   zoom %d%%   tile %d, %d\nchunks %d live  %d pending  %d pooled  apply max %.2f ms   knocks %d  hardest %d" % [
-		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
+		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title + _scooped_line(),
 		SpaceZones.title(field.def, zone) if zone >= 0 else "",
 		_line_now(),
 		Engine.get_frames_per_second(), _shown_worst, STATS_WINDOW_S, roundi(z * 100.0), cell.x, cell.y,
 		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms, bumps, roundi(hardest)]
+
+
+## What this flight has scooped up, for the HUD's first line.
+func _scooped_line() -> String:
+	var out := ""
+	for kind in Pack.RESOURCES:
+		if scooped.has(kind):
+			out += "   %s %d" % [String(kind).to_upper(), scooped[kind]]
+	return out
 
 
 ## The HUD's third line: the one thing to know now.
@@ -483,6 +532,8 @@ func _line_now() -> String:
 		return ""
 	if s.tumble > 0.0:
 		return "CRASH! THE BOOSTERS ARE RIGHTING HER"
+	if _news_s > 0.0:
+		return _news
 	if s.fuel <= 0.0:
 		return "TANK EMPTY: BOOSTERS ONLY. TOW BACK (H) TAKES HER HOME" if joined else "TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT"
 	if not joined and field.disc_at(s.pos / WorldCoords.TILE_PX) >= 0:

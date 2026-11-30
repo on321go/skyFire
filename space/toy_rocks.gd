@@ -12,7 +12,7 @@ class Rock extends RefCounted:
 	var radius: float = 0.0
 	var shape := PackedVector2Array()    # its outline, round its middle
 
-class Loose extends RefCounted:
+class Drifter extends RefCounted:
 	var pos := Vector2.ZERO
 	var vel := Vector2.ZERO
 	var radius: float = 0.0
@@ -28,7 +28,7 @@ const BARRIER_PX := 48.0
 var field: float = 12288.0        # px a side: one zone
 var def: SpaceFlightDef
 var rocks: Array[Rock] = []
-var loose: Array[Loose] = []
+var loose: Array[Drifter] = []
 var canisters: PackedVector2Array = []
 var broken: int = 0               # loose rocks broken open so far
 var scooped: int = 0              # canisters taken
@@ -60,7 +60,7 @@ func make(rng_seed: int, start: Vector2) -> void:
 						break
 	for side in 2:
 		for i in roundi(float([70, 24][side]) * share):
-			var l := Loose.new()
+			var l := Drifter.new()
 			l.radius = rng.randf_range(10.0, 42.0)
 			l.weight = l.radius * l.radius / 40.0
 			for attempt in 40:
@@ -80,8 +80,8 @@ func make(rng_seed: int, start: Vector2) -> void:
 
 
 ## A loose rock put in by hand (the checks): at rest at `pos`.
-func add_loose(pos: Vector2, radius: float) -> Loose:
-	var l := Loose.new()
+func add_loose(pos: Vector2, radius: float) -> Drifter:
+	var l := Drifter.new()
 	l.pos = pos
 	l.radius = radius
 	l.weight = radius * radius / 40.0
@@ -171,7 +171,7 @@ func dock_rock(pos: Vector2, ship_radius: float) -> int:
 func step(delta: float, ship: SpaceState, ship_radius: float) -> void:
 	var alive_px := 3200.0
 	var keep := exp(-def.loose_drag * delta)
-	var awake: Array[Loose] = []
+	var awake: Array[Drifter] = []
 	for l in loose:
 		if absf(l.pos.x - ship.pos.x) > alive_px or absf(l.pos.y - ship.pos.y) > alive_px:
 			continue
@@ -224,7 +224,7 @@ func step(delta: float, ship: SpaceState, ship_radius: float) -> void:
 ## and are closing, they part with their speed shared out by weight, `b` is changed in
 ## place (or broken open by a hard enough blow) and the ball's new speed is given back.
 ## Not touching: Vector2(INF, INF).
-func _knock(pos: Vector2, vel: Vector2, radius: float, weight: float, b: Loose) -> Vector2:
+func _knock(pos: Vector2, vel: Vector2, radius: float, weight: float, b: Drifter) -> Vector2:
 	var off := b.pos - pos
 	var reach := radius + b.radius
 	if off.length_squared() >= reach * reach:
@@ -243,7 +243,7 @@ func _knock(pos: Vector2, vel: Vector2, radius: float, weight: float, b: Loose) 
 	return vel - n * (j / weight)
 
 
-func _break(l: Loose) -> void:
+func _break(l: Drifter) -> void:
 	loose.erase(l)
 	broken += 1
 	_bursts.append({"at": l.pos, "age": 0.0, "r": l.radius})

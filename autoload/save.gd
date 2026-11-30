@@ -282,6 +282,10 @@ func load_slot(n: int) -> bool:
 	for key: Variant in nests:
 		if nests[key] is Dictionary:
 			Game.nests[str(key)] = nests[key]
+	Game.loose_gone = []
+	if meta.get("loose_gone") is Array:
+		for id: Variant in meta["loose_gone"]:
+			Game.loose_gone.append(int(id))
 	var stored: Dictionary = meta.get("stored", {})
 	for kind in Pack.RESOURCES:
 		if int(stored.get(String(kind), 0)) > 0:
@@ -402,6 +406,7 @@ func save_now() -> void:
 				players[i]["y"] = home.at[i][1]
 	var meta := {
 		"stored": stored,
+		"loose_gone": Game.loose_gone,
 		"ship_parts": Game.ship_parts.to_data(),
 		"nests": _nests_to_save() if in_home else home.nests,
 		"world": String(Game.world),
@@ -473,6 +478,7 @@ func leave_game() -> void:
 ## Debug: forget the slot and everything dug, so the next scene load is a new game.
 func wipe() -> void:
 	Game.stored.clear()
+	Game.loose_gone = []
 	Game.ship_parts.load_data({})
 	Game.nests.clear()
 	Game.sections.clear()

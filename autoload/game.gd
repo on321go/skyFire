@@ -361,6 +361,10 @@ var tutorial: Dictionary = {}
 ##   "reentry"  it is coming back down: { "angle": the side of the planet it flew in on,
 ##              "heading" and "vel": how it pointed and flew in space }
 var flight: Dictionary = {}
+## The loose things of space that are no more (LooseField.gone: ids from the seed, broken
+## or taken). All a save keeps of them; where the rest have drifted to is kept only while
+## the game runs (space/loose.gd).
+var loose_gone: Array[int] = []
 
 
 ## A flight that is in space ends in a tow (the tank is empty): back to the ground it
@@ -481,6 +485,7 @@ func forget_game() -> void:
 	hand = null
 	fly_built = false
 	flight = {}
+	loose_gone = []                                  # a new list, not the old one emptied: Loose knows its things by it
 	lit_pads.clear()
 	tutorial = {}
 	sections.clear()

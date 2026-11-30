@@ -20,6 +20,7 @@ const ROOT := "user://smoke_up"
 const MOST_TICKS := 9000
 const TILE := float(WorldCoords.TILE_PX)
 
+var _ore_was := 0
 var _game: Node
 var _save: Node
 var _tick := 0
@@ -235,9 +236,14 @@ func _physics_process(_delta: float) -> bool:
 			_next()
 		5:      # opened again in space, where it floated
 			var space := _space()
+			if space != null and _since == 30:           # a bit of ore set on the ship by hand (step 7): a built ship's goes into the game's store
+				_ore_was = int((_game.get("stored") as Dictionary).get(&"ore", 0))
+				var things: LooseField = space.get_node("Loose").get("things")
+				things.add(LooseField.Kind.ORE, (space.get_node("Ship").get("state") as SpaceState).pos, LooseField.BIT_PX)
 			if space == null or _since < 60:
 				return false
 			var s: SpaceState = space.get_node("Ship").get("state")
+			_check(int((_game.get("stored") as Dictionary).get(&"ore", 0)) == _ore_was + 1, "a bit of ore the built ship flies into is in the game's store (%d, was %d)" % [int((_game.get("stored") as Dictionary).get(&"ore", 0)), _ore_was])
 			_check(StringName(_game.get("world")) == &"space" and bool(space.get("joined")), "the game opens in space, in its own ship")
 			_check(s.pos.distance_to(_rest_at) < 2.0 and s.vel.length() < 1.0, "at rest where it floated (%.0f px off)" % s.pos.distance_to(_rest_at))
 			_check(is_equal_approx(s.fuel, _fuel_rest), "with the fuel it had (%.2f, was %.2f)" % [s.fuel, _fuel_rest])

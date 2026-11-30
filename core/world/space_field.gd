@@ -130,6 +130,8 @@ class Lane extends RefCounted:
 ## Where a loose thing begins (section 5b). Px, as everything that moves is.
 class Drift extends RefCounted:
 	var zone: int
+	var kind: int = 0             # LooseField.Kind: a rock, debris, a crate
+	var salt: int = 0             # its own roll: its outline, and how it breaks
 	var pos: Vector2
 	var vel: Vector2
 	var spin: float
@@ -279,7 +281,7 @@ func signature_of_the_rest() -> PackedByteArray:
 		out.append([l.across, l.index, l.base, l.a1, l.l1, l.p1, l.a2, l.l2, l.p2])
 	out.append(canisters)
 	for d in loose:
-		out.append([d.zone, d.pos, d.vel, d.spin, d.radius, d.weight])
+		out.append([d.zone, d.kind, d.salt, d.pos, d.vel, d.spin, d.radius, d.weight])
 	return var_to_bytes(out)
 
 
@@ -398,7 +400,14 @@ func _build(planet: PlanetDef, world_seed: int) -> void:
 		for i in look.loose:
 			var d := Drift.new()
 			d.zone = z
+			d.salt = rng.randi() & 0x7fffffff
+			# what it is: where there is junk, a good share is debris off it, and crates; elsewhere nearly all are rocks
+			var junky := clampf(look.junk / 40.0, 0.0, 1.0)
+			var roll := rng.randf()
+			d.kind = 2 if roll < lerpf(0.05, 0.12, junky) else (1 if roll < lerpf(0.12, 0.5, junky) else 0)
 			d.radius = rng.randf_range(def.loose_radius.x, def.loose_radius.y)
+			if d.kind == 2:
+				d.radius = 16.0                      # a crate: one size
 			d.weight = d.radius * d.radius / 40.0
 			d.vel = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(0.0, def.loose_speed)
 			d.spin = rng.randf_range(-0.6, 0.6)

@@ -6,8 +6,10 @@ extends SceneTree
 ## scene); the ship beside home. Then THE BELT's band flown end to end with the stick held
 ## flat out: the longest tick and how many chunks were alive are printed, and the ship's
 ## middle is never in a solid tile. Every live chunk's drawn cells are compared with the
-## world, and no chunk of empty space is alive. A rock rammed; the barrier; WIDE; and
-## BACK TO DIGGING: home as it was left.
+## world, and no chunk of empty space is alive. A rock rammed; the barrier; WIDE; loose
+## things (step 7: a loose rock rammed into a rock of tiles, its pieces flying on and
+## breaking, a bit of what it drops taken, a canister taken, and what is gone kept by the
+## save); and BACK TO DIGGING: home as it was left.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_field"
@@ -39,6 +41,14 @@ var _most_pending := 0
 var _rock: SpaceField.Body
 var _live_far := 0
 var _west_most := INF
+var _things: LooseField
+var _lump: LooseField.Thing
+var _most_pieces := 0
+var _flew_on := 0.0
+var _in_tiles := 0
+var _can_id := -1
+var _gone_was := 0
+var _fuel_was := 0.0
 
 
 func _initialize() -> void:
@@ -151,6 +161,9 @@ func _physics_process(_delta: float) -> bool:
 		_check(home.planet == &"home" and from_home > home.keep and from_home < home.keep + 40.0 and _state().pos.y < home.mid.y * TILE, "the ship begins north of home, just clear of it (%.0f tiles from its middle)" % from_home)
 		_check(SpaceZones.title(_field.def, int(_scene.get("zone"))) == "HOME ORBIT", "in HOME ORBIT")
 		_check((_game.get("edits") as WorldEdits).edit_count() == 0, "nothing is dug in space")
+		_things = _scene.get_node("Loose").get("things")
+		_check(_things.items.size() == _field.loose.size() + _field.canisters.size(), "the seed's loose things and canisters are all in the scene (%d of %d)" % [_things.items.size(), _field.loose.size() + _field.canisters.size()])
+		_check(is_same(_things.gone, _game.get("loose_gone")), "and the list of those gone is the game's own")
 		# step 5: the zone's name is crossing the screen, its own background shows, and the small map opens and shuts
 		var banner := _scene.get("_banner") as Label
 		_check(banner.visible and banner.text == "HOME ORBIT", "on arriving the zone's name crosses the screen (\"%s\", showing: %s)" % [banner.text, banner.visible])
@@ -301,6 +314,92 @@ func _physics_process(_delta: float) -> bool:
 		_check(absf(zoom - 0.1) < 0.005, "WIDE: the view is at 10%% (%.3f)" % zoom)
 		_check(int(got[2]) > _live_far and int(got[0]) == 0 and int(got[1]) == 0, "and more chunks are alive, all of them right (%d, were %d; %d wrong; %d empty)" % [int(got[2]), _live_far, int(got[0]), int(got[1])])
 		print("smoke_field: WIDE in the middle of THE BELT: %d chunks alive (%d at FAR; %d with no tile in them), %d cells wrong" % [int(got[2]), _live_far, int(got[3]), int(got[0])])
+		# loose things: every one of the seed's is there; then one put by hand between the ship and the rock of tiles
+		# (the flight through the belt has already knocked some about, broken some and scooped up bits: that count starts again here)
+		print("smoke_field: so far, only by flying about: %d loose things broken or chipped, %d of the seed's gone, scooped up %s" % [int(_scene.get_node("Loose").get("broken")), _things.gone.size(), _scene.get("scooped")])
+		_gone_was = _things.gone.size()
+		(_scene.get("scooped") as Dictionary).clear()
+		_scene.get_node("Loose").set("broken", 0)
+		var west := (_rock.mid + Vector2(-(_rock.reach + 34.0), 0.0)) * TILE
+		_things.items = _things.items.filter(func(it: LooseField.Thing) -> bool: return it.id != -1)      # the pieces and bits left by the flight so far: swept up
+		for it in _things.items:                     # nothing of the seed's in the way
+			if it.pos.distance_to(west) < 1200.0:
+				it.pos += Vector2(0.0, 3000.0)
+		_lump = _things.add(LooseField.Kind.ROCK, west, 36.0)
+		_ship.call("put", west + Vector2(-34.0 * TILE, 0.0))
+		_scene.set("crashes", 0)
+		_phase = 7
+		_since = 0
+		return false
+	if _phase == 7:                                  # a loose rock rammed into the rock of tiles; what it drops taken
+		var s := _state()
+		var loose := _scene.get_node("Loose")
+		var pieces := 0
+		var bit: LooseField.Thing
+		var lump: LooseField.Thing
+		for it in _things.items:
+			if it.id != -1 or it.pos.distance_to(s.pos) > 4000.0:
+				continue
+			pieces += 1
+			_flew_on = maxf(_flew_on, it.vel.x)
+			if SpaceBump.push_out(it.pos, maxf(it.radius - 1.0, 1.0), func(c: Vector2i) -> bool: return bool(_game.call("is_solid", c)), Vector2(_field.size) * TILE, 0.0) != Vector2.ZERO:
+				_in_tiles += 1
+			if LooseField.RESOURCE.has(it.kind) and (bit == null or it.pos.distance_squared_to(s.pos) < bit.pos.distance_squared_to(s.pos)):
+				bit = it
+			if it.breakable() and (lump == null or it.pos.distance_squared_to(s.pos) < lump.pos.distance_squared_to(s.pos)):
+				lump = it
+		_most_pieces = maxi(_most_pieces, pieces)
+		var got_some := not (_scene.get("scooped") as Dictionary).is_empty()
+		if not got_some and _since < 3000:
+			# after what is nearest: a bit to take, slowly; with none yet, the nearest piece, flat out
+			_inp.has_face = false
+			_inp.brake = true
+			var to := (bit.pos if bit != null else (lump.pos if lump != null else s.pos)) - s.pos
+			_inp.aim = to.normalized() if to.length() > 1.0 else Vector2.ZERO
+			_inp.throttle = 0.0 if _inp.aim == Vector2.ZERO else (1.0 if bit == null else (0.35 if s.vel.length() < 160.0 else 0.0))
+			return false
+		_hold(Vector2.ZERO)
+		var scooped: Dictionary = _scene.get("scooped")
+		_check(not _things.items.has(_lump), "flat out into a loose rock: it is broken")
+		_check(int(loose.get("broken")) >= 2, "it, and pieces of it after it (%d blows that broke or chipped)" % int(loose.get("broken")))
+		_check(_most_pieces >= 3, "its pieces were about (%d at most)" % _most_pieces)
+		_check(_flew_on > 200.0, "and flew on the way the blow went (%.0f px/s at the fastest)" % _flew_on)
+		_check(_in_tiles == 0, "no piece was ever inside a tile (%d piece-ticks)" % _in_tiles)
+		_check(got_some, "a bit of what it dropped was taken (%s) within %d ticks" % [scooped, _since])
+		_check((_game.get("stored") as Dictionary).is_empty(), "the free test ship takes it for the HUD's count only: nothing goes into the game's store")
+		_check(_things.gone.size() == _gone_was, "and none of it was the seed's: no more are counted gone")
+		print("smoke_field: a loose rock of 72 px rammed toward a rock of tiles: %d blows broke or chipped, %d pieces at most, the fastest at %.0f px/s, none ever in a tile; taken after %.1f s: %s; %d crash(es) on the way" % [
+			int(loose.get("broken")), _most_pieces, _flew_on, _since / 60.0, scooped, int(_scene.get("crashes"))])
+		# a canister of the seed's: the tank half full, the ship beside it
+		for it in _things.items:
+			if it.kind == LooseField.Kind.CANISTER and it.id >= LooseField.CANISTER_ID and _clear_way(it.pos / TILE + Vector2(-30.0, 0.0), it.pos / TILE, 8):
+				_can_id = it.id
+				_ship.call("put", it.pos + Vector2(-400.0, 0.0))
+				break
+		_check(_can_id >= 0, "a canister of the seed's with a clear way to it")
+		var def: SpaceFlightDef = _scene.get("def")
+		s.fuel = def.fuel_max * 0.5
+		_fuel_was = s.fuel
+		_phase = 8
+		_since = 0
+		return false
+	if _phase == 8:                                  # a canister taken
+		var s := _state()
+		var def: SpaceFlightDef = _scene.get("def")
+		var taken := (_scene.get("scooped") as Dictionary).has(&"fuel")
+		_inp.has_face = false
+		_inp.brake = true
+		_inp.aim = Vector2.ZERO if taken else Vector2.RIGHT
+		_inp.throttle = 0.0 if taken or s.vel.length() > 150.0 else 0.3
+		if not taken and _since < 900:
+			_fuel_was = s.fuel
+			return false
+		if _since < 960 and s.vel.length() > 0.0:
+			return false
+		_check(taken, "flown into, the canister is taken")
+		_check(s.fuel > _fuel_was + def.fuel_max * def.canister_fuel * 0.9, "and it is fuel: the tank went from %.0f%% to %.0f%%" % [100.0 * _fuel_was / def.fuel_max, 100.0 * s.fuel / def.fuel_max])
+		_check(_things.gone.size() == _gone_was + 1 and _things.gone[-1] == _can_id and is_same(_things.gone, _game.get("loose_gone")), "it is counted gone, in the game's own list (%s)" % [_things.gone])
+		print("smoke_field: a canister of the seed's taken: the tank from %.0f%% to %.0f%%; gone: %s" % [100.0 * _fuel_was / def.fuel_max, 100.0 * s.fuel / def.fuel_max, _things.gone])
 		_scene.get_node("SceneSwitch").call("_on_pressed")
 		_scene = null
 		_phase = 6
@@ -324,6 +423,19 @@ func _physics_process(_delta: float) -> bool:
 		_check(root.content_scale_mode == Window.CONTENT_SCALE_MODE_VIEWPORT, "the digging game's pixel canvas is back")
 		_check((_game.call("other_worlds") as Dictionary).has(&"space"), "space is kept as a world of the game")
 		print("smoke_field: BACK TO DIGGING: home as it was left, the astronaut %.0f px from where he stood" % man.position.distance_to(_at_home))
+		# what is gone in space is in the save, and comes back with the game
+		_save.call("save_now")
+		var meta: Dictionary = SaveIO.read_meta("%s/slot_0" % ROOT)
+		_check(meta.get("loose_gone") is Array and (meta["loose_gone"] as Array).size() == _gone_was + 1 and int(meta["loose_gone"][-1]) == _can_id, "the save has what is gone in space (%s)" % [meta.get("loose_gone")])
+		root.remove_child(_scene)
+		_scene.free()
+		_save.call("leave_game")
+		_check((_game.get("loose_gone") as Array).is_empty(), "left: nothing of it is kept")
+		_save.call("open_slot", 0)
+		_check((_game.get("loose_gone") as Array).size() == _gone_was + 1 and int((_game.get("loose_gone") as Array)[-1]) == _can_id, "opened again: the canister is still gone (%s)" % [_game.get("loose_gone")])
+		var again := LooseField.from_field(_field, _game.get("loose_gone"))
+		_check(again.items.size() == _field.loose.size() + _field.canisters.size() - _gone_was - 1, "and everything else is back where the seed puts it (%d things)" % again.items.size())
+		print("smoke_field: saved, left and opened again: gone in space %s; %d loose things from the seed" % [_game.get("loose_gone"), again.items.size()])
 		return _finish()
 	return false
 

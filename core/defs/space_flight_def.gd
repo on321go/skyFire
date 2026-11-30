@@ -72,7 +72,11 @@ class_name SpaceFlightDef extends Resource
 @export_group("Loose things")
 @export var loose_drag: float = 0.04       # share of its speed a drifting thing loses a second
 @export var loose_bounce: float = 0.6      # how springy a knock is, 0 to 1
-@export var loose_break: float = 330.0     # px/s: a blow harder than this breaks a loose rock open
+@export var loose_break: float = 330.0     # px/s: a blow harder than this breaks a loose rock into pieces that fly on
+@export var loose_chip: float = 150.0      # px/s: a blow harder than this (and lighter than that) knocks a chip or two off it
+@export var loose_least: float = 9.0       # px: a piece smaller than this (its radius) is not a rock but ore or ice to pick up
+@export var bit_drag: float = 1.3          # share of its speed a bit of ore or ice loses a second: it is there to be caught
+@export var scoop_reach: float = 26.0      # px beyond the hull's ball at which a bit, a crate or a canister is taken
 @export var ship_weight: float = 34.0      # the free test ship's weight in a knock (a loose rock of radius 30 weighs 22)
 @export var canister_fuel: float = 0.15    # share of a full tank one canister gives
 
