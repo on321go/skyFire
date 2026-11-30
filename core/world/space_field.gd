@@ -65,6 +65,31 @@ class Body extends RefCounted:
 		var i := int(t) % n
 		return lerpf(radii[i], radii[(i + 1) % n], t - floorf(t)) - sqrt(dd)
 
+	## False only if no cell of a rock can lie in `box` (tiles): the square is further from
+	## its middle than the outline reaches anywhere in the square's direction.
+	func may_reach(box: Rect2) -> bool:
+		var nearest := mid.clamp(box.position, box.end)
+		var dd := mid.distance_squared_to(nearest)
+		if dd >= reach * reach:
+			return false
+		if dd <= 1.0:
+			return true                              # its middle is in the square, or beside it
+		var toward := (box.get_center() - mid).angle()
+		var lo := 0.0
+		var hi := 0.0
+		for corner: Vector2 in [box.position, Vector2(box.end.x, box.position.y), box.end, Vector2(box.position.x, box.end.y)]:
+			var off := angle_difference(toward, (corner - mid).angle())
+			lo = minf(lo, off)
+			hi = maxf(hi, off)
+		var n := radii.size()
+		var from := floori((toward + lo + PI) / TAU * n) - 1
+		var to := ceili((toward + hi + PI) / TAU * n) + 1
+		var far := sqrt(dd) - 1.0                    # a cell counts by its middle: a tile of slack
+		for i in range(from, to + 1):
+			if radii[posmod(i, n)] > far:
+				return true
+		return false
+
 	## True for a body the generator makes tiles for. A derelict's hull comes with step 12.
 	func has_tiles() -> bool:
 		return kind != Kind.DERELICT
@@ -178,8 +203,9 @@ func near(cell: Vector2i) -> PackedInt32Array:
 
 
 ## True when any body of tiles reaches into the square of `side` tiles whose top-left is
-## `origin` (by the bodies' boxes, as Structures.touches). A chunk this is false for is
-## empty space, and need never be made.
+## `origin`: a rock by its outline toward the square (Body.may_reach), junk by its plates.
+## A chunk this is false for is empty space, and need never be made. (True does not
+## quite promise a tile in the square: the outline is taken at its widest there.)
 func touches(origin: Vector2i, side: int) -> bool:
 	var x0 := posmod(origin.x, _ring)
 	if x0 + side > _ring and _touches(Vector2i(0, origin.y), x0 + side - _ring, side):
@@ -195,8 +221,15 @@ func _touches(origin: Vector2i, wide: int, tall: int) -> bool:
 		for bx in range(box.position.x / BUCKET, (box.end.x - 1) / BUCKET + 1):
 			for i in _buckets[by * _cols + bx]:
 				var b := bodies[i]
-				if b.has_tiles() and Rect2i(b.cell, b.size).intersects(box):
-					return true
+				if not b.has_tiles():
+					continue
+				if b.boxes.is_empty():
+					if b.may_reach(Rect2(box)):
+						return true
+				else:
+					for plate in b.boxes:
+						if plate.intersects(box):
+							return true
 	return false
 
 

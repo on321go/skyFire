@@ -25,6 +25,7 @@ var _ready_data: Dictionary[Vector2i, PackedByteArray] = {} # generated, waiting
 var _ready_rows: Dictionary[Vector2i, PackedInt32Array] = {} # surface rows for the same chunks
 var _wanted: Dictionary[Vector2i, int] = {}                 # canonical coord -> unwrapped chunk x
 var _pool: Array[Chunk] = []
+var _bare: Dictionary[Vector2i, bool] = {}                  # space: canonical coord -> no body reaches into this chunk
 var _mutex := Mutex.new()
 var _results: Array[Dictionary] = []                        # worker -> main, guarded by _mutex
 
@@ -120,6 +121,8 @@ func is_ready_at(px: Vector2) -> bool:
 	var c := WorldCoords.px_to_chunk(px)
 	if c.y < _top_row():
 		return true      # open sky: nothing to load
+	if _empty_space(WorldCoords.wrap_chunk(c, Game.planet.ring_chunks)):
+		return true      # empty space: the same
 	return _live.has(WorldCoords.wrap_chunk(c, Game.planet.ring_chunks))
 
 
@@ -149,9 +152,24 @@ func _refresh_wanted() -> void:
 	var c1 := WorldCoords.px_to_chunk(_view.end) + Vector2i(MARGIN, MARGIN)
 	# Rows entirely above the highest possible terrain are all air: never build them.
 	c0.y = maxi(c0.y, _top_row())
+	var in_space := Game.planet.space != null
 	for cy in range(c0.y, c1.y + 1):
 		for ux in range(c0.x, c1.x + 1):
-			_wanted[Vector2i(posmod(ux, Game.planet.ring_chunks), cy)] = ux
+			var coord := Vector2i(posmod(ux, Game.planet.ring_chunks), cy)
+			if in_space and _empty_space(coord):
+				continue                             # most of space: never made (tech spec M6 section 5)
+			_wanted[coord] = ux
+
+
+## True for a chunk of space that holds nothing: no body reaches into it (its apron
+## counted) and no tile in it has been changed. Always false on a planet.
+func _empty_space(coord: Vector2i) -> bool:
+	var space := Game.edits.sampler.space
+	if space == null:
+		return false
+	if not _bare.has(coord):
+		_bare[coord] = not space.touches(WorldCoords.chunk_to_cell(coord) - Vector2i.ONE, WorldGen.APRON_TILES)
+	return _bare[coord] and Game.edits.chunk_edits(coord).is_empty()
 
 
 func _top_row() -> int:

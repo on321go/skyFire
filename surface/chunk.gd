@@ -109,6 +109,9 @@ func _draw_cell(local: Vector2i, i: int) -> void:
 	if id != WorldGen.Tile.AIR:
 		set_cell(local, 0, TileAtlasBuilder.atlas_coords(id, _mask(i), TileAtlasBuilder.variant_for(id, cell), _patterns[local.x]))
 		return
+	if Game.planet.space != null:                    # space has no up or down: nothing stands on a rock or hangs from one
+		erase_cell(local)
+		return
 	var h := TileAtlasBuilder.cell_hash(cell)
 	var below := data[i + STRIDE]
 	var above := data[i - STRIDE]

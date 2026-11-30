@@ -114,3 +114,10 @@ script = ExtResource("13")
 target_scene = "res://space/space_toy.tscn"
 label = "SPACE TOY"
 shift = 62.0
+
+[node name="SpaceSwitch" type="CanvasLayer" parent="."]
+script = ExtResource("13")
+target_scene = "res://space/space.tscn"
+label = "SPACE"
+shift = 118.0
+world = &"space"

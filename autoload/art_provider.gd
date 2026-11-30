@@ -153,6 +153,8 @@ func forget_world() -> void:
 ## the whole ship, standing where the drones assemble it (Structures.ship_cell): its tiles
 ## are only asked for once it is assembled.
 func _build_wrecks() -> void:
+	if Game.planet.space != null:
+		return                                       # space: nothing is buried and no ship stands (derelicts: tech spec M6 step 12)
 	var t := Game.t
 	var specs := ShipSpecs.anvil_sections()
 	var placements := Game.edits.sampler.structures.placements
@@ -185,7 +187,7 @@ func rebuild_parked() -> void:
 ## Sets its `cell` and `art`. Its tiles are the caller's to set (Game.park) or already in
 ## the save's edits.
 func add_parked(s: StandingShip) -> void:
-	if _tileset == null or not _world_built or s.art >= 0:
+	if _tileset == null or not _world_built or s.art >= 0 or Game.planet.space != null:
 		return
 	var whole := s.plan.spec()
 	var fp := ShipSpecs.footprint(whole)
@@ -244,6 +246,8 @@ func rebuild_ship() -> void:
 		return                                       # not ready yet
 	if not _world_built:
 		ensure_world()                               # which ends by drawing the ship
+		return
+	if Game.planet.space != null:
 		return
 	var t := Game.t
 	var placements := Game.edits.sampler.structures.placements
@@ -469,6 +473,8 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 
 ## True when any section's art reaches into the square of `side` tiles whose top-left is `origin`.
 func wreck_near(origin: Vector2i, side: int) -> bool:
+	if Game.planet.space != null:
+		return false                                 # no hull's art in space yet
 	var ring := Game.planet.ring_tiles()
 	for w: WreckArt in _wrecks + [_ship] + _parked.values():        # the ship's place too, whether or not it stands there yet
 		if w.origin.y >= origin.y + side or w.origin.y + w.size.y <= origin.y:

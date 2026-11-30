@@ -12,6 +12,10 @@ const MARGIN := 3.0
 ## How far right of the corner this button stands, px: a second button beside the first (SPACE TOY beside LAUNCH TOY).
 @export var shift: float = 0.0
 
+## Set: the scene is of another world (tech spec M6 section 3), and the button goes there
+## by Save.go_to_world. The way into space and back until the join is built (step 6).
+@export var world: StringName = &""
+
 var _button := Button.new()
 
 
@@ -57,4 +61,7 @@ func _on_pressed() -> void:
 		return                                       # a built ship is lifting off or coming down here: the test ship waits
 	Save.save_now()                              # does nothing unless a dig scene with players is running
 	Game.fly_built = false                       # this button's flight is the toy's own test ship
+	if world != &"":
+		Save.go_to_world(world, target_scene)
+		return
 	get_tree().change_scene_to_file.call_deferred(target_scene)

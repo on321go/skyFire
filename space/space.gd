@@ -1,0 +1,291 @@
+extends Node2D
+## Space (tech spec M6 section 3 and build step 4): the field as the generator makes it,
+## drawn by the digging world's own chunks, with a ship flying among its rocks.
+##   WASD, the left touch stick or a gamepad's stick: the way to go; let go to stop.
+##   VIEW (Z): AUTO (close at rest, far when moving), FAR, WIDE.
+##   SHIP (N): the free test Anvil, then every ship standing in the game in play.
+## The flight is the space toy's, dial for dial (data/flight/space.tres; T, F3, gamepad
+## Select or a three-finger tap for the panel); what is in the way is the tiles
+## (SpaceBump) and the barrier.
+##
+## **As far as step 4 goes.** Not here yet: the looks' backgrounds, the zone's name across
+## the screen and the small map (5); the way down to a planet and up from it, and the
+## game's own fuel (6: until then the way in is the SPACE button in the digging game, the
+## ship begins north of home, and its tank fills by itself at rest); loose things and
+## canisters (7); getting out, DOCK on a real rock, digging (9 and 10).
+## Nothing is saved from here: no astronaut is out, so Save writes nothing.
+
+const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
+const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
+const OVERRIDE_PATH := "user://space_flight_override.json"      # the toy's: one set of numbers
+const REFRESH_TICKS := 20         # how often the panel's changes reach the ship
+const REFILL_S := 3.0             # at rest: a full tank in this long (until the game's own fuel, step 6)
+const START_CLEAR := 12.0         # tiles beyond what is kept clear round home, where the ship begins
+const KNOCK := 40.0               # px/s: a bump this hard or harder is counted
+const STATS_WINDOW_S := 2.0
+const STAR_TILE := 512.0
+const STAR_LAYERS: Array[Array] = [[0.02, 90, 0.45], [0.05, 50, 0.7], [0.1, 24, 1.0]]      # how far it slides with the ship, how many, how bright
+const VIEWS: Array[String] = ["AUTO", "FAR", "WIDE"]
+
+static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
+
+@onready var _chunks: ChunkManager = $ChunkManager
+@onready var _field_view: SpaceFieldView = $Field
+@onready var _ship: SpaceShip = $Ship
+@onready var _camera: Camera2D = $Camera
+@onready var _info: Label = $Layer/Info
+@onready var _stars: Control = $Back/Stars
+@onready var _touch: CanvasLayer = $Touch
+
+## The one set of dials, reached through a variable: never read a dial as SPACE.x (a const
+## resource's property is worked out when the script is compiled; space_toy.gd has the story).
+var _space: SpaceFlightDef = SPACE
+var def: SpaceFlightDef           # the dials as this ship flies them
+var field: SpaceField
+var zone: int = -1                # the zone the ship is in
+var bumps: int = 0                # how often the ship has struck something fixed, at KNOCK or harder
+var hardest: float = 0.0          # and the hardest of them, px/s
+var worst_ms: float = 0.0         # the longest frame since the scene opened
+var most_live: int = 0            # the most chunks alive at once
+var _input_source := SpaceInputSource.new()
+var _pick := Button.new()
+var _zoom := Button.new()
+var _buttons := CanvasLayer.new()
+var _flight: FlightDef = FLIGHT
+var _which := 0                   # 0: the free test ship; n: the nth ship standing in the game
+var _tick := 0
+var _star_points: Array[PackedVector2Array] = []
+var _field_px := Vector2.ZERO
+var _barrier_px: float = 0.0
+var _window_worst: float = 0.0
+var _shown_worst: float = 0.0
+var _window_s: float = 0.0
+
+
+func _enter_tree() -> void:
+	# Drawn at the screen's own resolution, as the toys are: this scene zooms.
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
+	var panel := get_node(^"TuningPanel")
+	panel.set(&"target", SPACE)
+	panel.set(&"defaults", SpaceFlightDef.stock(SPACE, OVERRIDE_PATH, Game.saves_enabled))
+	panel.set(&"override_path", OVERRIDE_PATH)
+
+
+func _exit_tree() -> void:
+	_space.obstacle = Callable()
+	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
+
+
+func _ready() -> void:
+	process_priority = 10                        # after the ship has placed itself for this frame
+	field = Game.edits.sampler.space
+	if field == null:
+		push_error("space.tscn opened in a world that is not space (%s): Save.go_to_world(&\"space\", ...) first" % Game.world)
+		return
+	_field_px = Vector2(field.size * WorldCoords.TILE_PX)
+	_barrier_px = float(field.def.barrier_tiles * WorldCoords.TILE_PX)
+	_field_view.field = field
+	_space.obstacle = _push_out
+	_set_ship(0)
+	_ship.put(start())
+	_ship.bumped.connect(func(speed: float) -> void:
+		if speed >= KNOCK:                       # leaning on a rock is not a knock
+			bumps += 1
+		hardest = maxf(hardest, speed))
+	_input_source.input = _ship.input
+	add_child(_input_source)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for layer: Array in STAR_LAYERS:
+		var points := PackedVector2Array()
+		for i in int(layer[1]):
+			points.append(Vector2(rng.randf_range(0.0, STAR_TILE), rng.randf_range(0.0, STAR_TILE)))
+		_star_points.append(points)
+	_stars.draw.connect(_draw_stars)
+	_info.add_theme_color_override(&"font_color", Game.t.color_astronaut)
+	_info.add_theme_color_override(&"font_outline_color", Game.t.color_bg)
+	_info.add_theme_constant_override(&"outline_size", 3)
+	_info.add_theme_font_size_override(&"font_size", 8)
+	_info.add_theme_constant_override(&"line_spacing", -2)
+	_info.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The buttons stand over the touch sticks (layer 10): under them SHIP and VIEW took no
+	# touch in the toy (Joey's phone, 2026-11-29).
+	_buttons.layer = 15
+	add_child(_buttons)
+	for button: Button in [_pick, _zoom]:
+		button.focus_mode = Control.FOCUS_NONE
+		SceneSwitch.dress(button)
+		button.resized.connect(_layout)
+		_buttons.add_child(button)
+	_pick.pressed.connect(next_ship)
+	_zoom.pressed.connect(next_view)
+	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
+	if planet != null:
+		planet.visible = false                   # the round planet's view has no meaning here
+	_camera.zoom = Vector2(_space.zoom_rest, _space.zoom_rest)
+	_camera.position = _ship.position
+	_camera.make_current()
+	Game.scale_changed.connect(_layout)
+	get_viewport().size_changed.connect(_layout)
+	_layout()
+	_set_view()
+
+
+## Where the ship begins until the join is built (step 6): north of the home planet, just
+## beyond what is kept clear round it. With no home in the field: the field's middle.
+func start() -> Vector2:
+	for d in field.discs:
+		if d.planet == Game.HOME:
+			return (d.mid + Vector2(0.0, -(d.keep + START_CLEAR))) * WorldCoords.TILE_PX
+	return _field_px * 0.5
+
+
+## SpaceFlightDef.obstacle: the tiles of space and the barrier, against the hull as long
+## and as wide as it is, turned the way it points (SpaceBump.push_out_hull; the model's
+## one ball is not used: some hulls are over twice as long as wide).
+func _push_out(pos: Vector2, _radius: float) -> Vector2:
+	# most of the time nothing is near: then only the barrier is asked about
+	var reach := ceili(_ship.half.length() / WorldCoords.TILE_PX) + 2
+	var corner := WorldCoords.px_to_cell(pos) - Vector2i(reach, reach)
+	var near := field.touches(corner, reach * 2 + 1) or not Game.edits.chunk_edits(WorldCoords.cell_to_chunk(WorldCoords.px_to_cell(pos))).is_empty()
+	return SpaceBump.push_out_hull(pos, _ship.state.heading, _ship.half.y, _ship.half.x, Game.is_solid if near else _nothing, _field_px, _barrier_px)
+
+
+func _nothing(_cell: Vector2i) -> bool:
+	return false
+
+
+## The ships there are to fly: null (the free test Anvil), then each one standing in the game.
+func ships() -> Array:
+	var out: Array = [null]
+	for s in Game.standing():
+		out.append(s)
+	return out
+
+
+func _set_ship(n: int) -> void:
+	var all := ships()
+	_which = posmod(n, all.size())
+	var standing := all[_which] as StandingShip
+	_ship.build(standing.plan if standing != null else null)
+	_flight = ShipStats.from(standing.ship, Game.component_defs, FLIGHT).def if standing != null else FLIGHT
+	_refresh_def()
+	_ship.state.fuel = def.fuel_max
+	_pick.text = "SHIP: %s  (N)" % _ship.title
+
+
+## The dials as the panel has them now, for the ship in hand.
+func _refresh_def() -> void:
+	def = _space.for_ship(_flight, _ship.ball())
+	# With one stick the right stick has nothing to do: it is put away.
+	var right := _touch.get_node_or_null(^"Root/ThrottleStick") as Control
+	if right != null and _touch.visible:
+		right.visible = not def.one_stick
+		right.process_mode = Node.PROCESS_MODE_DISABLED if def.one_stick else Node.PROCESS_MODE_INHERIT
+	_ship.def = def
+	_input_source.def = def
+
+
+func next_ship() -> void:
+	var at := _ship.state.pos
+	_set_ship(_which + 1)
+	_ship.put(at + _push_out(at, def.radius))        # a bigger ship beside a rock: clear of it
+
+
+## VIEW: the next of AUTO, FAR and WIDE.
+func next_view() -> void:
+	_view = (_view + 1) % VIEWS.size()
+	_zoom.text = "VIEW: %s  (Z)" % VIEWS[_view]
+
+
+## What the camera shows, in the world's px, told to the chunks.
+func _set_view() -> void:
+	var size := get_viewport_rect().size / _camera.zoom
+	_chunks.set_view(Rect2(_camera.position - size * 0.5, size))
+
+
+func _physics_process(delta: float) -> void:
+	if field == null:
+		return
+	_tick += 1
+	if _tick % REFRESH_TICKS == 0:
+		_refresh_def()
+	var s := _ship.state
+	if s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
+		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
+	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
+	_set_view()
+	most_live = maxi(most_live, _chunks.live_count)
+
+
+func _process(delta: float) -> void:
+	if field == null:
+		return
+	if _tick > 30:                               # not the scene's own opening
+		worst_ms = maxf(worst_ms, delta * 1000.0)
+	_window_worst = maxf(_window_worst, delta * 1000.0)
+	_window_s += delta
+	if _window_s >= STATS_WINDOW_S:
+		_shown_worst = _window_worst
+		_window_worst = 0.0
+		_window_s = 0.0
+	var s := _ship.state
+	var moving := s.vel.length() > 12.0 or _ship.input.throttle > 0.0
+	var goal := def.zoom_fly if moving or _view == 1 else def.zoom_rest
+	if _view == 2:
+		goal = def.zoom_wide
+	var z := exp(lerpf(log(_camera.zoom.x), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
+	_camera.zoom = Vector2(z, z)
+	_camera.position = _ship.position
+	_field_view.line_px = 1.0 / z
+	_stars.queue_redraw()
+	var cell := WorldCoords.px_to_cell(s.pos)
+	_info.text = "FUEL %d%%   SPEED %d   %s\n%s\n%s\n%d fps  worst %.1f ms (%.0fs)   zoom %d%%   tile %d, %d\nchunks %d live  %d pending  %d pooled  apply max %.2f ms   knocks %d  hardest %d" % [
+		roundi(100.0 * s.fuel / maxf(def.fuel_max, 0.001)), roundi(s.vel.length()), _ship.title,
+		SpaceZones.title(field.def, zone) if zone >= 0 else "",
+		"TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT" if s.fuel <= 0.0 else "STICK: THE WAY TO GO. LET GO: STOP",
+		Engine.get_frames_per_second(), _shown_worst, STATS_WINDOW_S, roundi(z * 100.0), cell.x, cell.y,
+		_chunks.live_count, _chunks.pending_count, _chunks.pool_count, _chunks.max_apply_ms, bumps, roundi(hardest)]
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key == null or not key.pressed or key.echo:
+		return
+	if key.physical_keycode == KEY_N:
+		next_ship()
+	elif key.physical_keycode == KEY_Z:
+		next_view()
+
+
+func _layout() -> void:
+	var view := get_viewport().get_visible_rect().size
+	var inset := Game.safe_inset()
+	_info.position = inset + Vector2(4.0, 2.0)
+	_pick.size = Vector2.ZERO
+	_pick.position = Vector2(view.x - _pick.size.x - 4.0 - inset.x, inset.y + 4.0)
+	_zoom.size = Vector2.ZERO
+	_zoom.position = Vector2(view.x - _zoom.size.x - 4.0 - inset.x, _pick.position.y + _pick.size.y + 3.0)
+	_stars.size = view
+
+
+## Stars far behind everything: three layers that slide a little with the ship, so speed
+## can be seen where there is no rock in view. (Each look's own background: step 5.)
+func _draw_stars() -> void:
+	var t := Game.t
+	var view := _stars.size
+	_stars.draw_rect(Rect2(Vector2.ZERO, view), t.color_bg)
+	for i in STAR_LAYERS.size():
+		var slide := float(STAR_LAYERS[i][0])
+		var c := Color(t.color_line.lerp(t.color_astronaut, 0.5), float(STAR_LAYERS[i][2]))
+		var off := _camera.position * slide
+		for p in _star_points[i]:
+			var at := Vector2(fposmod(p.x - off.x, STAR_TILE), fposmod(p.y - off.y, STAR_TILE))
+			var x := at.x
+			while x < view.x:
+				var y := at.y
+				while y < view.y:
+					_stars.draw_rect(Rect2(x, y, 1.0, 1.0), c)
+					y += STAR_TILE
+				x += STAR_TILE

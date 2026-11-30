@@ -113,6 +113,10 @@ grep "^smoke_worlds:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_open.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_open:" "$LOG"
+# The space scene (milestone 6 step 4): in by the SPACE button, THE BELT flown flat out among real rocks, what is drawn against the world, a rock rammed, the barrier, WIDE, and back to digging.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_field.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_field:" "$LOG"
 # SAVE AND EXIT: a game left, another slot's game opened in the same run with nothing of the first in it, and the first again.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_exit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

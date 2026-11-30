@@ -154,6 +154,8 @@ class Sampler extends RefCounted:
 
 	## Terrain height in tiles at column x (negative is above nominal surface).
 	func surface_h(x: int) -> float:
+		if space != null:
+			return float(_depth)                       # space has no ground: all of it is "above" (no backdrop, no row that is underground)
 		if _grounds:
 			return _ground_h(x)
 		var p := _ring_point(x)

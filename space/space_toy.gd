@@ -60,10 +60,7 @@ var _hardest := 0.0               # the hardest knock yet, px/s (the stats line)
 func _enter_tree() -> void:
 	# Drawn at the screen's own resolution, as the launch toy is: this scene zooms.
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-	if _defaults == null:
-		_defaults = SPACE.duplicate() as SpaceFlightDef
-		if Game.saves_enabled:                   # never in headless checks: they fly the project's numbers
-			TunableOverrides.apply(SPACE, TunableOverrides.read(OVERRIDE_PATH))
+	_defaults = SpaceFlightDef.stock(SPACE, OVERRIDE_PATH, Game.saves_enabled)      # never the saved numbers in headless checks: they fly the project's
 	var panel := get_node(^"TuningPanel")
 	panel.set(&"target", SPACE)
 	panel.set(&"defaults", _defaults)

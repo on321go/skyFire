@@ -86,6 +86,21 @@ var weight: float = 34.0
 var obstacle: Callable
 
 
+static var _stock: SpaceFlightDef
+
+
+## The project's own numbers, untouched by the tuning panel (what its Reset goes back
+## to), kept the first time a scene asks: then, with `with_saved`, the panel's saved
+## numbers are laid over `live` (the one set every scene flies by). The toy and the space
+## scene share them.
+static func stock(live: SpaceFlightDef, override_path: String, with_saved: bool) -> SpaceFlightDef:
+	if _stock == null:
+		_stock = live.duplicate() as SpaceFlightDef
+		if with_saved:
+			TunableOverrides.apply(live, TunableOverrides.read(override_path))
+	return _stock
+
+
 ## These numbers for one ship: `ship` is its FlightDef (ShipStats.from(...).def, or the
 ## toy's own), `ship_radius` the ball it is bumped as.
 func for_ship(ship: FlightDef, ship_radius: float) -> SpaceFlightDef:
