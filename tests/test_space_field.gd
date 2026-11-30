@@ -107,7 +107,8 @@ func test_every_look_gets_what_it_asks_for() -> void:
 			check(f.asked[z][SpaceField.Kind.ROCK] >= d.cells[z].look.islands * 3, "seed %d, %s: its islands have rocks round them" % [world_seed, SpaceZones.title(d, z)])
 		var home := d.zone_of_planet(&"home")
 		eq(f.asked[home][SpaceField.Kind.DERELICT], 0, "HOME ORBIT has no derelict")
-		eq(f.asked[home][SpaceField.Kind.GIANT], 1, "and one giant, to dig at near home")
+		for z in d.cells.size():
+			check(f.placed[z][SpaceField.Kind.GIANT] >= 2, "seed %d, %s: at least two giants to explore (Joey, 2026-11-29)" % [world_seed, SpaceZones.title(d, z)])
 	# sizes
 	var f1 := _field(1)
 	var size_of := [d.small_size, d.rock_size, d.giant_size, d.junk_size, Vector2i(d.derelict_box.y, d.derelict_box.x), d.piece_size]
