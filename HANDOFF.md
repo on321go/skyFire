@@ -12,6 +12,9 @@ kids' playtest, was run 2026-11-21 and what it found is at the top of the next b
 
 ### START HERE (written 2026-11-29, in the conversation that drafted and agreed milestone 6's spec and built its step 1)
 
+**He flew step 4 on the Mac and the phone (19:56): "Far and wide rocks look fine. Bump is good. It felt very empty. Frame rate on the phone stayed at 60 fps in wide."** Settled: the rocks at FAR and WIDE, the bump, 60 fps on the phone at WIDE. **Open: too empty.** Offered to him, his to choose: raise the counts now (free while nothing is dug in space), bring loose things and canisters (step 7) ahead of the looks (step 5), or both. **Nothing of either is built.**
+**A note for 6D, his the same hour: upgrades to ship weapons are found only in space, "maybe thats what wrecks on asteroids are for".** Written into the spec's sections 9 and 12; nothing built.
+
 **Step 4 is built (2026-11-29, 19:14 on, on his word after step 3's picture: "This looks great! Im excited to test it. Lets continue"): the space scene. One commit; `check.sh` passes in five parts; stills seen by the assistant and shown to him. NOBODY HAS FLOWN IT: it waits for him.** The spec's step 4 has the whole of it. In short:
 - **To try it:** the SPACE button, bottom left in the digging game beside SPACE TOY. WASD or the left stick flies; Z or VIEW; N or SHIP; T for the dials (the toy's own, the same saved numbers); BACK TO DIGGING. The ship begins north of home's disc.
 - **New:** `space/space.tscn`, `space.gd`, `space_field_view.gd`; `core/flight/space_bump.gd`; `SceneSwitch.world`; `ChunkManager._empty_space`; `SpaceField.Body.may_reach`; `SpaceFlightDef.stock`; `tests/test_space_bump.gd`; `tools/smoke_field.gd` (in `check.sh`), `tools/shot_field.gd`.
