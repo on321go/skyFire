@@ -14,7 +14,12 @@ class_name SpaceField extends RefCounted
 ##   2. a lane at least SpaceDef.lane_tiles wide runs through every row of zones and every
 ##      column, from barrier to barrier, with nothing fixed on it;
 ##   3. nothing fixed lies within SpaceDef.planet_clear_tiles of a planet's air;
-##   4. a body lies wholly in one zone, and clear of the barrier.
+##   4. a body lies wholly in one zone, and clear of the barrier;
+##   5. no long stretch is empty: wherever a ship flies, something fixed comes into the
+##      WIDE view within a few seconds (Joey, 2026-11-29: 14 s at WIDE with no rock in
+##      sight "is way too long"). Islands are spread through every zone (each is put, of
+##      several places tried, where it is furthest from every other), and then every box
+##      of SpaceDef.sight_box that is still empty is given a rock with small ones round it.
 ##
 ## A body's shape is worked out, not stored: a rock is an outline by angle round its
 ## middle (`radii`), junk a few plates (`boxes`). What a cell of it is made of is the
@@ -150,6 +155,8 @@ var _rows: int
 var _buckets: Array[PackedInt32Array] = []
 var _inset: Array[Rect2] = []    # a zone: the square a body must lie wholly inside
 var _bands: Array[Vector3] = []  # a zone: its belt's angle (x) and half width (y); z: 1 if it has one
+var hearts := PackedVector2Array()         # the middle of every island (a big rock's, a giant's), tiles
+var filled: int = 0              # how many bare stretches were given a rock of their own (rule 5)
 
 static var _cache: Dictionary[String, SpaceField] = {}
 static var _lock := Mutex.new()
@@ -211,6 +218,19 @@ func touches(origin: Vector2i, side: int) -> bool:
 	if x0 + side > _ring and _touches(Vector2i(0, origin.y), x0 + side - _ring, side):
 		return true                               # the square runs over the ring's seam: its far part
 	return _touches(Vector2i(x0, origin.y), side, side)
+
+
+## True if a planet's disc reaches into `box` (tiles).
+func planet_in(box: Rect2i) -> bool:
+	for d in discs:
+		if d.mid.distance_to(d.mid.clamp(Vector2(box.position), Vector2(box.end))) < d.radius:
+			return true
+	return false
+
+
+## True if any body of tiles reaches into `box` (tiles; in the field, not wrapped).
+func any_in(box: Rect2i) -> bool:
+	return _touches(box.position, box.size.x, box.size.y)
 
 
 func _touches(origin: Vector2i, wide: int, tall: int) -> bool:
@@ -309,20 +329,22 @@ func _build(planet: PlanetDef, world_seed: int) -> void:
 		_bands.append(Vector3(rng.randf_range(-0.5, 0.5), def.belt_half * def.zone_tiles(), 1.0 if look.belt > 0.0 else 0.0))
 		asked[z][Kind.GIANT] = look.giants
 		for i in look.giants:
-			_place_rock(rng, z, Kind.GIANT, rng.randf_range(def.giant_size.x, def.giant_size.y), look.belt, TRIES * 5)
+			_place_island(rng, z, Kind.GIANT, look.belt)
 		asked[z][Kind.DERELICT] = look.derelicts
 		for i in look.derelicts:
 			_place_derelict(rng, z)
 		asked[z][Kind.PIECE] = look.ship_pieces
 		for i in look.ship_pieces:
 			_place_rock(rng, z, Kind.PIECE, rng.randi_range(def.piece_size.x, def.piece_size.y), 0.0, TRIES)
-		asked[z][Kind.ROCK] = look.rocks
+		for i in look.islands:
+			_place_island(rng, z, Kind.ROCK, 0.0)
+		asked[z][Kind.ROCK] += look.rocks
 		for i in look.rocks:
 			_place_rock(rng, z, Kind.ROCK, rng.randi_range(def.rock_size.x, def.rock_size.y), look.belt, TRIES)
 		asked[z][Kind.JUNK] = look.junk
 		for i in look.junk:
 			_place_junk(rng, z)
-		asked[z][Kind.SMALL] = look.small_rocks
+		asked[z][Kind.SMALL] += look.small_rocks
 		var left := look.small_rocks
 		while left > 0:                              # in clusters
 			var n := mini(left, rng.randi_range(def.cluster_size.x, def.cluster_size.y))
@@ -334,6 +356,30 @@ func _build(planet: PlanetDef, world_seed: int) -> void:
 				heart = _spot(rng, z, look.belt)
 			for i in n:
 				_place_rock(rng, z, Kind.SMALL, rng.randi_range(def.small_size.x, def.small_size.y), 0.0, TRIES, heart)
+	# 3b. no long stretch is empty (rule 5): a rock and a few small ones wherever a box is still bare
+	var fill := RandomNumberGenerator.new()
+	fill.seed = hash([world_seed, "space fill"])
+	for box_size: Vector2i in [def.sight_box, Vector2i(def.sight_box.y, def.sight_box.x)]:
+		for y in range(0, size.y - box_size.y + 1, def.sight_step):
+			for x in range(0, size.x - box_size.x + 1, def.sight_step):
+				var box := Rect2i(x, y, box_size.x, box_size.y)
+				if any_in(box) or planet_in(box):
+					continue
+				for attempt in TRIES * 4:
+					var at := Vector2(fill.randi_range(box.position.x + 14, box.end.x - 14), fill.randi_range(box.position.y + 14, box.end.y - 14)) + Vector2(0.5, 0.5)
+					var z := SpaceZones.of(def, at)
+					var b := _new_rock(fill, maxi(z, 0), Kind.ROCK, fill.randi_range(def.rock_size.x, (def.rock_size.x + def.rock_size.y) / 2))
+					if z < 0 or not _fits(at, b.reach, z):
+						continue
+					asked[z][Kind.ROCK] += 1
+					_settle(b, at)
+					hearts.append(at)
+					filled += 1
+					var smalls := fill.randi_range(def.cluster_size.x, def.cluster_size.y)
+					asked[z][Kind.SMALL] += smalls
+					for i in smalls:
+						_place_rock(fill, z, Kind.SMALL, fill.randi_range(def.small_size.x, def.small_size.y), 0.0, TRIES, at, b.reach, b.reach + def.cluster_spread)
+					break
 	# 4. what is not tiles, from rolls of its own: a change to it moves no body
 	for z in zones:
 		var look := def.cells[z].look
@@ -447,9 +493,46 @@ func _add(b: Body) -> void:
 			_buckets[by * _cols + bx].append(i)
 
 
-## A body of rock `across` tiles at its widest, where there is room for it. `heart`: the
-## middle of the cluster it belongs to (a small rock), or INF for anywhere in the zone.
-func _place_rock(rng: RandomNumberGenerator, zone: int, kind: Kind, across: float, belt: float, tries: int, heart := Vector2(INF, INF)) -> void:
+## An island: a big rock at its heart (or a giant), put where it is furthest from every
+## other island and planet of several places tried, then rocks and small rocks round it.
+func _place_island(rng: RandomNumberGenerator, zone: int, kind: Kind, belt: float) -> void:
+	var giant := kind == Kind.GIANT
+	var b := _new_rock(rng, zone, kind, rng.randf_range(def.giant_size.x, def.giant_size.y) if giant else float(rng.randi_range((def.rock_size.x + def.rock_size.y) / 2, def.rock_size.y)))
+	if not giant:
+		asked[zone][Kind.ROCK] += 1
+	var best := Vector2(INF, INF)
+	var best_far := -1.0
+	for attempt in def.island_tries * (4 if giant else 1):
+		var at := _spot(rng, zone, belt)
+		if not _fits(at, b.reach, zone):
+			continue
+		var far := INF                               # to the nearest island's heart, or planet's edge
+		for h in hearts:
+			far = minf(far, at.distance_to(h))
+		for d in discs:
+			far = minf(far, at.distance_to(d.mid) - d.radius)
+		if far > best_far:
+			best_far = far
+			best = at
+		if giant and attempt >= def.island_tries and best_far >= 0.0:
+			break
+	if best.x == INF:
+		return
+	_settle(b, best)
+	hearts.append(best)
+	var rocks := rng.randi_range(def.giant_rocks.x, def.giant_rocks.y) if giant else rng.randi_range(def.island_rocks.x, def.island_rocks.y)
+	var smalls := rng.randi_range(def.giant_smalls.x, def.giant_smalls.y) if giant else rng.randi_range(def.island_smalls.x, def.island_smalls.y)
+	var spread := def.giant_spread if giant else def.island_spread
+	asked[zone][Kind.ROCK] += rocks
+	asked[zone][Kind.SMALL] += smalls
+	for i in rocks:                                  # the rocks nearer in, and none bigger than the middle of their size
+		_place_rock(rng, zone, Kind.ROCK, rng.randi_range(def.rock_size.x, (def.rock_size.x + def.rock_size.y) / 2), 0.0, TRIES, best, b.reach, b.reach + spread * 0.7)
+	for i in smalls:
+		_place_rock(rng, zone, Kind.SMALL, rng.randi_range(def.small_size.x, def.small_size.y), 0.0, TRIES, best, b.reach, b.reach + spread)
+
+
+## A rock of `across` tiles at its widest, with its outline, not yet anywhere.
+func _new_rock(rng: RandomNumberGenerator, zone: int, kind: Kind, across: float) -> Body:
 	var b := Body.new()
 	b.kind = kind
 	b.zone = zone
@@ -462,15 +545,30 @@ func _place_rock(rng: RandomNumberGenerator, zone: int, kind: Kind, across: floa
 			b.radii = _outline(rng, b.reach, 16, 2, 0.22, rng.randf_range(1.0, 1.25))
 		_:
 			b.radii = _outline(rng, b.reach, 48, 4, 0.26, rng.randf_range(1.0, 1.3))
+	return b
+
+
+## Puts a rock at `at` and into the field.
+func _settle(b: Body, at: Vector2) -> void:
+	b.mid = at
+	b.cell = Vector2i(floori(at.x - b.reach), floori(at.y - b.reach))
+	b.size = Vector2i(ceili(at.x + b.reach), ceili(at.y + b.reach)) - b.cell
+	_add(b)
+
+
+## A body of rock `across` tiles at its widest, where there is room for it. `heart`: the
+## middle of the cluster or island it belongs to, or INF for anywhere in the zone; with a
+## heart it lies between `near` and `far` tiles from it (further, if it is crowded there).
+func _place_rock(rng: RandomNumberGenerator, zone: int, kind: Kind, across: float, belt: float, tries: int, heart := Vector2(INF, INF), near: float = 0.0, far: float = -1.0) -> void:
+	var b := _new_rock(rng, zone, kind, across)
+	if far < 0.0:
+		far = def.cluster_spread
 	for attempt in tries:
 		var at := _spot(rng, zone, belt)
 		if heart.x != INF:
-			at = (heart + Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(0.0, def.cluster_spread * (1.0 + float(attempt) / tries))).floor() + Vector2(0.5, 0.5)   # a crowded cluster spreads
+			at = (heart + Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(near, far * (1.0 + float(attempt) / tries))).floor() + Vector2(0.5, 0.5)   # a crowded cluster spreads
 		if _fits(at, b.reach, zone):
-			b.mid = at
-			b.cell = Vector2i(floori(at.x - b.reach), floori(at.y - b.reach))
-			b.size = Vector2i(ceili(at.x + b.reach), ceili(at.y + b.reach)) - b.cell
-			_add(b)
+			_settle(b, at)
 			return
 
 

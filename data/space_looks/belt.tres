@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"belt"
 title = "THE BELT"
+islands = 8
 small_rocks = 180
 rocks = 44
 giants = 2

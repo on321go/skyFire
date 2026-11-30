@@ -6,9 +6,10 @@
 script = ExtResource("1_look")
 id = &"home_orbit"
 title = "HOME ORBIT"
+islands = 16
 small_rocks = 60
 rocks = 8
-giants = 0
+giants = 1
 junk = 28
 derelicts = 0
 ship_pieces = 2

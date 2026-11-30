@@ -92,6 +92,7 @@ func _ready() -> void:
 		if speed >= KNOCK:                       # leaning on a rock is not a knock
 			bumps += 1
 		hardest = maxf(hardest, speed))
+	Events.tile_changed.connect(func(_cell: Vector2i, _old: int, _new: int, _by: int) -> void: _solid.clear())
 	_input_source.input = _ship.input
 	add_child(_input_source)
 	var rng := RandomNumberGenerator.new()
@@ -149,11 +150,26 @@ func _push_out(pos: Vector2, _radius: float) -> Vector2:
 	var reach := ceili(_ship.half.length() / WorldCoords.TILE_PX) + 2
 	var corner := WorldCoords.px_to_cell(pos) - Vector2i(reach, reach)
 	var near := field.touches(corner, reach * 2 + 1) or not Game.edits.chunk_edits(WorldCoords.cell_to_chunk(WorldCoords.px_to_cell(pos))).is_empty()
-	return SpaceBump.push_out_hull(pos, _ship.state.heading, _ship.half.y, _ship.half.x, Game.is_solid if near else _nothing, _field_px, _barrier_px)
+	return SpaceBump.push_out_hull(pos, _ship.state.heading, _ship.half.y, _ship.half.x, _is_solid if near else _nothing, _field_px, _barrier_px)
 
 
 func _nothing(_cell: Vector2i) -> bool:
 	return false
+
+
+## Game.is_solid, remembered: a ship leaning on a rock asks about the same few hundred
+## tiles tick after tick, and each answer is a walk through the generator. Forgotten when
+## any tile changes, and when it has grown large.
+var _solid: Dictionary[Vector2i, bool] = {}
+func _is_solid(cell: Vector2i) -> bool:
+	var known: Variant = _solid.get(cell)
+	if known != null:
+		return known
+	if _solid.size() > 8192:
+		_solid.clear()
+	var solid := Game.is_solid(cell)
+	_solid[cell] = solid
+	return solid
 
 
 ## The ships there are to fly: null (the free test Anvil), then each one standing in the game.

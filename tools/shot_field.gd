@@ -6,7 +6,8 @@ extends SceneTree
 ## The world is made space by hand (Save.use_world) and the scene opened. Stills, all
 ## debug_out/field_*.png: start (beside home, at rest); belt_far, belt_wide and belt_rest
 ## (in THE BELT's band, flying at FAR, at WIDE, and at rest beside a rock); giant (beside
-## the first giant, at rest); bump (held against a rock); barrier (at the field's west edge).
+## the first giant, at rest); bump (held against a rock); barrier (at the field's west edge);
+## home_west_wide (west of home at WIDE).
 ## --view-h=241 with --resolution 2620x1205 is a phone's view.
 ## A still shows layout and art, not motion or feel: those need a person.
 var _scene: Node2D
@@ -90,6 +91,11 @@ func _physics_process(_delta: float) -> bool:
 		_inp.throttle = 1.0
 	if _tick == 1150:
 		_shot("barrier")
+		var home := SpaceZones.middle(_field.def, _field.def.zone_at(1, 1))
+		_ship.call("put", (home + Vector2(-380.0, 0.0)) * tile)      # west of home, where he flew 14 s at WIDE and saw no rock (2026-11-29)
+		_view(2)
+	if _tick == 1400:
+		_shot("home_west_wide")
 		quit(0)
 		return true
 	return false

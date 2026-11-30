@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"ship_graveyard"
 title = "SHIP GRAVEYARD"
+islands = 16
 small_rocks = 50
 rocks = 12
 giants = 0

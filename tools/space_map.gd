@@ -59,6 +59,7 @@ func _print(planet: PlanetDef, world_seed: int, field: SpaceField) -> void:
 	var def := planet.space
 	print("seed %d  gen %s  the field made in %d ms: %d bodies, %d canisters, %d loose things, %d lanes, %d planets" % [world_seed, WorldGen.fingerprint(planet, world_seed),
 		field.made_ms, field.bodies.size(), field.canisters.size(), field.loose.size(), field.lanes.size(), field.discs.size()])
+	print("  islands: %d, %d of them put in a stretch the others had left bare" % [field.hearts.size(), field.filled])
 	print("  placed/asked            small rocks    rocks   giants     junk derelicts   pieces canisters    loose")
 	var total := PackedInt32Array()
 	total.resize(SpaceField.COUNTS)

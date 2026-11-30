@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"spiral_galaxy"
 title = "SPIRAL GALAXY"
+islands = 14
 small_rocks = 30
 rocks = 10
 giants = 4

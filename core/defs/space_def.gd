@@ -10,7 +10,9 @@ class_name SpaceDef extends Resource
 @export var cells: Array[SpaceCellDef] = []
 @export var barrier_tiles: int = 3        # the wall of light round the field is this thick; nothing lies in it
 @export var fade_tiles: int = 64          # backgrounds fade one into the next over this far before a border. Drawing only
-@export var lane_tiles: int = 12          # a clear lane is at least this wide
+## A clear lane is at least this wide. 24, not the spec's first 12: the free test Anvil is
+## 17 tiles across and the longest hull 24 long, and among islands a lane has to pass them.
+@export var lane_tiles: int = 24
 @export var planet_clear_tiles: int = 45  # nothing fixed lies this near a planet's air
 @export var apart_tiles: int = 4          # open space kept between any two bodies
 
@@ -25,6 +27,22 @@ class_name SpaceDef extends Resource
 @export_group("Small rocks")
 @export var cluster_size := Vector2i(3, 7)      # small rocks to a cluster
 @export var cluster_spread: float = 22.0        # tiles from a cluster's middle to its furthest rock
+
+@export_group("Islands")
+@export var island_rocks := Vector2i(2, 4)      # rocks round an island's heart: least, most
+@export var island_smalls := Vector2i(7, 12)    # and small rocks
+@export var island_spread: float = 55.0         # tiles from the heart's skin to the furthest of them
+@export var giant_rocks := Vector2i(4, 7)       # the same round a giant
+@export var giant_smalls := Vector2i(12, 20)
+@export var giant_spread: float = 95.0
+@export var island_tries: int = 24              # places tried for an island: the one furthest from every other island is taken
+
+## No box of this size (tiles; laid either way up, anywhere on a grid of `sight_step`) is
+## left with nothing fixed in it and no planet: where the islands have left one empty, a
+## rock with a few small ones is put in it (SpaceField rule 5). A screen at WIDE is 300 by
+## 169 tiles: with this box, flying straight, it is never empty for more than 4 seconds.
+@export var sight_box := Vector2i(360, 128)
+@export var sight_step: int = 80
 
 @export_group("The belt")
 @export var belt_half: float = 0.15             # the band's half width, as a share of a zone's side
@@ -74,7 +92,8 @@ func zone_of_planet(planet: StringName) -> int:
 ## Every number that shapes the field, in a fixed order: part of space's fingerprint.
 func dials() -> Array:
 	var out := [zone_chunks, barrier_tiles, lane_tiles, planet_clear_tiles, apart_tiles, small_size, rock_size, giant_size, junk_size,
-		piece_size, derelict_box, cluster_size, cluster_spread, belt_half, core_depth, cave_skin]
+		piece_size, derelict_box, cluster_size, cluster_spread, belt_half, core_depth, cave_skin,
+		island_rocks, island_smalls, island_spread, giant_rocks, giant_smalls, giant_spread, island_tries, sight_box, sight_step]
 	for c in cells:
 		out.append([c.at, String(c.look.id), c.look.counts(), String(c.planet), c.disc_tiles, c.air_tiles])
 	return out

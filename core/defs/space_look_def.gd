@@ -11,9 +11,15 @@ class_name SpaceLookDef extends Resource
 @export var title: String                 # the zone's name for the player (working names: Joey's to change)
 
 @export_group("How many a zone")
-@export var small_rocks: int = 0          # 3 to 8 tiles, in clusters
-@export var rocks: int = 0                # 10 to 30
-@export var giants: int = 0               # 80 to 200
+## Islands (Joey, 2026-11-29, after flying the first field: "very little to see and
+## explore ... clusters of asteroids around larger asteroids in the middle of the cluster.
+## Like mini islands to sail to"): a big rock with rocks and small rocks round it, spread
+## through the zone so that none is far from the next (SpaceField). A giant is the heart
+## of an island too, a bigger one.
+@export var islands: int = 0              # islands with a big rock at the heart
+@export var small_rocks: int = 0          # 3 to 8 tiles, in clusters: those between the islands
+@export var rocks: int = 0                # 10 to 30: those between the islands
+@export var giants: int = 0               # 80 to 200: each the heart of an island
 @export var junk: int = 0                 # 2 to 12: scrap
 @export var derelicts: int = 0            # a hull
 @export var ship_pieces: int = 0          # a part, in a lump of rock
@@ -26,4 +32,4 @@ class_name SpaceLookDef extends Resource
 
 ## The counts in a fixed order: part of space's fingerprint.
 func counts() -> PackedInt32Array:
-	return [small_rocks, rocks, giants, junk, derelicts, ship_pieces, canisters, loose, roundi(belt * 1000.0)]
+	return [islands, small_rocks, rocks, giants, junk, derelicts, ship_pieces, canisters, loose, roundi(belt * 1000.0)]

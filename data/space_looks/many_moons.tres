@@ -6,6 +6,7 @@
 script = ExtResource("1_look")
 id = &"many_moons"
 title = "MANY MOONS"
+islands = 14
 small_rocks = 40
 rocks = 16
 giants = 4

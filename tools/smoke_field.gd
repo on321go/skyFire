@@ -29,6 +29,7 @@ var _inp: SpaceInput
 var _dir := Vector2.RIGHT
 var _goal := Vector2.ZERO
 var _last_usec := 0
+var _steer_usec := 0
 var _worst_ms := 0.0
 var _sum_ms := 0.0
 var _ticks_flown := 0
@@ -171,20 +172,31 @@ func _physics_process(_delta: float) -> bool:
 		_last_usec = 0
 		return false
 	if _phase == 2:                                  # THE BELT, flat out, steering round what is in the way as a player would
+		var steer_from := Time.get_ticks_usec()
 		var here := _state().pos / TILE
 		var aim := _dir
-		for turn: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4]:
-			if _clear_way(here, here + _dir.rotated(turn) * 34.0, 7):
-				aim = _dir.rotated(turn)
-				break
+		var best := -INF
+		for turn: float in [0.0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9, 1.2, -1.2, 1.5, -1.5, 2.0, -2.0, 2.6, -2.6, PI]:
+			var way := _dir.rotated(turn)
+			var clear := 0.0                             # how far that way is open, up to 60 tiles
+			while clear < 60.0 and _clear_way(here + way * clear, here + way * (clear + 10.0), 9):
+				clear += 10.0
+			var score := clear * (0.35 + cos(turn)) - absf(turn) * 4.0 + (12.0 if way.dot(_inp.aim) > 0.9 else 0.0)      # far, forward, and not changing its mind
+			if clear <= 0.0:
+				score = -1000.0 - absf(turn)             # shut: only if every way is
+			if score > best:
+				best = score
+				aim = way
 		_hold(aim)
 		var now := Time.get_ticks_usec()
+		var steered := now - steer_from              # this script's own looking ahead: not the game's time
 		if _last_usec > 0 and _since > 30:
-			var ms := (now - _last_usec) / 1000.0
+			var ms := (now - _last_usec - _steer_usec) / 1000.0
 			_worst_ms = maxf(_worst_ms, ms)
 			_sum_ms += ms
 			_ticks_flown += 1
 		_last_usec = now
+		_steer_usec = steered
 		var s := _state()
 		_fastest = maxf(_fastest, s.vel.length())
 		_most_pending = maxi(_most_pending, int(_chunks().get("pending_count")))

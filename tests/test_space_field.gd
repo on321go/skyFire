@@ -4,6 +4,7 @@ extends "res://tests/suite.gd"
 ## generator's space branch (WorldGen).
 
 const SEEDS: PackedInt32Array = [1, 2, 99]
+const MANY_SEEDS: PackedInt32Array = [1, 2, 3, 4, 5, 99, 1234, 123456]      # for the rule that is a matter of chance
 const AIR := WorldGen.Tile.AIR
 ## The grid as section 4 has it, north row first.
 const NAMES: Array[String] = [
@@ -99,11 +100,14 @@ func test_every_look_gets_what_it_asks_for() -> void:
 	for world_seed in SEEDS:
 		var f := _field(world_seed)
 		for z in d.cells.size():
-			for k: int in [SpaceField.Kind.GIANT, SpaceField.Kind.DERELICT, SpaceField.Kind.PIECE, SpaceField.Kind.ROCK, SpaceField.Kind.JUNK, SpaceField.CANISTERS, SpaceField.LOOSE]:
+			for k: int in [SpaceField.Kind.GIANT, SpaceField.Kind.DERELICT, SpaceField.Kind.PIECE, SpaceField.Kind.JUNK, SpaceField.CANISTERS, SpaceField.LOOSE]:
 				eq(f.placed[z][k], f.asked[z][k], "seed %d, %s: every one of kind %d found room" % [world_seed, SpaceZones.title(d, z), k])
-			check(f.placed[z][SpaceField.Kind.SMALL] * 10 >= f.asked[z][SpaceField.Kind.SMALL] * 9, "seed %d, %s: nine small rocks in ten found room (%d of %d)" % [world_seed, SpaceZones.title(d, z), f.placed[z][SpaceField.Kind.SMALL], f.asked[z][SpaceField.Kind.SMALL]])
+			for k: int in [SpaceField.Kind.ROCK, SpaceField.Kind.SMALL]:      # round a crowded island one may find none
+				check(f.placed[z][k] * 20 >= f.asked[z][k] * 19, "seed %d, %s: nineteen in twenty of kind %d found room (%d of %d)" % [world_seed, SpaceZones.title(d, z), k, f.placed[z][k], f.asked[z][k]])
+			check(f.asked[z][SpaceField.Kind.ROCK] >= d.cells[z].look.islands * 3, "seed %d, %s: its islands have rocks round them" % [world_seed, SpaceZones.title(d, z)])
 		var home := d.zone_of_planet(&"home")
-		eq(f.asked[home][SpaceField.Kind.GIANT] + f.asked[home][SpaceField.Kind.DERELICT], 0, "HOME ORBIT has no giant and no derelict")
+		eq(f.asked[home][SpaceField.Kind.DERELICT], 0, "HOME ORBIT has no derelict")
+		eq(f.asked[home][SpaceField.Kind.GIANT], 1, "and one giant, to dig at near home")
 	# sizes
 	var f1 := _field(1)
 	var size_of := [d.small_size, d.rock_size, d.giant_size, d.junk_size, Vector2i(d.derelict_box.y, d.derelict_box.x), d.piece_size]
@@ -255,7 +259,36 @@ func test_the_belt_is_a_band() -> void:
 				all += 1
 				if absf((b.mid - mid).dot(dir.orthogonal())) <= f._bands[z].y:
 					inside += 1
-		check(inside * 10 >= all * 7, "seven rocks in ten of a belt lie in its band (%d of %d), which is under a third of the zone" % [inside, all])
+		var share := 2.0 * d.belt_half                                 # of the zone, at most: the band is cut short at the corners
+		var thick := (inside / share) / maxf((all - inside) / (1.0 - share), 0.001)
+		check(thick >= 1.7, "a belt's band is well over half again as thick with rocks as the rest of its zone (%.1f times: %d of %d rocks in %.0f%% of it)" % [thick, inside, all, share * 100.0])
+
+
+## Rule 5: no long stretch is empty (Joey, 2026-11-29: 14 s at WIDE with no rock in sight
+## "is way too long"). A screen at WIDE is 300 by 169 tiles and a ship does 35 tiles a
+## second: a box a WIDE screen high and SIGHT_S seconds of flight longer than it is wide,
+## laid anywhere in the field either way up, has something fixed in it, or a planet. So
+## flying straight west to east or north to south, the screen is never empty for longer.
+const WIDE_SCREEN := Vector2i(300, 169)
+const SIGHT_S := 4.0
+func test_no_long_stretch_is_empty() -> void:
+	var d := _p.space
+	var long := WIDE_SCREEN.x + roundi(SIGHT_S * 35.0)
+	for world_seed in MANY_SEEDS:
+		var f := _field(world_seed)
+		var empty := 0
+		var boxes := 0
+		for size: Vector2i in [Vector2i(long, WIDE_SCREEN.y), Vector2i(WIDE_SCREEN.y, long)]:
+			for y in range(0, f.size.y - size.y + 1, 40):
+				for x in range(0, f.size.x - size.x + 1, 40):
+					var box := Rect2i(x, y, size.x, size.y)
+					boxes += 1
+					if f.any_in(box):
+						continue
+					if not f.planet_in(box):
+						empty += 1
+		eq(empty, 0, "seed %d: of %d boxes of %d by %d tiles laid over the field, none is empty" % [world_seed, boxes, long, WIDE_SCREEN.y])
+	eq(_field(1).hearts.size() > 100, true, "the field has islands (%d)" % _field(1).hearts.size())
 
 
 ## The generator's space branch: empty space is AIR and is never made; a body is its tiles.
@@ -280,8 +313,8 @@ func test_the_generator_makes_space() -> void:
 				if t != AIR:
 					solid += 1
 					tiles[t] = true
-				if b.depth(Vector2i(x, y)) <= 0.0:
-					eq(t, AIR, "outside the body there is nothing")
+				if f.index_at(Vector2i(x, y)) < 0:
+					eq(t, AIR, "outside every body there is nothing")
 		match b.kind:
 			SpaceField.Kind.DERELICT:
 				eq(solid, 0, "a derelict's room is empty until its hull comes (step 12)")
