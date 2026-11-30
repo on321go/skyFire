@@ -40,11 +40,16 @@ func _ready() -> void:
 
 
 ## `nozzle` is where the exhaust leaves the backpack, in the astronaut's own space.
-func show_jet(on: bool, nozzle: Vector2) -> void:
+## `slant`: how far the exhaust is turned from straight down, radians, clockwise: flying
+## right it streams back to the left (Joey's son, 2026-11-29).
+func show_jet(on: bool, nozzle: Vector2, slant: float = 0.0) -> void:
+	var out := Vector2.DOWN.rotated(slant)
 	_flame.emitting = on
 	_smoke.emitting = on
+	_flame.direction = out
+	_smoke.direction = out
 	_flame.position = nozzle
-	_smoke.position = nozzle + Vector2(0.0, 12.0)        # the smoke starts where the flame ends
+	_smoke.position = nozzle + out * 12.0                # the smoke starts where the flame ends
 
 
 func _emitter(amount: int, lifetime: float) -> CPUParticles2D:

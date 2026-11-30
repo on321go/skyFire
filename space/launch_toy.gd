@@ -648,6 +648,11 @@ func _set_arrival(zone: int, towed: bool) -> void:
 		towed = true
 	f["to"] = zone
 	f["at"] = f["place"] if back or (zone == from and stood_on_ground) else Game.free_berth(zone)
+	# A tow of a ship that stood in the open sets it on a berth of that zone, if one is
+	# free: towed back to the open it stood there empty, with no hose that reaches it and
+	# no way to a berth (Joey, 2026-11-29). The base follows it, as it follows a landing.
+	if towed and _lifted and not stood_on_ground and Game.free_berth(from) != &"":
+		f["at"] = Game.free_berth(from)
 	f["fuel"] = fuel
 	f["towed"] = towed
 

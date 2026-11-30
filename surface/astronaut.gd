@@ -7,6 +7,12 @@ const HALF_H := 10.0
 const RUN_ANIM_MIN_SPEED := 5.0   # px/s below which the idle frame shows
 const MUZZLE := Vector2(0.0, -2.0)
 const HURT_BLINK_S := 0.6         # the astronaut blinks this long after something hits him
+## Flying sideways on the jetpack he leans the way he goes, and the exhaust streams back
+## the other way (Joey's son, 2026-11-29: "lean his model in that direction so it looks
+## more like flying, and have the jetpack shooting exhaust more horizontal in the other direction").
+const LEAN_DEG := 24.0            # his lean at full sideways speed
+const EXHAUST_DEG := 58.0         # and the exhaust's slant from straight down then
+const LEAN_EASE := 10.0           # per second
 
 ## Emitted in the tick the player crosses the ring seam, after position was shifted by shift_px.
 signal ring_wrapped(shift_px: float)
@@ -51,6 +57,7 @@ var _near_glow: bool = false
 var _glow_cells: Array[Vector2i] = []    # the glow crystals in reach, nearest first (dim ones included: they may regrow)
 var _tether: GlowTether                  # the beam from the crystal that is recharging him
 var _hurt_s: float = 0.0           # blinking after a hit
+var _lean: float = 0.0             # -1 to 1: how far he leans now, eased (the picture only: his body in the world stays upright)
 
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _arm: Sprite2D = $Arm
@@ -309,21 +316,26 @@ func _animate(delta: float, t: Tunables) -> void:
 	else:
 		_anim_t = 0.0
 		_sprite.frame = AstronautSpriteBuilder.Frame.IDLE
+	# The lean: only on the jetpack, by how fast he flies sideways.
+	var want := clampf(velocity.x / maxf(stats.jet_fly_speed, 1.0), -1.0, 1.0) if jetting else 0.0
+	_lean = lerpf(_lean, want, 1.0 - exp(-LEAN_EASE * delta))
+	var tilt := deg_to_rad(LEAN_DEG) * _lean
+	_sprite.rotation = tilt
 	# Jetpack exhaust from the nozzle under the backpack (the middle of that pixel).
 	var nozzle := Vector2(AstronautSpriteBuilder.NOZZLE) + Vector2(0.5, 0.5) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
 	if facing < 0:
 		nozzle.x = -nozzle.x
-	_jet.show_jet(jetting, _sprite.position + nozzle)
+	_jet.show_jet(jetting, _sprite.position + nozzle.rotated(tilt), deg_to_rad(EXHAUST_DEG) * _lean)
 	# The arm: along the aim while aiming, otherwise at the frame's resting angle.
 	var shoulder := Vector2(AstronautSpriteBuilder.SHOULDER) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
 	if facing < 0:
 		shoulder.x = -shoulder.x
-	_arm.position = _sprite.position + shoulder
+	_arm.position = _sprite.position + shoulder.rotated(tilt)
 	if input.aim != Vector2.ZERO:
 		_arm.rotation = input.aim.angle()
 	else:
 		var rest := deg_to_rad(AstronautSpriteBuilder.ARM_DEG[_sprite.frame])
-		_arm.rotation = rest if facing > 0 else PI - rest
+		_arm.rotation = (rest if facing > 0 else PI - rest) + tilt
 	# Pointing left, the picture is mirrored top to bottom so the gun's grip stays underneath.
 	var leftward := cos(_arm.rotation) < 0.0
 	_arm.flip_v = leftward

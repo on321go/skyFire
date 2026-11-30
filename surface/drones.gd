@@ -401,12 +401,24 @@ func _ground_y(x: int) -> int:
 var fuelling := false
 var _fuel := Fuelling.new()
 var _fuel_ship: StandingShip          # the parked ship being fuelled; null: the build pad's
+## Why the ship in hand cannot be fuelled where it stands, in a few words for the FUEL
+## button itself; "" if the hose reaches it. (The Constructor covers the HUD's line, so a
+## press that only said why there looked like a button that did nothing: Joey, 2026-11-29.)
+func fuel_refusal() -> String:
+	var s: StandingShip = Game.hand if Game.parked.has(Game.hand) else null
+	if s != null and s.place == StandingShip.OPEN:
+		return "MOVE IT TO A BERTH"
+	if s != null and s.zone != Game.fabricator.zone:                # the hose runs from the fabricator
+		return "NO FABRICATOR HERE"
+	return ""
+
+
 func begin_fuel() -> bool:
 	if not awake or fuelling or moving() or not (Game.ship_assembled() or Game.parked.has(Game.hand)):
 		return false
 	_fuel_ship = Game.hand if Game.parked.has(Game.hand) else null
 	if _fuel_ship != null and _fuel_ship.place == StandingShip.OPEN:
-		Events.drone_news.emit("NO HOSE REACHES IT HERE: RECALL IT TO A BERTH TO FUEL IT")
+		Events.drone_news.emit("NO HOSE REACHES IT HERE: MOVE IT TO A BERTH TO FUEL IT")
 		return false
 	if _fuel_ship != null and _fuel_ship.zone != Game.fabricator.zone:      # the hose runs from the fabricator
 		Events.drone_news.emit("THE FABRICATOR IS IN %s: NO FUEL HERE" % Zones.title(Game.fabricator.zone))
@@ -1329,6 +1341,10 @@ func _work_move(delta: float) -> void:
 	else:
 		Game.arrive(s)
 		Events.drone_news.emit("THE SHIP IS ON %s" % _berth_name(s.place))
+		if Game.light_pad(s.zone):                   # carried to a ground no ship had stood on: its pad lights, as for a landing
+			Events.drone_news.emit("TELEPORT PAD LIT IN %s" % Zones.title(s.zone))
+		if s.zone != Game.fabricator.zone and base_refusal(s.zone) == "":
+			move_base(s.zone)                        # and the base follows it there
 	for id in _ids:
 		Events.section_moved.emit(id)                # worth a save
 	_play(1.2)
@@ -1491,7 +1507,38 @@ func recall() -> bool:
 	if why != "":
 		Events.drone_news.emit(why)
 		return false
-	var s := open_ships()[0]
+	_carry_to_berth(open_ships()[0], Game.fabricator.zone)
+	return true
+
+
+## Why a ship that stands in the open cannot be carried to a berth of the zone it is in;
+## "" if it can.
+func berth_here_refusal(s: StandingShip) -> String:
+	if s == null or not Game.parked.has(s) or s.arriving or s.place != StandingShip.OPEN:
+		return "NO SUCH SHIP"
+	if not awake or assembling or moving() or fuelling or lifting():
+		return "THE DRONES ARE BUSY"
+	if Game.free_berth(s.zone) == &"":
+		return "BOTH BERTHS ARE TAKEN"
+	return ""
+
+
+## MOVE TO BERTH (the Constructor of a ship in the open; Joey, 2026-11-29: his ship stood
+## empty on the rocks beside a ground the base had never come to, with no fuel to be had
+## and no way to a berth but a teleport home and RECALL): the drones carry it to a free
+## berth of the zone it stands in, as it is. Free. The base follows it there, as it
+## follows a landing, so it can be fuelled.
+func to_berth_here(s: StandingShip) -> bool:
+	var why := berth_here_refusal(s)
+	if why != "":
+		Events.drone_news.emit(why)
+		return false
+	_carry_to_berth(s, s.zone)
+	return true
+
+
+## A ship in the open is taken up and carried to a free berth of `zone`.
+func _carry_to_berth(s: StandingShip, zone: int) -> void:
 	var tile := float(WorldCoords.TILE_PX)
 	var fp := s.footprint()
 	for y in int(fp["size"].y):
@@ -1500,7 +1547,7 @@ func recall() -> bool:
 				Game.set_tile(s.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
 	Events.section_lifted.emit(s.art - 1)
 	s.arriving = true
-	s.zone = Game.fabricator.zone
+	s.zone = zone
 	s.place = Game.free_berth(s.zone)
 	s.art = -1
 	ArtProvider.add_parked(s)                        # a picture standing on its berth
@@ -1512,7 +1559,6 @@ func recall() -> bool:
 		Events.section_moved.emit(id)                # worth a save
 	Events.drone_news.emit("RECALLING THE SHIP TO %s" % _berth_name(s.place))
 	_play(0.9)
-	return true
 
 
 ## It is down: it stands, and the base comes to it if it is in another zone.

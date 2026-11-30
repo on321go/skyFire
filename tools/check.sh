@@ -109,6 +109,10 @@ grep "^smoke_touch:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_worlds.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_worlds:" "$LOG"
+# A ship left in the open beside a ground the base never came to: FUEL says why not, MOVE TO BERTH, the base follows; a tow sets it on a berth; a soft landing on the ground from the open.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_open.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_open:" "$LOG"
 # SAVE AND EXIT: a game left, another slot's game opened in the same run with nothing of the first in it, and the first again.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_exit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

@@ -163,6 +163,12 @@ func _drones() -> Drones:
 ## MOVE TO BUILD PAD: the drones carry this ship back to the pad; the screen closes so
 ## the carry is seen.
 func _on_to_pad() -> void:
+	if not read_only and _drones() != null and Game.parked.has(Game.hand) and Game.hand.place == StandingShip.OPEN:
+		if _drones().to_berth_here(Game.hand):       # in the open: MOVE TO BERTH, of the zone it stands in
+			toggle()
+		else:
+			_refresh()
+		return
 	if read_only or _drones() == null or not _drones().move_to_pad(Game.hand):
 		_refresh()
 		return
@@ -200,11 +206,15 @@ func _refresh() -> void:
 	_fuel.visible = not read_only and drones != null and need > 0
 	if _fuel.visible:
 		var have := int(Game.stored.get(&"ice", 0))
-		_fuel.disabled = drones.fuelling or have <= 0
-		_fuel.text = "FUELLING" if drones.fuelling else ("FUEL\nNO ICE" if have <= 0 else "FUEL\n%d ICE" % mini(need, have))
+		var why := drones.fuel_refusal()             # said on the button: the HUD's line is under this screen
+		_fuel.disabled = drones.fuelling or have <= 0 or why != ""
+		_fuel.text = "FUELLING" if drones.fuelling else ("NO FUEL HERE\n%s" % why if why != "" else ("FUEL\nNO ICE" if have <= 0 else "FUEL\n%d ICE" % mini(need, have)))
 	_to_pad.visible = not read_only and drones != null and Game.parked.has(Game.hand)
 	if _to_pad.visible:
-		_to_pad.disabled = drones.pad_refusal(Game.hand) != ""
+		var in_open := Game.hand.place == StandingShip.OPEN
+		var cannot := drones.berth_here_refusal(Game.hand) if in_open else drones.pad_refusal(Game.hand)
+		_to_pad.disabled = cannot != ""
+		_to_pad.text = ("MOVE TO\nBERTH" if cannot == "" else "NO BERTH\n%s" % cannot) if in_open else "MOVE TO\nBUILD PAD"
 	_layout()
 	_panel.queue_redraw()
 
