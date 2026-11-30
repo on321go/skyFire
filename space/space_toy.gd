@@ -32,7 +32,11 @@ static var _view := 0             # which of VIEWS the player has chosen: kept o
 @onready var _stars: Control = $Back/Stars
 @onready var _touch: CanvasLayer = $Touch
 
-var _space: SpaceFlightDef = SPACE    # the one set of dials (a const's members cannot be set through its name)
+## The one set of dials, reached through a variable. **Never read a dial as SPACE.x:** the
+## engine works a const resource's property out once, when the script is compiled, so a
+## number changed in the tuning panel is not seen (found 2026-11-29: Restart kept the old
+## zone size). And a const's members cannot be set through its name either.
+var _space: SpaceFlightDef = SPACE
 var def: SpaceFlightDef           # the dials as this ship flies them
 var docking := false              # the docking assist has the ship
 var dock_phase: int = DockPilot.Phase.FLY
@@ -73,9 +77,9 @@ func _exit_tree() -> void:
 
 func _ready() -> void:
 	process_priority = 10                        # after the ship has placed itself for this frame
-	_rocks.field = maxf(SPACE.toy_zone_tiles, 200.0) * ToyRocks.TILE
+	_rocks.field = maxf(_space.toy_zone_tiles, 200.0) * ToyRocks.TILE
 	var start := Vector2(_rocks.field * 0.5, _rocks.field * 0.5)
-	_rocks.def = SPACE
+	_rocks.def = _space
 	_rocks.make(6, start)
 	_space.obstacle = _rocks.push_out
 	_set_ship(0)
@@ -116,7 +120,7 @@ func _ready() -> void:
 	var planet := _touch.get_node_or_null(^"Root/Planet") as Control
 	if planet != null:
 		planet.visible = false                   # the planet's view has no meaning here
-	_camera.zoom = Vector2(SPACE.zoom_rest, SPACE.zoom_rest)
+	_camera.zoom = Vector2(_space.zoom_rest, _space.zoom_rest)
 	_camera.position = _ship.position
 	_camera.make_current()
 	Game.scale_changed.connect(_layout)
@@ -149,7 +153,7 @@ var _flight: FlightDef = FLIGHT
 
 ## The dials as the panel has them now, for the ship in hand.
 func _refresh_def() -> void:
-	def = SPACE.for_ship(_flight, _ship.ball())
+	def = _space.for_ship(_flight, _ship.ball())
 	_ship.def = def
 	_rocks.def = def
 	_input_source.def = def

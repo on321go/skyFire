@@ -70,6 +70,8 @@ func _physics_process(_delta: float) -> bool:
 	_inp.brake = true
 	# 1. where the stick points, to top speed; let go, to rest
 	if _tick == 2:
+		_check(absf(float(_rocks.get("field")) - d.toy_zone_tiles * 16.0) < 0.5, "the toy's zone is the size its dial says (%.0f px for %.0f tiles)" % [float(_rocks.get("field")), d.toy_zone_tiles])
+		print("smoke_space: the zone is %.0f tiles a side: %d rocks that stay put, %d canisters" % [float(_rocks.get("field")) / 16.0, (_rocks.get("rocks") as Array).size(), (_rocks.get("canisters") as PackedVector2Array).size()])
 		_at = _open_place(1500.0)
 		_ship.call("put", _at)
 	if _tick >= 2 and _tick < 122:

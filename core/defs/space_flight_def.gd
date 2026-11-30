@@ -69,7 +69,7 @@ class_name SpaceFlightDef extends Resource
 ## Tiles along a side of the toy's one zone (a zone of the planet is 608 across; the spec's
 ## first number for space is 768). The rocks keep their spacing: a bigger zone has more of
 ## them. Read when the toy starts: press Restart.
-@export var toy_zone_tiles: float = 768.0
+@export var toy_zone_tiles: float = 1088.0     # Joey, 2026-11-29: 768 "did seem rather small ... lets go to 1100": 1,088 is the nearest whole number of chunks (34)
 
 
 ## What one ship's parts make of the numbers above, and what the scene tells the model.
