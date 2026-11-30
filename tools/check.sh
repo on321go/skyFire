@@ -105,6 +105,10 @@ grep "^smoke_away:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_touch.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_touch:" "$LOG"
+# The worlds of a game (milestone 6 step 2): to another world and back with nothing carried over but what the astronaut holds; saved there, left, opened again.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_worlds.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_worlds:" "$LOG"
 # SAVE AND EXIT: a game left, another slot's game opened in the same run with nothing of the first in it, and the first again.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_exit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

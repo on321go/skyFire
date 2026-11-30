@@ -76,7 +76,7 @@ func _physics_process(_delta: float) -> bool:
 				float(meta["ships"][0]["fuel"]) if not (meta.get("ships", []) as Array).is_empty() else -1.0, meta["players"][0].get("look")])
 		_check(_card(1) == "SLOT 2 / PLANET %d / PLAYED 0 MIN / NO SHIP YET / MOUNTAINS" % SEED, "the second card tells of its game (%s)" % _card(1))
 		_check(_card(0) == "SLOT 1 /  / NEW GAME" and _card(2) == "SLOT 3 /  / NEW GAME", "the others are still empty")
-		_check(int(meta.get("version", 0)) == 5 and int(meta.get("seed", 0)) == SEED and not meta.has("ship"), "a version 5 save of that world")
+		_check(int(meta.get("version", 0)) == SaveIO.VERSION and int(meta.get("seed", 0)) == SEED and not meta.has("ship") and meta.get("world") == "home", "a save of the current version, of that world, on home")
 		_check((meta.get("ships", []) as Array).size() == 1 and is_equal_approx(float(meta["ships"][0]["fuel"]), 7.25), "its ship in the list, with its fuel")
 		_check(int(meta["players"][0].get("look", -1)) == 0, "and its astronaut's look")
 		_check(not SaveIO.read(String(_save.call("slot_dir", 1)))["edits"].is_empty(), "and what was dug")

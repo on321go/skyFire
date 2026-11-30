@@ -352,3 +352,49 @@ func test_a_retired_whole_ship_becomes_its_pieces() -> void:
 	eq(flipped.parts.size(), 4, "a flipped Rocket: four pieces")
 	eq(flipped.problems(), PackedStringArray(), "which may be built")
 	eq(flipped.bounds().position, Vector2i(4, 1), "where it stood")
+
+
+## A version 5 save (milestone 5): one world. It is home, and there are no others (tech spec M6 section 3).
+func test_version_5_migrates() -> void:
+	var m := SaveIO.migrate({"version": 5, "seed": 7, "planet": "home", "gen": "abc", "ground": [{"x": 1.0, "y": 2.0, "res": "ore", "n": 3}],
+		"players": [{"x": 9120.0, "y": -48.0, "energy": 74.0}], "ships": [{"hull": "anvil"}]}, 5)
+	eq(int(m["version"]), SaveIO.VERSION, "migrated to the current version")
+	eq(m["world"], "home", "the world in play is home")
+	eq(m["worlds"], {}, "and there is no other")
+	eq(int(m["seed"]), 7, "the seed is untouched")
+	eq(float(m["players"][0]["x"]), 9120.0, "the player's place is home's, as it was")
+	eq((m["ground"] as Array).size(), 1, "and what lay on the ground")
+	eq((m["ships"] as Array).size(), 1, "and the ship")
+
+
+## Every other world's edits are a file of their own, read back by the worlds the meta names.
+func test_other_worlds_round_trip() -> void:
+	_clean()
+	var meta := _meta()
+	meta["world"] = "space"
+	meta["worlds"] = {"space": {"planet": "space", "seed": 99, "gen": "s1", "at": [[10.0, 20.0]], "ground": [], "nests": {}},
+		"moon": {"planet": "moon", "seed": 5, "gen": "m1", "at": [], "ground": [], "nests": {}}}
+	eq(SaveIO.write(DIR, meta, PackedByteArray([1]), {"space": PackedByteArray([7, 7, 7])}), OK, "write with one other world's edits")
+	var got := SaveIO.read(DIR)
+	check(got["ok"], "read ok")
+	eq(got["edits"], PackedByteArray([1]), "home's edits are home's")
+	eq(got["others"]["space"], PackedByteArray([7, 7, 7]), "space's are space's")
+	eq(got["others"]["moon"], PackedByteArray(), "a world with nothing dug reads as nothing")
+	eq(got["meta"]["world"], "space", "the world in play")
+	eq(float(got["meta"]["worlds"]["space"]["at"][0][1]), 20.0, "where the player stood there")
+	# one world made by another generator: its edits alone are set aside
+	SaveIO.set_aside_world(DIR, "space")
+	got = SaveIO.read(DIR)
+	check(got["ok"], "the save still reads")
+	eq(got["others"]["space"], PackedByteArray(), "space's edits are set aside")
+	eq(got["edits"], PackedByteArray([1]), "home's are untouched")
+	check(FileAccess.file_exists(DIR.path_join("edits_space.stale.bin")), "and kept on disk")
+	# the whole save set aside takes every world's file with it; a wipe leaves nothing
+	SaveIO.write(DIR, meta, PackedByteArray([1]), {"space": PackedByteArray([8])})
+	SaveIO.set_aside(DIR)
+	check(not SaveIO.read(DIR)["ok"], "set aside: nothing to load")
+	check(not FileAccess.file_exists(DIR.path_join("edits_space.bin")), "nor any world's edits")
+	SaveIO.write(DIR, meta, PackedByteArray([1]), {"space": PackedByteArray([8])})
+	SaveIO.wipe(DIR)
+	eq(DirAccess.get_files_at(DIR).size(), 0, "a wipe leaves no file (%s)" % [DirAccess.get_files_at(DIR)])
+	_clean()

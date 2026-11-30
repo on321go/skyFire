@@ -11,6 +11,87 @@ var pointer_over_ui: bool = false
 var planet: PlanetDef = preload("res://data/planets/home.tres")
 var world_seed: int = 1   # the spec's Game.seed; `seed` shadows a global function
 
+## ---- Worlds (tech spec M6, section 3). A game has several: the home planet, space, the
+## moon. One is in play at a time and `planet`, `world_seed`, `edits`, `loot`, `glow` and
+## `nests` are that one's, so everything that reads them goes on reading them. The others
+## wait in `_worlds` as they were left. Everything else here (the ships, the fabricator,
+## the stores, the sections, the pads) is the game's, not a world's, until milestone 6's
+## step 16 gives each ship and pad its world.
+const HOME := &"home"
+## The world in play. HOME is the planet the game begins on, whichever planet file that is
+## (a tool's `-- --planet=`); any other id is the name of its file in data/planets.
+var world: StringName = HOME
+var _worlds: Dictionary[StringName, WorldState] = {}
+## Set by use_world for whoever places the players and the pickups (Save): where the
+## players stood in the world just arrived in, and what lay on its ground.
+var arrived_at: Array = []
+var arrived_ground: Array = []
+
+
+## The game's own seed, the slot's: the home world's, whichever world is in play.
+func game_seed() -> int:
+	return world_seed if world == HOME else _worlds[HOME].seed
+
+
+## A world's seed, worked out of the game's and the world's name: the same game always
+## has the same space and the same moon.
+func world_seed_of(id: StringName) -> int:
+	return game_seed() if id == HOME else 2 + (hash([game_seed(), String(id)]) & 0x3fffffff)
+
+
+## True for the world in play and for any that has been left and kept.
+func has_world(id: StringName) -> bool:
+	return id == world or _worlds.has(id)
+
+
+## The worlds that are not in play, by id (for the save).
+func other_worlds() -> Dictionary[StringName, WorldState]:
+	return _worlds
+
+
+## A world read from a save, put among those not in play.
+func put_world(id: StringName, state: WorldState) -> void:
+	if id != world:
+		_worlds[id] = state
+
+
+## Makes another world the one in play. The world left is kept as it is, with where the
+## players stood in it (`at`) and what lay on its ground (`ground`); the one arrived in
+## is as it was left, or new, from its planet file and its seed. False (and nothing
+## changed) if there is no such planet. **No scene of the world left may be running, and
+## the caller sees to the world's art** (Save.use_world does both).
+func use_world(id: StringName, at: Array = [], ground: Array = []) -> bool:
+	if id == world:
+		return true
+	var to: WorldState = _worlds.get(id)
+	if to == null:
+		var path := "res://data/planets/%s.tres" % id
+		if not ResourceLoader.exists(path):
+			return false
+		to = WorldState.new()
+		to.planet = load(path) as PlanetDef
+		to.seed = world_seed_of(id)
+	var left := WorldState.new()
+	left.planet = planet
+	left.seed = world_seed
+	left.edits = edits
+	left.glow = glow
+	left.nests = nests
+	left.at = at
+	left.ground = ground
+	_worlds[world] = left
+	_worlds.erase(id)
+	world = id
+	planet = to.planet
+	world_seed = to.seed
+	edits = to.edits                                 # null: made when it is first asked for
+	loot = null                                      # made anew from the world and its seed: it holds nothing of its own
+	glow = to.glow if to.glow != null else GlowCharge.new()
+	nests = to.nests
+	arrived_at = to.at
+	arrived_ground = to.ground
+	return true
+
 ## False in headless runs (checks, smoke test) unless the command line has `-- --save`:
 ## they must never read or write a player's save. Set in _ready, before Save loads.
 var saves_enabled: bool = false
@@ -357,6 +438,13 @@ var edits: WorldEdits:
 ## "to stop the game or load another save I have to close the app and reopen"). The
 ## caller saves first. Save.forget and ArtProvider.forget_world do their own share.
 func forget_game() -> void:
+	if world != HOME:                                # back to the planet the game begins on, before its worlds are forgotten
+		planet = _worlds[HOME].planet
+	world = HOME
+	_worlds.clear()
+	arrived_at = []
+	arrived_ground = []
+	nests = {}
 	stored.clear()
 	nests.clear()
 	parked.clear()

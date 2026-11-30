@@ -95,6 +95,110 @@ func open_slot(n: int, new_seed: int = -1) -> void:
 		load_slot(slot)
 
 
+## ---- Worlds (tech spec M6, section 3)
+
+## Where each player stands now, [x, y] a player: from the scene if one is running, else
+## as they were last saved or kept.
+func _places_now() -> Array:
+	var out := []
+	if not Game.players.is_empty():
+		for p in Game.players:
+			out.append([p.position.x, p.position.y])
+		return out
+	for saved: Variant in _players:
+		if saved is Dictionary and (saved as Dictionary).has("x"):
+			out.append([float(saved["x"]), float(saved["y"])])
+	return out
+
+
+## What each player carries and wears now (no place): from the scene if one is running.
+func _carried_now() -> Array:
+	if Game.players.is_empty():
+		var kept := []
+		for saved: Variant in _players:
+			if saved is Dictionary:
+				var d: Dictionary = (saved as Dictionary).duplicate()
+				d.erase("x")
+				d.erase("y")
+				kept.append(d)
+		return kept
+	var out := []
+	for p in Game.players:
+		out.append({"energy": p.energy, "look": p.look, "pack": p.pack.to_data(), "suit": p.suit.to_data()})
+	return out
+
+
+func _ground_now() -> Array:
+	var pickups := get_tree().current_scene.get_node_or_null("Pickups") as Pickups if get_tree().current_scene != null else null
+	return pickups.to_data() if pickups != null else _ground
+
+
+## Before a world's scene is closed to go to another world: where the players stand, what
+## they carry and what lies on the ground are taken from it, for use_world.
+func keep_scene() -> void:
+	var places := _places_now()
+	_ground = _ground_now()
+	_players = _carried_now()
+	for i in mini(places.size(), _players.size()):
+		_players[i]["x"] = places[i][0]
+		_players[i]["y"] = places[i][1]
+
+
+## Makes another world the one in play (Game.use_world), with its art, and has the
+## players and the pickups ready for its scene: each player with what they carry, at the
+## place they last stood in that world (or, new to it, where that world begins).
+## **Call keep_scene first, then close the scene, then this, then open the new scene:**
+## no scene of the world left may be running (its chunks draw from the art thrown away here).
+func use_world(id: StringName) -> bool:
+	if id == Game.world:
+		return true
+	var places := []
+	for saved: Variant in _players:
+		if saved is Dictionary and (saved as Dictionary).has("x"):
+			places.append([float(saved["x"]), float(saved["y"])])
+	if not Game.use_world(id, places, _ground):
+		return false
+	ArtProvider.forget_world()
+	ArtProvider.ensure_world()
+	ArtProvider.rebuild_parked()
+	_ground = Game.arrived_ground
+	for i in _players.size():
+		if not _players[i] is Dictionary:
+			continue
+		_players[i].erase("x")
+		_players[i].erase("y")
+		if i < Game.arrived_at.size() and Game.arrived_at[i] is Array and (Game.arrived_at[i] as Array).size() == 2:
+			_players[i]["x"] = float(Game.arrived_at[i][0])
+			_players[i]["y"] = float(Game.arrived_at[i][1])
+	_saved_at.clear()
+	_dirty = true
+	print("[save] now in the world %s (%s, seed %d)" % [id, Game.planet.id, Game.world_seed])
+	return true
+
+
+## From a running scene: to another world and its scene, in one call. The scene is closed
+## between frames, never from inside its own code.
+func go_to_world(id: StringName, scene: String) -> void:
+	keep_scene()
+	_go.call_deferred(id, scene)
+
+
+func _go(id: StringName, scene: String) -> void:
+	var tree := get_tree()
+	var old := tree.current_scene
+	if old != null:
+		tree.root.remove_child(old)
+		old.free()
+	if not use_world(id):
+		push_error("[save] no world %s" % id)
+	tree.change_scene_to_file(scene)
+
+
+## One other world's entry in the save.
+func _world_entry(planet: PlanetDef, world_seed: int, at: Array, ground: Array, nests: Dictionary) -> Dictionary:
+	return {"planet": String(planet.id), "seed": world_seed, "gen": WorldGen.fingerprint(planet, world_seed), "at": at, "ground": ground, "nests": nests}
+
+
 ## Forgets slot `n` for good (the picker's DELETE): its save and any set aside.
 func delete_slot(n: int) -> void:
 	SaveIO.wipe(slot_dir(n))
@@ -164,7 +268,35 @@ func load_slot(n: int) -> bool:
 	for kind in Pack.RESOURCES:
 		if int(stored.get(String(kind), 0)) > 0:
 			Game.stored[kind] = int(stored[String(kind)])
-	print("[save] loaded slot %d: %d edits, %d s played" % [n, Game.edits.edit_count(), int(played_s)])
+	# The other worlds of this game (version 6). One made by another generator is set
+	# aside by itself: only what was dug in it is lost.
+	var worlds: Dictionary = meta.get("worlds", {}) if meta.get("worlds") is Dictionary else {}
+	var others: Dictionary = data.get("others", {})
+	for key: Variant in worlds:
+		var entry: Dictionary = worlds[key] if worlds[key] is Dictionary else {}
+		var path := "res://data/planets/%s.tres" % str(entry.get("planet", key))
+		var planet := load(path) as PlanetDef if ResourceLoader.exists(path) else null
+		var world_seed := int(entry.get("seed", 0))
+		if planet == null or String(entry.get("gen", "")) != WorldGen.fingerprint(planet, world_seed):
+			print("[save] slot %d: the world %s was made with a different generator: what was dug in it is set aside" % [n, key])
+			SaveIO.set_aside_world(slot_dir(n), str(key))
+			continue
+		var state := WorldState.new()
+		state.planet = planet
+		state.seed = world_seed
+		state.edits = WorldEdits.new(planet, world_seed)
+		state.edits.load_bytes(others.get(str(key), PackedByteArray()))
+		state.at = entry.get("at", []) if entry.get("at") is Array else []
+		state.ground = entry.get("ground", []) if entry.get("ground") is Array else []
+		var its_nests: Dictionary = entry.get("nests", {}) if entry.get("nests") is Dictionary else {}
+		for nest: Variant in its_nests:
+			if its_nests[nest] is Dictionary:
+				state.nests[str(nest)] = its_nests[nest]
+		Game.put_world(StringName(str(key)), state)
+	print("[save] loaded slot %d: %d edits, %d s played, %d other world%s" % [n, Game.edits.edit_count(), int(played_s), Game.other_worlds().size(), "" if Game.other_worlds().size() == 1 else "s"])
+	var was_in := StringName(str(meta.get("world", "home")))
+	if was_in != Game.HOME and Game.has_world(was_in):       # saved in another world: the game opens there
+		use_world(was_in)
 	return true
 
 
@@ -203,10 +335,37 @@ func save_now() -> void:
 	var pickups := get_tree().current_scene.get_node_or_null("Pickups") as Pickups if get_tree().current_scene != null else null
 	if pickups != null:
 		ground = pickups.to_data()
+	# Home's own things are written where they always were, whichever world is in play;
+	# every other world has its entry and its file of edits (version 6).
+	var kept_players := players.duplicate(true)      # as this scene has them: the world in play's places
+	var in_home := Game.world == Game.HOME
+	var home: WorldState = null if in_home else Game.other_worlds()[Game.HOME]
+	var worlds := {}
+	var others := {}
+	for id: StringName in Game.other_worlds():
+		if id == Game.HOME:
+			continue
+		var w := Game.other_worlds()[id]
+		worlds[String(id)] = _world_entry(w.planet, w.seed, w.at, w.ground, w.nests)
+		others[String(id)] = w.edits.to_bytes() if w.edits != null else PackedByteArray()
+	if not in_home:
+		var places := []
+		for p in Game.players:
+			places.append([p.position.x, p.position.y])
+		worlds[String(Game.world)] = _world_entry(Game.planet, Game.world_seed, places, ground, _nests_to_save())
+		others[String(Game.world)] = Game.edits.to_bytes()
+		for i in players.size():                     # at the top: where each stood on home
+			players[i].erase("x")
+			players[i].erase("y")
+			if i < home.at.size() and home.at[i] is Array and (home.at[i] as Array).size() == 2:
+				players[i]["x"] = home.at[i][0]
+				players[i]["y"] = home.at[i][1]
 	var meta := {
 		"stored": stored,
 		"ship_parts": Game.ship_parts.to_data(),
-		"nests": _nests_to_save(),
+		"nests": _nests_to_save() if in_home else home.nests,
+		"world": String(Game.world),
+		"worlds": worlds,
 		"sections": Game.sections.to_data(),
 		"beacons": Game.sections.beacons_to_data(),
 		"ships": _ships_to_save(),
@@ -215,18 +374,19 @@ func save_now() -> void:
 		"pads": Game.lit_pads.duplicate(),
 		"tutorial": Game.tutorial.duplicate(),
 		"fabricator": Game.fabricator.to_data(),
-		"ground": ground,
-		"seed": Game.world_seed,
-		"planet": String(Game.planet.id),
-		"gen": WorldGen.fingerprint(Game.planet, Game.world_seed),
+		"ground": ground if in_home else home.ground,
+		"seed": Game.game_seed(),
+		"planet": String((Game.planet if in_home else home.planet).id),
+		"gen": WorldGen.fingerprint(Game.planet if in_home else home.planet, Game.game_seed()),
 		"played_s": snappedf(played_s, 0.1),
 		"players": players,
 	}
-	var err := SaveIO.write(slot_dir(slot), meta, Game.edits.to_bytes())
+	var home_edits := Game.edits.to_bytes() if in_home else (home.edits.to_bytes() if home.edits != null else PackedByteArray())
+	var err := SaveIO.write(slot_dir(slot), meta, home_edits, others)
 	if err != OK:
 		push_error("[save] could not write slot %d: %s" % [slot, error_string(err)])
 		return
-	_players = players
+	_players = kept_players
 	_ground = ground
 	_dirty = false
 	_since_save = 0.0
@@ -278,6 +438,8 @@ func wipe() -> void:
 	Game.ship.load_data({})
 	Game.glow.clear()
 	SaveIO.wipe(slot_dir(slot))
+	if Game.world == Game.HOME:
+		Game.other_worlds().clear()                  # the game's other worlds go with it
 	Game.edits.load_bytes(PackedByteArray())
 	_players = []
 	_ground = []
