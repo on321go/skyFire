@@ -28,8 +28,16 @@ extends Node2D
 ## crate goes into the ship's store (a built ship: Game.stored; the test ship: counted on
 ## the HUD only) and a canister into the tank.
 ##
-## **As far as step 7 goes.** Not here yet: getting out, DOCK on a real rock, digging
-## (9 and 10); the moon's disc as a way down (17).
+## **The suit (step 9; Weightless, Astronaut._drift).** Where nothing falls he flies where
+## the left stick points, any way, and stops when it is let go; what a tile throws out
+## slows to rest (Pickups); he shoves the small loose things about and a big one shoves
+## him, and a bit or a crate he floats into goes into his pack; with no energy left the
+## ship's drones carry him back to the hatch. **His way out is a stand-in until step 10
+## (EXIT and BOARD): X on the keyboard, from the free test ship at rest, and X again to be
+## back in it.** While he is out nothing is saved (Save.hold).
+##
+## **As far as step 9 goes.** Not here yet: EXIT, BOARD and DOCK on a real rock, the ship
+## as a recharge point, the suit out of a built ship (10); the moon's disc as a way down (17).
 
 const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
 const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
@@ -50,6 +58,8 @@ const VEIL_S := 0.35              # how long the screen takes to go dark, and to
 const CRATE_HOLDS := 3            # a crate: this many of one resource
 const NEWS_S := 2.5               # how long the HUD says what was just taken
 const BANNER_S := 3.2             # how long a zone's name takes to cross the screen
+const ASTRONAUT: PackedScene = preload("res://surface/astronaut.tscn")
+const SUIT_BALL := 8.0            # px: the suit as a ball, among the loose things
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
 
@@ -57,6 +67,7 @@ static var _view := 0             # which of VIEWS the player has chosen: kept w
 @onready var _field_view: SpaceFieldView = $Field
 @onready var _ship: SpaceShip = $Ship
 @onready var _loose: Loose = $Loose
+@onready var _pickups: Pickups = $Pickups
 @onready var _camera: Camera2D = $Camera
 @onready var _info: Label = $Layer/Info
 @onready var _stars: Control = $Back/Stars
@@ -91,6 +102,10 @@ var hardest: float = 0.0          # and the hardest of them, px/s
 var worst_ms: float = 0.0         # the longest frame since the scene opened
 var most_live: int = 0            # the most chunks alive at once
 var _input_source := SpaceInputSource.new()
+## The astronaut, out of the ship; null while he is aboard.
+var suit: Astronaut
+var _suit_input := LocalInputSource.new()
+var _suit_body := SpaceState.new()     # him as LooseField.suit asks for him
 var _pick := Button.new()
 var _zoom := Button.new()
 var _map := Button.new()
@@ -122,6 +137,10 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if suit != null:                             # the scene closed with him out: what he carries was kept by Save.keep_scene
+		Game.players.erase(suit)
+		Save.hold = false
+		_loose.no_suit()
 	_space.obstacle = Callable()
 	get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT      # the digging game's pixel canvas
 
@@ -148,6 +167,9 @@ func _ready() -> void:
 	_loose.taken.connect(_on_taken)
 	_loose.struck.connect(func(at: Vector2, n: Vector2, radius: float, broke: bool) -> void:
 		_fx.burst(at, n, clampf(radius / 40.0, 0.0, 1.0) * (0.6 if broke else 0.2), true))
+	_loose.suit_took.connect(_on_suit_took)
+	_loose.no_suit()
+	add_child(_suit_input)                       # fills nothing until someone is out
 	Events.tile_changed.connect(func(_cell: Vector2i, _old: int, _new: int, _by: int) -> void: _solid.clear())
 	add_child(_fx)                               # over the ship
 	_input_source.input = _ship.input
@@ -295,12 +317,112 @@ func tow_back() -> void:
 	Save.go_to_world(home, SURFACE)
 
 
-## The camera on the ship, and the dark that covers a change of scene.
+## The camera on the ship (on the astronaut while he is out), and the dark that covers a change of scene.
 func _frame_camera(delta: float) -> void:
 	_veil = move_toward(_veil, 1.0 if going_down >= 0 else 0.0, delta / VEIL_S)
 	_veil_rect.color = Color(Game.t.color_bg, _veil)
 	_camera.zoom = Vector2(_zoom_now, _zoom_now)
-	_camera.position = _ship.position
+	_camera.position = suit.position if suit != null else _ship.position
+
+
+## Where a suit floats at the hatch: beside the hull, on whichever side has no rock in
+## it; failing both, off its tail or its nose.
+func hatch_place() -> Vector2:
+	var s := _ship.state
+	var nose := Vector2.from_angle(s.heading)
+	var side := nose.orthogonal()
+	var out := _ship.half.x + _space.hatch_gap + Astronaut.HALF_H
+	var along := _ship.half.y + _space.hatch_gap + Astronaut.HALF_H
+	return Weightless.clear_spot(PackedVector2Array([s.pos + side * out, s.pos - side * out, s.pos - nose * along, s.pos + nose * along]),
+			Vector2(Astronaut.HALF_W + 1.0, Astronaut.HALF_H + 1.0), _is_solid)
+
+
+## Out of the ship. **A stand-in until step 10's EXIT:** from the free test ship only
+## (a built ship's game is saved as it floats, and the save has no form for an astronaut
+## in space yet), at rest, with a full suit; what he carries and wears is the game's own.
+## While he is out the ship is not flown and nothing is saved.
+func suit_out() -> bool:
+	if suit != null or joined or going_down >= 0 or _ship.state.tumble > 0.0 or _ship.state.vel.length() > 1.0:
+		return false
+	suit = ASTRONAUT.instantiate() as Astronaut
+	suit.position = hatch_place()
+	_ship.add_sibling(suit)
+	var saved := Save.player_state(suit.player_id)
+	if saved.get("pack") is Dictionary:
+		suit.pack.load_data(saved["pack"])
+	if saved.get("suit") is Array:
+		suit.suit.load_data(saved["suit"])
+	if saved.has("look"):
+		suit.look = int(saved["look"])
+	suit.refresh_stats()
+	suit.set_energy(suit.stats.energy_max)
+	suit.bounds = Rect2(Vector2(_barrier_px, _barrier_px), _field_px - Vector2(_barrier_px, _barrier_px) * 2.0)
+	suit.hatch = suit.position
+	Game.players.append(suit)
+	Save.hold = true
+	_suit_input.input = suit.input
+	if not DisplayServer.is_touchscreen_available() and not Game.t.debug_touch_on_desktop:
+		_suit_input.mouse_aim_origin = suit
+	_input_source.enabled = false                # the ship is not flown while he is out: it holds where it is
+	_ship.input.aim = Vector2.ZERO
+	_ship.input.throttle = 0.0
+	_ship.input.brake = true
+	return true
+
+
+## Back in the ship, with what he carries kept for the game (the stand-in for BOARD:
+## from wherever he is, but not while the drones have him).
+func suit_in() -> bool:
+	if suit == null or suit.haul.active():
+		return false
+	Save.keep_scene()
+	Game.players.erase(suit)
+	suit.queue_free()
+	suit = null
+	Save.hold = false
+	_suit_input.input = null
+	_suit_input.mouse_aim_origin = null
+	_input_source.enabled = going_down < 0
+	_loose.no_suit()
+	return true
+
+
+## Has his pack room for what a loose thing is? (A crate: what its own roll says it holds.)
+func _suit_takes(kind: int, salt: int) -> bool:
+	var what: StringName = LooseField.RESOURCE.get(kind, Pack.RESOURCES[salt % Pack.RESOURCES.size()])
+	return suit != null and suit.pack.resource(what) < suit.pack.stack
+
+
+## He floated into a bit or a crate: into his pack; what does not fit stays where it was, to pick up.
+func _on_suit_took(kind: int, salt: int, at: Vector2) -> void:
+	if suit == null:
+		return
+	var what: StringName = LooseField.RESOURCE.get(kind, Pack.RESOURCES[salt % Pack.RESOURCES.size()])
+	var n := CRATE_HOLDS if kind == LooseField.Kind.CRATE else 1
+	var left := suit.pack.add_resource(what, n)
+	Events.resource_collected.emit(suit.player_id, what, suit.pack.resource(what))
+	if left > 0:
+		_pickups.drop_resource(what, left, at)
+	_news = "%s+%d %s IN THE PACK" % ["A CRATE: " if kind == LooseField.Kind.CRATE else "", n - left, String(what).to_upper()]
+	_news_s = NEWS_S
+
+
+## The astronaut out of the ship, one tick: where the hatch is, the ground under him
+## loaded or not, and the loose things he touches.
+func _tend_suit() -> void:
+	if suit == null:
+		return
+	suit.hatch = hatch_place()
+	suit.frozen = not _chunks.is_ready_at(suit.position)
+	_suit_body.pos = suit.position
+	_suit_body.vel = suit.velocity
+	if suit.haul.active():                       # carried: nothing he touches counts, but things round him are alive
+		_loose.things.second = suit.position
+		return
+	_loose.step_suit(_suit_body, SUIT_BALL, _space, _suit_takes)
+	if _suit_body.pos != suit.position:
+		suit.position = _suit_body.pos
+	suit.velocity = _suit_body.vel
 
 
 ## Where the free test ship begins: north of the home planet, just
@@ -374,7 +496,7 @@ func _refresh_def() -> void:
 
 
 func next_ship() -> void:
-	if joined:
+	if joined or suit != null:
 		return
 	var at := _ship.state.pos
 	_set_ship(_which + 1)
@@ -457,6 +579,7 @@ func _physics_process(delta: float) -> void:
 	elif s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
 	if going_down < 0:
+		_tend_suit()
 		_loose.step(delta, def, s, _ship.half, _is_solid)
 	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
 	if zone >= 0 and zone != _named:             # into another zone: its name crosses the screen
@@ -483,6 +606,8 @@ func _process(delta: float) -> void:
 	var goal := def.zoom_fly if moving or _view == 1 else def.zoom_rest
 	if _view == 2:
 		goal = def.zoom_wide
+	if suit != null:                             # out of the ship the view closes in, whatever is set (section 6)
+		goal = def.zoom_suit
 	_zoom_now = exp(lerpf(log(_zoom_now), log(goal), 1.0 - exp(-def.zoom_ease * delta)))
 	_frame_camera(delta)
 	var z := _camera.zoom.x
@@ -532,13 +657,17 @@ func _line_now() -> String:
 		return ""
 	if s.tumble > 0.0:
 		return "CRASH! THE BOOSTERS ARE RIGHTING HER"
+	if suit != null and suit.haul.active():
+		return "NO ENERGY: THE DRONES ARE %s" % ("COMING FOR YOU" if suit.haul.state == Weightless.Haul.COMING else "CARRYING YOU BACK TO THE HATCH")
 	if _news_s > 0.0:
 		return _news
+	if suit != null:
+		return "SUIT ENERGY %d%%   STICK: FLY ANY WAY. LET GO: STOP.   X: BACK IN THE SHIP" % roundi(100.0 * suit.energy / maxf(suit.stats.energy_max, 0.001))
 	if s.fuel <= 0.0:
 		return "TANK EMPTY: BOOSTERS ONLY. TOW BACK (H) TAKES HER HOME" if joined else "TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT"
 	if not joined and field.disc_at(s.pos / WorldCoords.TILE_PX) >= 0:
 		return "THE TEST SHIP CANNOT GO DOWN: FLY A BUILT SHIP UP FROM THE PLANET"
-	return "STICK: THE WAY TO GO. LET GO: STOP"
+	return "STICK: THE WAY TO GO. LET GO: STOP" if joined else "STICK: THE WAY TO GO. LET GO: STOP.   AT REST, X: OUT OF THE SHIP (A TEST)"
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -556,6 +685,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		next_view()
 	elif key.physical_keycode == KEY_M:
 		toggle_map()
+	elif key.physical_keycode == KEY_X:              # the stand-in for EXIT and BOARD (step 10)
+		if suit == null:
+			suit_out()
+		else:
+			suit_in()
 
 
 func _layout() -> void:

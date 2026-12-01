@@ -56,6 +56,9 @@ var hull := PackedVector2Array([Vector2.ZERO])
 ## How far from the ship, either way, a thing is alive. The scene sets it from its view
 ## (what shows and a margin: WIDE shows the most), so that close in fewer are stepped.
 var alive_px: float = ALIVE_PX
+## A second place round which things are alive: the suit, out of the ship (step 9).
+## Vector2.INF: nobody is out.
+var second := Vector2.INF
 var _ticks: int = 0
 var _least: float = 9.0           # SpaceFlightDef.loose_least, as the last step had it
 
@@ -115,7 +118,8 @@ func step(dt: float, d: SpaceFlightDef, ship: SpaceState, ship_radius: float, so
 	var slow_bit := exp(-d.bit_drag * dt)
 	var born: Array[Thing] = []
 	for it in items:
-		if absf(it.pos.x - ship.pos.x) > alive_px or absf(it.pos.y - ship.pos.y) > alive_px:
+		if (absf(it.pos.x - ship.pos.x) > alive_px or absf(it.pos.y - ship.pos.y) > alive_px) \
+				and (second == Vector2.INF or absf(it.pos.x - second.x) > alive_px or absf(it.pos.y - second.y) > alive_px):
 			continue
 		awake.append(it)
 		if it.vel != Vector2.ZERO:
@@ -216,6 +220,49 @@ func step(dt: float, d: SpaceFlightDef, ship: SpaceState, ship_radius: float, so
 			b.vel += n * (j / b.weight)
 			_blow(b, n, closing, d, born, events)
 			_blow(a, -n, closing, d, born, events)
+	if not born.is_empty() or events.size() > 0:
+		items = items.filter(func(it: Thing) -> bool: return it.radius > 0.0)
+		items.append_array(born)
+	return events
+
+
+## The suit among them (section 5b: "He can shove the small ones about; a big one shoves
+## him"): a ball of `radius` px and `weight`, `body.pos` and `body.vel` changed in place.
+## A rock or a piece of debris he touches is knocked by the ship's own rule (speed shared
+## by weight), and the two give way to each other by weight, so a small one is pushed
+## aside and a big one stops him. A bit of ore, ice or crystal, or a crate, within `reach`
+## px of him is taken if `takes` says so (Callable(kind: int, salt: int) -> bool: is there
+## room in his pack?); a canister is the ship's, and he floats through it.
+## Returns what happened, as step does.
+func suit(body: SpaceState, radius: float, weight: float, reach: float, d: SpaceFlightDef, takes: Callable) -> Array[Dictionary]:
+	var events: Array[Dictionary] = []
+	var born: Array[Thing] = []
+	var near := radius + reach + PAIR_PX
+	for it in items:
+		if it.radius <= 0.0 or absf(it.pos.x - body.pos.x) > near or absf(it.pos.y - body.pos.y) > near:
+			continue
+		var off := it.pos - body.pos
+		if TAKEN.has(it.kind):
+			var grab := radius + reach + it.radius
+			if it.kind != Kind.CANISTER and off.length_squared() < grab * grab and takes.call(it.kind, it.salt):
+				events.append({"what": "take", "at": it.pos, "kind": it.kind, "id": it.id, "salt": it.salt})
+				_remove(it)
+			continue
+		var touch := radius + it.radius
+		if off.length_squared() >= touch * touch:
+			continue
+		var far := off.length()
+		var n := off / far if far > 0.0 else Vector2.RIGHT
+		var share := weight / (weight + it.weight)
+		it.pos += n * (touch - far) * share
+		body.pos -= n * (touch - far) * (1.0 - share)
+		var closing := (body.vel - it.vel).dot(n)
+		if closing <= 0.0:
+			continue
+		var j := (1.0 + d.loose_bounce) * closing / (1.0 / weight + 1.0 / it.weight)
+		it.vel += n * (j / it.weight)
+		body.vel -= n * (j / weight)
+		_blow(it, n, closing, d, born, events)
 	if not born.is_empty() or events.size() > 0:
 		items = items.filter(func(it: Thing) -> bool: return it.radius > 0.0)
 		items.append_array(born)

@@ -12,6 +12,9 @@ signal taken(kind: int, salt: int, at: Vector2)
 ## A loose rock or a piece of debris was broken (`broke`) or chipped by a blow along `n`.
 signal struck(at: Vector2, n: Vector2, radius: float, broke: bool)
 
+## The suit, out of the ship, floated into something to take (a bit or a crate).
+signal suit_took(kind: int, salt: int, at: Vector2)
+
 const ALIVE_MARGIN := 700.0       # px beyond the view's edge that things are still alive
 
 static var _kept: LooseField       # the one in play, kept from scene to scene
@@ -53,6 +56,24 @@ func step(delta: float, def: SpaceFlightDef, ship: SpaceState, half: Vector2, so
 			broken += 1
 			struck.emit(e["at"], e["n"], float(e["radius"]), String(e["what"]) == "break")
 	queue_redraw()
+
+
+## The suit among them, one tick (LooseField.suit): `body` is where he is and how he
+## moves, changed in place when something shoves him; `takes`: Callable(kind, salt) -> bool,
+## has his pack room for it? Call it before step, with nobody out call no_suit.
+func step_suit(body: SpaceState, radius: float, def: SpaceFlightDef, takes: Callable) -> void:
+	things.second = body.pos
+	for e in things.suit(body, radius, def.suit_weight, def.suit_scoop, def, takes):
+		if String(e["what"]) == "take":
+			suit_took.emit(int(e["kind"]), int(e["salt"]), e["at"])
+		else:
+			broken += 1
+			struck.emit(e["at"], e["n"], float(e["radius"]), String(e["what"]) == "break")
+
+
+## Nobody is out of the ship: things are alive round the ship alone.
+func no_suit() -> void:
+	things.second = Vector2.INF
 
 
 func _near_tiles(box: Rect2i) -> bool:

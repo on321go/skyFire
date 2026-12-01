@@ -80,6 +80,22 @@ class_name SpaceFlightDef extends Resource
 @export var ship_weight: float = 34.0      # the free test ship's weight in a knock (a loose rock of radius 30 weighs 22)
 @export var canister_fuel: float = 0.15    # share of a full tank one canister gives
 
+@export_group("The suit in space")
+## Out of the ship where nothing falls (tech spec M6 section 8; Joey, 2026-11-29: "we can
+## just use the pack to move with thrust in all directions when in space"): he flies where
+## the left stick points and stops when it is let go. His top speed is the jetpack's own
+## (Tunables.jet_fly_speed and what the pack worn makes of it).
+@export var suit_accel: float = 600.0      # px/s^2: how fast the jetpack has him going the way the stick points
+@export var suit_brake: float = 500.0      # px/s^2: how fast he stops with the stick let go
+@export var suit_weight: float = 4.0       # his weight in a knock with a loose thing (a loose rock of radius 13 weighs as much)
+@export var suit_scoop: float = 10.0       # px beyond him at which a bit or a crate goes into his pack
+@export var haul_speed: float = 300.0      # px/s: how fast the drones carry a suit with no energy back to the hatch
+@export var hatch_reach: float = 40.0      # px from the hatch: nearer than this a suit with no energy is left where it is
+@export var hatch_gap: float = 12.0        # px between the hull's side and a suit floating at the hatch
+@export var pickup_throw: float = 60.0     # px/s: the fastest a broken tile throws out what it held, any way
+@export var pickup_drag: float = 3.0       # share of its speed a thrown pickup loses a second: it comes to rest about a tile off
+@export var zoom_suit: float = 1.0         # the view with the suit out: 1 is the digging game's own
+
 @export_group("View")
 ## The player chooses the view (VIEW; Joey, 2026-11-29: "the ability to set the zoom size to
 ## the furthest away we get when leaving the planet, so the player can see more space"):

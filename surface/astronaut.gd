@@ -59,6 +59,20 @@ var _tether: GlowTether                  # the beam from the crystal that is rec
 var _hurt_s: float = 0.0           # blinking after a hit
 var _lean: float = 0.0             # -1 to 1: how far he leans now, eased (the picture only: his body in the world stays upright)
 
+## Where the world in play has no gravity (space; tech spec M6 section 8, step 9) he flies
+## where the left stick points, any way, and stops when it is let go: no jump, no step,
+## no walking. Weightless has the rules; the numbers are SpaceFlightDef's ("The suit in space").
+var weightless: bool = false
+## The ship's hatch, in the world: where a suit with no energy left is carried back to.
+## The scene sets it every tick; Vector2.INF: there is no ship to be fetched to.
+var hatch := Vector2.INF
+## The box he is kept in (the field of space inside its barrier), world px; no area: none.
+var bounds := Rect2()
+var haul := Weightless.Haul.new()  # the pull back to the hatch
+var _space: SpaceFlightDef         # the one set of dials (read through this variable, never through a const's name)
+var _push := Vector2.ZERO          # the way the jetpack pushes him this tick, weightless
+var _haul_fx: Node2D
+
 @onready var _sprite: Sprite2D = $Sprite
 @onready var _arm: Sprite2D = $Arm
 @onready var _jet: JetFx = $JetFx
@@ -81,6 +95,14 @@ func _ready() -> void:
 	add_child(_tether)
 	refresh_stats()
 	set_energy(stats.energy_max)
+	weightless = Game.planet.gravity <= 0.0
+	if weightless:
+		_space = load("res://data/flight/space.tres") as SpaceFlightDef
+		motion_mode = CharacterBody2D.MOTION_MODE_FLOATING     # no floor: every side of a rock is the same
+		_haul_fx = Node2D.new()                  # the drones that fetch him, drawn in the world
+		_haul_fx.top_level = true
+		_haul_fx.draw.connect(_draw_haul)
+		add_child(_haul_fx)
 	Events.tile_changed.connect(_on_tile_changed)
 	Events.player_hit.connect(func(player: int, _energy: float) -> void:
 		if player == player_id:
@@ -111,6 +133,45 @@ func _physics_process(delta: float) -> void:
 		return
 	var t := Game.t
 	# 1. input was filled by its source earlier this tick.
+	# 2 to 6. the move: on foot and by jetpack where there is gravity, adrift where there is none
+	if weightless:
+		_drift(delta)
+	else:
+		_walk(delta, t)
+	# laser: after the move, so the beam starts where the body is drawn
+	firing = input.firing(t.fire_threshold) and energy > 0.0 and not haul.active()
+	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
+	if firing:
+		_spend(t.laser_drain * delta)
+	# scanner: a press switches it on for a while; it cannot be topped up while it runs
+	scan_left = maxf(0.0, scan_left - delta)
+	if input.interact_pressed and scan_left == 0.0:
+		scan_left = stats.scan_active_s
+		Events.scan_started.emit(player_id, scan_left)
+	# no energy left where nothing falls: the ship's drones come for him
+	if weightless and energy <= 0.0 and haul.call_out(position, hatch, _space.hatch_reach):
+		Events.suit_hauled.emit(player_id)
+	# 7. recharge: fast beside a recharge point, then sunlight or glow crystals, and a
+	#    trickle everywhere so nobody is ever stranded underground
+	_scan(t)
+	var rate := t.recharge_trickle
+	at_ship = false
+	for point in Game.recharge_points:
+		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
+			rate = maxf(rate, t.recharge_pod)
+			at_ship = true
+			_unload()
+	if _in_sun and is_on_floor():                              # sunlight charges you standing, not flying
+		rate = maxf(rate, t.recharge_sun)
+	set_energy(energy + maxf(rate * delta, _take_glow(delta, t, rate)))
+	# 8. animation
+	_animate(delta, t)
+	_hurt_s = maxf(0.0, _hurt_s - delta)
+	modulate.a = 0.3 if _hurt_s > 0.0 and int(_hurt_s * 16.0) % 2 == 0 else 1.0
+
+
+## The move where there is gravity: running, the jump, the jetpack, the auto-step, the ring's seam.
+func _walk(delta: float, t: Tunables) -> void:
 	# 2. horizontal
 	var accel := t.ground_accel if is_on_floor() else t.air_accel
 	slowed = maxf(0.0, slowed - delta)
@@ -170,33 +231,53 @@ func _physics_process(delta: float) -> void:
 		var shift := -floorf(position.x / ring) * ring
 		position.x += shift
 		ring_wrapped.emit(shift)
-	# laser: after the move, so the beam starts where the body is drawn
-	firing = input.firing(t.fire_threshold) and energy > 0.0
-	_laser.update(delta, global_position + MUZZLE, input.aim, firing)
-	if firing:
-		_spend(t.laser_drain * delta)
-	# scanner: a press switches it on for a while; it cannot be topped up while it runs
-	scan_left = maxf(0.0, scan_left - delta)
-	if input.interact_pressed and scan_left == 0.0:
-		scan_left = stats.scan_active_s
-		Events.scan_started.emit(player_id, scan_left)
-	# 7. recharge: fast beside a recharge point, then sunlight or glow crystals, and a
-	#    trickle everywhere so nobody is ever stranded underground
-	_scan(t)
-	var rate := t.recharge_trickle
-	at_ship = false
-	for point in Game.recharge_points:
-		if Game.ring_distance(position, point.position) <= t.recharge_radius_px:
-			rate = maxf(rate, t.recharge_pod)
-			at_ship = true
-			_unload()
-	if _in_sun and is_on_floor():                              # sunlight charges you standing, not flying
-		rate = maxf(rate, t.recharge_sun)
-	set_energy(energy + maxf(rate * delta, _take_glow(delta, t, rate)))
-	# 8. animation
-	_animate(delta, t)
-	_hurt_s = maxf(0.0, _hurt_s - delta)
-	modulate.a = 0.3 if _hurt_s > 0.0 and int(_hurt_s * 16.0) % 2 == 0 else 1.0
+
+
+## The move where there is none (Weightless): where the stick points, any way, at the
+## jetpack's own speed; let go, he stops. The jetpack drains energy only while it pushes.
+## With no energy left he is fetched back to the hatch, carried through whatever is in
+## the way, and nothing he does counts until he is set down there.
+func _drift(delta: float) -> void:
+	if haul.active():
+		velocity = haul.step(position, velocity, hatch, _space.haul_speed, _space.suit_brake, delta)
+		position += velocity * delta
+		jetting = false
+		_push = Vector2.ZERO
+		return
+	_push = input.move.limit_length(1.0) if energy > 0.0 else Vector2.ZERO
+	velocity = Weightless.suit_vel(velocity, _push, stats.jet_fly_speed, _space.suit_accel, _space.suit_brake, delta)
+	jetting = _push != Vector2.ZERO
+	if jetting:
+		_spend(Game.t.jet_drain * delta)
+	_wanted_vx = velocity.x
+	move_and_slide()
+	for i in get_slide_collision_count():            # against a rock: none of his speed is left going into it
+		var n := get_slide_collision(i).get_normal()
+		if velocity.dot(n) < 0.0:
+			velocity -= n * velocity.dot(n)
+	if bounds.has_area():                            # the barrier round the field
+		var held := position.clamp(bounds.position + Vector2(HALF_W, HALF_H), bounds.end - Vector2(HALF_W, HALF_H))
+		if held.x != position.x:
+			velocity.x = 0.0
+		if held.y != position.y:
+			velocity.y = 0.0
+		position = held
+
+
+## The two drones that carry him back to the hatch, and the line they come out along.
+func _draw_haul() -> void:
+	if not haul.active():
+		return
+	var t := Game.t
+	var size := Vector2(DroneBuilder.SIZE)
+	var now := Time.get_ticks_msec() / 1000.0
+	if hatch != Vector2.INF:
+		_haul_fx.draw_dashed_line(hatch, haul.drones, Color(t.color_line, 0.55), 1.0, 3.0)
+	for side: float in [-1.0, 1.0]:
+		var at: Vector2 = haul.drones + Vector2(side * (HALF_W + size.x * 0.5 + 1.0), -HALF_H - 2.0 + sin(now * 6.0 + side) * 1.5)
+		if haul.state == Weightless.Haul.CARRYING:   # their beams hold him by the shoulders
+			_haul_fx.draw_line(at + Vector2(0.0, size.y * 0.5), global_position + Vector2(side * 3.0, -HALF_H * 0.4), Color(t.color_astronaut, 0.7), 1.0)
+		_haul_fx.draw_texture_rect_region(ArtProvider.texture(ArtProvider.DRONE), Rect2((at - size * 0.5).round(), size), Rect2(0.0, 0.0, size.x, size.y))
 
 
 ## Home: whatever the pack holds, resources and parts, goes into the ship.
@@ -221,7 +302,7 @@ func _scan(t: Tunables) -> void:
 		return
 	_sun_in = t.sun_check_ticks
 	var cell := WorldCoords.px_to_cell(position)
-	_in_sun = cell.y <= Game.surface_y(cell.x) + t.sun_max_depth
+	_in_sun = not weightless and cell.y <= Game.surface_y(cell.x) + t.sun_max_depth     # no sunlight charge in space (M6 section 8)
 	var top := -Game.planet.highest_ground() - 2
 	var y := cell.y - 1
 	while _in_sun and y >= top:
@@ -325,7 +406,10 @@ func _animate(delta: float, t: Tunables) -> void:
 	var nozzle := Vector2(AstronautSpriteBuilder.NOZZLE) + Vector2(0.5, 0.5) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
 	if facing < 0:
 		nozzle.x = -nozzle.x
-	_jet.show_jet(jetting, _sprite.position + nozzle.rotated(tilt), deg_to_rad(EXHAUST_DEG) * _lean)
+	# weightless, the exhaust goes straight against the way he is pushed
+	_jet.show_jet(jetting, _sprite.position + nozzle.rotated(tilt), Vector2.DOWN.angle_to(-_push) if weightless and _push != Vector2.ZERO else deg_to_rad(EXHAUST_DEG) * _lean)
+	if _haul_fx != null:
+		_haul_fx.queue_redraw()
 	# The arm: along the aim while aiming, otherwise at the frame's resting angle.
 	var shoulder := Vector2(AstronautSpriteBuilder.SHOULDER) - Vector2(AstronautSpriteBuilder.FRAME) * 0.5
 	if facing < 0:

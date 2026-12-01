@@ -26,6 +26,10 @@ var _full_in: Dictionary[int, float] = {}
 var _blip: AudioStreamPlayer
 var _chime: AudioStreamPlayer
 var _floats: Array[Dictionary] = []      # { at, age, kind, count }: what was just collected, rising and fading
+## Where the world in play has no gravity (space; M6 step 9) a tile throws what it held
+## out any way, and it slows to rest where it is (Weightless.drift): nothing falls.
+var _weightless: bool = false
+var _space: SpaceFlightDef               # the dials, read through this variable
 
 
 func _ready() -> void:
@@ -38,6 +42,9 @@ func _ready() -> void:
 	_chime = AudioStreamPlayer.new()
 	_chime.stream = SfxBuilder.chime()
 	add_child(_chime)
+	_weightless = Game.planet.gravity <= 0.0
+	if _weightless:
+		_space = load("res://data/flight/space.tres") as SpaceFlightDef
 	load_data(Save.ground_state())
 
 
@@ -83,7 +90,7 @@ func drop_resource(kind: StringName, count: int, at: Vector2) -> Pickup:
 	p.resource = kind
 	p.count = count
 	p.pos = at
-	p.vel = Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
+	p.vel = _thrown()
 	list.append(p)
 	return p
 
@@ -93,7 +100,7 @@ func drop_resource(kind: StringName, count: int, at: Vector2) -> Pickup:
 func put_down(item: Item, at: Vector2) -> void:
 	var p := drop_item(item, at)
 	p.dropped = true
-	p.vel = Vector2(randf_range(-HOP.x, HOP.x) * 0.5, HOP.y * 0.5)
+	p.vel = _thrown() * 0.5
 
 
 ## Drops a component at a world position, with a hop.
@@ -101,9 +108,16 @@ func drop_item(item: Item, at: Vector2) -> Pickup:
 	var p := Pickup.new()
 	p.item = item
 	p.pos = at
-	p.vel = Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
+	p.vel = _thrown()
 	list.append(p)
 	return p
+
+
+## How a thing is thrown out: a hop up and to a side; where nothing falls, any way.
+func _thrown() -> Vector2:
+	if _weightless:
+		return Vector2.from_angle(randf() * TAU) * _space.pickup_throw * randf_range(0.5, 1.0)
+	return Vector2(randf_range(-HOP.x, HOP.x), HOP.y)
 
 
 func _on_tile_changed(cell: Vector2i, old_id: int, new_id: int, _by: int) -> void:
@@ -210,6 +224,12 @@ func _take(p: Pickup, player: Astronaut) -> void:
 
 ## Gravity, then a move of one axis at a time against the world's tiles.
 func _fall(p: Pickup, delta: float, t: Tunables) -> void:
+	if _weightless:
+		var now := Weightless.drift(p.pos, p.vel, HALF, _space.pickup_drag, BOUNCE, delta, Game.is_solid)
+		p.pos = now[0]
+		p.vel = now[1]
+		p.resting = now[2]
+		return
 	p.vel.y = minf(p.vel.y + Game.planet.gravity * delta, t.max_fall)
 	var x := p.pos.x + p.vel.x * delta
 	if _solid_at(Vector2(x + signf(p.vel.x) * HALF, p.pos.y)):

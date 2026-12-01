@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://space/space.gd" id="1"]
 [ext_resource type="Script" path="res://surface/chunk_manager.gd" id="2"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://space/space_field_view.gd" id="4"]
 [ext_resource type="Script" path="res://ui/scene_switch.gd" id="5"]
 [ext_resource type="Script" path="res://space/loose.gd" id="6"]
+[ext_resource type="Script" path="res://surface/pickups.gd" id="7"]
 [ext_resource type="PackedScene" path="res://ui/flight_touch.tscn" id="8"]
 [ext_resource type="PackedScene" path="res://ui/tuning_panel.tscn" id="10"]
 
@@ -28,6 +29,9 @@ script = ExtResource("2")
 
 [node name="Loose" type="Node2D" parent="."]
 script = ExtResource("6")
+
+[node name="Pickups" type="Node2D" parent="."]
+script = ExtResource("7")
 
 [node name="Ship" type="Node2D" parent="."]
 script = ExtResource("3")

@@ -82,5 +82,10 @@ signal resources_stored(player: int)
 @warning_ignore("unused_signal")
 signal pack_full(player: int)
 
+## A suit in space ran out of energy away from its ship: the drones have set out to carry
+## it back to the hatch (Weightless.Haul; M6 step 9).
+@warning_ignore("unused_signal")
+signal suit_hauled(player: int)
+
 ## The TELEPORT button at a lit teleport pad was pressed: the map opens to choose a ground.
 signal teleport_requested

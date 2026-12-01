@@ -355,10 +355,17 @@ func afloat() -> bool:
 	return Game.players.is_empty() and Game.world != Game.HOME and Game.flight.has("space") and (Game.flight["space"] as Dictionary).has("pos")
 
 
+## Set by a scene while what it shows is not to be written. M6 step 9: the suit's
+## stand-in way out of the test ship in space, an astronaut in a scene the save has no
+## form for until step 10 (EXIT and BOARD): written then, a slot would open the digging
+## scene on the world of space.
+var hold := false
+
+
 ## Writes the slot now. Nothing to write until a surface with players is running, or a
 ## ship of the game is in space.
 func save_now() -> void:
-	if not Game.saves_enabled or (Game.players.is_empty() and not afloat()):
+	if not Game.saves_enabled or hold or (Game.players.is_empty() and not afloat()):
 		return
 	var players := []
 	if Game.players.is_empty():                      # afloat: what each carries, as it was kept (no place: nobody stands in space)

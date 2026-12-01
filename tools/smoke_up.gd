@@ -247,6 +247,7 @@ func _physics_process(_delta: float) -> bool:
 			_check(StringName(_game.get("world")) == &"space" and bool(space.get("joined")), "the game opens in space, in its own ship")
 			_check(s.pos.distance_to(_rest_at) < 2.0 and s.vel.length() < 1.0, "at rest where it floated (%.0f px off)" % s.pos.distance_to(_rest_at))
 			_check(is_equal_approx(s.fuel, _fuel_rest), "with the fuel it had (%.2f, was %.2f)" % [s.fuel, _fuel_rest])
+			_check(not bool(space.call("suit_out")) and space.get("suit") == null, "nobody gets out of a built ship yet: the stand-in way out is the test ship's (EXIT is step 10)")
 			_check(bool(_game.call("ship_assembled")) and (_game.get("parked") as Array).is_empty(), "and it is still the one ship of the game: none stands on the pad or a berth beside it")
 			print("smoke_up: saved at rest in THE BELT; left and opened again: in space, %.0f px from where it floated, %.2f fuel" % [s.pos.distance_to(_rest_at), s.fuel])
 			_next()

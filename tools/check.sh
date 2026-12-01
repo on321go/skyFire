@@ -117,6 +117,10 @@ grep "^smoke_open:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_field.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_field:" "$LOG"
+# The suit where nothing falls (milestone 6 step 9): out of the test ship by the stand-in for EXIT; the stick each way and let go; a rock's face; things thrown out come to rest and come to him; loose things shoved and taken; no energy: the drones carry him back to the hatch; in, out, and BACK TO DIGGING with what he carries.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_suit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_suit:" "$LOG"
 # The join between the planet and space (milestone 6 step 6): a built ship up from home's pad into space on that side of the disc, with its fuel; saved as it floats, left and opened again in space; down through the disc over the side flown in on; a tow from space.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_up.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
