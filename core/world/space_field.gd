@@ -418,6 +418,28 @@ func _build(planet: PlanetDef, world_seed: int) -> void:
 					loose.append(d)
 					placed[z][LOOSE] += 1
 					break
+	# 5. more drifting rocks (SpaceDef.drift_rocks), after everything else: the ones above keep their places in the list
+	for z in zones:
+		var look := def.cells[z].look
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([world_seed, "space drift rocks", z])
+		var more := roundi(look.loose * def.drift_rocks)
+		asked[z][LOOSE] += more
+		for i in more:
+			var d := Drift.new()
+			d.zone = z
+			d.salt = rng.randi() & 0x7fffffff
+			d.radius = rng.randf_range(def.loose_radius.x, def.loose_radius.y)
+			d.weight = d.radius * d.radius / 40.0
+			d.vel = Vector2.from_angle(rng.randf_range(0.0, TAU)) * rng.randf_range(0.0, def.loose_speed)
+			d.spin = rng.randf_range(-0.6, 0.6)
+			for attempt in TRIES:
+				var at := _spot(rng, z, look.belt)
+				if _fits(at, d.radius / WorldCoords.TILE_PX, z, false, 1.0 - def.planet_clear_tiles, 1.0):
+					d.pos = at * WorldCoords.TILE_PX
+					loose.append(d)
+					placed[z][LOOSE] += 1
+					break
 
 
 ## A lane through row (or column) `index` of the grid: a line a fifth of the way into the

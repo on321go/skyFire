@@ -322,9 +322,7 @@ func _physics_process(_delta: float) -> bool:
 		_scene.get_node("Loose").set("broken", 0)
 		var west := (_rock.mid + Vector2(-(_rock.reach + 34.0), 0.0)) * TILE
 		_things.items = _things.items.filter(func(it: LooseField.Thing) -> bool: return it.id != -1)      # the pieces and bits left by the flight so far: swept up
-		for it in _things.items:                     # nothing of the seed's in the way
-			if it.pos.distance_to(west) < 1200.0:
-				it.pos += Vector2(0.0, 3000.0)
+		_things.items = _things.items.filter(func(it: LooseField.Thing) -> bool: return it.pos.distance_to(west) > 3000.0)      # and nothing of the seed's near: what breaks here is this rock
 		_lump = _things.add(LooseField.Kind.ROCK, west, 36.0)
 		_ship.call("put", west + Vector2(-34.0 * TILE, 0.0))
 		_scene.set("crashes", 0)

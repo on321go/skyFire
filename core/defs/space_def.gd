@@ -54,6 +54,11 @@ class_name SpaceDef extends Resource
 @export_group("Loose things")
 @export var loose_radius := Vector2(10.0, 42.0) # px
 @export var loose_speed: float = 28.0           # px/s at most, to begin with
+## More drifting rocks, for each loose thing a look asks for (Joey, 2026-11-30, having flown
+## step 7: "way too few white asteroids that can be struck or move around. Crates and debris
+## was ok"). Rocks only, rolled apart from the rest and listed after them: a change here
+## moves no other loose thing and renumbers none.
+@export var drift_rocks: float = 2.0
 
 
 func zone_tiles() -> int:

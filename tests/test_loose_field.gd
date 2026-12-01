@@ -192,7 +192,7 @@ func test_from_the_seed_the_same_ones_and_only_the_near_are_alive() -> void:
 		if field.def.cells[d.zone].look.id == &"ship_graveyard":
 			graveyard += 1
 			graveyard_debris += 1 if d.kind == LooseField.Kind.DEBRIS else 0
-	check(graveyard_debris * 4 > graveyard, "in SHIP GRAVEYARD more than a quarter is debris (%d of %d)" % [graveyard_debris, graveyard])
+	check(graveyard_debris >= 25 and graveyard_debris * 3 > int(kinds.get(LooseField.Kind.DEBRIS, 0)) / 3, "SHIP GRAVEYARD has debris in plenty (%d of its %d loose things; %d in the field)" % [graveyard_debris, graveyard, int(kinds.get(LooseField.Kind.DEBRIS, 0))])
 	# those gone stay gone
 	var gone: Array[int] = [a.items[0].id, LooseField.CANISTER_ID]
 	var c := LooseField.from_field(field, gone)

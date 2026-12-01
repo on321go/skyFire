@@ -12,6 +12,8 @@ signal taken(kind: int, salt: int, at: Vector2)
 ## A loose rock or a piece of debris was broken (`broke`) or chipped by a blow along `n`.
 signal struck(at: Vector2, n: Vector2, radius: float, broke: bool)
 
+const ALIVE_MARGIN := 700.0       # px beyond the view's edge that things are still alive
+
 static var _kept: LooseField       # the one in play, kept from scene to scene
 static var _kept_for: SpaceField
 
@@ -43,6 +45,7 @@ func open(field: SpaceField) -> void:
 func step(delta: float, def: SpaceFlightDef, ship: SpaceState, half: Vector2, solid: Callable) -> void:
 	var along := Vector2.from_angle(ship.heading if half.y >= half.x else ship.heading + PI / 2.0) * absf(half.y - half.x)
 	things.hull = PackedVector2Array([Vector2.ZERO, along, -along])
+	things.alive_px = clampf(maxf(view.size.x, view.size.y) * 0.5 + ALIVE_MARGIN, ALIVE_MARGIN * 2.0, LooseField.ALIVE_PX)
 	for e in things.step(delta, def, ship, minf(half.x, half.y), solid, _near_tiles, _field_px, _barrier_px):
 		if String(e["what"]) == "take":
 			taken.emit(int(e["kind"]), int(e["salt"]), e["at"])

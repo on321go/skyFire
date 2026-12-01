@@ -335,7 +335,7 @@ func _is_solid(cell: Vector2i) -> bool:
 	var known: Variant = _solid.get(cell)
 	if known != null:
 		return known
-	if _solid.size() > 8192:
+	if _solid.size() > 65536:                    # (8192 until step 7: many loose things beside rocks ask about many more tiles)
 		_solid.clear()
 	var solid := Game.is_solid(cell)
 	_solid[cell] = solid

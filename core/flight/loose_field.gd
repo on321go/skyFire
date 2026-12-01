@@ -14,7 +14,7 @@ class_name LooseField extends RefCounted
 ##   `loose_least`, where a piece is ore or ice to pick up. Harder than `loose_chip`: a
 ##   chip or two is knocked off and the rest goes on whole. Debris breaks the same way.
 ## - **A bit, a crate or a canister is taken** by a ship that flies into it.
-## - **Only what is near is alive:** within ALIVE_PX of the ship. The rest waits.
+## - **Only what is near is alive:** within `alive_px` of the ship (ALIVE_PX at most). The rest waits.
 ## - **Kept:** where things have drifted to, for as long as this object is; `gone` (the
 ##   ids of those from the seed that were broken or taken) is all a save needs.
 
@@ -24,6 +24,8 @@ const TAKEN: Array[int] = [Kind.CRATE, Kind.CANISTER, Kind.ORE, Kind.ICE, Kind.C
 const RESOURCE: Dictionary[int, StringName] = {Kind.ORE: &"ore", Kind.ICE: &"ice", Kind.CRYSTAL: &"crystal"}
 const ALIVE_PX := 3200.0
 const CANISTER_ID := 100000       # a canister's id is this and its place in SpaceField.canisters
+const SLOW := 30.0                # px/s: slower than this a thing only drifts
+const PAIR_PX := 128.0            # the side of a square of the grid that finds which two are touching: more than any two radii together
 const BIT_PX := 6.0               # a bit's radius
 const CRATE_PX := 16.0
 const CANISTER_PX := 15.0
@@ -51,6 +53,10 @@ var gone: Array[int] = []         # ids from the seed that have been broken or t
 ## in the world's axes. One at its middle unless whoever steps this says otherwise (the
 ## scene: three in a row along the hull, as SpaceBump.push_out_hull has it).
 var hull := PackedVector2Array([Vector2.ZERO])
+## How far from the ship, either way, a thing is alive. The scene sets it from its view
+## (what shows and a margin: WIDE shows the most), so that close in fewer are stepped.
+var alive_px: float = ALIVE_PX
+var _ticks: int = 0
 var _least: float = 9.0           # SpaceFlightDef.loose_least, as the last step had it
 
 
@@ -104,18 +110,21 @@ func step(dt: float, d: SpaceFlightDef, ship: SpaceState, ship_radius: float, so
 	var events: Array[Dictionary] = []
 	var awake: Array[Thing] = []
 	_least = d.loose_least
+	_ticks += 1
 	var slow := exp(-d.loose_drag * dt)
 	var slow_bit := exp(-d.bit_drag * dt)
 	var born: Array[Thing] = []
 	for it in items:
-		if absf(it.pos.x - ship.pos.x) > ALIVE_PX or absf(it.pos.y - ship.pos.y) > ALIVE_PX:
+		if absf(it.pos.x - ship.pos.x) > alive_px or absf(it.pos.y - ship.pos.y) > alive_px:
 			continue
 		awake.append(it)
 		if it.vel != Vector2.ZERO:
 			it.vel *= slow_bit if RESOURCE.has(it.kind) else slow
 			it.pos += it.vel * dt
 		it.turn += it.spin * dt
-		# the tiles of space and the barrier
+		# the tiles of space and the barrier (one that only drifts is asked every other tick: it moves under a pixel in two)
+		if it.vel.length_squared() < SLOW * SLOW and (_ticks + awake.size()) & 1 == 1:
+			continue
 		var reach := it.radius + 2.0
 		var edge := it.pos.x < barrier_px + reach or it.pos.y < barrier_px + reach or it.pos.x > field_px.x - barrier_px - reach or it.pos.y > field_px.y - barrier_px - reach
 		if not edge and near_tiles.is_valid():
@@ -163,13 +172,32 @@ func step(dt: float, d: SpaceFlightDef, ship: SpaceState, ship_radius: float, so
 		ship.vel -= n * (j / d.weight)
 		_blow(it, n, closing, d, born, events)
 	# one another (rocks and debris; what is there to be taken only drifts)
+	# (found by a grid of PAIR_PX squares: each is asked only about those in its own square and the eight round it)
+	var grid: Dictionary[Vector2i, PackedInt32Array] = {}
+	for i in awake.size():
+		if awake[i].radius <= 0.0 or TAKEN.has(awake[i].kind):
+			continue
+		var sq := Vector2i((awake[i].pos / PAIR_PX).floor())
+		if grid.has(sq):
+			grid[sq].append(i)
+		else:
+			grid[sq] = PackedInt32Array([i])
 	for i in awake.size():
 		var a := awake[i]
 		if a.radius <= 0.0 or TAKEN.has(a.kind):
 			continue
-		for k in range(i + 1, awake.size()):
+		var sq := Vector2i((a.pos / PAIR_PX).floor())
+		var beside := PackedInt32Array()
+		for dy in range(-1, 2):
+			for dx in range(-1, 2):
+				var there: Variant = grid.get(sq + Vector2i(dx, dy))
+				if there != null:
+					beside.append_array(there)
+		for k in beside:
+			if k <= i:
+				continue
 			var b := awake[k]
-			if b.radius <= 0.0 or TAKEN.has(b.kind) or absf(a.pos.x - b.pos.x) > a.radius + b.radius:
+			if b.radius <= 0.0 or absf(a.pos.x - b.pos.x) > a.radius + b.radius:
 				continue
 			var off := b.pos - a.pos
 			var touch := a.radius + b.radius
