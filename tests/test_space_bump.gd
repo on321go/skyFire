@@ -117,3 +117,40 @@ func test_a_hull_is_long_and_narrow() -> void:
 	near(out.x, 22.0, 0.01, "the barrier holds a hull by its nose")
 	near(out.y, 0.0, 0.01, "and does not move it along the wall")
 
+
+
+## Docking on a body of tiles (M6 step 10): the cord's hold is where the line from the
+## ship to the body's middle first meets a tile, and the assist brings the ship to rest
+## a cord's length off that, without striking the body.
+func test_docking_on_a_body_of_tiles() -> void:
+	_block(100, 119, 100, 109)                       # 20 tiles wide, 10 tall: its middle at tile (110, 105)
+	var mid := Vector2(110.0, 105.0) * TILE
+	near(DockPilot.skin(Vector2(900.0, mid.y), mid, _is_solid).x, 100.0 * TILE, 2.0, "from the west the cord takes hold of the west face")
+	near(DockPilot.skin(Vector2(mid.x, 2600.0), mid, _is_solid).y, 110.0 * TILE, 2.0, "from the south, of the south face")
+	_solid.erase(Vector2i(100, 105))
+	_solid.erase(Vector2i(101, 105))
+	near(DockPilot.skin(Vector2(900.0, mid.y + 1.0), mid, _is_solid).x, 102.0 * TILE, 2.0, "where two tiles are dug away, of the tile behind them")
+	_solid.clear()
+	eq(DockPilot.skin(Vector2(900.0, mid.y), mid, _is_solid), Vector2.INF, "a body dug away: nothing to take hold of")
+	_block(100, 119, 100, 109)
+	var space := load("res://data/flight/space.tres") as SpaceFlightDef
+	var d := space.for_ship(load("res://data/flight/launch_toy.tres") as FlightDef, 110.0)
+	d.obstacle = func(pos: Vector2, _radius: float) -> Vector2:
+		return SpaceBump.push_out_hull(pos, -PI / 2.0, 124.0, 96.0, _is_solid, FIELD, BARRIER)
+	for start: Vector2 in [Vector2(900.0, mid.y), Vector2(mid.x + 40.0, 2700.0), Vector2(1100.0, 1100.0), Vector2(2500.0, 1500.0)]:
+		var s := SpaceModel.at_rest(d, start)
+		var skin := DockPilot.skin(s.pos, mid, _is_solid)
+		var radius := mid.distance_to(skin)
+		var inp := SpaceInput.new()
+		var phase := DockPilot.Phase.FLY
+		var ticks := 0
+		var struck := 0.0
+		while phase != DockPilot.Phase.DOCKED and ticks < 60 * 20:
+			phase = DockPilot.fly(d, s, mid, radius, inp)
+			SpaceModel.step(d, s, inp, 1.0 / 60.0)
+			struck = maxf(struck, s.bump)
+			ticks += 1
+		eq(phase, DockPilot.Phase.DOCKED, "from %s it docks" % start)
+		near(s.pos.distance_to(skin), d.radius + d.dock_gap, DockPilot.NEAR_PX + 1.0, "its middle a hull and a cord's length from where the cord holds (from %s)" % start)
+		check(struck < 60.0, "without striking the body hard (%.0f px/s)" % struck)
+		eq(SpaceBump.push_out_hull(s.pos, -PI / 2.0, 124.0, 96.0, _is_solid, FIELD, BARRIER), Vector2.ZERO, "and clear of it")

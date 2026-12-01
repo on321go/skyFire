@@ -11,6 +11,10 @@ const ROW := 5.0                            # how much lower the rows under the 
 const MARGIN := 4.0
 
 var player_id: int = 0
+## In space (the astronaut out of his ship; M6 step 10): the energy bar, the pack's line
+## and what was just found, and nothing of the crashed ship's parts. Set before it is ready.
+var in_space: bool = false
+var drop: float = 0.0           # px lower than the screen's top corner: the space scene's own lines stand there
 
 const SIGNAL_BARS := 5          # must match Salvage.SIGNAL_BARS
 const SIGNAL_AT := Vector2(70.0, 3.0)    # from the top-left of the parts line: just right of "SHIP PARTS 0/3"
@@ -102,13 +106,18 @@ func _ready() -> void:
 
 
 func _layout() -> void:
-	var at := Game.safe_inset() + Vector2(MARGIN, MARGIN)
+	if not is_inside_tree():                         # (the space scene changes how the screen is drawn as it closes)
+		return
+	var at := Game.safe_inset() + Vector2(MARGIN, MARGIN + drop)
+	_parts.visible = not in_space
+	_signal.visible = _signal.visible and not in_space
+	_seed.visible = _seed.visible and not in_space
 	_bar.position = at
 	_bar.size = Vector2(BAR_AT.x + BAR_SIZE.x + 40.0, BAR_SIZE.y)
 	_seed.position = at + Vector2(BAR_AT.x + BAR_SIZE.x + 44.0, -2.0)
 	_parts.position = at + Vector2(0.0, BAR_SIZE.y - 1.0)
 	_signal.position = _parts.position + SIGNAL_AT
-	_pack.position = at + PACK_AT + Vector2(0.0, ROW - 2.0)
+	_pack.position = at + (Vector2(0.0, BAR_SIZE.y + 6.0) if in_space else PACK_AT + Vector2(0.0, ROW - 2.0))
 	_hint.position = at + Vector2(0.0, HINT_Y)
 	_found_box.position = Vector2(roundf(get_viewport().get_visible_rect().size.x * 0.5) - 30.0, at.y)
 
@@ -125,7 +134,7 @@ func _show_parts() -> void:
 	if _beside != "" or _note != "":
 		_parts.text += "\n" + (_beside if _beside != "" else _note)
 	if _hint != null:
-		_hint.visible = _done < _total and _hint_s > 0.0
+		_hint.visible = _done < _total and _hint_s > 0.0 and not in_space
 		_hint.text = Hub.NEXT_FIND
 
 

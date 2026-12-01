@@ -12,6 +12,10 @@ var mouse_aim_origin: Node2D
 ## (press to jump, keep holding for the jetpack). Off for gamepad and keyboard.
 var stick_jump: bool = false
 
+## Where nothing falls (space) the move stick is the way he flies, any way: no small push
+## sideways is made a full one (a diagonal would bend), and pushing it up is no jump.
+var adrift: bool = false
+
 var _stick_up: bool = false
 
 
@@ -28,14 +32,14 @@ func _physics_process(_delta: float) -> void:
 		return
 	input.move = Vector2(Input.get_axis(&"move_left", &"move_right"), Input.get_axis(&"move_up", &"move_down"))
 	input.aim = Input.get_vector(&"aim_left", &"aim_right", &"aim_up", &"aim_down")
-	if touch_sticks():                               # a thumb on glass: a small push sideways is a full run (up and down keep their own thresholds)
+	if touch_sticks() and not adrift:                # a thumb on glass: a small push sideways is a full run (up and down keep their own thresholds)
 		input.move.x = InputCurve.full_early(input.move.x, Game.t.move_full_at)
 	if mouse_aim_origin != null and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Game.pointer_over_ui:
 		input.aim = (mouse_aim_origin.get_global_mouse_position() - mouse_aim_origin.global_position).normalized()
 	var was_up := _stick_up
 	# Hysteresis: release a little below the press point so a thumb resting on the edge does not chatter.
 	var need := Game.t.stick_jump_threshold * (Game.t.stick_jump_release if was_up else 1.0)
-	_stick_up = stick_jump and -input.move.y >= need
+	_stick_up = stick_jump and not adrift and -input.move.y >= need
 	input.jump_pressed = Input.is_action_just_pressed(&"jump") or (_stick_up and not was_up)
 	input.jump_held = Input.is_action_pressed(&"jump") or _stick_up
 	input.interact_pressed = Input.is_action_just_pressed(&"interact")

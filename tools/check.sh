@@ -121,6 +121,10 @@ grep "^smoke_field:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_suit.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_suit:" "$LOG"
+# DOCK, EXIT and BOARD (milestone 6 step 10): the assist docks the test ship on a small rock of ice by the cord; a push of the stick takes her back; EXIT on the cord's side, the hatch charging the suit; the beam cuts ice out and it is his; no BOARD far from the hull, BOARD beside it; flown again.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_dock.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_dock:" "$LOG"
 # The join between the planet and space (milestone 6 step 6): a built ship up from home's pad into space on that side of the disc, with its fuel; saved as it floats, left and opened again in space; down through the disc over the side flown in on; a tow from space.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_up.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

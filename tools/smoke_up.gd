@@ -21,6 +21,8 @@ const MOST_TICKS := 9000
 const TILE := float(WorldCoords.TILE_PX)
 
 var _ore_was := 0
+var _out_at := Vector2.ZERO
+var _out_energy := 0.0
 var _game: Node
 var _save: Node
 var _tick := 0
@@ -171,7 +173,7 @@ func _physics_process(_delta: float) -> bool:
 			_game.set("hand", null)
 			_check(bool(drones.call("lift_off")), "LAUNCH: the Hauler lifts off from the pad")
 			_next()
-		2, 8:   # straight up with the engines full, until the planet is left
+		2, 10:  # straight up with the engines full, until the planet is left
 			if _space() != null:
 				return _arrived()
 			var toy := _toy()
@@ -183,7 +185,7 @@ func _physics_process(_delta: float) -> bool:
 			inp.aim = Vector2.UP
 			inp.throttle = 1.0
 			var st: FlightState = ship.get("state")
-			if _step == 8 and st.fuel < 4.0:
+			if _step == 10 and st.fuel < 4.0:
 				st.fuel = (toy.get("def") as FlightDef).fuel_max      # (the second climb is only to get to the tow: a full tank by hand)
 			if bool(toy.get("leaving")):
 				_fuel_up = st.fuel
@@ -247,11 +249,68 @@ func _physics_process(_delta: float) -> bool:
 			_check(StringName(_game.get("world")) == &"space" and bool(space.get("joined")), "the game opens in space, in its own ship")
 			_check(s.pos.distance_to(_rest_at) < 2.0 and s.vel.length() < 1.0, "at rest where it floated (%.0f px off)" % s.pos.distance_to(_rest_at))
 			_check(is_equal_approx(s.fuel, _fuel_rest), "with the fuel it had (%.2f, was %.2f)" % [s.fuel, _fuel_rest])
-			_check(not bool(space.call("suit_out")) and space.get("suit") == null, "nobody gets out of a built ship yet: the stand-in way out is the test ship's (EXIT is step 10)")
 			_check(bool(_game.call("ship_assembled")) and (_game.get("parked") as Array).is_empty(), "and it is still the one ship of the game: none stands on the pad or a berth beside it")
 			print("smoke_up: saved at rest in THE BELT; left and opened again: in space, %.0f px from where it floated, %.2f fuel" % [s.pos.distance_to(_rest_at), s.fuel])
 			_next()
-		6:      # back to home's disc from the north: down
+		6:      # EXIT from the built ship (step 10): saved with him out; left and opened again
+			var space := _space()
+			if space == null:
+				return false
+			if _since == 10:
+				_check(bool(space.call("suit_out")), "EXIT: out of the built ship at rest")
+				(space.get("_suit_input") as Node).set("input", null)
+				_check((_game.get("players") as Array).size() == 1 and not bool(_save.get("hold")), "he is the game's player, and the game goes on being saved")
+			if _since < 10:
+				return false
+			var man: CharacterBody2D = space.get("suit")
+			var hands: PlayerInput = man.get("input")
+			hands.move = (man.position - (space.get_node("Ship") as Node2D).position).normalized() if _since <= 130 else Vector2.ZERO      # straight away from the hull, two seconds
+			if _since < 170:
+				return false
+			_out_at = man.position
+			_out_energy = float(man.get("energy"))
+			_check(not bool(space.call("near_ship")) and not bool(space.call("suit_in")), "far from the hull there is no going aboard (%.0f px from its middle)" % _out_at.distance_to(_rest_at))
+			_save.call("save_now")
+			var meta: Dictionary = SaveIO.read_meta("%s/slot_0" % ROOT)
+			var kept: Dictionary = meta.get("flight", {}) if meta.get("flight") is Dictionary else {}
+			var there: Array = (meta.get("worlds", {}) as Dictionary).get("space", {}).get("at", [])
+			_check(str(meta.get("world", "")) == "space" and kept.has("pos") and bool(kept.get("out", false)), "saved with him out: a game in space, its flight, and that he is out (%s)" % [kept])
+			_check(there.size() == 1 and Vector2(float(there[0][0]), float(there[0][1])).distance_to(_out_at) < 1.0, "and where he is (%s)" % [there])
+			root.remove_child(space)
+			space.free()
+			_save.call("leave_game")
+			_check((_game.get("players") as Array).is_empty(), "left: nobody")
+			_save.call("open_slot", 0)
+			change_scene_to_file(String(_save.call("scene_now")))
+			_next()
+		7:      # opened again with him out, where he was; back to the hull and aboard
+			var space := _space()
+			if space == null or _since < 60:
+				return false
+			var man: CharacterBody2D = space.get("suit")
+			if _since == 60:
+				_check(man != null and (_game.get("players") as Array).size() == 1, "opened again, he is out of the ship")
+				if man == null:
+					_since = MOST_TICKS                      # (nothing more can be checked: the step is given up)
+					return false
+				(space.get("_suit_input") as Node).set("input", null)
+				var s: SpaceState = space.get_node("Ship").get("state")
+				_check(man.position.distance_to(_out_at) < 2.0, "where he was (%.1f px off)" % man.position.distance_to(_out_at))
+				_check(absf(float(man.get("energy")) - _out_energy) < 4.0, "with the energy he had (%.0f, was %.0f)" % [float(man.get("energy")), _out_energy])
+				_check(s.pos.distance_to(_rest_at) < 2.0 and is_equal_approx(s.fuel, _fuel_rest), "and the ship where it floated, with its fuel")
+				_check(not bool(_save.get("hold")), "the game is saved as ever")
+				man.position = man.get("hatch")          # (the way back is flying, not this test's)
+				return false
+			if _since == 62:
+				_check(bool(space.call("near_ship")) and bool(space.call("suit_in")), "at the hull: BOARD")
+				_check(space.get("suit") == null and (_game.get("players") as Array).is_empty() and bool(_save.call("afloat")), "aboard: nobody is out, the ship afloat")
+				var meta: Dictionary = SaveIO.read_meta("%s/slot_0" % ROOT)
+				var kept: Dictionary = meta.get("flight", {}) if meta.get("flight") is Dictionary else {}
+				_check(kept.has("pos") and not bool(kept.get("out", false)) and ((meta.get("worlds", {}) as Dictionary).get("space", {}).get("at", []) as Array).is_empty(), "and the save has him aboard again (%s)" % [kept])
+				print("smoke_up: EXIT from the built ship, %.0f px off; saved with him out, left and opened again: out where he was (energy %.0f); BOARD at the hull: afloat again" % [_out_at.distance_to(_rest_at), _out_energy])
+				_next()
+			return false
+		8:      # back to home's disc from the north: down
 			var space := _space()
 			if space == null:
 				return _down()
@@ -271,7 +330,7 @@ func _physics_process(_delta: float) -> bool:
 				if (s.pos / TILE).distance_to(disc.mid) < disc.radius + disc.air + 14.0:
 					_before = _grab()                    # (the last clear frame before the dark)
 			return false
-		7:      # the flight view: high over home's zone, coming down, with its fuel
+		9:      # the flight view: high over home's zone, coming down, with its fuel
 			var toy := _toy()
 			if toy == null:
 				return false
@@ -293,7 +352,7 @@ func _physics_process(_delta: float) -> bool:
 			if _since < 120:
 				return false
 			_next()
-		9:      # in space again; the tank run dry: TOW BACK
+		11:      # in space again; the tank run dry: TOW BACK
 			var space := _space()
 			if space == null:
 				return false
@@ -306,7 +365,7 @@ func _physics_process(_delta: float) -> bool:
 			_check((space.get("_tow") as Button).visible, "out of fuel in space: TOW BACK is offered")
 			space.call("tow_back")
 			_next()
-		10:     # the digging world: the ship on the pad it left, empty
+		12:     # the digging world: the ship on the pad it left, empty
 			var dig := _dig()
 			if dig == null or not _flight().is_empty() or _since < 240:
 				return false
@@ -349,7 +408,7 @@ func _arrived() -> bool:
 			_since, off.length(), rad_to_deg(angle_difference(off.angle(), -PI / 2.0)), s.vel.length(), s.fuel])
 		_step = 3
 	else:
-		_step = 9
+		_step = 11
 	_since = 0
 	return false
 
@@ -358,6 +417,6 @@ func _arrived() -> bool:
 func _down() -> bool:
 	if _toy() == null:
 		return false
-	_step = 7
+	_step = 9
 	_since = 0
 	return false

@@ -266,7 +266,8 @@ func load_slot(n: int) -> bool:
 		var index := int(flying.get("ship", -1))
 		away = Game.parked[index] if index >= 0 and index < Game.parked.size() else null
 		Game.flight = {"ship": away, "from": int(flying.get("from", 0)), "place": StringName(str(flying.get("place", "build"))),
-			"space": {"planet": str(flying.get("planet", "home")), "pos": flying["pos"], "heading": float(flying.get("heading", 0.0))}}
+			"space": {"planet": str(flying.get("planet", "home")), "pos": flying["pos"], "heading": float(flying.get("heading", 0.0)),
+				"docked": bool(flying.get("docked", false)), "out": bool(flying.get("out", false))}}
 		if away != null:
 			Game.flight["col"] = int(flying.get("col", 0))
 			away.arriving = true
@@ -352,13 +353,28 @@ func scene_now() -> String:
 ## True while the game is a ship in space with nobody out of it: there is no astronaut in
 ## the scene, and the save is written from what was kept when the last world was left.
 func afloat() -> bool:
-	return Game.players.is_empty() and Game.world != Game.HOME and Game.flight.has("space") and (Game.flight["space"] as Dictionary).has("pos")
+	return Game.players.is_empty() and in_space()
 
 
-## Set by a scene while what it shows is not to be written. M6 step 9: the suit's
-## stand-in way out of the test ship in space, an astronaut in a scene the save has no
-## form for until step 10 (EXIT and BOARD): written then, a slot would open the digging
-## scene on the world of space.
+## True while a ship of the game floats in space (its astronaut aboard, or out of it):
+## the save carries the flight, and a slot opened again opens there.
+func in_space() -> bool:
+	return Game.world != Game.HOME and Game.flight.has("space") and (Game.flight["space"] as Dictionary).has("pos")
+
+
+## What each player carries is taken from the scene, with no place: for a scene that is
+## about to take its astronaut aboard a ship (space: BOARD), so that the game goes on
+## holding his pack and suit while there is nobody in the scene.
+func keep_aboard() -> void:
+	_ground = _ground_now()
+	_players = _carried_now()
+	_dirty = true
+
+
+## Set by a scene while what it shows is not to be written: the astronaut out of the
+## free test ship in space (the SPACE button's ship is no ship of the game's, so there is
+## no flight to save him with: written then, a slot would open the digging scene on the
+## world of space). Out of a built ship he is saved as he floats (in_space).
 var hold := false
 
 
@@ -433,11 +449,15 @@ func save_now() -> void:
 		"played_s": snappedf(played_s, 0.1),
 		"players": players,
 	}
-	if afloat():                                     # the ship in space: which it is, where it left from, where it floats
+	if in_space():                                   # the ship in space: which it is, where it left from, where it floats
 		var f := Game.flight
 		var sp: Dictionary = f["space"]
 		meta["flight"] = {"ship": Game.parked.find(f.get("ship")) if f.get("ship") != null else -1, "from": int(f["from"]), "place": String(f["place"]),
 			"col": int(f.get("col", 0)), "planet": String(sp.get("planet", Game.HOME)), "pos": sp["pos"], "heading": float(sp.get("heading", 0.0))}
+		if bool(sp.get("docked", false)):
+			meta["flight"]["docked"] = true
+		if not Game.players.is_empty():              # its astronaut is out of it (step 10): his place is the world of space's own
+			meta["flight"]["out"] = true
 	var home_edits := Game.edits.to_bytes() if in_home else (home.edits.to_bytes() if home.edits != null else PackedByteArray())
 	var err := SaveIO.write(slot_dir(slot), meta, home_edits, others)
 	if err != OK:

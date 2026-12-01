@@ -24,6 +24,23 @@ static func place(d: SpaceFlightDef, ship_pos: Vector2, rock: Vector2, rock_radi
 	return rock + away.normalized() * (rock_radius + d.radius + d.dock_gap)
 
 
+## Where the straight line from `from` to a body's middle `mid` (px) first meets a solid
+## tile: the point of its skin that a cord from there takes hold of. Vector2.INF if the
+## line meets none (the body has been dug away there). `solid`: Callable(cell) -> bool.
+static func skin(from: Vector2, mid: Vector2, solid: Callable) -> Vector2:
+	var far := from.distance_to(mid)
+	if far <= 0.0:
+		return mid if solid.call(WorldCoords.px_to_cell(mid)) else Vector2.INF
+	var way := (mid - from) / far
+	var at := 0.0
+	while at <= far:
+		var p := from + way * at
+		if solid.call(WorldCoords.px_to_cell(p)):
+			return p
+		at += 2.0
+	return Vector2.INF
+
+
 ## Fills `inp` for this tick and says which phase the docking is in.
 static func fly(d: SpaceFlightDef, s: SpaceState, rock: Vector2, rock_radius: float, inp: SpaceInput) -> int:
 	inp.aim = Vector2.ZERO

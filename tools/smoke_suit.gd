@@ -10,8 +10,9 @@ extends SceneTree
 ## beside him slows to rest, stays, and comes to him when he is near. He shoves a small
 ## loose rock off, takes a bit into his pack, and is thrown back by a big one. With no energy
 ## left on the far side of the rock the drones carry him back to the hatch through it.
-## Back in the ship and out again with what he carries; and BACK TO DIGGING with him out:
-## home has it in his pack, and what was left lying in space is kept with that world.
+## The hatch charges him and takes his pack (step 10). Aboard from beside the hull and out
+## again with what he carries; and BACK TO DIGGING with him out: home has what he took,
+## and what was left lying in space is kept with that world.
 ## As tools/smoke.gd: nothing here may name a class that uses Game or ArtProvider.
 
 const ROOT := "user://smoke_suit"
@@ -175,7 +176,7 @@ func _physics_process(_delta: float) -> bool:
 			var off := _man.position - _ship.position
 			_check(absf(absf(off.x) - (half.x + 12.0 + 10.0)) < 1.0 and absf(off.y) < 1.0, "he floats at the hatch, beside the hull (%s from its middle; the hull is %.0f px across)" % [off, half.x * 2.0])
 			_check(not _solid(_man.position), "in open space")
-			_check((_game.get("players") as Array).size() == 1 and bool(_save.get("hold")), "he is the game's player, and nothing is saved while he is out")
+			_check((_game.get("players") as Array).size() == 1 and bool(_save.get("hold")), "he is the game's player, and nothing is saved while he is out of the test ship")
 			_check(bool(_man.get("weightless")), "he knows nothing falls here")
 			_check(is_equal_approx(_energy(), float((_man.get("stats") as SuitStats).energy_max)), "with a full suit")
 			_check(not bool(_scene.call("suit_out")), "(there is one of him)")
@@ -187,11 +188,15 @@ func _physics_process(_delta: float) -> bool:
 		_check(_man.position == _began and _man.velocity == Vector2.ZERO, "left alone for a second and a half he has not moved: nothing falls (%s)" % (_man.position - _began))
 		_check(not bool(_man.get("jetting")), "and the jetpack is off")
 		print("smoke_suit: out of the test ship beside a rock of %.0f tiles in THE BELT: he hangs at the hatch, %.0f px from the hull's middle; energy %.0f" % [_rock.reach * 2.0, (_man.position - _ship.position).length(), _energy()])
+		_man.position += Vector2(0.0, -30.0 * TILE)      # well away from the ship, whose hatch charges the suit (step 10)
+		_began = _man.position
 		_phase = 3
-		_since = 0
-		_energy_was = _energy()
+		_since = -30
 		return false
 	if _phase == 3:                                  # each way in turn, the stick held and let go
+		if _since <= 0:
+			_energy_was = _energy()
+			return false
 		var leg := (_since - 1) / (PUSH + REST)
 		var into := (_since - 1) % (PUSH + REST)
 		if leg < WAYS.size():
@@ -205,7 +210,7 @@ func _physics_process(_delta: float) -> bool:
 				_energy_was = _energy()
 			elif into == PUSH + REST - 1:
 				_check(_man.velocity == Vector2.ZERO, "let go: at rest in half a second")
-				_check(_energy() >= _energy_was, "and nothing is drained while he hangs there")
+				_check(_energy() >= _energy_was and _energy() < _energy_was + 2.0, "and nothing is drained while he hangs there (nor is he charged, this far from the hatch)")
 				_energy_was = _energy()
 			return false
 		var off := _man.position.distance_to(_began)
@@ -382,8 +387,6 @@ func _physics_process(_delta: float) -> bool:
 		_check(_haul_inside > 0, "carried straight through the rock that lay between (%d ticks inside it)" % _haul_inside)
 		var far := _carried_from.distance_to(hatch)
 		_check(_haul_ticks / 60.0 < far / 300.0 + 1.5, "at the drones' speed (%.1f s for %.0f px)" % [_haul_ticks / 60.0, far])
-		_check(_energy() < 15.0, "with the little the suit has gathered on the way (%.1f): the ship does not charge it yet (step 10)" % _energy())
-		_man.call("set_energy", 0.0)
 		print("smoke_suit: out of energy %.0f px from the hatch behind the rock, the stick held all the while: the drones out in %.1f s, back in %.1f s, %d ticks of it through the rock; set down %.2f px from the hatch" % [
 			far, _came / 60.0, _haul_ticks / 60.0, _haul_inside, _man.position.distance_to(hatch)])
 		_phase = 9
@@ -391,22 +394,36 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if _phase == 9:                                  # at the hatch with nothing: left alone. Then in, out, in
 		var haul: Weightless.Haul = _man.get("haul") if _man != null else null
-		if _since == 30:
-			_check(not haul.active(), "out of energy at the hatch he is left where he is")
-			var ore := _pack.resource(&"ore")
-			_check(bool(_scene.call("suit_in")), "back into the ship")
+		if _since == 1:
+			_ore_home = _pack.resource(&"ore")       # what he carried when he was set down
+			return false
+		if _since == 150:
+			_check(not haul.active(), "at the hatch he is left where he is")
+			_check(_energy() > 300.0, "and the hatch charges his suit (%.0f, 2.5 s on)" % _energy())
+			_check(_pack.resource(&"ore") == 0 and int((_game.get("stored") as Dictionary).get(&"ore", 0)) >= _ore_home, "and has taken his pack aboard (%d ore in the ship's store)" % int((_game.get("stored") as Dictionary).get(&"ore", 0)))
+			_ore_home = int((_game.get("stored") as Dictionary).get(&"ore", 0))
+			_man.position += Vector2(0.0, -30.0 * TILE)          # away from the hatch: a bit of ore taken there stays in his pack
+			_things.add(LooseField.Kind.ORE, _man.position + Vector2(10.0, 0.0), LooseField.BIT_PX)
+			return false
+		if _since == 160:
+			_check(_pack.resource(&"ore") == 1, "a bit taken away from the ship is in his pack")
+			_check(not bool(_scene.call("suit_in")), "from there, there is no going aboard")
+			_man.position = _ship.position + Vector2(-signf((_man.get("hatch") as Vector2).x - _ship.position.x) * ((_ship.get("half") as Vector2).x + 30.0), 0.0)     # beside the hull on its other side, out of the hatch's reach
+			return false
+		if _since == 170:
+			_check(_pack.resource(&"ore") == 1 and bool(_scene.call("suit_in")), "beside the hull: BOARD")
 			_check(_scene.get("suit") == null and (_game.get("players") as Array).is_empty() and not bool(_save.get("hold")), "nobody is out, and the game may be saved again")
 			var kept := _save.call("player_state", 0) as Dictionary
-			_check(kept.get("pack") is Dictionary and int((kept["pack"] as Dictionary).get("resources", {}).get("ore", -1)) == ore, "what he carries is kept (%d ore: %s)" % [ore, kept.get("pack")])
-			_ore_home = ore
+			_check(kept.get("pack") is Dictionary and int((kept["pack"] as Dictionary).get("resources", {}).get("ore", -1)) == 1 and not kept.has("x"), "what he carries is kept, and no place (%s)" % kept.get("pack"))
 			return false
-		if _since == 40:
+		if _since == 180:
 			_check(_out(), "and out again")
-			_check(_pack.resource(&"ore") == _ore_home, "with what he carried (%d ore)" % _pack.resource(&"ore"))
+			_man.position = _ship.position + Vector2(-signf((_man.get("hatch") as Vector2).x - _ship.position.x) * ((_ship.get("half") as Vector2).x + 30.0), 0.0)
+			_check(_pack.resource(&"ore") == 1, "with what he carried (%d ore)" % _pack.resource(&"ore"))
 			_check(is_equal_approx(_energy(), float((_man.get("stats") as SuitStats).energy_max)), "and a full suit")
 			_pickups.call("drop_resource", &"crystal", 2, _far)      # something left lying, far from him
 			return false
-		if _since < 60:
+		if _since < 200:
 			return false
 		_left_lying = (_pickups.get("list") as Array).size()
 		_scene.get_node("SceneSwitch").call("_on_pressed")       # BACK TO DIGGING with him still out
@@ -427,13 +444,14 @@ func _physics_process(_delta: float) -> bool:
 		var man := _scene.get_node("Astronaut")
 		_check(StringName(_game.get("world")) == &"home" and (_game.get("players") as Array).size() == 1 and not bool(_save.get("hold")), "home: one astronaut, and the game is saved as ever")
 		_check(not bool(man.get("weightless")), "who has his weight again")
-		_check((man.get("pack") as Pack).resource(&"ore") == _ore_home, "what he took in space is in his pack at home (%d ore)" % (man.get("pack") as Pack).resource(&"ore"))
+		var at_home := (man.get("pack") as Pack).resource(&"ore") + int((_game.get("stored") as Dictionary).get(&"ore", 0))
+		_check(at_home == _ore_home + 1, "what he took in space is the game's at home: in the ship's store and his pack (%d ore)" % at_home)
 		var space: WorldState = (_game.call("other_worlds") as Dictionary).get(&"space")
 		_check(space != null and _left_lying >= 1 and space.ground.size() == _left_lying, "and what he left lying in space is kept with that world (%d lying, %d left)" % [space.ground.size() if space != null else -1, _left_lying])
 		_save.call("save_now")
 		var meta: Dictionary = SaveIO.read_meta("%s/slot_0" % ROOT)
 		_check(String(meta.get("world", "")) == "home", "the save is a game on home")
-		print("smoke_suit: in, out and BACK TO DIGGING with him out: %d ore in his pack at home; %d pickup(s) left lying in space kept with that world; the save is a game on %s" % [_ore_home, _left_lying, meta.get("world")])
+		print("smoke_suit: in, out and BACK TO DIGGING with him out: %d ore in the ship's store, with his pack unloaded at home's ship; %d pickup(s) left lying in space kept with that world; the save is a game on %s" % [_ore_home, _left_lying, meta.get("world")])
 		return _finish()
 	return false
 

@@ -92,6 +92,7 @@ class_name SpaceFlightDef extends Resource
 @export var haul_speed: float = 300.0      # px/s: how fast the drones carry a suit with no energy back to the hatch
 @export var hatch_reach: float = 40.0      # px from the hatch: nearer than this a suit with no energy is left where it is
 @export var hatch_gap: float = 12.0        # px between the hull's side and a suit floating at the hatch
+@export var board_reach: float = 48.0      # px from the hull: nearer than this BOARD is offered
 @export var pickup_throw: float = 60.0     # px/s: the fastest a broken tile throws out what it held, any way
 @export var pickup_drag: float = 3.0       # share of its speed a thrown pickup loses a second: it comes to rest about a tile off
 @export var zoom_suit: float = 1.0         # the view with the suit out: 1 is the digging game's own

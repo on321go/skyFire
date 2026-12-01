@@ -72,9 +72,18 @@ func _on_joy_changed(_device: int, _connected: bool) -> void:
 	_refresh_visible()
 
 
+## Set while something else has the thumbs (space: the astronaut is out of the ship, and
+## the digging game's sticks are up): these go away.
+var blocked: bool = false:
+	set(value):
+		blocked = value
+		if is_node_ready():
+			_refresh_visible()
+
+
 func _refresh_visible() -> void:
 	var touch := DisplayServer.is_touchscreen_available() or Game.t.debug_touch_on_desktop
-	visible = touch and Input.get_connected_joypads().is_empty()
+	visible = touch and Input.get_connected_joypads().is_empty() and not blocked
 	# A hidden CanvasLayer still receives input: switch the sticks off as well.
 	_nose.process_mode = Node.PROCESS_MODE_INHERIT if visible else Node.PROCESS_MODE_DISABLED
 	_throttle.process_mode = _nose.process_mode
