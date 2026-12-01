@@ -12,6 +12,10 @@ const NAMES: Array[String] = [
 	"SHIP GRAVEYARD", "HOME ORBIT", "BINARY STAR",
 	"THE BELT", "SPIRAL GALAXY", "SHIP GRAVEYARD"]
 
+## Space, seed 1: what is dug in space rests on this from M6 step 10 on. Changing it sets
+## aside what was dug in space (a save's edits_space.bin; home is untouched): Joey is told first.
+const SPACE_GEN := "250ec13aa85d"
+
 var _p: PlanetDef = load("res://data/planets/space.tres")
 var _fields := {}
 
@@ -99,6 +103,10 @@ func test_backgrounds_fade_with_no_jump() -> void:
 	eq(SpaceZones.shares(d, Vector2(2.0, y)).size(), 1, "nothing fades in from the barrier")
 	eq(SpaceZones.shares(d, Vector2(1088.0 + 16.0, 1088.0 + 16.0)).size(), 3, "near a corner the two zones beside it both show")
 	eq(SpaceZones.shares(d, Vector2(-5.0, y)), [], "and outside the field there is none")
+
+
+func test_space_is_the_space_that_was() -> void:
+	eq(WorldGen.fingerprint(_p, 1), SPACE_GEN, "space's fingerprint for seed 1 is what it was: nothing dug in space is set aside")
 
 
 func test_the_same_seed_gives_the_same_field() -> void:
