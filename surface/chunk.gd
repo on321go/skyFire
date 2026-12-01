@@ -13,6 +13,12 @@ var _wreck_art: bool                   # a hull section's art reaches into this 
 var _patterns := PackedByteArray()      # per column: the pattern its ground is drawn in (PlanetDef.pattern_at)
 var _ground_rows: PackedInt32Array     # per column: first row (chunk-local, 0..32) that is below the generated surface
 var _backing := Node2D.new()           # opaque underground backdrop, so the sky never shows through caves
+## Space: the bodies of tiles that reach into this chunk. Where one of them is and no tile
+## is (dug away, or a giant's cave), the backing is drawn as the body's husk (M6 step 11;
+## Joey, 2026-12-01: "leave behind a husk or background to represent that the asteroid
+## was there, and we mined it already").
+var _bodies: Array[SpaceField.Body] = []
+const HUSK := 0.55                     # how far from the background's colour toward the dim line's the husk is
 
 
 func _init() -> void:
@@ -28,6 +34,12 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 	_ground_rows = surface_rows.duplicate()
 	for lx in N:
 		_ground_rows[lx] = clampi(surface_rows[lx] - coord.y * N, 0, N)
+	_bodies.clear()
+	var field := Game.edits.sampler.space
+	if field != null:
+		for i in field.near(WorldCoords.chunk_to_cell(coord)):
+			if field.bodies[i].has_tiles():
+				_bodies.append(field.bodies[i])
 	_backing.queue_redraw()
 	_patterns.resize(N)
 	for lx in N:
@@ -44,6 +56,28 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 func _draw_backing() -> void:
 	var tile := WorldCoords.TILE_PX
 	var c := Game.t.color_bg
+	if Game.planet.space != null:                # space: no ground line. The husk of each body, where it has no tile
+		if _bodies.is_empty() or data.is_empty():
+			return
+		var husk := c.lerp(Game.t.color_dim, HUSK)
+		var origin := WorldCoords.chunk_to_cell(coord)
+		for ly in N:
+			var row := (ly + 1) * STRIDE + 1
+			var from := -1
+			for x in N + 1:                          # runs of husk along the row, each one rect
+				var here := false
+				if x < N and data[row + x] == WorldGen.Tile.AIR:
+					var at := origin + Vector2i(x, ly)
+					for b in _bodies:
+						if absf(at.y + 0.5 - b.mid.y) < b.reach and b.depth(at) > 0.0:
+							here = true
+							break
+				if here and from < 0:
+					from = x
+				elif not here and from >= 0:
+					_backing.draw_rect(Rect2(from * tile, ly * tile, (x - from) * tile, tile), husk)
+					from = -1
+		return
 	var lx := 0
 	while lx < N:                                # merge runs of equal height into one rect
 		var run := lx
@@ -58,6 +92,8 @@ func _draw_backing() -> void:
 ## redraws that cell and its four neighbours, whose edge masks may have changed.
 func write(local: Vector2i, id: int) -> void:
 	data[WorldGen.apron_index(local)] = id
+	if not _bodies.is_empty():
+		_backing.queue_redraw()                  # a tile dug out of a body: its husk shows there
 	redraw(local)
 	redraw(local + Vector2i.UP)
 	redraw(local + Vector2i.RIGHT)

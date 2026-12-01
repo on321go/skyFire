@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="LootTable" format=3]
+
+[ext_resource type="Script" path="res://core/loot/loot_table.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+one_in_dirt = 1000000
+one_in_rock = 130
+one_in_hard = 80
+one_in_deep = 60
+deep_from = 45
+mix_rock = PackedInt32Array(35, 36, 21, 7, 1)
+mix_hard = PackedInt32Array(5, 25, 40, 25, 5)
+mix_deep = PackedInt32Array(0, 10, 35, 40, 15)

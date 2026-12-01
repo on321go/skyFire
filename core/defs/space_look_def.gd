@@ -29,6 +29,30 @@ class_name SpaceLookDef extends Resource
 ## (0: spread evenly). THE BELT's.
 @export_range(0.0, 1.0) var belt: float = 0.0
 
+@export_group("What its rocks hold")
+## Step 11: a look is told by what it favours (section 4's table). Each changes the tiles
+## the generator makes, so each is part of space's fingerprint.
+## How much wider (or, below 0, narrower) the veins of ore and the lenses of ice are in a
+## rock, a giant's outer part and a ship piece's lump than the planet's own.
+@export_range(-0.2, 0.3) var ore_more: float = 0.0
+@export_range(-0.2, 0.3) var ice_more: float = 0.0
+## Crystal at the heart of an ore vein, where the vein's own number is over this; 0: none
+## outside a giant's core. Lower: more of it.
+@export_range(0.0, 1.0) var crystal_heart: float = 0.0
+## Of six small rocks: how many are ice right through, how many rock flecked with ore,
+## how many rock flecked with crystal. The rest are bare rock.
+@export_range(0, 6) var small_ice: int = 2
+@export_range(0, 6) var small_ore: int = 2
+@export_range(0, 6) var small_crystal: int = 0
+## How many parts lie in its rocks, against the space table's own rate (1). Not part of
+## the fingerprint: it moves no tile.
+@export_range(0.0, 3.0) var loot: float = 1.0
+
+
+## What its rocks hold, in a fixed order: part of space's fingerprint.
+func holds() -> PackedInt32Array:
+	return [roundi(ore_more * 1000.0), roundi(ice_more * 1000.0), roundi(crystal_heart * 1000.0), small_ice, small_ore, small_crystal]
+
 
 ## The counts in a fixed order: part of space's fingerprint.
 func counts() -> PackedInt32Array:

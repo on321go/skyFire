@@ -48,6 +48,8 @@ func _physics_process(_delta: float) -> void:
 
 ## Bottom-right, inside the display's safe area.
 func _place() -> void:
+	if not is_inside_tree():                         # (the space scene changes how the screen is drawn as it closes)
+		return
 	var view := get_viewport().get_visible_rect().size
 	var inset := Vector2.ZERO
 	if OS.has_feature("mobile"):

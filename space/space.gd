@@ -44,9 +44,13 @@ extends Node2D
 ## built ship the game is saved as he floats, and a game closed then opens with him out;
 ## out of the free test ship nothing is saved (Save.hold).
 ##
-## **As far as step 10 goes.** Not here yet: what rocks hold and the husk of a mined one
-## (11), derelicts (12), FUEL from ice (13); the PACK screen and the scanner in space;
-## the moon's disc as a way down (17).
+## **What rocks hold (step 11).** By the look of the zone (WorldGen.Sampler.space_tile);
+## hard ground by depth into the body (Game.tier_at); parts by space's own tables
+## (LootGen); a body's husk where its tiles are gone (Chunk). Out of the ship he has
+## SCAN, the glints, the dots round ground too hard for his laser, and PACK.
+##
+## **As far as step 11 goes.** Not here yet: derelicts (12), FUEL from ice (13); the
+## moon's disc as a way down (17).
 
 const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
 const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
@@ -122,6 +126,8 @@ var _suit_body := SpaceState.new()     # him as LooseField.suit asks for him
 var _charge: RechargePoint        # the hatch as a recharge point, while he is out
 var _suit_touch: CanvasLayer      # the digging game's two sticks, up while he is out
 var _hud: CanvasLayer             # and its HUD: his energy, his pack, what he finds
+var _hub: Hub                     # the PACK screen, and SCAN: his while he is out (step 11: there are parts in the rocks)
+var _scan: ScanButton
 ## Docking (section 6): the assist has the ship, then the cord goes out; `cord` is 0 to 1,
 ## how far out it is, and the ship is docked (SpaceState.docked) when it has hold.
 var docking := false
@@ -208,6 +214,20 @@ func _ready() -> void:
 	_hud.set("drop", HUD_DROP)
 	_hud.visible = false
 	add_child(_hud)
+	# what the rocks hold, seen as on the planet: the scanner's glints, and dots round ground his laser cannot cut
+	_pickups.add_sibling(LootGlints.new())
+	_pickups.add_sibling(GateOutline.new())
+	_scan = ScanButton.new()
+	add_child(_scan)
+	_hub = Hub.new()
+	add_child(_hub)
+	_hub.toggled.connect(func(open: bool) -> void:
+		_suit_input.enabled = not open
+		_suit_touch.set("blocked", open or suit == null))
+	_hub.drop_requested.connect(func(item: Item) -> void:
+		if suit != null:
+			_pickups.put_down(item, suit.position))
+	_suit_ui(false)
 	_cord_node.draw.connect(_draw_cord)
 	add_child(_cord_node)
 	move_child(_cord_node, _ship.get_index())    # over the rocks, under the ship
@@ -431,9 +451,19 @@ func suit_out(at := Vector2.INF, energy: float = -1.0) -> bool:
 	_ship.input.brake = true
 	_touch.set("blocked", true)
 	_suit_touch.set("blocked", false)
-	_hud.visible = true
+	_suit_ui(true)
 	_hud.call("_on_energy_changed", suit.player_id, suit.energy)
 	return true
+
+
+## His HUD, PACK and SCAN: up while he is out of the ship, away (and deaf) while he is aboard.
+func _suit_ui(out: bool) -> void:
+	_hud.visible = out
+	for ui: CanvasLayer in [_hub, _scan]:
+		ui.visible = out
+		ui.process_mode = Node.PROCESS_MODE_INHERIT if out else Node.PROCESS_MODE_DISABLED
+	if out:
+		_hub._refresh.call_deferred()
 
 
 ## True while he is near enough to the hull to go aboard (SpaceFlightDef.board_reach).
@@ -461,7 +491,10 @@ func suit_in() -> bool:
 	_input_source.enabled = going_down < 0
 	_touch.set("blocked", false)
 	_suit_touch.set("blocked", true)
-	_hud.visible = false
+	if _hub.is_open:
+		_hub.toggle()
+	_suit_input.enabled = true
+	_suit_ui(false)
 	_loose.no_suit()
 	if joined:
 		Save.save_now()                          # afloat again, with him aboard
@@ -839,6 +872,8 @@ func _process(delta: float) -> void:
 	_frame_camera(delta)
 	var z := _camera.zoom.x
 	_tow.visible = joined and going_down < 0 and s.fuel <= 0.0 and suit == null
+	_pick.visible = not joined and suit == null      # (out of the ship PACK stands where SHIP does,
+	_zoom.visible = suit == null                     # and the view is his own, whatever is set)
 	_dock.visible = going_down < 0 and suit == null and (docking or (dock_near >= 0 and not s.docked))
 	_dock.text = "DOCKING...  (E)" if docking else "DOCK  (E)"
 	_door.visible = going_down < 0 and ((suit == null and not docking and s.tumble <= 0.0 and s.vel.length() <= 1.0) or (suit != null and not suit.haul.active() and near_ship()))

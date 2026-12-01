@@ -203,6 +203,19 @@ func index_at(cell: Vector2i) -> int:
 	return -1
 
 
+## How many tiles in from its body's skin `cell` lies; 0 outside every body of tiles.
+func depth_at(cell: Vector2i) -> float:
+	var at := Vector2i(posmod(cell.x, _ring), cell.y)
+	if at.x >= size.x or at.y < 0 or at.y >= size.y:
+		return 0.0
+	for i in _buckets[(at.y / BUCKET) * _cols + at.x / BUCKET]:
+		if bodies[i].has_tiles():
+			var d := bodies[i].depth(at)
+			if d > 0.0:
+				return d
+	return 0.0
+
+
 ## The bodies that may reach into the chunk-sized square `cell` is in (indices into
 ## `bodies`): for a caller that wants each one's depth itself. x in the field, not wrapped.
 func near(cell: Vector2i) -> PackedInt32Array:

@@ -145,10 +145,17 @@ const MODULE_OVERRIDE_PATH := "user://module_override.json"
 ## How often the ground holds a ship module (ModuleGen), and its untouched copy.
 var module_table: LootTable = preload("res://data/loot/module_table.tres")
 var module_table_defaults: LootTable
+## Space's own: more blue and purple than home's ground, and orange (section 5: "Space is
+## where orange is"); modules in scrap. Not in the tuning panel yet.
+var space_table: LootTable = preload("res://data/loot/space_table.tres")
+var space_modules: LootTable = preload("res://data/loot/space_modules.tres")
 var loot: LootGen:
 	get:
 		if loot == null:
-			loot = LootGen.new(planet, world_seed, edits.sampler, loot_table, placed_finds, module_table)
+			if planet.space != null:                     # space: its own tables, nothing placed (M6 step 11)
+				loot = LootGen.new(planet, world_seed, edits.sampler, space_table, null, space_modules)
+			else:
+				loot = LootGen.new(planet, world_seed, edits.sampler, loot_table, placed_finds, module_table)
 		return loot
 
 ## What the Magpies have taken, by nest ("x,y" of the nest's cell -> { kind: count }).
@@ -635,6 +642,8 @@ func tier_at(cell: Vector2i) -> int:
 		if part != null:
 			lock = loot.locks.get(c, 0)
 			rarity = part.rarity if lock == 0 else -1
+	if planet.space != null:                         # space: how deep is tiles in from the body's skin
+		return maxi(Gate.tier(def_tier, id, floori(edits.sampler.space.depth_at(c)), planet.space.gate_depths, rarity), lock)
 	return maxi(Gate.tier(def_tier, id, c.y, planet.gate_depths, rarity), lock)
 
 

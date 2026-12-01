@@ -14,7 +14,7 @@ const NAMES: Array[String] = [
 
 ## Space, seed 1: what is dug in space rests on this from M6 step 10 on. Changing it sets
 ## aside what was dug in space (a save's edits_space.bin; home is untouched): Joey is told first.
-const SPACE_GEN := "250ec13aa85d"
+const SPACE_GEN := "dbffa528e71d"
 
 var _p: PlanetDef = load("res://data/planets/space.tres")
 var _fields := {}
@@ -376,3 +376,137 @@ func test_the_generator_makes_space() -> void:
 	eq(s.tile(Vector2i(3264 + 500, 200)), AIR, "and east of it")
 	eq(s.tile(Vector2i(500, -3)), AIR, "and north")
 	eq(s.tile(Vector2i(500, 3264 + 3)), AIR, "and south")
+
+
+## Step 11: what a body is made of goes by the look of its zone.
+func test_what_rocks_hold_goes_by_the_look() -> void:
+	var f := _field(1)
+	var s := WorldGen.Sampler.new(_p, 1)
+	var share := {}                  # look id -> { tile: n } over its rocks and small rocks (no giants: their cores are all alike)
+	var small := {}                  # look id -> [ice right through, with ore, with crystal, bare] of its small rocks
+	for b in f.bodies:
+		if b.kind != SpaceField.Kind.ROCK and b.kind != SpaceField.Kind.SMALL:
+			continue
+		var id := f.def.cells[b.zone].look.id
+		if not share.has(id):
+			share[id] = {}
+			small[id] = [0, 0, 0, 0]
+		var had := {}
+		for y in range(b.cell.y, b.cell.y + b.size.y):
+			for x in range(b.cell.x, b.cell.x + b.size.x):
+				var t := s.tile(Vector2i(x, y))
+				if t != AIR:
+					share[id][t] = int(share[id].get(t, 0)) + 1
+					had[t] = true
+		if b.kind == SpaceField.Kind.SMALL:
+			var which := 0 if had.keys() == [WorldGen.Tile.ICE] else (1 if had.has(WorldGen.Tile.ORE) else (2 if had.has(WorldGen.Tile.CRYSTAL) else 3))
+			small[id][which] += 1
+	var of := func(id: StringName, tile: int) -> float:
+		var all := 0
+		for t: int in share[id]:
+			all += int(share[id][t])
+		return float(share[id].get(tile, 0)) / maxf(all, 1.0)
+	eq(share.size(), 6, "every look has rocks")
+	check(of.call(&"belt", WorldGen.Tile.ORE) > of.call(&"home_orbit", WorldGen.Tile.ORE) * 1.3, "THE BELT's rocks hold more ore than HOME ORBIT's (%.1f%% to %.1f%%)" % [100.0 * of.call(&"belt", WorldGen.Tile.ORE), 100.0 * of.call(&"home_orbit", WorldGen.Tile.ORE)])
+	check(of.call(&"belt", WorldGen.Tile.ICE) > of.call(&"home_orbit", WorldGen.Tile.ICE) * 1.3, "and more ice")
+	check(of.call(&"binary_star", WorldGen.Tile.ICE) > of.call(&"belt", WorldGen.Tile.ICE), "BINARY STAR's hold the most ice (%.1f%%)" % (100.0 * of.call(&"binary_star", WorldGen.Tile.ICE)))
+	for id: StringName in [&"spiral_galaxy", &"binary_star"]:
+		check(of.call(id, WorldGen.Tile.CRYSTAL) > 0.02, "%s has crystal in ordinary rock (%.1f%%)" % [id, 100.0 * of.call(id, WorldGen.Tile.CRYSTAL)])
+	for id: StringName in [&"home_orbit", &"belt", &"ship_graveyard", &"many_moons"]:
+		eq(of.call(id, WorldGen.Tile.CRYSTAL), 0.0, "%s has none outside a giant's core" % id)
+	for id: StringName in share:
+		eq(of.call(id, WorldGen.Tile.HARD_ROCK), 0.0, "no hard rock but in a giant (%s)" % id)
+	# small rocks: about the look's own shares of six
+	for c in f.def.cells:
+		var l := c.look
+		var got: Array = small[l.id]
+		var all := float(got[0] + got[1] + got[2] + got[3])
+		near(got[0] / all, l.small_ice / 6.0, 0.08, "%s: its share of small rocks that are ice right through" % l.id)
+		if l.small_crystal == 0:
+			eq(got[2], 0, "%s: no small rock with crystal" % l.id)
+		else:
+			check(got[2] > 0, "%s: small rocks with crystal" % l.id)
+		if l.small_ore == 0:
+			eq(got[1], 0, "%s: no small rock with ore" % l.id)
+
+
+## Step 11: how hard a tile is goes by how deep it lies in its body, not by its row.
+func test_hardness_by_depth_into_the_body() -> void:
+	var f := _field(1)
+	var d := _p.space
+	var giant: SpaceField.Body
+	for b in f.bodies:
+		if b.kind == SpaceField.Kind.GIANT and (giant == null or b.reach > giant.reach):
+			giant = b
+	var mid := Vector2i(giant.mid.floor())
+	check(f.depth_at(mid) > d.gate_depths[0], "the biggest giant's middle is deeper than the first gate (%.0f tiles in; the gate at %d)" % [f.depth_at(mid), d.gate_depths[0]])
+	eq(f.depth_at(Vector2i(mid.x + ceili(giant.reach) + 2, mid.y)), 0.0, "outside it: no depth")
+	eq(f.depth_at(Vector2i(mid.x + _p.ring_tiles(), mid.y)), f.depth_at(mid), "a lap on is the same place")
+	var last := INF
+	for step in range(0, int(giant.reach), 4):       # walking out from the middle, never deeper
+		var depth := f.depth_at(mid + Vector2i(step, 0))
+		check(depth <= last + 4.5, "depth falls away toward the skin (%d out: %.1f)" % [step, depth])
+		last = depth
+	# the same tile of hard rock, at three depths, by space's gates
+	var hard := WorldGen.Tile.HARD_ROCK
+	eq(Gate.tier(2, hard, d.gate_depths[0] - 1, d.gate_depths, -1), 2, "hard rock short of the first gate: a green laser")
+	eq(Gate.tier(2, hard, d.gate_depths[0], d.gate_depths, -1), 3, "at it: blue")
+	eq(Gate.tier(2, hard, d.gate_depths[1], d.gate_depths, -1), 4, "at the second: purple")
+	eq(Gate.tier(2, hard, d.gate_depths[2], d.gate_depths, -1), 5, "at the third: orange")
+	eq(Gate.tier(1, WorldGen.Tile.ROCK, 500, d.gate_depths, -1), 1, "plain rock is plain rock however deep")
+	# a row far down the field (south zones) is not deep: a small rock there is as soft as one in the north
+	var south: SpaceField.Body
+	for b in f.bodies:
+		if b.kind == SpaceField.Kind.SMALL and b.mid.y > 3000.0:
+			south = b
+			break
+	check(south != null and f.depth_at(Vector2i(south.mid.floor())) < 5.0, "a small rock at row %d is no deeper than its own few tiles" % int(south.mid.y))
+
+
+## Step 11: the parts in space's rocks: space's own tables, thicker in some looks, modules in scrap.
+func test_what_lies_in_the_rocks() -> void:
+	var f := _field(1)
+	var s := WorldGen.Sampler.new(_p, 1)
+	var table := load("res://data/loot/space_table.tres") as LootTable
+	var modules := load("res://data/loot/space_modules.tres") as LootTable
+	var gen := LootGen.new(_p, 1, s, table, null, modules)
+	eq(gen.showpieces.size(), 0, "nothing is placed in space: the laser ladder is the planets'")
+	var parts := {}                  # look id -> [parts, rock tiles]
+	var in_scrap := 0
+	var scrap := 0
+	var orange := 0
+	var hidden := 0
+	for b in f.bodies:
+		if not b.has_tiles() or b.kind == SpaceField.Kind.GIANT:
+			continue
+		var id := f.def.cells[b.zone].look.id
+		if not parts.has(id):
+			parts[id] = [0, 0]
+		for y in range(b.cell.y, b.cell.y + b.size.y):
+			for x in range(b.cell.x, b.cell.x + b.size.x):
+				var at := Vector2i(x, y)
+				var t := s.tile(at)
+				if t == AIR:
+					continue
+				var part := gen.at(at)
+				if part != null and not gen.maybe(at):
+					hidden += 1
+				if t == WorldGen.Tile.SCRAP:
+					scrap += 1
+					if part != null:
+						in_scrap += 1
+						check(Item.SHIP_TYPES.has(part.type), "what lies in scrap is a ship's module (%s)" % part.type)
+				elif t == WorldGen.Tile.ROCK:
+					parts[id][1] += 1
+					if part != null and not Item.SHIP_TYPES.has(part.type):
+						parts[id][0] += 1
+						if part.rarity == Rarity.LEGENDARY:
+							orange += 1
+				elif t != WorldGen.Tile.HARD_ROCK:
+					check(part == null, "ice, ore and crystal hold no part")
+	eq(hidden, 0, "the quick filter never hides a part")
+	check(scrap > 1000 and in_scrap > scrap / 20 and in_scrap < scrap / 5, "about one tile of scrap in ten holds a module (%d of %d)" % [in_scrap, scrap])
+	check(orange > 0, "there is orange in space's rock (%d parts)" % orange)
+	var rate := func(id: StringName) -> float: return float(parts[id][0]) / maxf(parts[id][1], 1.0)
+	check(rate.call(&"binary_star") > rate.call(&"belt") * 1.25, "BINARY STAR's rock holds parts thicker than THE BELT's (one in %.0f to one in %.0f)" % [1.0 / rate.call(&"binary_star"), 1.0 / rate.call(&"belt")])
+	check(rate.call(&"home_orbit") < rate.call(&"belt") * 0.8, "and HOME ORBIT's thinner (one in %.0f)" % (1.0 / rate.call(&"home_orbit")))

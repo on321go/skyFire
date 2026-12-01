@@ -323,10 +323,13 @@ class Sampler extends RefCounted:
 		return Tile.HARD_ROCK
 
 	## What a cell of space is: AIR, or a tile of the body that lies there (tech spec M6
-	## section 5). **A first cut of what the bodies are made of: step 11 settles it by look.**
+	## section 5). **What the bodies are made of goes by the look of their zone (step 11:
+	## SpaceLookDef, "What its rocks hold").**
 	##   junk         scrap.
-	##   a small rock one in three is ice right through; the rest rock, half of them flecked with ore.
-	##   a rock, and the lump round a ship piece: rock with veins of ore and lenses of ice.
+	##   a small rock of six, so many are ice right through, so many rock flecked with ore, so
+	##                many rock flecked with crystal, the rest bare rock: the look's numbers.
+	##   a rock, and the lump round a ship piece: rock with veins of ore and lenses of ice,
+	##                wider or narrower by the look; in a look with crystal, a vein's heart is crystal.
 	##   a giant      the same for its outer part; caves and worm tunnels that widen with depth
 	##                (the widest break out through the skin), glow crystals on their walls;
 	##                and from SpaceDef.core_depth in, a core of hard rock with crystal in it.
@@ -344,11 +347,15 @@ class Sampler extends RefCounted:
 				SpaceField.Kind.JUNK:
 					return Tile.SCRAP
 				SpaceField.Kind.SMALL:
+					var of := space.def.cells[b.zone].look
 					var roll := b.salt % 6
-					if roll < 2:
+					if roll < of.small_ice:
 						return Tile.ICE
-					if roll < 4 and (((at.x * 73856093) ^ (at.y * 19349663) ^ b.salt) & 0x7fffffff) % 3 == 0:
-						return Tile.ORE
+					var fleck := (((at.x * 73856093) ^ (at.y * 19349663) ^ b.salt) & 0x7fffffff) % 3 == 0
+					if roll < of.small_ice + of.small_ore:
+						return Tile.ORE if fleck else Tile.ROCK
+					if roll < of.small_ice + of.small_ore + of.small_crystal:
+						return Tile.CRYSTAL if fleck else Tile.ROCK
 					return Tile.ROCK
 			var x := float(at.x)
 			var y := float(at.y)
@@ -363,9 +370,11 @@ class Sampler extends RefCounted:
 					return Tile.GLOW
 				if depth >= d.core_depth + 6.0 * _layer.get_noise_2d(x, y):
 					return Tile.CRYSTAL if _ore.get_noise_2d(x, y) > _p.crystal_threshold else Tile.HARD_ROCK
-			if _ore.get_noise_2d(x, y) > _p.ore_threshold:
-				return Tile.ORE
-			if _ice.get_noise_2d(x, y) > _p.ice_threshold:
+			var look := space.def.cells[b.zone].look
+			var vein := _ore.get_noise_2d(x, y)
+			if vein > _p.ore_threshold - look.ore_more:
+				return Tile.CRYSTAL if look.crystal_heart > 0.0 and vein > look.crystal_heart else Tile.ORE
+			if _ice.get_noise_2d(x, y) > _p.ice_threshold - look.ice_more:
 				return Tile.ICE
 			return Tile.ROCK
 		return Tile.AIR

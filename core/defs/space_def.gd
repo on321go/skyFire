@@ -50,6 +50,11 @@ class_name SpaceDef extends Resource
 @export_group("Inside a giant")
 @export var core_depth: float = 24.0            # tiles in from the skin where the hard core begins
 @export var cave_skin: float = 10.0             # caves are at their fullest from this deep; nearer the skin only the widest break out
+## Hardness by depth is depth into the body (section 5): hard rock and crystal this many
+## tiles in from a body's skin need the next laser up (blue, then purple, then orange),
+## as PlanetDef.gate_depths does by row. Only a giant is deep enough. It moves no tile:
+## not part of the fingerprint.
+@export var gate_depths: PackedInt32Array = [40, 60, 85]
 
 @export_group("Loose things")
 @export var loose_radius := Vector2(10.0, 42.0) # px
@@ -100,5 +105,5 @@ func dials() -> Array:
 		piece_size, derelict_box, cluster_size, cluster_spread, belt_half, core_depth, cave_skin,
 		island_rocks, island_smalls, island_spread, giant_rocks, giant_smalls, giant_spread, island_tries, sight_box, sight_step]
 	for c in cells:
-		out.append([c.at, String(c.look.id), c.look.counts(), String(c.planet), c.disc_tiles, c.air_tiles])
+		out.append([c.at, String(c.look.id), c.look.counts(), c.look.holds(), String(c.planet), c.disc_tiles, c.air_tiles])
 	return out

@@ -281,6 +281,8 @@ const NEXT_W := 124.0              # the room between SAVE AND EXIT and the card
 ## parts still in the ground.
 func next_words() -> String:
 	var st := Game.edits.sampler.structures
+	if st.placements.size() < Structures.SECTIONS:   # a world with no crashed ship in it (space)
+		return ""
 	for i in range(1, Structures.SECTIONS):
 		if Game.sections.stage(st.placements[i].id) < SectionState.DUG_OUT:
 			return "NEXT: " + NEXT_FIND.replace("\n", ". ")
@@ -288,6 +290,8 @@ func next_words() -> String:
 
 
 func _layout() -> void:
+	if not is_inside_tree():                         # (the space scene changes how the screen is drawn as it closes)
+		return
 	var view := get_viewport().get_visible_rect().size
 	var inset := Vector2(0.0, Game.safe_inset().y)
 	if OS.has_feature("mobile"):
