@@ -100,7 +100,8 @@ func _cut(delta: float, hit_cell: Vector2i, t: Tunables) -> Hit:
 	var def := Game.tile_def(Game.tile(cell))
 	var tier := Game.tier_at(cell)                # the tile's type, its depth and any part buried in it (Gate)
 	if tier > stats.laser_tier:
-		var need := SuitStats.rarity_for_tier(tier)
+		var sealed := Game.sealed_tier(cell)          # a shut wreck's hull: say the laser that opens its hold
+		var need := SuitStats.rarity_for_tier(sealed if sealed > stats.laser_tier else tier)
 		if need >= 0 and _clock >= _refused_at + REFUSED_REPEAT_S:
 			_refused_at = _clock
 			Events.laser_refused.emit(player_id, need)

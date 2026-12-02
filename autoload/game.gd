@@ -621,6 +621,22 @@ func hold_open(index: int) -> bool:
 	return index >= 0 and index < placed.size() and placed[index].part == &"wreck" and sections.stage(placed[index].id) >= SectionState.DUG_OUT
 
 
+## The laser tier to tell the player about at a hull tile of a loot wreck or derelict whose
+## hold is still shut (WreckHold.OPENS_WITH), else 0. Nothing cuts hull, so tier_at says
+## 99 and the gate's dots and the HUD's NEEDED would say nothing; and a shut wreck's inner
+## hull is drawn as the ground it lies in, which reads as rock that will not dig (Joey,
+## 2026-12-01: "I wasn't able to dig through the dirt inside the hull ... we need the same
+## way we indicate that on the planet"). Only hull that shows, or all of it once it is dug
+## out all round: a buried hull is not given away through its rock.
+func sealed_tier(cell: Vector2i) -> int:
+	var c := WorldCoords.wrap_cell(cell, planet.ring_tiles())
+	var st := edits.sampler.structures
+	var i := st.index_at(c)
+	if i < 0 or st.placements[i].part != &"wreck" or edits.tile(c) != WorldGen.Tile.WRECK or hold_open(i):
+		return 0
+	return WreckHold.OPENS_WITH if edits.wreck_shows(c) or edits.section_uncovered(i) >= 1.0 else 0
+
+
 ## True once the drones have put the crashed ship back together.
 func ship_assembled() -> bool:
 	if fabricator.ship_built:

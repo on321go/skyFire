@@ -152,6 +152,14 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		if _since == 44:
 			_check(_sections().stage(p.id) == SectionState.BURIED and (_pickups.get("list") as Array).size() == _lying, "buried, even a blue laser beside it opens nothing: it has to be dug out")
+			var given := 0
+			var edits2: WorldEdits = _game.get("edits")
+			for y in p.size.y:
+				for x in p.size.x:
+					var c := p.cell + Vector2i(x, y)
+					if p.solid[y * p.size.x + x] != 0 and int(_game.call("sealed_tier", c)) != 0 and not edits2.wreck_shows(c):
+						given += 1
+			_check(given == 0, "buried, only the hull that shows is marked: the rest is not given away")
 			(_game.get("t") as Tunables).laser_tier = _tier_was
 			return false
 		if _since == 50:
@@ -165,6 +173,14 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		if _since == 80:
 			_check(_sections().stage(p.id) == SectionState.BURIED and not bool(_game.call("hold_open", _wreck)), "dug out, beside it with a grey laser: still shut")
+			var marked := 0
+			var hull := 0
+			for y in p.size.y:
+				for x in p.size.x:
+					if p.solid[y * p.size.x + x] != 0:
+						hull += 1
+						marked += 1 if int(_game.call("sealed_tier", p.cell + Vector2i(x, y))) == 3 else 0
+			_check(marked == hull, "shut and dug out, all its hull is marked as wanting a blue laser (%d of %d tiles)" % [marked, hull])
 			_check(_news().contains("SEALED"), "and he is told what opens it (\"%s\")" % _news())
 			(_game.get("t") as Tunables).laser_tier = 3      # a blue laser, as if worn
 			return false
@@ -179,6 +195,7 @@ func _physics_process(_delta: float) -> bool:
 		var carried := (_man.get("pack") as Pack).items.size()
 		_check(_sections().stage(p.id) == SectionState.DUG_OUT and bool(_game.call("hold_open", _wreck)), "dug out and with a blue laser beside it the hold opens")
 		_check(modules + carried == 6, "and throws out its six modules (%d lying, %d already his)" % [modules, carried])
+		_check(int(_game.call("sealed_tier", p.cell + Vector2i(p.size.x / 2, p.size.y / 2))) == 0, "open, its hull is marked no more")
 		(_game.get("t") as Tunables).laser_tier = _tier_was
 		print("smoke_wrecks: a derelict (%s, %d by %d tiles) buried in its asteroid: nothing opens it until it is dug out; then shut to a grey laser (\"SEALED\" said), open to a blue one: %d modules lying, %d in his pack" % [p.id, p.size.x, p.size.y, modules, carried])
 		_aboard()

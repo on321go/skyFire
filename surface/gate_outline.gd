@@ -77,6 +77,8 @@ func _physics_process(_delta: float) -> void:
 ## The rarity of laser a cell needs if this laser's tier cannot cut it, else -1.
 func _needed(cell: Vector2i, tier: int) -> int:
 	var want := Game.tier_at(cell)
+	if want >= Gate.UNBREAKABLE and Game.sealed_tier(cell) > 0:      # a shut wreck's hull: the laser that opens its hold
+		want = Game.sealed_tier(cell)
 	return SuitStats.rarity_for_tier(want) if want > tier else -1
 
 

@@ -7,6 +7,7 @@ extends SceneTree
 ##   derelict       a derelict's asteroid from the test ship beside it, the view at rest:
 ##                  what shows of the hull through the rock
 ##   derelict_shut  the astronaut beside it, the scanner on: the hull's glow in the rock
+##   derelict_sealed  dug out all round with a grey laser: the hull dotted round in blue, the laser its hold wants
 ##   derelict_open  dug out all round, a blue laser worn: the hold open, its modules lying about
 ##   piece_buried   a ship piece in its lump of rock, as found (the scanner on)
 ##   piece_free     dug free all round
@@ -99,12 +100,13 @@ func _physics_process(_delta: float) -> bool:
 			[300, _scan],
 			[440, _shot.bind("derelict_shut")],
 			[445, func() -> void:
-				(_game.get("t") as Tunables).laser_tier = 3
 				for d in w.around:
 					_game.call("set_tile", w.cell + d, WorldGen.Tile.AIR, -1)
 				for d in w.around:
 					if (d.y == -1 and d.x == w.size.x / 2) or (d.x == -1 and d.y == w.size.y / 2):
 						_man.position = WorldCoords.cell_center_px(w.cell + d)],
+			[530, _shot.bind("derelict_sealed")],
+			[535, func() -> void: (_game.get("t") as Tunables).laser_tier = 3],
 			[620, _shot.bind("derelict_open")],
 			[625, func() -> void:
 				(_game.get("t") as Tunables).laser_tier = tier
