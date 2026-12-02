@@ -12,6 +12,8 @@ kids' playtest, was run 2026-11-21 and what it found is at the top of the next b
 
 ### START HERE (written 2026-11-29, in the conversation that drafted and agreed milestone 6's spec and built its step 1)
 
+**He played it on the phone (2026-12-01, 21:42): "I tested it on the phone and everything worked well. Kept 60 frames per second." That is the build of 88639c8 (buried derelicts, the shut hull's blue dots, FUEL, the buttons bottom right). Which of those he tried he did not say. Next is step 14 (tuning, then playtest 6B), on his go.**
+
 **FUEL, DOCK and EXIT/BOARD are in the bottom right corner (2026-12-01, 20:56): "We have been putting those button to the bottom right since the phone doesn't have a lot of room. Can we move these to the bottom right too?" One commit; `check.sh` passes in five parts; two stills seen and sent (`space_fuel`, `wrecks_derelict_shut`).** `space.gd` `_place_low`: right-aligned inside the safe area, the door lowest, DOCK over it, FUEL over both; out of the ship BOARD stands over SCAN. Where the notes below say "bottom middle" or "between the thumbs", it is this now. **Not seen:** a phone; a ship with two sticks (`one_stick` off: the right stick's area is under these buttons; no ship is so set today).
 
 **Step 13 is built (2026-12-01, on his "Ok lets continue" of 20:33): FUEL from ice at a ship at rest. One commit; `check.sh` passes in five parts (`smoke_up` fuels now); one still (`space_fuel`), seen and sent.**
