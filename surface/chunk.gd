@@ -19,6 +19,8 @@ var _backing := Node2D.new()           # opaque underground backdrop, so the sky
 ## was there, and we mined it already").
 var _bodies: Array[SpaceField.Body] = []
 const HUSK := 0.55                     # how far from the background's colour toward the dim line's the husk is
+const HUSK_LINE := 0.45                # and its outline: this far from the background's colour toward a tile's own line (Joey, 2026-12-01: "a darker version of the outline they start with")
+var _inside := PackedByteArray()       # per cell of `data` (the apron too): 1 where a body of tiles is, tile or no tile. Found when the husk is first drawn
 
 
 func _init() -> void:
@@ -35,6 +37,7 @@ func show_data(p_coord: Vector2i, p_data: PackedByteArray, surface_rows: PackedI
 	for lx in N:
 		_ground_rows[lx] = clampi(surface_rows[lx] - coord.y * N, 0, N)
 	_bodies.clear()
+	_inside = PackedByteArray()
 	var field := Game.edits.sampler.space
 	if field != null:
 		for i in field.near(WorldCoords.chunk_to_cell(coord)):
@@ -59,24 +62,54 @@ func _draw_backing() -> void:
 	if Game.planet.space != null:                # space: no ground line. The husk of each body, where it has no tile
 		if _bodies.is_empty() or data.is_empty():
 			return
+		if _inside.is_empty():
+			_find_inside()
 		var husk := c.lerp(Game.t.color_dim, HUSK)
-		var origin := WorldCoords.chunk_to_cell(coord)
+		var line := c.lerp(Game.t.color_line, HUSK_LINE)
+		var last := tile - 1
 		for ly in N:
 			var row := (ly + 1) * STRIDE + 1
 			var from := -1
 			for x in N + 1:                          # runs of husk along the row, each one rect
-				var here := false
-				if x < N and data[row + x] == WorldGen.Tile.AIR:
-					var at := origin + Vector2i(x, ly)
-					for b in _bodies:
-						if absf(at.y + 0.5 - b.mid.y) < b.reach and b.depth(at) > 0.0:
-							here = true
-							break
+				var here := x < N and data[row + x] == WorldGen.Tile.AIR and _inside[row + x] == 1
 				if here and from < 0:
 					from = x
 				elif not here and from >= 0:
 					_backing.draw_rect(Rect2(from * tile, ly * tile, (x - from) * tile, tile), husk)
 					from = -1
+			# its outline, as a tile's own: a line on every side that faces open space, and
+			# every convex corner rounded by a pixel (TileAtlasBuilder, 3 and 3b), in a darker line
+			for x in N:
+				var i := row + x
+				if data[i] != WorldGen.Tile.AIR or _inside[i] == 0:
+					continue
+				var up := _inside[i - STRIDE] == 0
+				var down := _inside[i + STRIDE] == 0
+				var left := _inside[i - 1] == 0
+				var right := _inside[i + 1] == 0
+				if not (up or down or left or right):
+					continue
+				var o := Vector2(x * tile, ly * tile)
+				if up:
+					_backing.draw_rect(Rect2(o.x, o.y, tile, 1.0), line)
+				if down:
+					_backing.draw_rect(Rect2(o.x, o.y + last, tile, 1.0), line)
+				if left:
+					_backing.draw_rect(Rect2(o.x, o.y, 1.0, tile), line)
+				if right:
+					_backing.draw_rect(Rect2(o.x + last, o.y, 1.0, tile), line)
+				for corner: Array in [[up and left, 0, 0, 1, 1], [up and right, last, 0, -1, 1], [down and left, 0, last, 1, -1], [down and right, last, last, -1, -1]]:
+					if not corner[0]:
+						continue
+					var cx: int = corner[1]
+					var cy: int = corner[2]
+					var sx: int = corner[3]
+					var sy: int = corner[4]
+					_backing.draw_rect(Rect2(o.x + minf(cx, cx + sx), o.y + cy, 2.0, 1.0), c)
+					_backing.draw_rect(Rect2(o.x + cx, o.y + cy + sy, 1.0, 1.0), c)
+					_backing.draw_rect(Rect2(o.x + cx + sx, o.y + cy + sy, 1.0, 1.0), line)
+					_backing.draw_rect(Rect2(o.x + cx + sx * 2, o.y + cy, 1.0, 1.0), line)
+					_backing.draw_rect(Rect2(o.x + cx, o.y + cy + sy * 2, 1.0, 1.0), line)
 		return
 	var lx := 0
 	while lx < N:                                # merge runs of equal height into one rect
@@ -86,6 +119,24 @@ func _draw_backing() -> void:
 		if _ground_rows[lx] < N:
 			_backing.draw_rect(Rect2(lx * tile, _ground_rows[lx] * tile, (run - lx) * tile, (N - _ground_rows[lx]) * tile), c)
 		lx = run
+
+
+## Space: where the bodies of this chunk are, cell by cell, the apron included (a cell
+## with a tile is in one; one without is asked of each body's outline).
+func _find_inside() -> void:
+	_inside.resize(STRIDE * STRIDE)
+	var origin := WorldCoords.chunk_to_cell(coord) - Vector2i.ONE
+	for ay in STRIDE:
+		for ax in STRIDE:
+			var i := ay * STRIDE + ax
+			var inside := data[i] != WorldGen.Tile.AIR
+			if not inside:
+				var at := origin + Vector2i(ax, ay)
+				for b in _bodies:
+					if absf(at.y + 0.5 - b.mid.y) < b.reach and b.depth(at) > 0.0:
+						inside = true
+						break
+			_inside[i] = 1 if inside else 0
 
 
 ## A tile changed at `local` (-1..32 on each axis: the apron counts). Updates the data and
