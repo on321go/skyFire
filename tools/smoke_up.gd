@@ -39,6 +39,8 @@ var _rest_at := Vector2.ZERO
 var _was_far := false
 var _trips := 0
 var _shot_in := -1
+var _fuel_sub := 0                # step 13's part of step 5: 0 not begun, 1 ice aboard, 2 the pump running
+var _fuel_before := 0.0
 
 
 func _initialize() -> void:
@@ -242,16 +244,50 @@ func _physics_process(_delta: float) -> bool:
 				_ore_was = int((_game.get("stored") as Dictionary).get(&"ore", 0))
 				var things: LooseField = space.get_node("Loose").get("things")
 				things.add(LooseField.Kind.ORE, (space.get_node("Ship").get("state") as SpaceState).pos, LooseField.BIT_PX)
-			if space == null or _since < 60:
+			if space == null or (_since < 60 and _fuel_sub == 0):
 				return false
 			var s: SpaceState = space.get_node("Ship").get("state")
+			if _fuel_sub > 0:                            # step 13: FUEL from the ice in her store, at rest
+				var stored: Dictionary = _game.get("stored")
+				var per := float((_game.get("t") as Tunables).fuel_per_ice)
+				var full := (_game.call("ship_now") as Ship).hull.fuel
+				var button := space.get("_fuel_btn") as Button
+				if _fuel_sub == 1:
+					if _since < 5:
+						return false
+					_check(button.visible and not button.disabled and button.text.begins_with("FUEL: ") and button.text.contains("ICE"), "at rest with ice aboard and room in the tank, FUEL is offered (\"%s\")" % button.text)
+					if _shots:
+						root.get_texture().get_image().save_png("res://debug_out/space_fuel.png")
+						print("smoke_up: wrote debug_out/space_fuel.png")
+					var inp: SpaceInput = space.get_node("Ship").get("input")
+					inp.throttle = 1.0
+					_check(not bool(space.call("begin_fuel")), "not with the engines on")
+					inp.throttle = 0.0
+					_check(bool(space.call("begin_fuel")) and bool(space.get("fuelling")), "FUEL starts the pump")
+					_fuel_sub = 2
+					return false
+				if bool(space.get("fuelling")) and _since < 600:
+					return false
+				var want := minf(_fuel_before + 2.0 * per, full)
+				var used := ceili((want - _fuel_before) / per - 0.0001)
+				_check(not bool(space.get("fuelling")) and is_equal_approx(s.fuel, want) and is_equal_approx(_tank(), want), "the tank took what two ice make, or filled (%.2f, was %.2f, want %.2f of %.2f)" % [s.fuel, _fuel_before, want, full])
+				_check(int(stored.get(&"ice", 0)) == 2 - used, "and the ice it took is gone from her store (%d left of 2, %d used)" % [int(stored.get(&"ice", 0)), used])
+				_check(not bool(space.call("begin_fuel")), "with no ice left, or a full tank, FUEL does nothing")
+				print("smoke_up: FUEL at rest in space: %d ice made %.2f fuel (%.2f to %.2f of %.2f) in %d ticks" % [used, s.fuel - _fuel_before, _fuel_before, s.fuel, full, _since])
+				_fuel_rest = s.fuel
+				stored[&"ice"] = 0
+				_next()
+				return false
 			_check(int((_game.get("stored") as Dictionary).get(&"ore", 0)) == _ore_was + 1, "a bit of ore the built ship flies into is in the game's store (%d, was %d)" % [int((_game.get("stored") as Dictionary).get(&"ore", 0)), _ore_was])
 			_check(StringName(_game.get("world")) == &"space" and bool(space.get("joined")), "the game opens in space, in its own ship")
 			_check(s.pos.distance_to(_rest_at) < 2.0 and s.vel.length() < 1.0, "at rest where it floated (%.0f px off)" % s.pos.distance_to(_rest_at))
 			_check(is_equal_approx(s.fuel, _fuel_rest), "with the fuel it had (%.2f, was %.2f)" % [s.fuel, _fuel_rest])
 			_check(bool(_game.call("ship_assembled")) and (_game.get("parked") as Array).is_empty(), "and it is still the one ship of the game: none stands on the pad or a berth beside it")
 			print("smoke_up: saved at rest in THE BELT; left and opened again: in space, %.0f px from where it floated, %.2f fuel" % [s.pos.distance_to(_rest_at), s.fuel])
-			_next()
+			(_game.get("stored") as Dictionary)[&"ice"] = 2
+			_fuel_before = s.fuel
+			_fuel_sub = 1
+			_since = 0
 		6:      # EXIT from the built ship (step 10): saved with him out; left and opened again
 			var space := _space()
 			if space == null:

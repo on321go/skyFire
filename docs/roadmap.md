@@ -11,7 +11,7 @@ it, what exists, and what is still only a design. Update it when a milestone clo
 
 ## Where we are
 
-**2026-12-01: milestone 6 is at step 12 of 25 (derelicts and ship pieces; 6B).** The next paragraph is the state of 2026-11-29.
+**2026-12-01: milestone 6 is at step 13 of 25 (FUEL from ice in space; 6B; derelicts are buried in asteroids since the same day).** The next paragraph is the state of 2026-11-29.
 
 **2026-11-29: milestone 5 is built and played (closed on Joey's word, 2026-11-26). Milestone 6 (space) has its spec, `tech-spec-m6.md`, agreed the same day, and its first step built: a space-flight toy.** The paragraph below is the state of 2026-11-22.
 

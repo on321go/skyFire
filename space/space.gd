@@ -147,6 +147,12 @@ var _dock_radius: float = 0.0     # and how far from it its skin is, toward the 
 var _dock_skin := Vector2.INF     # where the cord has hold
 var _dock := Button.new()
 var _door := Button.new()         # EXIT, or BOARD
+var _fuel_btn := Button.new()     # FUEL: a built ship at rest, from the ice in its store (step 13)
+## The tank filling from the ship's store (tech spec M6 section 8: "FUEL ... of a ship at
+## rest, from ice in the ship's store. No hose, no fabricator"). The planet's own pump
+## (Fuelling) and its numbers (Tunables.fuel_per_ice, fuel_fill_s). It stops when she moves.
+var fuelling := false
+var _pump := Fuelling.new()
 var _cord_node := Node2D.new()
 var _crates: Array[Dictionary] = []    # { "pos", "title" }: crates flying to the ship (the part is in the hold already)
 var _crate_node := Node2D.new()
@@ -282,7 +288,9 @@ func _ready() -> void:
 	_dock.visible = false
 	_door.pressed.connect(door)
 	_door.visible = false
-	for button: Button in [_pick, _zoom, _map, _tow, _dock, _door]:
+	_fuel_btn.pressed.connect(begin_fuel)
+	_fuel_btn.visible = false
+	for button: Button in [_pick, _zoom, _map, _tow, _dock, _door, _fuel_btn]:
 		button.focus_mode = Control.FOCUS_NONE
 		SceneSwitch.dress(button)
 		button.resized.connect(_layout)
@@ -518,6 +526,46 @@ func suit_in() -> bool:
 	if joined:
 		Save.save_now()                          # afloat again, with him aboard
 	return true
+
+
+## True while a built ship can be fuelled: his own ship, he aboard, at rest (docked or not).
+func can_fuel() -> bool:
+	var s := _ship.state
+	return joined and going_down < 0 and suit == null and not docking and s.tumble <= 0.0 and s.vel.length() <= 1.0 and _ship.input.throttle <= 0.0
+
+
+## FUEL (F): the tank fills while ice lasts in the ship's store. False, and why is said,
+## if there is nothing to do.
+func begin_fuel() -> bool:
+	if fuelling or not can_fuel():
+		return false
+	var ship := Game.ship_now()
+	if ship.fuel >= ship.hull.fuel - 0.0001:
+		_say("THE TANK IS FULL")
+		return false
+	if int(Game.stored.get(&"ice", 0)) <= 0:
+		_say("NO ICE IN THE SHIP: DIG SOME FOR FUEL")
+		return false
+	fuelling = true
+	_pump.bank = 0.0
+	_say("FUELLING")
+	return true
+
+
+## A tick of the pump. (The game's ship has this tick's fuel already: _physics_process.)
+func _work_fuel(delta: float) -> void:
+	if not fuelling:
+		return
+	var ship := Game.ship_now()
+	var going := can_fuel() and _pump.step(ship, Game.stored, Game.t.fuel_per_ice, Game.t.fuel_fill_s, delta)
+	_ship.state.fuel = clampf(ship.fuel, 0.0, def.fuel_max)
+	if going:
+		return
+	fuelling = false
+	var share := roundi(ship.fuel / ship.hull.fuel * 100.0)
+	if can_fuel():
+		_say("THE TANK IS FULL" if share >= 100 else "OUT OF ICE: THE TANK IS AT %d%%" % share)
+	Save.save_now()
 
 
 ## The one button for both: EXIT aboard, BOARD out.
@@ -900,6 +948,7 @@ func _physics_process(delta: float) -> void:
 		if (_was_moving and not moving) or _tick == 30:      # come to rest, and on arriving: the game is saved as it floats
 			Save.save_now()
 		_was_moving = moving
+		_work_fuel(delta)
 		_go_down(delta)
 	elif s.vel == Vector2.ZERO and _ship.input.throttle <= 0.0:
 		s.fuel = minf(s.fuel + def.fuel_max * delta / REFILL_S, def.fuel_max)
@@ -952,6 +1001,12 @@ func _process(delta: float) -> void:
 	_dock.text = "DOCKING...  (E)" if docking else "DOCK  (E)"
 	_door.visible = going_down < 0 and ((suit == null and not docking and s.tumble <= 0.0 and s.vel.length() <= 1.0) or (suit != null and not suit.haul.active() and near_ship()))
 	_door.text = "EXIT  (X)" if suit == null else "BOARD  (X)"
+	var to_fill := Fuelling.ice_to_fill(Game.ship_now(), Game.t.fuel_per_ice) if joined else 0
+	_fuel_btn.visible = to_fill > 0 and (fuelling or can_fuel())
+	if _fuel_btn.visible:
+		var ice := int(Game.stored.get(&"ice", 0))
+		_fuel_btn.disabled = fuelling or ice <= 0
+		_fuel_btn.text = "FUELLING" if fuelling else ("FUEL: NO ICE" if ice <= 0 else "FUEL: %d ICE  (F)" % mini(to_fill, ice))
 	_place_low()
 	_shake = maxf(_shake - delta * SHAKE_PX * 2.2, 0.0)
 	_camera.offset = Vector2(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0)) * _shake / (z * Game.pixel_scale) if _shake > 0.0 else Vector2.ZERO
@@ -1011,6 +1066,8 @@ func _line_now() -> String:
 	if s.docked:
 		return "DOCKED BY THE CORD. PUSH A STICK TO LEAVE"
 	if s.fuel <= 0.0:
+		if joined and int(Game.stored.get(&"ice", 0)) > 0:
+			return "TANK EMPTY: STOP AND FUEL HER FROM HER ICE (F), OR TOW BACK (H)"
 		return "TANK EMPTY: BOOSTERS ONLY. TOW BACK (H) TAKES HER HOME" if joined else "TANK EMPTY: BOOSTERS ONLY. STOP TO FILL IT"
 	if not joined and field.disc_at(s.pos / WorldCoords.TILE_PX) >= 0:
 		return "THE TEST SHIP CANNOT GO DOWN: FLY A BUILT SHIP UP FROM THE PLANET"
@@ -1034,6 +1091,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		toggle_map()
 	elif key.physical_keycode == KEY_X:
 		door()
+	elif key.physical_keycode == KEY_F and suit == null:
+		begin_fuel()
 	elif key.physical_keycode == KEY_E and suit == null:     # (out of the ship E is his scanner)
 		toggle_dock()
 
@@ -1059,7 +1118,7 @@ func _layout() -> void:
 	_veil_rect.size = view
 
 
-## DOCK and the door (EXIT or BOARD): bottom middle, between the thumbs; both showing, DOCK stands over the door.
+## DOCK, the door (EXIT or BOARD) and FUEL: bottom middle, between the thumbs; DOCK stands over the door and FUEL over both.
 func _place_low() -> void:
 	if not is_inside_tree():
 		return
@@ -1068,6 +1127,8 @@ func _place_low() -> void:
 	_door.position = Vector2((view.x - _door.size.x) * 0.5, view.y - _door.size.y - 4.0)
 	_dock.size = Vector2.ZERO
 	_dock.position = Vector2((view.x - _dock.size.x) * 0.5, view.y - _dock.size.y - 4.0 - (_door.size.y + 3.0 if _door.visible else 0.0))
+	_fuel_btn.size = Vector2.ZERO
+	_fuel_btn.position = Vector2((view.x - _fuel_btn.size.x) * 0.5, (_dock.position.y if _dock.visible else (_door.position.y if _door.visible else view.y - 4.0)) - _fuel_btn.size.y - 3.0)
 
 
 ## Stars far behind everything: three layers that slide a little with the ship, so speed
