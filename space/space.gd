@@ -1118,17 +1118,28 @@ func _layout() -> void:
 	_veil_rect.size = view
 
 
-## DOCK, the door (EXIT or BOARD) and FUEL: bottom middle, between the thumbs; DOCK stands over the door and FUEL over both.
+## DOCK, the door (EXIT or BOARD) and FUEL: the bottom right corner, where the digging
+## world keeps its buttons (Joey, 2026-12-01: "We have been putting those button to the
+## bottom right since the phone doesn't have a lot of room"), inside the display's safe
+## area. The door lowest (out of the ship BOARD stands over SCAN), DOCK over it, FUEL over both.
 func _place_low() -> void:
 	if not is_inside_tree():
 		return
 	var view := get_viewport().get_visible_rect().size
-	_door.size = Vector2.ZERO
-	_door.position = Vector2((view.x - _door.size.x) * 0.5, view.y - _door.size.y - 4.0)
-	_dock.size = Vector2.ZERO
-	_dock.position = Vector2((view.x - _dock.size.x) * 0.5, view.y - _dock.size.y - 4.0 - (_door.size.y + 3.0 if _door.visible else 0.0))
-	_fuel_btn.size = Vector2.ZERO
-	_fuel_btn.position = Vector2((view.x - _fuel_btn.size.x) * 0.5, (_dock.position.y if _dock.visible else (_door.position.y if _door.visible else view.y - 4.0)) - _fuel_btn.size.y - 3.0)
+	var inset := Vector2.ZERO
+	if OS.has_feature("mobile"):
+		var safe := DisplayServer.get_display_safe_area()
+		inset = Vector2(maxf(DisplayServer.window_get_size().x - safe.end.x, 0.0), maxf(DisplayServer.window_get_size().y - safe.end.y, 0.0)) / Game.pixel_scale
+	var right := view.x - inset.x - 4.0
+	var y := view.y - inset.y - 4.0
+	var scan := _scan.get("_button") as Control
+	if suit != null and scan != null:
+		y = scan.position.y - 3.0
+	for button: Button in [_door, _dock, _fuel_btn]:
+		button.size = Vector2.ZERO
+		button.position = Vector2(right - button.size.x, y - button.size.y)
+		if button.visible:
+			y = button.position.y - 3.0
 
 
 ## Stars far behind everything: three layers that slide a little with the ship, so speed
