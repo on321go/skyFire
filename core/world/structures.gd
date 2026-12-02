@@ -52,6 +52,10 @@ var _ring: int
 ## 12) has no crashed ship: every placement is a site (`sections` 0, `first` 0).
 var sections: int = SECTIONS
 var first: int = 1
+## A buried hull tile shows once open air is this close (WorldEdits.wreck_shows). In space 1:
+## a derelict's asteroid is only a tile or two thick over its hull, and it is to stay hidden
+## until the rock beside it is dug (Joey, 2026-12-01).
+var reveal: int = REVEAL_TILES
 ## Space's ship pieces and derelicts are numbered from here on in their ids ("hull3.64"),
 ## clear of every planet's sites (ShipSpecs.SITE_NUMBERS covers both).
 const SPACE_FIRST := 64
@@ -101,6 +105,7 @@ static func for_space(planet: PlanetDef, world_seed: int, field: SpaceField) -> 
 		s._ring = planet.ring_tiles()
 		s.sections = 0
 		s.first = 0
+		s.reveal = 1
 		var rng := RandomNumberGenerator.new()
 		rng.seed = hash([world_seed, "space sites"])
 		var bag: Array[StringName] = []

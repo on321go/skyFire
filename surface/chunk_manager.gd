@@ -77,7 +77,7 @@ func _on_tile_changed(cell: Vector2i, _old_id: int, new_id: int, _by: int) -> vo
 		if _live.has(coord):
 			_live[coord].write(seen_at, new_id)
 	# Hull tiles show or hide by the air near them, further than the neighbours redrawn above.
-	var r := Structures.REVEAL_TILES
+	var r := Game.edits.sampler.structures.reveal
 	if not Game.edits.sampler.structures.touches(cell - Vector2i(r, r), r * 2 + 1):
 		return
 	for dy in range(-r, r + 1):

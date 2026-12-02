@@ -342,11 +342,11 @@ func test_the_generator_makes_space() -> void:
 				if t != AIR:
 					solid += 1
 					tiles[t] = true
-				if f.index_at(Vector2i(x, y)) < 0:
+				if f.index_at(Vector2i(x, y)) < 0 and t != WorldGen.Tile.WRECK:      # a derelict's hull shows in the bites out of its rock
 					eq(t, AIR, "outside every body there is nothing")
 		match b.kind:
 			SpaceField.Kind.DERELICT:
-				check(solid > 0 and tiles.keys() == [WorldGen.Tile.WRECK], "a derelict's room holds its hull and nothing else")
+				check(tiles.has(WorldGen.Tile.WRECK) and tiles.has(WorldGen.Tile.ROCK), "a derelict is a hull in an asteroid of its own")
 			SpaceField.Kind.JUNK:
 				check(solid > 0 and tiles.keys() == [WorldGen.Tile.SCRAP], "junk is scrap, all of it")
 			SpaceField.Kind.GIANT:
@@ -529,6 +529,8 @@ func test_what_is_placed_in_space() -> void:
 	var ids := {}
 	var kinds := {}
 	var at := 0
+	var total_hull := 0
+	var total_showing := 0
 	for b in f.bodies:
 		if b.kind != SpaceField.Kind.PIECE and b.kind != SpaceField.Kind.DERELICT:
 			continue
@@ -558,7 +560,41 @@ func test_what_is_placed_in_space() -> void:
 			var room := b.boxes[0]
 			check(Rect2i(p.cell, p.size).intersection(room) == Rect2i(p.cell, p.size), "inside its room (%s in %s)" % [Rect2i(p.cell, p.size), room])
 			eq(p.size.x > p.size.y, room.size.x > room.size.y, "lying or standing as the room does")
+			# buried (Joey, 2026-12-01): most of its hull lies in rock, and the rock keeps to the room
+			var in_rock := 0
+			var hull := 0
+			for y in p.size.y:
+				for x in p.size.x:
+					if p.solid[y * p.size.x + x] != 0:
+						hull += 1
+						if s.terrain(p.cell + Vector2i(x, y)) != AIR:
+							in_rock += 1
+			check(in_rock * 10 >= hull * 8, "eight tenths or more of its hull is buried (%d of %d tiles, %s)" % [in_rock, hull, p.id])
+			var hidden := 0
+			for d in p.around:
+				if s.terrain(p.cell + d) != AIR:
+					hidden += 1
+			check(hidden * 10 >= p.around.size() * 6, "and most of the way round it is rock to dig (%d of %d cells)" % [hidden, p.around.size()])
+			# what shows as found: hull with open space beside it (Structures.reveal, 1 in space)
+			var shows := 0
+			var r := st.reveal
+			for y in p.size.y:
+				for x in p.size.x:
+					if p.solid[y * p.size.x + x] == 0:
+						continue
+					var seen := false
+					for dy in range(-r, r + 1):
+						for dx in range(-r, r + 1):
+							seen = seen or s.terrain(p.cell + Vector2i(x + dx, y + dy)) == AIR
+					shows += 1 if seen else 0
+			check(shows > 0 and shows * 4 < hull, "a patch of its hull shows as a clue, and no more than a quarter of it (%d of %d tiles, %s)" % [shows, hull, p.id])
+			total_hull += hull
+			total_showing += shows
+			for ry in range(room.position.y - 1, room.end.y + 1):
+				for rx: int in [room.position.x - 1, room.end.x]:
+					eq(s.terrain(Vector2i(rx, ry)), AIR, "its asteroid keeps inside its room")
 		check(not WorldGen.is_empty_space(_p, 1, WorldCoords.cell_to_chunk(Vector2i(mid.floor()))), "its chunk is not empty space")
+	check(total_showing > 0 and total_showing * 6 < total_hull, "over the field, under a sixth of the derelicts' hull shows (%d of %d tiles)" % [total_showing, total_hull])
 	check(kinds.size() >= mini(pieces, 8), "the pieces are of many kinds, dealt from the bag (%d kinds in %d)" % [kinds.size(), pieces])
 	# the holds: each derelict its own, modules only, blue or better
 	var a := WreckHold.derelict(1, 3)

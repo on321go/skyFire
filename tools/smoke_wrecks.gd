@@ -2,9 +2,10 @@ extends SceneTree
 ## Smoke test of derelicts and ship pieces (tech spec M6 step 12), run by tools/check.sh,
 ## saves on, in a folder of its own:
 ##   godot --headless --path . --fixed-fps 60 -s res://tools/smoke_wrecks.gd -- --save
-## A game on home; the SPACE button; the test ship beside the first derelict. Out of the
-## ship beside its hull with a grey laser: the hold is sealed and says so. With a blue
-## one: it opens and throws out its six modules, which come to rest. Then a ship piece:
+## A game on home; the SPACE button; the test ship beside the first derelict, which lies
+## buried in an asteroid of its own: even a blue laser beside it opens nothing. Dug out
+## all round, with a grey laser the hold is sealed and says so. With a blue one: it opens
+## and throws out its six modules, which come to rest. Then a ship piece:
 ## dug free with the ship out of reach it stays where it is and he is told; the ship
 ## brought within reach, her drones crate it and it is in her hold, its tiles gone from
 ## the rock. A second, dug free with the ship beside it, is crated at once. BACK TO
@@ -137,16 +138,33 @@ func _physics_process(_delta: float) -> bool:
 		if _since == 20:
 			_check(int(_scene.get("dock_near")) >= 0 and (_scene.get("_dock") as Button).visible, "beside a derelict DOCK is offered")
 			_check(_sections().stage(p.id) == SectionState.BURIED and not bool(_game.call("hold_open", _wreck)), "its hold is shut")
-			_check(bool(_game.call("is_solid", p.cell + p.size / 2)) or true, "")
+			var edits: WorldEdits = _game.get("edits")
+			var rock := 0
+			for d in p.around:
+				rock += 1 if bool(_game.call("is_solid", p.cell + d)) else 0
+			_check(rock * 10 >= p.around.size() * 6 and edits.section_uncovered(_wreck) < 0.5, "it lies buried in its asteroid: rock most of the way round it (%d of %d cells)" % [rock, p.around.size()])
+			(_game.get("t") as Tunables).laser_tier = 3      # a blue laser, as if worn: beside it buried, it does not open
 			_scene.call("suit_out")
 			_man = _scene.get("suit")
 			(_scene.get("_suit_input") as Node).set("input", null)
-			var beside := Vector2(p.cell.x - 2.0, p.cell.y + p.size.y * 0.5) * TILE
-			_man.position = beside
+			_man.position = (Vector2(p.cell) + Vector2(p.size.x * 0.5, -6.0)) * TILE if p.size.x > p.size.y else (Vector2(p.cell) + Vector2(-6.0, p.size.y * 0.5)) * TILE
 			_lying = (_pickups.get("list") as Array).size()
 			return false
+		if _since == 44:
+			_check(_sections().stage(p.id) == SectionState.BURIED and (_pickups.get("list") as Array).size() == _lying, "buried, even a blue laser beside it opens nothing: it has to be dug out")
+			(_game.get("t") as Tunables).laser_tier = _tier_was
+			return false
+		if _since == 50:
+			_dig_round(_wreck)                           # dug out all round, as a player would leave it
+			var open := p.cell + p.around[0]
+			for d in p.around:                           # he floats in the trench, beside the hull
+				if d.x == -1 and d.y == p.size.y / 2:
+					open = p.cell + d
+			_man.position = WorldCoords.cell_center_px(open)
+			_man.velocity = Vector2.ZERO
+			return false
 		if _since == 80:
-			_check(_sections().stage(p.id) == SectionState.BURIED and (_pickups.get("list") as Array).size() == _lying, "beside it with a grey laser: still shut")
+			_check(_sections().stage(p.id) == SectionState.BURIED and not bool(_game.call("hold_open", _wreck)), "dug out, beside it with a grey laser: still shut")
 			_check(_news().contains("SEALED"), "and he is told what opens it (\"%s\")" % _news())
 			(_game.get("t") as Tunables).laser_tier = 3      # a blue laser, as if worn
 			return false
@@ -159,10 +177,10 @@ func _physics_process(_delta: float) -> bool:
 			if item != null and Item.SHIP_TYPES.has(item.type):
 				modules += 1
 		var carried := (_man.get("pack") as Pack).items.size()
-		_check(_sections().stage(p.id) == SectionState.DUG_OUT and bool(_game.call("hold_open", _wreck)), "with a blue laser beside it the hold opens")
+		_check(_sections().stage(p.id) == SectionState.DUG_OUT and bool(_game.call("hold_open", _wreck)), "dug out and with a blue laser beside it the hold opens")
 		_check(modules + carried == 6, "and throws out its six modules (%d lying, %d already his)" % [modules, carried])
 		(_game.get("t") as Tunables).laser_tier = _tier_was
-		print("smoke_wrecks: a derelict (%s, %d by %d tiles): shut to a grey laser (\"SEALED\" said), open to a blue one: %d modules lying, %d in his pack" % [p.id, p.size.x, p.size.y, modules, carried])
+		print("smoke_wrecks: a derelict (%s, %d by %d tiles) buried in its asteroid: nothing opens it until it is dug out; then shut to a grey laser (\"SEALED\" said), open to a blue one: %d modules lying, %d in his pack" % [p.id, p.size.x, p.size.y, modules, carried])
 		_aboard()
 		_phase = 3
 		_since = 0

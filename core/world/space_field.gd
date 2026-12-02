@@ -55,6 +55,30 @@ class Body extends RefCounted:
 	## How many tiles in from its skin `at` lies (measured along the line from its middle);
 	## 0 or less outside it. Junk and a derelict's room: 1 inside.
 	func depth(at: Vector2i) -> float:
+		if kind == Kind.DERELICT and not boxes.is_empty():
+			# A derelict lies buried in an asteroid of its own (Joey, 2026-12-01: "I would much
+			# rather have them buried in an asteroid so the user has to dig them out ... parts of
+			# a ship popping out of the asteroid as a clue"): a lumpy slab of rock that fills its
+			# room, a tile or more of it over the hull's long sides (in space a hull tile shows only
+			# with open space beside it: Structures.reveal),
+			# ragged at its ends, and with a bite out of each long side, placed by the body's own
+			# roll, where a patch of hull shows.
+			var room := boxes[0]
+			var half := Vector2(room.size) * 0.5
+			var off := Vector2(at.x + 0.5, at.y + 0.5) - (Vector2(room.position) + half)
+			var n := Vector2(off.x / half.x, off.y / half.y)
+			var far := sqrt(sqrt(n.x * n.x * n.x * n.x + n.y * n.y * n.y * n.y))      # rounder than a box, squarer than a ball
+			if far >= 1.0:
+				return 0.0
+			var lying := half.x >= half.y
+			var angle := atan2(n.y, n.x)
+			var along := cos(angle) if lying else sin(angle)                       # 1 at the ends, 0 over the long sides
+			var roll_a := float(salt % 628) * 0.01
+			var roll_b := float((salt / 628) % 628) * 0.01
+			var skin := 0.92 - 0.035 * (1.0 + sin(3.0 * angle + roll_a)) - 0.07 * along * along * (1.0 + sin(5.0 * angle + roll_b))
+			var bite := (PI * 0.5 if lying else 0.0) + (PI if (salt / 394384) % 2 == 1 else 0.0) + (float((salt / 788768) % 41) - 20.0) * 0.01
+			skin -= 0.42 * pow(absf(cos(angle - bite)), 30.0)                     # and its twin on the far side: a hull is not whole on both
+			return maxf((skin - far) * minf(half.x, half.y), 0.0)
 		if not boxes.is_empty():
 			for b in boxes:
 				if b.has_point(at):
@@ -95,9 +119,9 @@ class Body extends RefCounted:
 				return true
 		return false
 
-	## True for a body the generator makes tiles for. A derelict's hull comes with step 12.
+	## True for a body the generator makes tiles for: every kind (a derelict is the asteroid its hull lies buried in).
 	func has_tiles() -> bool:
-		return kind != Kind.DERELICT
+		return true
 
 
 ## A planet in the field: a disc at its zone's middle, drawn and not tiles.

@@ -38,7 +38,7 @@ func wreck_shows(cell: Vector2i) -> bool:
 		return false
 	if sampler.structures.placements[at].shown or sampler.terrain(c) == WorldGen.Tile.AIR:
 		return true
-	var r := Structures.REVEAL_TILES
+	var r := sampler.structures.reveal
 	for dy in range(-r, r + 1):
 		for dx in range(-r, r + 1):
 			if tile(c + Vector2i(dx, dy)) == WorldGen.Tile.AIR:
@@ -70,7 +70,7 @@ func section_showing(i: int) -> bool:
 ## Forgets section_showing's kept answer for every section with a tile within
 ## Structures.REVEAL_TILES of `c` (canonical): only those can have changed.
 func _forget_showing(c: Vector2i) -> void:
-	var r := Structures.REVEAL_TILES
+	var r := sampler.structures.reveal
 	for i: int in _showing.keys():
 		var p := sampler.structures.placements[i]
 		var dy := c.y - (p.cell.y - r)

@@ -86,7 +86,7 @@ static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 		ctx.update(var_to_bytes(planet.space.dials()))
 		var seen := {}
 		for b in field.bodies:
-			if b.has_tiles() and not seen.has(b.kind):
+			if b.kind != SpaceField.Kind.DERELICT and not seen.has(b.kind):      # (not a derelict's asteroid: it came after the fingerprint was first held, and lies where nothing could be dug)
 				seen[b.kind] = true
 				ctx.update(_bare_chunk(planet, world_seed, WorldCoords.cell_to_chunk(Vector2i(b.mid.floor()))))
 		return ctx.finish().hex_encode().left(12)
@@ -351,7 +351,7 @@ class Sampler extends RefCounted:
 	##   a giant      the same for its outer part; caves and worm tunnels that widen with depth
 	##                (the widest break out through the skin), glow crystals on their walls;
 	##                and from SpaceDef.core_depth in, a core of hard rock with crystal in it.
-	## A derelict's room is AIR until step 12 puts a hull there.
+	## A derelict: the asteroid its hull lies buried in (SpaceField.Body.depth), rock as a rock is.
 	func space_tile(cell: Vector2i) -> int:
 		var at := Vector2i(posmod(cell.x, _ring), cell.y)
 		for i in space.near(at):
@@ -361,7 +361,7 @@ class Sampler extends RefCounted:
 				continue
 			match b.kind:
 				SpaceField.Kind.DERELICT:
-					return Tile.AIR
+					pass                                     # the asteroid a derelict lies buried in: rock as a rock is, below
 				SpaceField.Kind.JUNK:
 					return Tile.SCRAP
 				SpaceField.Kind.SMALL:

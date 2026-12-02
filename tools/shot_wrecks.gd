@@ -4,9 +4,10 @@ extends SceneTree
 ##   xvfb-run -a -s "-screen 0 1920x1080x24" godot --path . --rendering-driver opengl3 \
 ##       --resolution 1920x1080 --fixed-fps 60 -s res://tools/shot_wrecks.gd
 ## Stills, all debug_out/wrecks_*.png:
-##   derelict       a derelict from the test ship beside it, the view at rest
-##   derelict_shut  the astronaut beside its hull, the scanner on
-##   derelict_open  a blue laser worn: the hold open, its modules lying about
+##   derelict       a derelict's asteroid from the test ship beside it, the view at rest:
+##                  what shows of the hull through the rock
+##   derelict_shut  the astronaut beside it, the scanner on: the hull's glow in the rock
+##   derelict_open  dug out all round, a blue laser worn: the hold open, its modules lying about
 ##   piece_buried   a ship piece in its lump of rock, as found (the scanner on)
 ##   piece_free     dug free all round
 ##   piece_crate    the crate on its way to the ship
@@ -92,12 +93,18 @@ func _physics_process(_delta: float) -> bool:
 		var p := _st.placements[piece]
 		var tier := int((_game.get("t") as Tunables).laser_tier)
 		_jobs = [
-			[5, func() -> void: _ship.call("put", _spot(wreck, 22.0))],
+			[5, func() -> void: _ship.call("put", (Vector2(w.cell) + Vector2(w.size) * 0.5 + (Vector2(0.0, -13.0) if w.size.x > w.size.y else Vector2(-16.0, 0.0))) * TILE)],
 			[200, _shot.bind("derelict")],
-			[210, func() -> void: _out_at(Vector2(w.cell.x - 2.0, w.cell.y + w.size.y * 0.5) * TILE)],
+			[210, func() -> void: _out_at(((Vector2(w.cell) + Vector2(w.size.x * 0.5, -5.0)) if w.size.x > w.size.y else (Vector2(w.cell) + Vector2(-5.0, w.size.y * 0.5))) * TILE)],
 			[300, _scan],
 			[440, _shot.bind("derelict_shut")],
-			[445, func() -> void: (_game.get("t") as Tunables).laser_tier = 3],
+			[445, func() -> void:
+				(_game.get("t") as Tunables).laser_tier = 3
+				for d in w.around:
+					_game.call("set_tile", w.cell + d, WorldGen.Tile.AIR, -1)
+				for d in w.around:
+					if (d.y == -1 and d.x == w.size.x / 2) or (d.x == -1 and d.y == w.size.y / 2):
+						_man.position = WorldCoords.cell_center_px(w.cell + d)],
 			[620, _shot.bind("derelict_open")],
 			[625, func() -> void:
 				(_game.get("t") as Tunables).laser_tier = tier
