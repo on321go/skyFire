@@ -89,7 +89,7 @@ func near_site(cell: Vector2i) -> bool:
 	var st := _sampler.structures
 	if st == null or not st.touches(cell - Vector2i(SITE_REACH, SITE_REACH), SITE_REACH * 2 + 1):
 		return false
-	for i in range(Structures.SECTIONS, st.placements.size()):
+	for i in range(st.sections, st.placements.size()):
 		if st.distance_to(i, cell) <= SITE_REACH:
 			return true
 	return false

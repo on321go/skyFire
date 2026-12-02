@@ -23,6 +23,22 @@ static func contents(world_seed: int, max_rarity: int = Rarity.EPIC) -> Array[It
 	return out
 
 
+## A derelict's hold, in space (tech spec M6 section 9, step 12): ship modules only, five
+## of them, blue and purple with now and then an orange, and one more that is purple at
+## the least. Each derelict its own, by the seed and its number among space's placements.
+## (Ship weapon upgrades are to be what a derelict is for: 6D. No laser: the ladder is the planets'.)
+static func derelict(world_seed: int, index: int, max_rarity: int = Rarity.LEGENDARY) -> Array[Item]:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([world_seed, "derelict hold", index])
+	var out: Array[Item] = []
+	for n in 5:
+		var roll := rng.randi() % 100
+		var rarity := Rarity.RARE if roll < 50 else (Rarity.EPIC if roll < 90 else Rarity.LEGENDARY)
+		out.append(Item.make(Item.SHIP_TYPES[rng.randi() % Item.SHIP_TYPES.size()], mini(rarity, max_rarity)))
+	out.append(Item.make(Item.SHIP_TYPES[rng.randi() % Item.SHIP_TYPES.size()], mini(Rarity.EPIC, max_rarity)))
+	return out
+
+
 ## True if a laser of this tier opens the hold.
 static func opens(laser_tier: int) -> bool:
 	return laser_tier >= OPENS_WITH

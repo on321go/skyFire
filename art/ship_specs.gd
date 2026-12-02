@@ -397,7 +397,7 @@ static func drawn(spec: Dictionary) -> Dictionary:
 ## The Anvil's sections, the test kit, Joey's whole ships, and every part a buried site can hold: a site's id
 ## is "<kind>.<n>" (Sites: "delta.0"), n its number among the world's SITE_NUMBERS sites,
 ## and it is that kind's spec under its own id. The pod is in it too; the loot wreck is not a part.
-const SITE_NUMBERS := 64         # 20 on a planet with no zones, 59 on one of six (Sites)
+const SITE_NUMBERS := 128        # 20 on a planet with no zones, 59 on one of six (Sites); space's ship pieces are numbered from 64 (Structures.SPACE_FIRST)
 static var _library: Dictionary[StringName, Dictionary] = {}
 static func library() -> Dictionary[StringName, Dictionary]:
 	if _library.is_empty():

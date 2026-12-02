@@ -283,6 +283,10 @@ func load_slot(n: int) -> bool:
 	for key: Variant in nests:
 		if nests[key] is Dictionary:
 			Game.nests[str(key)] = nests[key]
+	Game.hold.clear()
+	if meta.get("hold") is Array:
+		for id: Variant in meta["hold"]:
+			Game.hold.append(StringName(str(id)))
 	Game.loose_gone = []
 	if meta.get("loose_gone") is Array:
 		for id: Variant in meta["loose_gone"]:
@@ -430,6 +434,7 @@ func save_now() -> void:
 	var meta := {
 		"stored": stored,
 		"loose_gone": Game.loose_gone,
+		"hold": Game.hold.map(func(id: StringName) -> String: return String(id)),
 		"ship_parts": Game.ship_parts.to_data(),
 		"nests": _nests_to_save() if in_home else home.nests,
 		"world": String(Game.world),
@@ -506,6 +511,7 @@ func leave_game() -> void:
 func wipe() -> void:
 	Game.stored.clear()
 	Game.loose_gone = []
+	Game.hold.clear()
 	Game.ship_parts.load_data({})
 	Game.nests.clear()
 	Game.sections.clear()

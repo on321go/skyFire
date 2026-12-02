@@ -49,8 +49,13 @@ extends Node2D
 ## (LootGen); a body's husk where its tiles are gone (Chunk). Out of the ship he has
 ## SCAN, the glints, the dots round ground too hard for his laser, and PACK.
 ##
-## **As far as step 11 goes.** Not here yet: derelicts (12), FUEL from ice (13); the
-## moon's disc as a way down (17).
+## **Derelicts and ship pieces (step 12; Structures.for_space, Salvage).** A derelict's
+## hull lies in its room and its hold opens to a blue laser worn beside it; a ship piece
+## is a part of the kit in its lump of rock. Dug free with the ship at rest within
+## `crate_reach` tiles, a part is crated by the ship's drones and rides in the ship's
+## hold (Game.hold) to the fabricator.
+##
+## **As far as step 12 goes.** Not here yet: FUEL from ice (13); the moon's disc as a way down (17).
 
 const SPACE: SpaceFlightDef = preload("res://data/flight/space.tres")
 const FLIGHT: FlightDef = preload("res://data/flight/launch_toy.tres")
@@ -76,6 +81,8 @@ const SUIT_TOUCH: PackedScene = preload("res://ui/touch_layer.tscn")
 const HUD: PackedScene = preload("res://ui/hud.tscn")
 const HUD_DROP := 50.0            # px: the suit's HUD stands under this scene's own lines
 const DOCK_LOOK_TICKS := 15       # how often the body to dock on is looked for
+const SITE_LOOK_TICKS := 30       # how often the ship pieces dug free are looked at
+const CRATE_SPEED := 240.0        # px/s: a crate on its way to the ship's hold
 const SUIT_BALL := 8.0            # px: the suit as a ball, among the loose things
 
 static var _view := 0             # which of VIEWS the player has chosen: kept while the game runs
@@ -141,6 +148,9 @@ var _dock_skin := Vector2.INF     # where the cord has hold
 var _dock := Button.new()
 var _door := Button.new()         # EXIT, or BOARD
 var _cord_node := Node2D.new()
+var _crates: Array[Dictionary] = []    # { "pos", "title" }: crates flying to the ship (the part is in the hold already)
+var _crate_node := Node2D.new()
+var _told_far: Dictionary[StringName, bool] = {}       # the pieces he has been told are too far from the ship
 var _pick := Button.new()
 var _zoom := Button.new()
 var _map := Button.new()
@@ -228,6 +238,15 @@ func _ready() -> void:
 		if suit != null:
 			_pickups.put_down(item, suit.position))
 	_suit_ui(false)
+	# what is placed in space: found, dug round and opened as on the planet (Salvage). Before the chunks, as there
+	var salvage := Salvage.new()
+	salvage.name = "Salvage"
+	add_child(salvage)
+	move_child(salvage, _chunks.get_index())
+	Events.drone_news.connect(_say)
+	Events.site_uncovered.connect(_on_site_uncovered)
+	_crate_node.draw.connect(_draw_crates)
+	add_child(_crate_node)
 	_cord_node.draw.connect(_draw_cord)
 	add_child(_cord_node)
 	move_child(_cord_node, _ship.get_index())    # over the rocks, under the ship
@@ -517,7 +536,7 @@ func dock_body() -> int:
 	var best_d := INF
 	for i in field.bodies.size():
 		var b := field.bodies[i]
-		if absf(b.mid.x - at.x) > b.reach + 80.0 or absf(b.mid.y - at.y) > b.reach + 80.0 or not b.has_tiles():
+		if absf(b.mid.x - at.x) > b.reach + 80.0 or absf(b.mid.y - at.y) > b.reach + 80.0 or not (b.has_tiles() or b.kind == SpaceField.Kind.DERELICT):
 			continue
 		var d := (at.distance_to(b.mid) - b.reach) * WorldCoords.TILE_PX - def.radius
 		if d < def.dock_range and d < best_d and b.reach * WorldCoords.TILE_PX >= def.dock_least:
@@ -636,6 +655,53 @@ func _draw_cord() -> void:
 		_cord_node.draw_line(tip + across * 9.0, tip + across * 9.0 + dir * 7.0, t.color_astronaut, maxf(w * 1.5, 1.0))
 	else:
 		_cord_node.draw_circle(tip, 4.0, t.color_astronaut)
+
+
+## Something placed in space is dug out (Salvage): a derelict's hold has opened, or a ship piece is free.
+func _on_site_uncovered(id: StringName) -> void:
+	var p := Game.edits.sampler.structures.find(id)
+	if p != null:
+		_say("THE DERELICT'S HOLD IS OPEN" if p.part == &"wreck" else "%s DUG FREE" % p.title)
+	_tend_sites()
+
+
+## The ship pieces dug free (section 9): with the ship at rest within `crate_reach` tiles
+## its drones crate one and it is in the ship's hold: its tiles go from the rock, and a
+## crate flies to the hull. Too far, or the ship moving: he is told once what it wants.
+func _tend_sites() -> void:
+	var st := Game.edits.sampler.structures
+	var s := _ship.state
+	for i in st.placements.size():
+		var p := st.placements[i]
+		if p.part == &"wreck" or Game.sections.stage(p.id) != SectionState.DUG_OUT:
+			continue
+		var mid := (Vector2(p.cell) + Vector2(p.size) * 0.5) * WorldCoords.TILE_PX
+		if s.vel.length() > 1.0 or mid.distance_to(s.pos) > _space.crate_reach * WorldCoords.TILE_PX:
+			if not _told_far.has(p.id):
+				_told_far[p.id] = true
+				_say("%s IS FREE: BRING THE SHIP WITHIN %d TILES OF IT AND HER DRONES WILL CRATE IT" % [p.title, roundi(_space.crate_reach)])
+			continue
+		Game.sections.advance(p.id, SectionState.IN_BEAM)
+		for y in p.size.y:
+			for x in p.size.x:
+				if p.solid[y * p.size.x + x] != 0:
+					Game.set_tile(p.cell + Vector2i(x, y), WorldGen.Tile.AIR, -1)
+		Game.hold.append(p.id)
+		Events.section_lifted.emit(i)
+		_crates.append({"pos": mid, "title": p.title})
+		_say("%s CRATED: ON ITS WAY TO THE SHIP'S HOLD" % p.title)
+		Save.request_save()
+
+
+func _draw_crates() -> void:
+	var t := Game.t
+	var w := maxf(1.0 / _camera.zoom.x, 1.0)
+	for c in _crates:
+		var box := Rect2(Vector2(c["pos"]) - Vector2(9.0, 9.0), Vector2(18.0, 18.0))
+		_crate_node.draw_rect(box, t.color_bg)
+		_crate_node.draw_rect(box, t.color_anvil, false, w * 1.5)
+		_crate_node.draw_line(box.position, box.end, t.color_anvil, w)
+		_crate_node.draw_line(Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y), t.color_anvil, w)
 
 
 ## A word for the HUD's third line, for a while.
@@ -841,6 +907,14 @@ func _physics_process(delta: float) -> void:
 		_tend_suit()
 		_loose.step(delta, def, s, _ship.half, _is_solid)
 	_tend_cord(delta)
+	if _tick % SITE_LOOK_TICKS == 0:
+		_tend_sites()
+	for c in _crates:                                # crates on their way to the hull
+		c["pos"] = Vector2(c["pos"]).move_toward(s.pos, CRATE_SPEED * delta)
+		if Vector2(c["pos"]).distance_to(s.pos) < 4.0:
+			_say("%s IS IN THE SHIP'S HOLD (%d THERE)" % [c["title"], Game.hold.size()])
+	_crates = _crates.filter(func(c: Dictionary) -> bool: return Vector2(c["pos"]).distance_to(s.pos) >= 4.0)
+	_crate_node.queue_redraw()
 	zone = SpaceZones.of(field.def, s.pos / WorldCoords.TILE_PX)
 	if zone >= 0 and zone != _named:             # into another zone: its name crosses the screen
 		_named = zone
@@ -914,6 +988,8 @@ func _scooped_line() -> String:
 	for kind in Pack.RESOURCES:
 		if scooped.has(kind):
 			out += "   %s %d" % [String(kind).to_upper(), scooped[kind]]
+	if not Game.hold.is_empty():
+		out += "   HOLD: %d PART%s" % [Game.hold.size(), "" if Game.hold.size() == 1 else "S"]
 	return out
 
 

@@ -58,6 +58,14 @@ func _ready() -> void:
 				+ Vector2(WorldCoords.TILE_PX * 0.5, -(Astronaut.HALF_H + 1.0))
 	if saved.is_empty() and Save.new_look >= 0:        # a new game from the slot picker: that slot's astronaut
 		_astronaut.look = Save.new_look
+	# The ship's hold (M6 step 12): what its drones crated in space goes to the fabricator
+	# when the ship is down on a landing ground (and when the free test ship is back);
+	# a ship that came down in the open keeps it.
+	if not Game.hold.is_empty() and not (Game.flight_arriving() and Game.flight.get("at") == StandingShip.OPEN):
+		var went := Game.deliver_hold()
+		if went > 0:
+			Events.drone_news.emit.call_deferred("FROM THE SHIP'S HOLD: %d PART%s IN THE FABRICATOR" % [went, "" if went == 1 else "S"])
+			Save.request_save()
 	_astronaut.frozen = true
 	_input_source.input = _astronaut.input
 	if not DisplayServer.is_touchscreen_available() and not Game.t.debug_touch_on_desktop:

@@ -18,7 +18,7 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 	var out := PackedByteArray()
 	out.resize(APRON_TILES * APRON_TILES)
 	var origin := WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE
-	if sampler.space != null and not sampler.space.touches(origin, APRON_TILES):
+	if sampler.space != null and not sampler.space.touches(origin, APRON_TILES) and not sampler.structures.touches(origin, APRON_TILES):
 		return out                                   # empty space: all AIR
 	var built := sampler.structures.touches(origin, APRON_TILES)   # almost always false: skip the per-cell lookup
 	var i := 0
@@ -26,6 +26,22 @@ static func gen_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> Pa
 		for lx in APRON_TILES:
 			var cell := Vector2i(origin.x + lx, origin.y + ly)
 			out[i] = sampler.tile(cell) if built else sampler.terrain(cell)
+			i += 1
+	return out
+
+
+## A chunk of the terrain alone, with nothing placed over it: what space's fingerprint is
+## taken from. (What is placed in space, the ship pieces' parts and the derelicts' hulls,
+## came with step 12 and lies over the rock; what was dug before it still lines up.)
+static func _bare_chunk(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> PackedByteArray:
+	var sampler := Sampler.new(planet, world_seed)
+	var out := PackedByteArray()
+	out.resize(APRON_TILES * APRON_TILES)
+	var origin := WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE
+	var i := 0
+	for ly in APRON_TILES:
+		for lx in APRON_TILES:
+			out[i] = sampler.terrain(Vector2i(origin.x + lx, origin.y + ly))
 			i += 1
 	return out
 
@@ -46,7 +62,9 @@ static func surface_rows(planet: PlanetDef, world_seed: int, chunk_x: int) -> Pa
 static func is_empty_space(planet: PlanetDef, world_seed: int, chunk: Vector2i) -> bool:
 	if planet.space == null:
 		return false
-	return not SpaceField.for_world(planet, world_seed).touches(WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE, APRON_TILES)
+	var origin := WorldCoords.chunk_to_cell(chunk) - Vector2i.ONE
+	var field := SpaceField.for_world(planet, world_seed)
+	return not field.touches(origin, APRON_TILES) and not Structures.for_space(planet, world_seed, field).touches(origin, APRON_TILES)
 
 
 ## MD5 of a generated chunk: the fingerprint the determinism test and the on-device overlay compare.
@@ -70,7 +88,7 @@ static func fingerprint(planet: PlanetDef, world_seed: int) -> String:
 		for b in field.bodies:
 			if b.has_tiles() and not seen.has(b.kind):
 				seen[b.kind] = true
-				ctx.update(gen_chunk(planet, world_seed, WorldCoords.cell_to_chunk(Vector2i(b.mid.floor()))))
+				ctx.update(_bare_chunk(planet, world_seed, WorldCoords.cell_to_chunk(Vector2i(b.mid.floor()))))
 		return ctx.finish().hex_encode().left(12)
 	ctx.update(gen_chunk(planet, world_seed, Vector2i(0, 0)))
 	ctx.update(gen_chunk(planet, world_seed, Vector2i(5, 3)))
@@ -147,7 +165,7 @@ class Sampler extends RefCounted:
 		_ore = _noise(world_seed, "ore", planet.freq_ore, 1)
 		if planet.space != null:                     # space: nothing is placed on a ground there is not
 			space = SpaceField.for_world(planet, world_seed)
-			structures = Structures.none(_ring)
+			structures = Structures.for_space(planet, world_seed, space)     # ship pieces and derelicts (step 12)
 		else:
 			structures = Structures.for_world(planet, world_seed, self)
 		landforms = Landforms.for_world(planet, world_seed, structures)

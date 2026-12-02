@@ -39,7 +39,7 @@ func _ready() -> void:
 	add_child(_fanfare)
 	add_child(_bell)
 	Events.tile_changed.connect(_on_tile_changed)
-	for i in range(1, Game.edits.sampler.structures.placements.size()):
+	for i in range(Game.edits.sampler.structures.first, Game.edits.sampler.structures.placements.size()):
 		_dirty[i] = true                             # first pass: one may already be dug out
 
 
@@ -47,7 +47,7 @@ func _ready() -> void:
 func uncovered_count() -> int:
 	var n := 0
 	for i: int in _points:
-		if not Structures.is_site(i):
+		if not Game.edits.sampler.structures.site(i):
 			n += 1
 	return n
 
@@ -56,12 +56,12 @@ func uncovered_count() -> int:
 ## wreck's sections, or a site once the drones are awake (the rule of _physics_process).
 func detectable(i: int) -> bool:
 	return not _points.has(i) and Game.sections.stage(Game.edits.sampler.structures.placements[i].id) < SectionState.DUG_OUT \
-			and (not Structures.is_site(i) or uncovered_count() >= Structures.SECTIONS - 1)
+			and (not Game.edits.sampler.structures.site(i) or uncovered_count() >= Game.edits.sampler.structures.sections - 1)
 
 
 func _on_tile_changed(cell: Vector2i, _old_id: int, _new_id: int, _by: int) -> void:
 	var st := Game.edits.sampler.structures
-	for i in range(1, st.placements.size()):
+	for i in range(st.first, st.placements.size()):
 		if st.distance_to(i, cell) <= 1:
 			_dirty[i] = true
 
@@ -81,7 +81,7 @@ func _physics_process(_delta: float) -> void:
 
 func _check() -> void:
 	var st := Game.edits.sampler.structures
-	for i in range(1, st.placements.size()):
+	for i in range(st.first, st.placements.size()):
 		if not _points.has(i) and _dirty.has(i):
 			if Game.edits.section_uncovered(i) >= Game.t.uncover_fraction:
 				if st.placements[i].part == &"wreck" and not _hold_opens(i):
@@ -98,11 +98,11 @@ func _check() -> void:
 		# The detector answers to the crashed ship's sections alone until all three are dug
 		# out (the drones wake), and to the sites after (Joey, 2026-11-21: "guide the players
 		# to assembling the anvil first ... then ship part finding afterwords").
-		var sites_too := uncovered_count() >= Structures.SECTIONS - 1
-		for i in range(1, st.placements.size()):
+		var sites_too := uncovered_count() >= Game.edits.sampler.structures.sections - 1
+		for i in range(st.first, st.placements.size()):
 			if _points.has(i):
 				continue
-			if (sites_too or not Structures.is_site(i)) and (closest < 0 or st.distance_to(i, cell) < closest):
+			if (sites_too or not Game.edits.sampler.structures.site(i)) and (closest < 0 or st.distance_to(i, cell) < closest):
 				closest = st.distance_to(i, cell)
 			if st.distance_to(i, cell) > Game.t.find_radius_tiles:
 				continue
@@ -145,10 +145,10 @@ func _uncover(i: int) -> void:
 	add_child(point)
 	if _started:
 		_play(_fanfare, 1.0)
-	if Structures.is_site(i):
+	if Game.edits.sampler.structures.site(i):
 		Events.site_uncovered.emit(p.id)
 	else:
-		Events.section_uncovered.emit(p.id, uncovered_count(), Structures.SECTIONS - 1)
+		Events.section_uncovered.emit(p.id, uncovered_count(), Game.edits.sampler.structures.sections - 1)
 
 
 ## The loot wreck (tech spec M4D step 13). Dug out, its hold opens only for a laser of
@@ -184,7 +184,7 @@ func _spill(i: int) -> void:
 				from = p.cell + d
 				break
 	if pickups != null:
-		var items := WreckHold.contents(Game.world_seed, Game.planet.max_rarity)
+		var items := WreckHold.derelict(Game.world_seed, i, Game.planet.max_rarity) if Game.planet.space != null else WreckHold.contents(Game.world_seed, Game.planet.max_rarity)
 		for n in items.size():
 			var drop := pickups.drop_item(items[n], WorldCoords.cell_center_px(from))
 			drop.vel.x = lerpf(-Pickups.HOP.x, Pickups.HOP.x, (n + 0.5) / items.size()) * 1.6      # fanned out, not all on one spot

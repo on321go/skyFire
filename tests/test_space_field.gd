@@ -326,7 +326,7 @@ func test_the_generator_makes_space() -> void:
 	var f := _field(1)
 	var s := WorldGen.Sampler.new(_p, 1)
 	check(s.space == f, "the sampler has the world's field")
-	eq(s.structures.placements.size(), 0, "nothing is placed as on a planet: no crashed ship in space")
+	eq(s.structures.sections, 0, "no crashed ship in space: every placement is a site")
 	check(not s.landforms.any(), "and no landforms")
 	var kinds := {}
 	for i in f.bodies.size():
@@ -346,7 +346,7 @@ func test_the_generator_makes_space() -> void:
 					eq(t, AIR, "outside every body there is nothing")
 		match b.kind:
 			SpaceField.Kind.DERELICT:
-				eq(solid, 0, "a derelict's room is empty until its hull comes (step 12)")
+				check(solid > 0 and tiles.keys() == [WorldGen.Tile.WRECK], "a derelict's room holds its hull and nothing else")
 			SpaceField.Kind.JUNK:
 				check(solid > 0 and tiles.keys() == [WorldGen.Tile.SCRAP], "junk is scrap, all of it")
 			SpaceField.Kind.GIANT:
@@ -510,3 +510,69 @@ func test_what_lies_in_the_rocks() -> void:
 	var rate := func(id: StringName) -> float: return float(parts[id][0]) / maxf(parts[id][1], 1.0)
 	check(rate.call(&"binary_star") > rate.call(&"belt") * 1.25, "BINARY STAR's rock holds parts thicker than THE BELT's (one in %.0f to one in %.0f)" % [1.0 / rate.call(&"binary_star"), 1.0 / rate.call(&"belt")])
 	check(rate.call(&"home_orbit") < rate.call(&"belt") * 0.8, "and HOME ORBIT's thinner (one in %.0f)" % (1.0 / rate.call(&"home_orbit")))
+
+
+## Step 12: a part of the kit in every ship piece's lump, the loot wreck's hull in every derelict's room.
+func test_what_is_placed_in_space() -> void:
+	var f := _field(1)
+	var s := WorldGen.Sampler.new(_p, 1)
+	var st := s.structures
+	var pieces := 0
+	var derelicts := 0
+	for b in f.bodies:
+		pieces += 1 if b.kind == SpaceField.Kind.PIECE else 0
+		derelicts += 1 if b.kind == SpaceField.Kind.DERELICT else 0
+	eq(st.placements.size(), pieces + derelicts, "one placement a ship piece and a derelict (%d and %d)" % [pieces, derelicts])
+	eq(st.first, 0, "all of them are watched: there is no base to leave out")
+	check(is_same(st, WorldGen.Sampler.new(_p, 1).structures), "made once for a world")
+	var lib := ShipSpecs.library()
+	var ids := {}
+	var kinds := {}
+	var at := 0
+	for b in f.bodies:
+		if b.kind != SpaceField.Kind.PIECE and b.kind != SpaceField.Kind.DERELICT:
+			continue
+		var p := st.placements[at]
+		at += 1
+		check(not ids.has(p.id), "its id is its own (%s)" % p.id)
+		ids[p.id] = true
+		check(int(String(p.id).get_slice(".", 1)) >= Structures.SPACE_FIRST, "numbered clear of every planet's sites (%s)" % p.id)
+		check(st.site(at - 1), "it is a site")
+		var mid := Vector2(p.cell) + Vector2(p.size) * 0.5
+		if b.kind == SpaceField.Kind.PIECE:
+			check(lib.has(p.id) and ShipSpecs.is_part_kind(p.part), "a ship piece is a part the fabricator knows (%s)" % p.id)
+			kinds[p.part] = true
+			check(mid.distance_to(b.mid) < 1.5, "at the middle of its lump")
+			var buried := 0
+			var solid := 0
+			for y in p.size.y:
+				for x in p.size.x:
+					if p.solid[y * p.size.x + x] != 0:
+						solid += 1
+						eq(s.tile(p.cell + Vector2i(x, y)), WorldGen.Tile.WRECK, "its tiles are hull")
+						if s.terrain(p.cell + Vector2i(x, y)) != AIR:
+							buried += 1
+			check(buried * 2 >= solid, "at least half of it lies in the rock (%d of %d tiles: %s)" % [buried, solid, p.part])
+		else:
+			eq(p.part, &"wreck", "a derelict is the loot wreck's hull")
+			var room := b.boxes[0]
+			check(Rect2i(p.cell, p.size).intersection(room) == Rect2i(p.cell, p.size), "inside its room (%s in %s)" % [Rect2i(p.cell, p.size), room])
+			eq(p.size.x > p.size.y, room.size.x > room.size.y, "lying or standing as the room does")
+		check(not WorldGen.is_empty_space(_p, 1, WorldCoords.cell_to_chunk(Vector2i(mid.floor()))), "its chunk is not empty space")
+	check(kinds.size() >= mini(pieces, 8), "the pieces are of many kinds, dealt from the bag (%d kinds in %d)" % [kinds.size(), pieces])
+	# the holds: each derelict its own, modules only, blue or better
+	var a := WreckHold.derelict(1, 3)
+	var b2 := WreckHold.derelict(1, 4)
+	eq(a.size(), 6, "six things in a derelict's hold")
+	var same := true
+	var orange := 0
+	for i in a.size():
+		check(Item.SHIP_TYPES.has(a[i].type) and a[i].rarity >= Rarity.RARE, "a ship's module, blue or better")
+		same = same and a[i].same_as(WreckHold.derelict(1, 3)[i])
+	check(same, "the same every time")
+	for n in range(0, 60):
+		for item in WreckHold.derelict(1, n):
+			orange += 1 if item.rarity == Rarity.LEGENDARY else 0
+	check(orange > 5 and orange < 80, "now and then an orange one (%d in 60 holds)" % orange)
+	check(not (a[0].same_as(b2[0]) and a[1].same_as(b2[1]) and a[2].same_as(b2[2]) and a[3].same_as(b2[3])), "another derelict, another hold")
+	eq(WreckHold.derelict(1, 3, Rarity.EPIC).filter(func(item: Item) -> bool: return item.rarity > Rarity.EPIC).size(), 0, "nothing better than a world's best colour")

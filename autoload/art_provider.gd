@@ -48,6 +48,7 @@ var _section_tex: Dictionary[StringName, Texture2D] = {}     # each hull section
 var _section_core: Dictionary[StringName, Rect2] = {}        # where its hull (footprint) is in that picture, px
 var _tileset: TileSet
 var _wrecks: Array[WreckArt] = []
+var _space_near: Dictionary[Vector2i, Array] = {}     # space: chunk -> the placements' art that reaches into it (wreck_art)
 var _ship: WreckArt                    # the whole ship where it is assembled; drawn only once it is
 var _ship_only: Array[WreckArt] = []
 var _ship_tex: Texture2D               # the whole ship's picture, for the Constructor
@@ -134,6 +135,7 @@ func forget_world() -> void:
 		if id != 0:
 			_tileset.remove_source(id)
 	_wrecks.clear()
+	_space_near.clear()
 	_ship = null
 	_ship_only.clear()
 	_ship_tex = null
@@ -153,8 +155,6 @@ func forget_world() -> void:
 ## the whole ship, standing where the drones assemble it (Structures.ship_cell): its tiles
 ## are only asked for once it is assembled.
 func _build_wrecks() -> void:
-	if Game.planet.space != null:
-		return                                       # space: nothing is buried and no ship stands (derelicts: tech spec M6 step 12)
 	var t := Game.t
 	var specs := ShipSpecs.anvil_sections()
 	var placements := Game.edits.sampler.structures.placements
@@ -164,12 +164,14 @@ func _build_wrecks() -> void:
 		for s in specs:
 			if s["id"] == p.part:
 				spec = s
-		if Structures.is_site(i):                    # a buried site: a part of the kit, the pod or the loot wreck
+		if Game.edits.sampler.structures.site(i):                    # a buried site: a part of the kit, the pod or the loot wreck
 			spec = ShipSpecs.drawn(ShipSpecs.site_spec(p.part))
 		var img := ShipSpecs.picture(spec, t.color_line, t.color_dim, t.color_bg, t.color_astronaut, 400 + i)
 		_section_tex[p.id] = ImageTexture.create_from_image(img)
 		_section_core[p.id] = Rect2(ShipSpecs.origin_px(spec), Vector2(ShipSpecs.footprint(spec)["size"]) * WorldCoords.TILE_PX)
 		_wrecks.append(_add_art(spec, img, i + 1, p.cell, p.size, p.solid, p.turns, p.flip))
+	if Game.planet.space != null:
+		return                                       # space: its derelicts and ship pieces are drawn (M6 step 12); no ship stands there
 	rebuild_ship()
 	rebuild_parked()
 
@@ -441,12 +443,12 @@ func wreck_rect(index: int) -> Rect2i:
 	if _parked.has(index + 1):                       # a ship on a berth: its source is its index and one, as every art's is
 		return Rect2i(_parked[index + 1].origin, _parked[index + 1].size)
 	var w := _ship if index >= _wrecks.size() else _wrecks[index]
-	return Rect2i(w.origin, w.size)
+	return Rect2i(w.origin, w.size) if w != null else Rect2i()
 
 
 ## True for the TileSet source that is the assembled ship (always shown, never hidden as ground).
 func is_ship_art(source: int) -> bool:
-	return source == _ship.source or _parked.has(source)
+	return (_ship != null and source == _ship.source) or _parked.has(source)
 
 
 ## The hull-section art tile that belongs at a world cell (x wraps): (TileSet source,
@@ -457,7 +459,17 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 	for s in Game.parked:                            # the ships on the berths, wherever the pad's has got to
 		if _parked.has(s.art) and not s.arriving:
 			all.append(_parked[s.art])
-	if pad_hidden:
+	if Game.planet.space != null:                    # space: every placement is a site, and no ship stands. Those near this chunk only
+		var chunk := WorldCoords.cell_to_chunk(cell)
+		if not _space_near.has(chunk):
+			var by: Array[WreckArt] = []
+			var box := Rect2i(WorldCoords.chunk_to_cell(chunk), Vector2i(WorldCoords.CHUNK_TILES, WorldCoords.CHUNK_TILES))
+			for w in _wrecks:
+				if Rect2i(w.origin, w.size).intersects(box):
+					by.append(w)
+			_space_near[chunk] = by
+		all = _space_near[chunk]
+	elif pad_hidden:
 		all.append_array(_wrecks.slice(Structures.SECTIONS))
 	else:
 		all.append_array(_ship_only if Game.ship_assembled() else _wrecks)     # assembled, the sections are all part of it; the sites still lie where they are
@@ -473,10 +485,10 @@ func wreck_art(cell: Vector2i) -> Vector3i:
 
 ## True when any section's art reaches into the square of `side` tiles whose top-left is `origin`.
 func wreck_near(origin: Vector2i, side: int) -> bool:
-	if Game.planet.space != null:
-		return false                                 # no hull's art in space yet
 	var ring := Game.planet.ring_tiles()
 	for w: WreckArt in _wrecks + [_ship] + _parked.values():        # the ship's place too, whether or not it stands there yet
+		if w == null:
+			continue                                 # (space: no ship's place)
 		if w.origin.y >= origin.y + side or w.origin.y + w.size.y <= origin.y:
 			continue
 		if posmod(w.origin.x - origin.x, ring) < side or posmod(origin.x - w.origin.x, ring) < w.size.x:

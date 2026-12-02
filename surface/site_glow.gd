@@ -26,7 +26,7 @@ func pulse(player: Astronaut) -> void:
 		return
 	var st := Game.edits.sampler.structures
 	var cell := WorldCoords.px_to_cell(player.position)
-	for i in range(1, st.placements.size()):
+	for i in range(st.first, st.placements.size()):
 		if salvage.detectable(i) and st.distance_to(i, cell) <= Game.t.detector_range_tiles:
 			_until[i] = _clock + Game.t.scan_lit_s
 
@@ -64,7 +64,7 @@ func _draw() -> void:
 		var at := (Vector2(p.cell) + Vector2(p.size) * 0.5) * tile
 		at.x += roundf((centre.x - at.x) / ring) * ring          # the copy nearest the view
 		var r := (maxf(p.size.x, p.size.y) * 0.5 + MARGIN_TILES) * tile
-		var hue := t.color_astronaut if Structures.is_site(i) else t.color_anvil     # the crashed ship's own pieces glow yellow
+		var hue := t.color_astronaut if Game.edits.sampler.structures.site(i) else t.color_anvil     # the crashed ship's own pieces glow yellow
 		for k in RINGS:                                  # soft: discs one inside the other, brightest at the middle
 			draw_circle(at, r * (1.0 - float(k) / RINGS) * (0.94 + 0.06 * beat), Color(hue, (0.05 + 0.03 * beat) * strength))
 		draw_arc(at, r * (0.94 + 0.06 * beat), 0.0, TAU, 64, Color(hue, (0.35 + 0.3 * beat) * strength), 1.0)

@@ -47,6 +47,19 @@ class Placement extends RefCounted:
 
 var placements: Array[Placement] = []
 var _ring: int
+## A planet: placements[0] is the base and [1] to [3] the crashed ship's sections
+## (`sections` 4), and whoever watches what is buried begins at `first` 1. Space (M6 step
+## 12) has no crashed ship: every placement is a site (`sections` 0, `first` 0).
+var sections: int = SECTIONS
+var first: int = 1
+## Space's ship pieces and derelicts are numbered from here on in their ids ("hull3.64"),
+## clear of every planet's sites (ShipSpecs.SITE_NUMBERS covers both).
+const SPACE_FIRST := 64
+## Space only: which placements reach into each chunk-sized square (its x and y in such
+## squares -> their indices), so that the many questions asked about a cell of space
+## (every loose rock asks what is solid round it) look at none of them almost always.
+var _squares: Dictionary[Vector2i, PackedInt32Array] = {}
+const SQUARE := 32
 
 static var _cache: Dictionary[String, Structures] = {}
 static var _lock := Mutex.new()
@@ -74,6 +87,63 @@ static func none(ring_tiles: int) -> Structures:
 	return s
 
 
+## Space's placements (tech spec M6 section 9, step 12): a part of the kit in every ship
+## piece's lump of rock, dealt from the bag as the planet's far sites are, and the loot
+## wreck's hull in every derelict's room, lying or standing as the room does. A pure
+## function of the seed and the field. Laid over the terrain: the tiles of space
+## themselves do not change.
+static func for_space(planet: PlanetDef, world_seed: int, field: SpaceField) -> Structures:
+	var key := "space:%d:%d" % [planet.get_instance_id(), world_seed]
+	_lock.lock()
+	var s: Structures = _cache.get(key)
+	if s == null:
+		s = Structures.new()
+		s._ring = planet.ring_tiles()
+		s.sections = 0
+		s.first = 0
+		var rng := RandomNumberGenerator.new()
+		rng.seed = hash([world_seed, "space sites"])
+		var bag: Array[StringName] = []
+		var n := 0
+		for b in field.bodies:
+			var p: Placement = null
+			if b.kind == SpaceField.Kind.PIECE:
+				if bag.is_empty():
+					bag = Sites._bag([], rng)
+				var kind: StringName = bag.pop_back()
+				p = s._section(ShipSpecs.site_spec(kind), rng.randi() % 4, rng.randi() % 2 == 1)
+				p.id = StringName("%s.%d" % [kind, SPACE_FIRST + n])
+				p.part = kind
+				p.cell = Vector2i((b.mid - Vector2(p.size) * 0.5).round())
+			elif b.kind == SpaceField.Kind.DERELICT and not b.boxes.is_empty():
+				var room := b.boxes[0]
+				var lying := room.size.x > room.size.y
+				p = s._section(ShipSpecs.site_spec(&"wreck"), (1 if lying else 0) + 2 * (rng.randi() % 2), rng.randi() % 2 == 1)
+				p.id = StringName("wreck.%d" % (SPACE_FIRST + n))
+				p.part = &"wreck"
+				p.title = "DERELICT"
+				p.cell = room.position + (room.size - p.size) / 2
+			if p != null:
+				n += 1
+				s._add(p)
+		for i in s.placements.size():
+			var q := s.placements[i]
+			for sy in range(floori(float(q.cell.y) / SQUARE), floori(float(q.cell.y + q.size.y - 1) / SQUARE) + 1):
+				for sx in range(floori(float(q.cell.x) / SQUARE), floori(float(q.cell.x + q.size.x - 1) / SQUARE) + 1):
+					var sq := Vector2i(sx, sy)
+					if not s._squares.has(sq):
+						s._squares[sq] = PackedInt32Array()
+					s._squares[sq].append(i)
+		_cache[key] = s
+	_lock.unlock()
+	return s
+
+
+## True for a placement that is a site (a part, the pod, a wreck) and not one of a crashed ship's own sections.
+func site(i: int) -> bool:
+	return i >= sections
+
+
 static func clear_cache() -> void:
 	_lock.lock()
 	_cache.clear()
@@ -95,6 +165,18 @@ static func ship_cell(base: Placement) -> Vector2i:
 
 ## Index into `placements` of the section filling this cell (x wraps), or -1.
 func index_at(cell: Vector2i) -> int:
+	if sections == 0:                                # space: by its square
+		var x := posmod(cell.x, _ring)
+		var near: Variant = _squares.get(Vector2i(x / SQUARE, floori(float(cell.y) / SQUARE)))
+		if near == null:
+			return -1
+		for i: int in near:
+			var q := placements[i]
+			var qy := cell.y - q.cell.y
+			var qx := x - q.cell.x
+			if qy >= 0 and qy < q.size.y and qx >= 0 and qx < q.size.x and q.solid[qy * q.size.x + qx] != 0:
+				return i
+		return -1
 	for i in placements.size():
 		var p := placements[i]
 		var dy := cell.y - p.cell.y

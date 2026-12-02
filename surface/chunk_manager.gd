@@ -168,7 +168,8 @@ func _empty_space(coord: Vector2i) -> bool:
 	if space == null:
 		return false
 	if not _bare.has(coord):
-		_bare[coord] = not space.touches(WorldCoords.chunk_to_cell(coord) - Vector2i.ONE, WorldGen.APRON_TILES)
+		var origin := WorldCoords.chunk_to_cell(coord) - Vector2i.ONE
+		_bare[coord] = not space.touches(origin, WorldGen.APRON_TILES) and not Game.edits.sampler.structures.touches(origin, WorldGen.APRON_TILES)
 	return _bare[coord] and Game.edits.chunk_edits(coord).is_empty()
 
 

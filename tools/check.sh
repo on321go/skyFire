@@ -125,6 +125,10 @@ grep "^smoke_suit:" "$LOG"
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_dock.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
 grep "^smoke_dock:" "$LOG"
+# Derelicts and ship pieces (milestone 6 step 12): a derelict's hold shut to a grey laser and open to a blue one, its six modules thrown out; a ship piece dug free waits for the ship, is crated into her hold when she is within reach, a second at once; BACK TO DIGGING: both in the fabricator; a hold saved and loaded.
+"$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_wrecks.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
+if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi
+grep "^smoke_wrecks:" "$LOG"
 # The join between the planet and space (milestone 6 step 6): a built ship up from home's pad into space on that side of the disc, with its fuel; saved as it floats, left and opened again in space; down through the disc over the side flown in on; a tow from space.
 "$GODOT" --headless --path . --fixed-fps 60 -s res://tools/smoke_up.gd -- --save >"$LOG" 2>&1 || { cat "$LOG"; exit 1; }
 if grep -E "SCRIPT ERROR|ERROR:" "$LOG"; then head -40 "$LOG"; exit 1; fi

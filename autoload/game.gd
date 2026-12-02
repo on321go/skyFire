@@ -372,6 +372,22 @@ var flight: Dictionary = {}
 ## or taken). All a save keeps of them; where the rest have drifted to is kept only while
 ## the game runs (space/loose.gd).
 var loose_gone: Array[int] = []
+## The ship's hold (tech spec M6 section 9, step 12): the parts its drones have crated in
+## space, by their ids, on their way to the fabricator. Saved.
+var hold: Array[StringName] = []
+
+
+## The hold is emptied into the fabricator (the ship is down on a landing ground, or the
+## free test ship is back): each part is held there as one the drones had fetched.
+## Returns how many went.
+func deliver_hold() -> int:
+	var went := 0
+	for id in hold:
+		sections.advance(id, SectionState.AT_BASE)
+		if fabricator.hold(id):
+			went += 1
+	hold.clear()
+	return went
 
 
 ## A flight that is in space ends in a tow (the tank is empty): back to the ground it
@@ -493,6 +509,7 @@ func forget_game() -> void:
 	fly_built = false
 	flight = {}
 	loose_gone = []                                  # a new list, not the old one emptied: Loose knows its things by it
+	hold.clear()
 	lit_pads.clear()
 	tutorial = {}
 	sections.clear()
@@ -592,7 +609,7 @@ func section_gone(index: int) -> bool:
 	var placed := edits.sampler.structures.placements
 	if index >= placed.size():
 		return false                     # the assembled ship's own art
-	if index == 0:
+	if index == 0 and edits.sampler.structures.sections > 0:
 		return ship_assembled() or fabricator.base_taken     # the base goes when the ship is rebuilt round it, and never stands alone again
 	return sections.stage(placed[index].id) >= SectionState.IN_BEAM
 
